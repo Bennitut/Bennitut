@@ -14,7 +14,7 @@
 // 1. `expo export --platform web` mit WEB_BASE_PATH: app.config.js setzt daraus experiments.baseUrl, damit Expo
 //    Skripte, Bilder und Schriften unter /Bennitut/… lädt und expo-router den Unterpfad in den Adressen beachtet.
 // 2. Die Dateien aus public/ kopiert Expo unverändert. Ihre absoluten Pfade (/manifest.json, /icons/…, start_url,
-//    scope) bekommen hier den Unterpfad davor.
+//    scope, share_target.action) bekommen hier den Unterpfad davor.
 // 3. 404.html = Kopie von index.html: GitHub Pages liefert sie für jede unbekannte Adresse aus. So funktionieren
 //    Direktlinks wie /Bennitut/plan und das Neuladen auf jeder Seite der Single-Page-App.
 const { execFileSync } = require("node:child_process");
@@ -86,6 +86,8 @@ if (base) {
   manifest.start_url = withBase(manifest.start_url ?? "/");
   manifest.scope = withBase(manifest.scope ?? "/");
   manifest.icons = (manifest.icons ?? []).map((icon) => ({ ...icon, src: withBase(icon.src) }));
+  // „Teilen“ an die installierte Web-App (Android): Ziel muss unter dem Unterpfad liegen.
+  if (manifest.share_target?.action) manifest.share_target.action = withBase(manifest.share_target.action);
   fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
 
   const leftover = [...html.matchAll(/\b(?:href|src)="(\/[^"]*)"/g)].map((m) => m[1]).filter((p) => !p.startsWith(`${base}/`));

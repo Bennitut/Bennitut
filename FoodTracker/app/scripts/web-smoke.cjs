@@ -465,6 +465,16 @@ async function main() {
     failures.push(`Ernährungshistorie: ${e.message.split("\n")[0]}`);
   }
 
+  // Rezept-Import (9.4 Teil 1) mit einem nachgestellten Server (page.route, ohne KI): Link über „Teilen“ (Web Share
+  // Target) und aus der Zwischenablage, jeweils ohne Tracking-Angaben; ein älterer Server liest YouTube noch nicht, ein
+  // neuerer schon; eine Video-Datei ergibt im Browser 6 Einzelbilder; nach der Einwilligung gehen bereinigter Link,
+  // Beschreibung und Bilder an den Server, das Rezept lässt sich speichern.
+  try {
+    await smokeImport(browser, { origin, site, base, failures, expected404 });
+  } catch (e) {
+    failures.push(`Rezept-Import: ${e.message.split("\n")[0]}`);
+  }
+
   await browser.close();
   server.close();
   if (failures.length) {
@@ -472,6 +482,161 @@ async function main() {
     process.exit(1);
   }
   console.log("Web-Rauchtest bestanden.");
+}
+
+/** Kurzes Hochkant-Video als WebM (VP8 – das Chromium von Playwright kann kein H.264); null ohne ffmpeg. */
+function testVideo() {
+  const file = path.join(require("node:os").tmpdir(), "foodtracker-smoke-rezept.webm");
+  const result = require("node:child_process").spawnSync(
+    "ffmpeg",
+    ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=360x640:rate=10:duration=8", "-c:v", "libvpx", "-b:v", "300k", file],
+    { stdio: "inherit" },
+  );
+  return result.status === 0 && fs.existsSync(file) ? file : null;
+}
+
+async function smokeImport(browser, { origin, site, base, failures, expected404 }) {
+  const fake = "http://192.168.77.77:3000";
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+  // Server-Adresse wie unter 👤 Profil → Server eingetragen (lib/serverAddress.ts, SERVER_KEY).
+  await context.addInitScript((address) => {
+    if (!localStorage.getItem("foodtracker/server/v1")) localStorage.setItem("foodtracker/server/v1", JSON.stringify({ custom: address, deviceIds: {} }));
+  }, fake);
+
+  let healthImport; // undefined = älterer Server ohne Angabe (liest Instagram und TikTok)
+  const sent = [];
+  const unknown = [];
+  const recipe = {
+    id: "import_smoke",
+    language: "de",
+    name: "Spaghetti mit Pesto",
+    steps: ["Spaghetti kochen.", "Mit Pesto mischen."],
+    otherIngredients: ["2 EL Pesto"],
+    mealTypes: ["dinner"],
+    cookMinutes: 15,
+    tags: [],
+    ingredients: [{ ingredientId: "spaghetti", amount: 100 }],
+    source: { kind: "import", url: "https://www.instagram.com/reel/C8xYz12/", platform: "instagram" },
+  };
+  await context.route(`${fake}/**`, async (route) => {
+    const request = route.request();
+    const cors = {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Headers": request.headers()["access-control-request-headers"] ?? "*",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const json = (status, body) => route.fulfill({ status, headers: cors, contentType: "application/json", body: JSON.stringify(body) });
+    const { pathname } = new URL(request.url());
+    if (pathname === "/api/health") return json(200, { ok: true, ai: { provider: "ollama", model: "test", state: "ready" }, ...(healthImport ? { import: healthImport } : {}) });
+    if (pathname === "/api/recipes/import" && request.method() === "POST") {
+      sent.push({ body: request.postDataJSON(), consent: request.headers()["x-ai-consent"] });
+      return json(200, { recipe, author: null });
+    }
+    unknown.push(`${request.method()} ${pathname}`);
+    return json(404, { error: "not_found" });
+  });
+
+  const page = await context.newPage();
+  page.on("pageerror", (e) => failures.push(`/recipe/import: ${e.message}`));
+  // 404 des nachgestellten Servers für Schnittstellen, die er nicht nachbildet, sind erwartet (wie Direktlinks bei Pages).
+  const fake404 = (m) => /status of 404/.test(m.text()) && (m.location().url ?? "").startsWith(fake);
+  page.on("console", (m) => m.type() === "error" && !fake404(m) && !expected404(m) && failures.push(`/recipe/import: ${m.text()}`));
+  const linkField = page.getByLabel("Link zum Beitrag", { exact: true });
+  const see = (text) => page.getByText(text, { exact: false }).first().waitFor({ timeout: 10_000 });
+  const expectLink = async (expected, what) => {
+    const value = await linkField.inputValue();
+    if (value !== expected) throw new Error(`${what}: Feld zeigt „${value}“ statt „${expected}“`);
+  };
+
+  // Web-App-Manifest: „Teilen“ an die installierte Web-App (Android) landet im Import.
+  const manifest = await (await page.request.get(`${site}/manifest.json`)).json();
+  const target = manifest.share_target;
+  if (target?.action !== `${base}/recipe/import` || target.method !== "GET" || target.params?.text !== "text" || target.params?.url !== "url") {
+    throw new Error(`share_target im Manifest: ${JSON.stringify(target)}`);
+  }
+
+  // Geteilter Text mit Link (so schicken Instagram und TikTok unter Android): Link ohne „igsh“ im Feld.
+  const shared = "Schau mal https://www.instagram.com/reel/C8xYz12/?igsh=MWQ1ZGUxMzBkMA== 😋";
+  await page.goto(`${site}/recipe/import?title=Reel&text=${encodeURIComponent(shared)}`, { waitUntil: "networkidle" });
+  await expectLink("https://www.instagram.com/reel/C8xYz12/", "Über „Teilen“");
+  await see("✓ Link zu Instagram erkannt");
+  if (await page.getByText("🚧 Bald verfügbar", { exact: true }).count()) throw new Error("„Bald verfügbar“, obwohl ein Server eingestellt ist");
+
+  // Zwischenablage: TikTok-Text mit Tracking → nur der Link; Text ohne Link → Hinweis.
+  await page.evaluate(() => navigator.clipboard.writeText("Check out @koch's video! #TikTok https://www.tiktok.com/@koch/video/7234567890?is_from_webapp=1&sender_device=pc"));
+  await page.getByRole("button", { name: "📋 Einfügen", exact: true }).click();
+  await see("✓ Link zu TikTok erkannt");
+  await expectLink("https://www.tiktok.com/@koch/video/7234567890", "Aus der Zwischenablage");
+  await page.evaluate(() => navigator.clipboard.writeText("Nudeln mit Pesto"));
+  await page.getByRole("button", { name: "📋 Einfügen", exact: true }).click();
+  await see("In der Zwischenablage ist kein Link.");
+
+  // YouTube: Der ältere Server liest es nicht (Hinweis vorher statt Fehler danach) …
+  await linkField.fill("https://youtu.be/abcDEF12345?si=xyz");
+  await see("Links zu YouTube liest dein Server noch nicht");
+  // … eine Website gar nicht …
+  await linkField.fill("https://www.chefkoch.de/rezepte/123");
+  await see("Diesen Link kann FoodTracker nicht lesen – nur Links zu Instagram, TikTok.");
+  // … ein neuerer Server mit `import.platforms` schon.
+  healthImport = { platforms: ["instagram", "tiktok", "youtube"] };
+  await page.goto(`${site}/recipe/import?url=${encodeURIComponent("https://youtube.com/shorts/abcDEF12345?si=xyz&feature=share")}`, { waitUntil: "networkidle" });
+  await see("✓ Link zu YouTube erkannt");
+  await expectLink("https://youtube.com/shorts/abcDEF12345", "YouTube über „Teilen“");
+  await linkField.fill("");
+  await see("Funktioniert mit Links zu Instagram, TikTok, YouTube.");
+  healthImport = undefined;
+
+  // Eingefügter Text im Feld wird beim Verlassen auf den bereinigten Link gekürzt.
+  await linkField.fill("Toll! https://www.instagram.com/reel/C8xYz12/?igsh=abc");
+  await page.getByLabel("Beschreibung (optional)", { exact: true }).fill("200 g Spaghetti, 2 EL Pesto");
+  await expectLink("https://www.instagram.com/reel/C8xYz12/", "Nach dem Verlassen des Felds");
+
+  // Video-Datei im Browser: 6 Einzelbilder (expo-video-thumbnails gibt es dort nicht – <video> und <canvas>).
+  const video = testVideo();
+  let frames = 0;
+  if (video) {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 10_000 }), page.getByText("🎬 Video auswählen", { exact: true }).click()]);
+    await chooser.setFiles(video);
+    await see(`✓ ${path.basename(video)} · 0:08 · 6 Bilder aus dem Video`);
+    frames = 6;
+  } else {
+    console.log("Rezept-Import: ffmpeg fehlt – Video-Teil übersprungen.");
+  }
+
+  // Einwilligung, dann geht alles an den Server; das Rezept lässt sich speichern.
+  await page.getByRole("button", { name: "Rezept erstellen", exact: true }).click();
+  await page.getByRole("button", { name: "Einverstanden", exact: true }).click();
+  await see("Prüfe das Rezept und speichere es.");
+  const body = sent[0]?.body;
+  if (sent.length !== 1 || !sent[0].consent) throw new Error(`${sent.length} Anfragen, Einwilligung im Header: ${sent[0]?.consent}`);
+  if (body.url !== "https://www.instagram.com/reel/C8xYz12/") throw new Error(`Link an den Server: ${body.url}`);
+  if (body.caption !== "200 g Spaghetti, 2 EL Pesto" || !body.language?.startsWith("de")) throw new Error(`Beschreibung/Sprache: ${body.caption} / ${body.language}`);
+  if (body.frames.length !== frames || body.frames.some((f) => f.mediaType !== "image/jpeg" || !f.data.startsWith("/9j/"))) {
+    throw new Error(`${body.frames.length} statt ${frames} Einzelbilder (JPEG)`);
+  }
+  if (frames) {
+    // Hochkant 360 × 640 bleibt so (kleiner als 1280 Pixel) – der Browser liest das Bild selbst.
+    const size = await page.evaluate(
+      (data) =>
+        new Promise((resolve) => {
+          const image = new Image();
+          image.onload = () => resolve(`${image.naturalWidth}×${image.naturalHeight}`);
+          image.onerror = () => resolve("unlesbar");
+          image.src = `data:image/jpeg;base64,${data}`;
+        }),
+      body.frames[0].data,
+    );
+    if (size !== "360×640") throw new Error(`Einzelbild ${size} statt 360×640`);
+  }
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL((url) => url.pathname === `${base}/recipe/import_smoke`, { timeout: 10_000 });
+  await see("Spaghetti mit Pesto");
+  await context.close();
+  console.log(
+    `Rezept-Import ok: Link über „Teilen“ und aus der Zwischenablage ohne Tracking, YouTube je nach Server, ${frames} Einzelbilder aus einer Video-Datei, Anfrage mit Einwilligung, Rezept gespeichert${unknown.length ? ` (nicht nachgebildet: ${[...new Set(unknown)].join(", ")})` : ""}.`,
+  );
 }
 
 main().catch((e) => {

@@ -3,7 +3,7 @@ import { useI18n } from "../lib/i18n";
 import { Badge, Card, Muted, colors } from "./ui";
 
 /** Dunkles Orange für Text auf `colors.accentTint` (Kontrast 4,9 : 1; `colors.warning` hätte nur 2,6 : 1). */
-const SOON_TEXT = "#A0561A";
+const SOON_TEXT = colors.warningText;
 
 /** Freundlicher Hinweis statt Fehlermeldung, wenn eine Funktion den Server braucht, die App aber ohne läuft. */
 export function ComingSoon() {

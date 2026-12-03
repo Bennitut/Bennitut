@@ -15,6 +15,8 @@ export const colors = {
   accentTint: "#FFF0E5",
   border: "#E4E9E2",
   warning: "#D9822B",
+  /** Dunkles Orange für Hinweistext (Kontrast 4,9 : 1 auf `accentTint`, mehr auf Weiß; `warning` hätte nur 2,6 : 1). */
+  warningText: "#A0561A",
   danger: "#C2362B",
   selected: "#DFF3E7",
   input: "#F7F9F6",
