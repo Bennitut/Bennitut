@@ -5,8 +5,8 @@
 // Mediengesetz; Benjamins Entscheidung vom 24.11.2026) und Teil A der Datenschutzerklärung (ohne Server). Teil B und
 // das Mindestalter erscheinen nur, wenn die App einen Server kennt – dort stehen die offenen Punkte noch als
 // Platzhalter, und die App zeigt „Entwurf“.
-// Rezeptfotos: Benjamin hat am 24.11.2026 „selbst ausliefern“ gewählt (Variante a). Abschnitt 4 beschreibt den Stand,
-// bis alle Fotos aus dem eigenen Projekt kommen; danach anpassen (BACKLOG.md, Vorrang „Rezeptfotos selbst ausliefern“).
+// Rezeptfotos: Benjamin hat am 24.11.2026 „selbst ausliefern“ gewählt (Variante a). Seit 04.12.2026 kommen alle
+// Katalogfotos verkleinert aus dem eigenen Projekt (app/assets/recipes, lib/recipePhotos.ts) – Abschnitt 4 sagt das.
 // Deine Angaben kommen aus angaben.ts; fehlt eine, steht dort ein Platzhalter [[ANGABE: …]]. Wie der Server läuft
 // (Weg a oder b aus docs/SERVER-HOSTING.md, welche KI), steht dort unter BETRIEB – danach richten sich „Kurz gesagt“
 // mit Server, B1 und B3. Angaben zu Cloudflare, Render, Neon und Anthropic: Stand laut deren Seiten, abgerufen am
@@ -42,13 +42,13 @@ function fields(a: Angaben) {
 }
 
 const PHOTO_CREDIT =
-  "**Bildnachweis:** Die Rezeptfotos stammen von Wikimedia Commons und Flickr und stehen unter freien Lizenzen " +
-  "(CC BY, CC BY-SA, CC0) oder sind gemeinfrei. Urheber:in und Lizenz stehen jeweils unter dem Foto; ein Tipp darauf " +
-  "öffnet die Originalseite.";
+  "**Bildnachweis:** Die Rezeptfotos stammen von Wikimedia Commons und Flickr, stehen unter freien Lizenzen " +
+  "(CC BY, CC BY-SA, CC0) oder sind gemeinfrei und werden verkleinert gezeigt. Urheber:in und Lizenz stehen jeweils " +
+  "unter dem Foto; ein Tipp darauf öffnet die Originalseite.";
 
 const PHOTO_IP_SUMMARY =
-  "- Beim Aufruf der Web-Version und beim Laden der Rezeptfotos erfahren die Server von GitHub, Wikimedia und Flickr " +
-  "technisch bedingt deine IP-Adresse (Abschnitte 3 und 4).";
+  "- Beim Aufruf der Web-Version erfährt GitHub technisch bedingt deine IP-Adresse (Abschnitt 3); die Rezeptfotos " +
+  "kommen ohne Anfrage an Wikimedia oder Flickr (Abschnitt 4).";
 
 // ── Betrieb des Servers (BETRIEB in angaben.ts): Platzhalter, solange nichts entschieden ist ─────────────────────────
 
@@ -303,21 +303,14 @@ export function datenschutz({ withServer }: LegalOptions, a: Angaben = ANGABEN, 
       ],
     },
     {
-      title: "4. Rezeptfotos von Wikimedia Commons und Flickr",
+      title: "4. Rezeptfotos",
       level: 3,
       blocks: [
-        "Die Fotos der Katalogrezepte werden direkt von den Servern von Wikimedia Commons (upload.wikimedia.org) und " +
-          "Flickr (live.staticflickr.com) geladen, sobald eine Liste oder ein Rezept mit Foto erscheint. Dabei erhalten " +
-          "diese Dienste deine IP-Adresse, Angaben zu Browser bzw. Gerät und in der Web-Version gegebenenfalls die " +
-          "Adresse der Web-Version, von der aus das Foto geladen wird.",
-        "- **Wikimedia Commons** betreibt die Wikimedia Foundation, Inc. (USA).",
-        "- **Flickr** betreibt Flickr, Inc., 548 Market St, STE 32047, San Francisco, CA 94104-5401, USA. Laut seiner " +
-          "[Datenschutzerklärung](https://www.flickr.com/help/privacy-policy) protokolliert Flickr dabei unter anderem " +
-          "die IP-Adresse.",
-        "Beide sitzen in den USA. Rechtsgrundlage ist mein berechtigtes Interesse an einer ansprechenden Darstellung der " +
-          "Rezepte (Art. 6 Abs. 1 lit. f DSGVO).",
-        "Urheber:in und Lizenz stehen unter jedem Foto; ein Tipp darauf öffnet die Originalseite (dann gilt dort die " +
-          "Datenschutzerklärung des jeweiligen Dienstes).",
+        "Die Fotos der Katalogrezepte stammen von Wikimedia Commons und Flickr und stehen unter freien Lizenzen. " +
+          "FoodTracker liefert sie verkleinert selbst aus: Sie gehören zur App bzw. zur Web-Version (die sie wie ihre " +
+          "übrigen Dateien von GitHub Pages lädt, Abschnitt 3). Beim Anzeigen geht keine Anfrage an Wikimedia oder Flickr.",
+        "Urheber:in und Lizenz stehen unter jedem Foto; erst ein Tipp darauf öffnet die Originalseite bei Wikimedia " +
+          "Commons bzw. Flickr (dann gilt dort die Datenschutzerklärung des jeweiligen Dienstes).",
       ],
     },
     {

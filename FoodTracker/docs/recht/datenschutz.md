@@ -13,9 +13,8 @@ Stand: [[ANGABE: Datum]]
 - Was du in FoodTracker eingibst – Antworten aus dem Fragebogen, Monatsplan, Einkaufsliste, Vorrat, Tagebuch,
   eigene Rezepte und Fotos – bleibt auf deinem Gerät. Ich bekomme diese Daten nicht.
 - Keine Werbung, keine Analyse- oder Tracking-Werkzeuge, keine Cookies.
-- Beim Aufruf der Web-Version und beim Laden der Rezeptfotos erfahren die Server von GitHub, Wikimedia und Flickr
-  technisch bedingt deine IP-Adresse (Abschnitte 3 und 4). [[PRÜFEN: Sobald alle Fotos selbst ausgeliefert werden
-  (README, Entscheidung 2, gewählt am 24.11.2026), hier nur noch GitHub nennen und Abschnitt 4 löschen.]]
+- Beim Aufruf der Web-Version erfährt GitHub technisch bedingt deine IP-Adresse (Abschnitt 3); die Rezeptfotos kommen
+  ohne Anfrage an Wikimedia oder Flickr (Abschnitt 4).
 
 **Mit Server** (sobald Teil B gilt) stattdessen:
 
@@ -32,8 +31,8 @@ Stand: [[ANGABE: Datum]]
   Cloudflare (USA), das dabei die Anfragen und deine IP-Adresse erhält“ oder Weg (b) „bei Render, Datenbank und Fotos
   liegen bei Neon – beides Unternehmen aus den USA; Server und Datenbank laufen in der Region Frankfurt am Main“]] (B1).
 - Keine Werbung, keine Analyse- oder Tracking-Werkzeuge, keine Cookies.
-- Beim Aufruf der Web-Version und beim Laden der Rezeptfotos erfahren die Server von GitHub, Wikimedia und Flickr
-  technisch bedingt deine IP-Adresse (Abschnitte 3 und 4).
+- Beim Aufruf der Web-Version erfährt GitHub technisch bedingt deine IP-Adresse (Abschnitt 3); die Rezeptfotos kommen
+  ohne Anfrage an Wikimedia oder Flickr (Abschnitt 4).
 
 > **Für Benjamin:** In der App stellst du Weg und KI einmal in `app/src/legal/angaben.ts` unter `BETRIEB` ein; dann
 > zeigt sie in „Kurz gesagt“, B1 und B3 nur die passenden Sätze (`app/src/legal/texte.ts`). Seit 04.12.2026 steht dort
@@ -101,32 +100,18 @@ Rechtsgrundlage ist mein berechtigtes Interesse, die Web-Version sicher und kost
 (Art. 6 Abs. 1 lit. f DSGVO). [[PRÜFEN: Ob GitHub hier in eigener Verantwortung handelt oder als
 Auftragsverarbeiter – GitHub beschreibt die Protokolle als eigene Sicherheitsmaßnahme.]]
 
-### 4. Rezeptfotos von Wikimedia Commons und Flickr
+### 4. Rezeptfotos
 
-Die Fotos der Katalogrezepte werden direkt von den Servern von Wikimedia Commons (`upload.wikimedia.org`) und Flickr
-(`live.staticflickr.com`) geladen, sobald eine Liste oder ein Rezept mit Foto erscheint. Dabei erhalten diese
-Dienste deine IP-Adresse, Angaben zu Browser bzw. Gerät und in der Web-Version gegebenenfalls die Adresse der
-Web-Version, von der aus das Foto geladen wird.
+Die Fotos der Katalogrezepte stammen von Wikimedia Commons und Flickr und stehen unter freien Lizenzen. FoodTracker
+liefert sie verkleinert selbst aus: Sie gehören zur App bzw. zur Web-Version (die sie wie ihre übrigen Dateien von
+GitHub Pages lädt, Abschnitt 3). Beim Anzeigen geht keine Anfrage an Wikimedia oder Flickr.
 
-- **Wikimedia Commons** betreibt die Wikimedia Foundation, Inc. (USA). [[PRÜFEN: Anschrift und Link zur
-  Datenschutzerklärung der Wikimedia Foundation – im Seitenfuß jeder Commons-Seite unter „Datenschutz“; aus der Cloud
-  nicht abrufbar.]]
-- **Flickr** betreibt Flickr, Inc., 548 Market St, STE 32047, San Francisco, CA 94104-5401, USA. Laut seiner
-  [Datenschutzerklärung](https://www.flickr.com/help/privacy-policy) protokolliert Flickr dabei unter anderem die
-  IP-Adresse.
+Urheber:in und Lizenz stehen unter jedem Foto; erst ein Tipp darauf öffnet die Originalseite bei Wikimedia Commons
+bzw. Flickr (dann gilt dort die Datenschutzerklärung des jeweiligen Dienstes).
 
-Beide sitzen in den USA. [[PRÜFEN: Grundlage der Übermittlung – z. B. ob die Anbieter nach dem EU-U.S. Data Privacy
-Framework zertifiziert sind.]]
-
-Rechtsgrundlage ist mein berechtigtes Interesse an einer ansprechenden Darstellung der Rezepte (Art. 6 Abs. 1
-lit. f DSGVO).
-
-[[PRÜFEN: Entschieden am 24.11.2026: (a) Fotos selbst ausliefern (README, Entscheidung 2). Bis alle Fotos aus dem
-eigenen Projekt kommen, gilt dieser Abschnitt nur noch für die restlichen; danach ganz löschen (in der App:
-`app/src/legal/texte.ts`).]]
-
-Urheber:in und Lizenz stehen unter jedem Foto; ein Tipp darauf öffnet die Originalseite (dann gilt dort die
-Datenschutzerklärung des jeweiligen Dienstes).
+> **Für Benjamin:** Seit 04.12.2026 kommen alle 177 Katalogfotos aus dem eigenen Projekt (README, Entscheidung 2). Der
+> Abschnitt bleibt kurz stehen, damit die Nummern der folgenden Abschnitte gleich bleiben und klar ist, dass beim
+> Anzeigen niemand außer GitHub (Web-Version) etwas erfährt.
 
 ### 5. Links, Kamera und Fotos
 

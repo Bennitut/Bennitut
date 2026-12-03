@@ -147,6 +147,24 @@ describe("Texte der App", () => {
     assert.ok(!/undefined|\{\w+\}/.test(text), "keine leeren Felder oder vergessenen Platzhalter in geschweiften Klammern");
   });
 
+  it("sagen, dass die Rezeptfotos ohne Anfrage an Wikimedia oder Flickr kommen (selbst ausgeliefert seit 04.12.2026)", () => {
+    for (const withServer of [false, true]) {
+      const docs = legalDocuments({ withServer }, COMPLETE, { weg: "a", ki: "ollama" });
+      const what = withServer ? "mit Server" : "ohne Server";
+      const summary = docs.datenschutz.find((s) => s.title === "Kurz gesagt")?.blocks.join("\n") ?? "";
+      assert.ok(summary.includes("erfährt GitHub technisch bedingt deine IP-Adresse (Abschnitt 3)"), `Kurz gesagt ${what}`);
+      assert.ok(summary.includes("ohne Anfrage an Wikimedia oder Flickr (Abschnitt 4)"), `Kurz gesagt ${what}`);
+      const photos = docs.datenschutz.find((s) => s.title === "4. Rezeptfotos")?.blocks.join("\n") ?? "";
+      assert.ok(photos.includes("keine Anfrage an Wikimedia oder Flickr"), `Abschnitt 4 ${what}`);
+      assert.ok(photos.includes("Originalseite"), "Link zur Quelle bleibt");
+      const text = allText(docs.datenschutz);
+      for (const gone of ["live.staticflickr.com", "upload.wikimedia.org", "GitHub, Wikimedia und Flickr"]) {
+        assert.ok(!text.includes(gone), `${what}: noch „${gone}“`);
+      }
+      assert.ok(allText(docs.impressum).includes("verkleinert"), "Bildnachweis nennt die verkleinerten Fassungen");
+    }
+  });
+
   it("zeigen ein leeres Feld als fehlende Angabe statt als leere Zeile", () => {
     const missing = missingLegalInfo({ withServer: false }, { ...COMPLETE, name: " ", email: "" }).map((p) => p.label);
     assert.deepEqual(missing, ["Vor- und Nachname", "E-Mail-Adresse"]);
@@ -311,7 +329,7 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
       const summary = section(betrieb, "Kurz gesagt");
       assert.ok(!summary.includes("Ich bekomme diese Daten nicht"), JSON.stringify(betrieb));
       assert.ok(!summary.includes("„Kurz gesagt“ nicht mehr ganz"), "alter Prüfpunkt ist erledigt");
-      for (const expected of ["(B6)", "(B2, B7)", "(B1)", "(B3)", "keine Cookies", "GitHub, Wikimedia und Flickr"]) {
+      for (const expected of ["(B6)", "(B2, B7)", "(B1)", "(B3)", "keine Cookies", "(Abschnitt 3)", "(Abschnitt 4)"]) {
         assert.ok(summary.includes(expected), `${JSON.stringify(betrieb)}: fehlt ${expected}`);
       }
     }

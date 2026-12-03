@@ -31,9 +31,9 @@ Kontaktformular]]
 
 Gegenstand: Entwicklung und kostenlose Bereitstellung der App „FoodTracker“ zum Planen von Mahlzeiten ohne Reste
 
-**Bildnachweis:** Die Rezeptfotos stammen von Wikimedia Commons und Flickr und stehen unter freien Lizenzen
-(CC BY, CC BY-SA, CC0) oder sind gemeinfrei. Urheber:in und Lizenz stehen jeweils unter dem Foto; ein Tipp darauf
-öffnet die Originalseite.
+**Bildnachweis:** Die Rezeptfotos stammen von Wikimedia Commons und Flickr, stehen unter freien Lizenzen
+(CC BY, CC BY-SA, CC0) oder sind gemeinfrei und werden verkleinert gezeigt. Urheber:in und Lizenz stehen jeweils unter
+dem Foto; ein Tipp darauf öffnet die Originalseite.
 
 Stand: [[ANGABE: Datum]]
 

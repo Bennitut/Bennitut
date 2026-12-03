@@ -52,12 +52,13 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    nur die App vorstellt, hätten Name, Wohnort und Gegenstand gereicht (§ 25 Abs. 5 MedienG, Variante A). Variante B
    ergänzt die vollen Angaben nach § 5 E-Commerce-Gesetz – nötig spätestens mit Premium, Werbung oder Spenden und
    damit schon jetzt auf der sicheren Seite. Sie macht deine Wohnadresse öffentlich.
-2. ✅ **Rezeptfotos: (a) selbst ausliefern** (entschieden am 24.11.2026). Die Fotos kamen direkt von den Servern von
-   Wikimedia Commons und Flickr (beide USA), die dabei die IP-Adresse erfahren. Künftig liefert FoodTracker sie selbst
-   aus (verkleinert, mit Urheber:in, Lizenz und Quelle unter jedem Foto; die freien Lizenzen erlauben das mit
-   Namensnennung). Sobald alle Fotos umgezogen sind, entfällt Abschnitt 4 der Datenschutzerklärung; bis dahin gilt er
-   für die restlichen (Fortschritt in `BACKLOG.md`, Vorrang „Rezeptfotos selbst ausliefern“). Nicht gewählt: (b) erst
-   nach einem Tipp laden, (c) so lassen.
+2. ✅ **Rezeptfotos: (a) selbst ausliefern** (entschieden am 24.11.2026, umgesetzt am 04.12.2026). Die Fotos kamen
+   direkt von den Servern von Wikimedia Commons und Flickr (beide USA), die dabei die IP-Adresse erfuhren. Seit
+   04.12.2026 liefert FoodTracker alle 177 selbst aus (`app/assets/recipes`, auf höchstens 800 px verkleinert, mit
+   Urheber:in, Lizenz und Quelle unter jedem Foto; die freien Lizenzen erlauben das mit Namensnennung, und der
+   Bildnachweis im Impressum sagt, dass sie verkleinert gezeigt werden). Abschnitt 4 der Datenschutzerklärung sagt
+   jetzt nur noch, dass beim Anzeigen keine Anfrage an Wikimedia oder Flickr geht; die Angaben zu beiden Diensten sind
+   gestrichen. Nicht gewählt: (b) erst nach einem Tipp laden, (c) so lassen.
 3. ✅ **Mindestalter: keins** (entschieden am 24.11.2026, nachdem du die Folgen kanntest). Die App bleibt für alle
    offen, auch Konto und KI-Funktionen; keine Altersgrenze und keine Altersprüfung. In Österreich können Kinder ab 14
    selbst in Online-Dienste einwilligen (§ 4 Abs. 4 DSG laut Bird & Bird); für sensible Daten (Gesundheit, Religion)
@@ -115,7 +116,7 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
 - Bird & Bird: [Children in the digital world – Austria](https://childreninthedigitalworld.twobirds.com/home/austria) (Alter 14, § 4 Abs. 4 DSG)
 - IHK Osnabrück: [OS-Plattform zur Streitbeilegung seit 20.07.2025 eingestellt](https://www.ihk.de/osnabrueck/recht-und-fair-play/recht/internetrecht/einstellung-os-plattform-6474562); WKO OÖ: [Änderungen im Impressum notwendig](https://www.wko.at/ooe/aenderungen-im-impressum-notwendig)
 - GitHub: [General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) (gültig ab 27.04.2026), [About GitHub Pages – Data collection](https://docs.github.com/en/articles/about-github-pages)
-- Flickr: [Privacy Policy](https://www.flickr.com/help/privacy-policy) (Stand 20.10.2026)
+- Flickr: [Privacy Policy](https://www.flickr.com/help/privacy-policy) (Stand 20.10.2026; bis 04.12.2026 für Abschnitt 4 der Datenschutzerklärung)
 - Anthropic: [How long do you store my organization's data?](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) (Stand 01.07.2026), [Is my data used for model training?](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training) (Stand 18.08.2026)
 
 Abgerufen am 27.11.2026 (Betrieb des Servers, Teil B):
@@ -125,9 +126,9 @@ Abgerufen am 27.11.2026 (Betrieb des Servers, Teil B):
 - Render: [Data Processing Addendum](https://render.com/dpa) (Stand 19.12.2024: ergänzt die Nutzungsbedingungen; „primary processing operations take place in the United States“; Data Privacy Framework, sonst Standardvertragsklauseln), [Privacy Policy](https://render.com/privacy) (Stand 10.07.2026), [Zertifizierung nach dem Data Privacy Framework](https://render.com/changelog/render-achieves-certification-under-the-eu-us-data-privacy-framework) (seit 06.01.2025, mit UK-Erweiterung und Swiss-U.S. DPF)
 - Neon: [neon.com/dpa](https://neon.com/dpa) und [neon.com/terms-of-service](https://neon.com/terms-of-service) zeigten beide den „Product Specific Schedule (Neon)“ (Stand 14.10.2026: „Databricks, Inc., the parent company of Neon, LLC“; es gilt das Master Cloud Services Agreement von Databricks) – einen eigenen Auftragsverarbeitungsvertrag von Neon gab es dort nicht
 
-Nicht erreichbar waren aus der Cloud das RIS (Gesetzestexte; die Paragrafen stammen deshalb aus den Erläuterungen
-von WKO und USP) und die Datenschutzerklärung der Wikimedia Foundation – beides vor dem Veröffentlichen einmal selbst
-ansehen. Am 27.11.2026 außerdem nicht lesbar: das Self-Serve Subscription Agreement von Cloudflare (ob der
+Nicht erreichbar war aus der Cloud das RIS (Gesetzestexte; die Paragrafen stammen deshalb aus den Erläuterungen
+von WKO und USP) – vor dem Veröffentlichen einmal selbst ansehen. (Die Datenschutzerklärung der Wikimedia Foundation
+braucht es seit dem 04.12.2026 nicht mehr: Die Rezeptfotos kommen aus dem eigenen Projekt.) Am 27.11.2026 außerdem nicht lesbar: das Self-Serve Subscription Agreement von Cloudflare (ob der
 Auftragsverarbeitungsvertrag mit einem kostenlosen Konto gilt), der Auftragsverarbeitungsvertrag und die Liste der
 Unterauftragsverarbeiter von Neon bzw. Databricks; eine Zertifizierung von Anthropic nach dem Data Privacy Framework
 ist auf deren Seiten nicht erwähnt (die DPF-Liste selbst hat die Nachtschicht nicht geprüft).
