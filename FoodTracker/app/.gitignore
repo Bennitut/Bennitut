@@ -8,6 +8,7 @@ node_modules/
 dist/
 dist-pages/
 dist-account/
+dist-e2e/
 web-build/
 expo-env.d.ts
 

@@ -46,8 +46,9 @@
     "web:smoke": "node scripts/web-smoke.cjs",
     "web:pages": "node scripts/web-pages.cjs",
     "web:account": "node scripts/web-account.cjs",
+    "web:e2e": "node scripts/web-e2e.cjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test",
-    "lint": "expo lint --max-warnings 0",
+    "lint": "expo lint --max-warnings 0 src scripts app.config.js",
     "test": "tsx --test \"test/**/*.test.ts\"",
     "check": "npm run typecheck && npm run lint && npm test"
   },
