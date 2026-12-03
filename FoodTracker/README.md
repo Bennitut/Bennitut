@@ -385,7 +385,9 @@ Abgleich ohne doppelte Dateien, große Fotos auf mehrere Anfragen verteilt) und 
 mit Foto bzw. Pfad, öffentliche nur mit der ID in der Galerie, öffentlich machen und löschen auf einem Gerät kommt auf dem
 anderen an, Fotos ohne Bild vom Server werden nicht gezeigt) sowie die Kennung der Datenbank (Umzug des Servers auf eine
 leere Datenbank: von vorn, danach fehlt dort nichts – auch die Fotos eigener Rezepte nicht; Marken einer älteren Fassung
-einmal von vorn; ein älterer Server ohne Kennung bekommt weiter nur Neues) und die Server-Adresse (Standard aus
+einmal von vorn; ein älterer Server ohne Kennung bekommt weiter nur Neues), ein älterer Server, der eine Art nicht kennt
+(nachsichtig bzw. mit 400 wie bis 03.12.2026: die übrigen gleichen sich ab, die eine wartet und kommt nach dem Update
+des Servers nach, keine Anfragen in Schleife) und die Server-Adresse (Standard aus
 `EXPO_PUBLIC_API_URL` bzw. dem Rechner mit Expo, „off“, Eingaben prüfen und vereinheitlichen, kein http aus einer
 https-Seite und kein `http://` zu einem Rechner im Internet, eigene Geräte-ID je Server, Anmeldung nur beim Server, bei
 dem sie entstand).
@@ -406,8 +408,8 @@ Umgebung, Auslieferung über `/api/images/`, Umzug mit `photos:copy` in beide Ri
 die Sicherung des Tagebuchs (ebenfalls auf beiden Datenbanken: Seiten, neuere Fassung gewinnt, Grenze ohne halbe
 Änderungen, viele Einträge in Paketen, gleichzeitige Abgleiche, Übernahme ins Konto, Umzug aus `data/diary/` mit
 denselben Revisionen), der Abgleich von Einstellungen, Plan und Vorrat (`POST /api/sync`: nur mit Konto, zwei Geräte,
-Häkchen eines abgelösten Plans verschwinden, bei gleichem Zeitpunkt gilt der Server, Prüfung von IDs und Größe, Export
-und Löschen, Grenze pro Konto) sowie von eigenen Rezepten, Favoriten und Texten (Foto als Datei statt data-URI, die App
+Häkchen eines abgelösten Plans verschwinden, bei gleichem Zeitpunkt gilt der Server, Prüfung von IDs und Größe,
+unbekannte Arten einer neueren App werden übergangen, Export und Löschen, Grenze pro Konto) sowie von eigenen Rezepten, Favoriten und Texten (Foto als Datei statt data-URI, die App
 bekommt den Pfad zurück, unverändertes Foto ohne neue Datei, ersetzte und gelöschte Fotos verschwinden, Kopien
 bekommen eine eigene Datei, Fotos im Netz bleiben verlinkt, Unlesbares fällt weg, Export mit Fotos, Konto löschen samt
 Fotos, keine Datei bleibt übrig, wenn das Speichern scheitert), von eigenen Fotos der Galerie (private als Datei,
@@ -435,7 +437,9 @@ geteilten Rezepts, geändertes Katalogrezept), Umzug der Anmeldung aus einer äl
 Gerät vorher ohne Konto vergeben hat, und sein Tagebuch gehören danach dem Konto), Anmeldung nach dem Neuladen, Passwort ändern, Abmelden, altes und neues Passwort, „Passwort vergessen?“ bis zum (falschen) Code, „Meine
 Daten exportieren“ (mit Tagebuch) und Konto löschen (danach ist auch das Tagebuch des Kontos weg); dazwischen Fragebogen, Monatsplan und zwei
 gebuchte Zeilen, die in einem frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurückkommen, und eine dort
-abgehakte Zeile, die im ersten Browser ankommt; danach die Einwilligung vor der KI („Nicht jetzt“ schickt nichts, „Einverstanden“
+abgehakte Zeile, die im ersten Browser ankommt; ein älterer Server ohne `photos` (nachgestellt: lehnt ab wie bis
+03.12.2026) – ein Favorit kommt an, ein neues Foto wartet, keine Anfragen in Schleife, Hinweis im Profil, nach dem
+Update des Servers kommt das Foto beim nächsten Öffnen des Profils an; danach die Einwilligung vor der KI („Nicht jetzt“ schickt nichts, „Einverstanden“
 schickt mit Einwilligung, danach keine Frage mehr, der Server lehnt Anfragen ohne ab, Widerruf im Profil, Abschnitt
 „Mindestalter“ in der Datenschutzerklärung) und zuletzt Profil → Server mit einem zweiten Test-Server (leere
 Datenbank): falsche Adresse, Adresse ohne Server („Trotzdem verwenden“), Wechsel – abgemeldet auch beim bisherigen
@@ -604,6 +608,13 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   stimmen dann auch). Wer eine **ältere Sicherung** einspielt, löscht die Kennung, damit alle Geräte einmal von vorn
   abgleichen: bei Postgres `DELETE FROM storage_meta WHERE key = 'database_id';`, bei der SQLite-Datei dasselbe mit
   einem SQLite-Werkzeug (der Server legt beim nächsten Abgleich eine neue an).
+- **Neuere App, älterer Server:** Bringt eine App eine Art mit, die der Server noch nicht kennt (z. B. `photos` an ein
+  noch offenes älteres Server-Fenster oder einen Server im Internet, der noch nicht neu gebaut ist), übergeht er sie und
+  antwortet nur zu den übrigen; Server bis 03.12.2026 lehnten so eine Anfrage ganz ab (400 mit `unrecognized_keys`) –
+  dann schickt die App dieselben Einträge ohne diese Arten noch einmal. Die übrigen Arten gleichen sich ab, Änderungen
+  der unbekannten warten auf dem Gerät. Die App merkt sich die unbekannten Arten für die Sitzung (sonst finge der
+  Abgleich sofort wieder an), zeigt im Profil, was auf dem Gerät bleibt, und fragt beim nächsten Start, beim Öffnen des
+  Profils und beim Zurückkehren in die App wieder – nach einem Update des Servers geht es so von selbst weiter.
 - **Grenze:** Eine SQLite-Datei gehört genau einem laufenden Server.
 
 ## Instagram und TikTok
