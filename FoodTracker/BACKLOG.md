@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 03.12.2026, 22 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 04.12.2026, 1 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -44,8 +44,11 @@ ohne Rückfrage –, der Link kommt aus geteiltem Text ohne Tracking-Angaben, �
 Android, gespeichertes Video auch im Browser; YouTube-Links nimmt die App, sobald der Server sie in `/api/health`
 nennt). Seit 22 Uhr **liest der Server Links mit öffentlichen Angaben, auch YouTube** (9.4 Teil 2: Titel, Kanal,
 Vorschaubild über oEmbed, die Beschreibung mit `YOUTUBE_API_KEY` über die offizielle API, sonst aus der öffentlichen
-Seite; ohne lesbare Beschreibung bittet die App um Caption oder Video, statt die KI raten zu lassen). Als Nächstes
-Teil 3: Der Server wertet ein hochgeladenes Video aus (Ton und Standbilder).
+Seite; ohne lesbare Beschreibung bittet die App um Caption oder Video, statt die KI raten zu lassen). Seit 04.12., 1 Uhr
+**wertet der Server hochgeladene Videos aus** (9.4 Teil 3, Server: Hintergrundauftrag mit Hochladen in eine Datei,
+Standbilder und Ton mit ffmpeg, Gesprochenes über einen Whisper-Server unter `WHISPER_URL`, dann die KI; Einwilligung
+in Fassung 3, ffmpeg im Docker-Image). Als Nächstes Teil 3 in der App: das Video hochladen, Fortschritt zeigen,
+Einwilligung Fassung 3 erfragen.
 Danach Vorrang 2 (Benjamins Antworten vom 24.11.2026 gegen 23:30 Uhr, mit
 „Rezeptfotos selbst ausliefern“), dann die Daueraufgabe „Videos je Sprache“ (der Rest von 8.3), dann die Punkte 8–10.
 Der Tagesbericht kommt jeden Tag nach dem Teilschritt von Vorrang 1. Schon erledigt (Abschnitte weiter unten): Punkte
@@ -376,17 +379,51 @@ Datenbank), dazu Konten und Sitzungen (auf kostenlosen Cloud-Diensten gehen Date
   Titel (ohne neue Fassung: dieselben öffentlichen Angaben, derselbe Empfänger). Fünf Sprachen; README,
   `.env.example`, `docs/SERVER-HOSTING.md` („Rezept-Import aus YouTube“: Schlüssel anlegen), Datenschutz B3. 19
   Server-Tests (348), 2 App-Tests (261); der Web-Rauchtest spielt beide Hinweise durch.
-- [ ] Server bei einem hochgeladenen Video: mit ffmpeg Ton und einige Standbilder; Transkription über eine austauschbare
-  Stelle (Whisper lokal, z. B. über transformers.js auf der CPU, oder ein Whisper-Server unter `WHISPER_URL`; Wahl im PR
-  begründen); eingeblendeten Text über das Bildmodell der KI-Stelle; daraus mit demselben Zod-Schema ein Rezept. Ohne KI
-  `ai_not_configured`. Als Hintergrundauftrag mit Statusabfrage und Fortschritt in der App. Weil dann Video bzw. Ton
-  an die KI gehen: Einwilligungstext (`aiConsent.sendsImport`, B3) erweitern und die Fassung erhöhen (siehe „Fassung
-  der Einwilligung erhöhen“). In der App: Meldet der Server das in `/api/health` (z. B. `import.video`), lädt sie das
-  gewählte Video selbst hoch (mit Ton, Fortschritt) statt der Einzelbilder; älteren Servern schickt sie weiter
-  Einzelbilder (`lib/videoFrames.ts`). Im Browser liegt die Datei als `asset.file` vor (FormData), auf dem Handy unter
-  `asset.uri`.
-- [ ] Quelle und Link im importierten Rezept speichern; das hochgeladene Video nach der Auswertung löschen. Tests mit
+- [x] Server bei einem hochgeladenen Video (Teil 3, Server): mit ffmpeg Ton und einige Standbilder; Transkription über
+  eine austauschbare Stelle (Whisper lokal, z. B. über transformers.js auf der CPU, oder ein Whisper-Server unter
+  `WHISPER_URL`; Wahl im PR begründen); eingeblendeten Text über das Bildmodell der KI-Stelle; daraus mit demselben
+  Zod-Schema ein Rezept. Ohne KI `ai_not_configured`. Als Hintergrundauftrag mit Statusabfrage. – erledigt 04.12.2026:
+  `POST /api/recipes/import/video` (Sprache, Beschreibung, Link, Größe und Dauer – zu Großes und zu Langes gleich
+  abgelehnt) legt einen Auftrag an, `PUT …/<id>` schreibt das Video Stück für Stück in eine Datei (`VIDEO_MAX_MB`,
+  Standard 90 MB unter den 100 MB von Cloudflare; die allgemeine Grenze von 512 KB, die Anfragen ohne Content-Length im
+  Speicher puffert, gilt hier nicht), `GET …/<id>` meldet Schritt (probe, frames, audio, transcribe, recipe),
+  Fortschritt, Platz in der Warteschlange und am Ende Rezept, Autor:in, `transcript` und Zahl der Standbilder bzw. den
+  Fehlercode, `DELETE` bricht ab (`video/jobs.ts`). Nacheinander ausgewertet (`video/pipeline.ts`): Dauer prüfen
+  (`VIDEO_MAX_MINUTES`, Standard 10), 6/8/10 Standbilder je nach Länge (höchstens 1280 Pixel), Ton als WAV 16 kHz
+  mono an Whisper, dann Standbilder, Gesprochenes (höchstens 8000 Zeichen), Beschreibung und – mit Link – die
+  öffentlichen Angaben zum Beitrag an `importRecipe` (gleiches Schema). **Whisper:** whisper.cpp (`whisper-server`,
+  Sprache „auto“) oder OpenAI-kompatibel (`ai/whisper.ts`) – kein transformers.js im Server (native Pakete, Modell von
+  Hugging Face, zu viel Arbeitsspeicher für Render gratis; whisper.cpp läuft auf der Grafikkarte des Laptops); fällt
+  Whisper aus, kommt das Rezept aus Bildern und Beschreibung. **Sicherheit:** nur MP4/MOV/3GP und WebM/Matroska,
+  erkannt an den ersten Bytes, ffmpeg mit festem Format (`-f`), `-protocol_whitelist file`, `-max_pixels` und
+  Zeitlimits, ohne Shell – eine als Video getarnte HLS-Playlist liest keine Dateien des Servers (Test). Je Gerät bzw.
+  Konto zwei offene Aufträge, insgesamt fünf, ein Auftrag zählt als KI-Anfrage; „fertig“ erst, wenn Video, Ton und
+  Standbilder gelöscht sind, Ergebnisse 30 Minuten, nicht hochgeladene Aufträge 15 Minuten, Reste eines Absturzes
+  räumt der Server beim Start weg. Einwilligung: `VIDEO_IMPORT_CONSENT_VERSION = 3` nur für diesen Weg (`X-AI-Consent:
+  3`), die übrigen KI-Funktionen bleiben bei 2, bis die App fragt. `/api/health` nennt `import.video` (`maxBytes`,
+  `maxSeconds`, `transcription`), die Startmeldung eine Zeile „Video-Import“ (mit `winget install Gyan.FFmpeg`, falls
+  ffmpeg fehlt). Dockerfile mit ffmpeg (Debian, rund 460 MB mehr); `npm run docker:smoke` prüft ffmpeg, ffprobe und
+  `/api/health` im Container – grün. `.env.example`, README („Video-Import mit Ton“, whisper.cpp unter Windows),
+  `SERVER-HOSTING.md`. 53 Server-Tests (401; ffmpeg-Tests laufen nur, wo ffmpeg installiert ist), von Hand mit echtem
+  Server, nachgebautem Ollama und Whisper geprüft (MP4 mit Content-Length, WebM ohne, 413 angekündigt und gestreamt).
+- [ ] App: hochgeladenes Video (Teil 3, App). Meldet der Server `import.video` in `/api/health`, lädt die App das
+  gewählte Video selbst hoch (mit Ton) statt der Einzelbilder; älteren Servern schickt sie weiter Einzelbilder
+  (`lib/videoFrames.ts`). Ablauf: `POST /api/recipes/import/video` (mit `size` aus `asset.fileSize` und `durationMs`,
+  zu Großes gleich mit Hinweis), dann `PUT` mit Fortschritt beim Hochladen (im Browser `XMLHttpRequest` mit
+  `upload.onprogress`, die Datei als `asset.file`; auf dem Handy `asset.uri` – Upload mit Fortschritt laut Doku zur
+  Expo-Version von `expo-file-system` prüfen), danach alle paar Sekunden `GET` mit Text je Schritt (Bilder, Ton,
+  Spracherkennung, KI) und „Abbrechen“ (`DELETE`); `404` heißt: Server neu gestartet, noch einmal versuchen. Hinweis zu
+  `transcript` („ohne Ton ausgewertet“). Einwilligung Fassung 3: `AI_CONSENT_VERSION` in `app/src/lib/aiConsent.ts`
+  auf 3 (dann auch im Server angleichen), Dialogtext und B3 nennen Ton und Standbilder, Spracherkennung (Whisper auf dem
+  Server bzw. Laptop des Betreibers) und das Löschen gleich nach der Auswertung (fünf Sprachen). Fehlercodes
+  `video_*` in den Texten. Web-Rauchtest mit nachgestelltem Server.
+- [x] Quelle und Link im importierten Rezept speichern; das hochgeladene Video nach der Auswertung löschen. Tests mit
   kurzen, selbst erzeugten Testvideos (ffmpeg `testsrc`, Stille oder Sprachsynthese) und nachgebauten KI-Antworten.
+  – erledigt 04.12.2026: Mit Link im Auftrag kommen Quelle (`source.url`, `source.platform`) und Link zum Beitrag ins
+  Rezept, auch wenn sich der Beitrag selbst nicht lesen lässt (Link ohne Tracking); die App speichert sie wie beim
+  Import aus einem Link. Video, Ton und Standbilder sind gelöscht, bevor der Auftrag „fertig“ meldet (Test prüft den
+  leeren Ordner, auch nach Fehlern und Abbruch). Tests mit selbst erzeugten Videos (Testbild mit Sinuston, ohne Ton,
+  WebM, abgeschnitten, getarnte Playlist) und nachgebautem Ollama und Whisper.
 
 **9.5 Prüfen und berichten**
 
@@ -722,6 +759,23 @@ Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Be
   (`allowsEditing: false`, Passthrough) die Berechtigung für die Mediathek, sonst fragt es erst nach der Auswahl. Die
   App fragt seit 03.12. vorher (`requestMediaLibraryPermissionsAsync`, nur iOS). Ungeprüft am Gerät: Benjamin bitte
   einmal in Expo Go ein Reel aus der Mediathek wählen – erscheint „✓ … 6 Bilder aus dem Video“? (03.12.2026)
+- **Video-Import unter Windows ungeprüft:** ffmpeg über `winget install Gyan.FFmpeg` und whisper.cpp unter Windows hat
+  die Nachtschicht nicht ausprobiert (nur Linux, Tests und Docker). Prüfen, sobald die App das Video hochlädt: Zeigt die
+  Startmeldung „Video-Import: an (ffmpeg …)“? Findet der Server ffmpeg auch, wenn `start-test.cmd` per Doppelklick
+  startet (PATH nach winget)? Sonst `FFMPEG_PATH` in `server\.env`. Welche Windows-Dateien whisper.cpp unter „Releases“
+  gerade anbietet, ließ sich aus der Cloud nicht sicher lesen. (04.12.2026)
+- **Spracherkennung für den Server im Internet:** Bei Weg (b) gibt es keine Grafikkarte für Whisper. Die Weiterleitung
+  (`npm run ollama:relay`) leitet bisher nur Ollama weiter; ein zweites Ziel für whisper.cpp auf dem Laptop (z. B.
+  `POST /inference` an Port 8080, mit demselben Schlüssel) brächte das Gesprochene auch dorthin. (04.12.2026)
+- **Ollama mit Ton:** Gemma 4 versteht laut Google auch Ton; Ollama konnte das im Frühjahr 2026 noch nicht zuverlässig
+  (Hinweise auf eigene Patches). Kann Ollama Ton annehmen, ginge die Spracherkennung ohne eigenen Whisper-Server – dann
+  als dritte Art in `ai/whisper.ts`. (04.12.2026)
+- **Standbilder an Szenenwechseln:** Der Server nimmt Standbilder in gleichen Abständen. Texteinblendungen mit Zutaten
+  stehen oft nur kurz im Bild; ffmpeg kann Szenenwechsel finden (`select='gt(scene,0.3)'`) – Bilder dort plus einige
+  gleichmäßig verteilte träfen sie öfter. Erst mit echten Reels vergleichen. (04.12.2026)
+- **Abbrechen während der KI-Antwort:** „Abbrechen“ beendet ffmpeg und Whisper sofort, eine laufende Anfrage an die KI
+  aber nicht (`Ai.generate` kennt kein AbortSignal) – das Ergebnis wird nur verworfen. Bei Claude kostet die Anfrage
+  trotzdem. (04.12.2026)
 
 - **Speicherplatz je Konto begrenzen:** Ein Konto darf heute bis zu 3000 eigene Rezepte mit Foto (je bis rund 1,5 MB)
   und 2000 „Nur ich“-Fotos speichern – mehrere GB; Konten sind kostenlos (10 pro Stunde und Adresse). Bei Neon gratis
@@ -796,7 +850,10 @@ Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Be
   im Build den Proxy samt dessen Zertifikat: einmal ein lokales `node:26-slim` bauen, das das Zertifikat mitbringt
   (`FROM node:26-slim`, Zertifikat kopieren, `NODE_EXTRA_CA_CERTS`), dann
   `DOCKER_BUILD_FLAGS="--network host --build-arg HTTPS_PROXY=$HTTPS_PROXY" npm run docker:smoke`. Das Dockerfile
-  bleibt dafür unverändert. (27.11.2026)
+  bleibt dafür unverändert. (27.11.2026) Nachtrag 04.12.2026: Docker Hub antwortet
+  aus der Cloud-Sitzung oft mit 429 (zu viele Abrufe) – dann das Basis-Image vom Spiegel holen (`docker pull
+  mirror.gcr.io/library/node:26-slim`, daraus das lokale `node:26-slim` mit Zertifikat bauen). `apt-get` im Build
+  erreicht `deb.debian.org` direkt.
 - **Anmeldung gilt je Server-Adresse:** Wer zwischen zwei Adressen desselben Servers wechselt (Laptop im WLAN und über
   Cloudflare Tunnel), wird abgemeldet und meldet sich neu an; ohne Konto gilt unter der eingetragenen Adresse eine
   eigene Geräte-ID (die Sicherung des Tagebuchs liegt dann zweimal auf dem Server). Bewusst so: Ein Server kann nicht
