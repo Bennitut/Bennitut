@@ -161,9 +161,11 @@ export async function generateRecipes(ai: Ai, preferences: string, count: number
   return result.recipes.map((draft, i) => toRecipe(draft, `ki_${Date.now().toString(36)}_${i}`, language, { kind: "ki" }));
 }
 
+const PLATFORM_NAMES = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube" } as const;
+
 /**
- * Macht aus einem Instagram-/TikTok-Beitrag (Caption + Vorschaubild) und optional
- * Einzelbildern aus dem Video ein Rezept.
+ * Macht aus einem Beitrag bei Instagram, TikTok oder YouTube (Titel, Beschreibung bzw. Caption, Vorschaubild) und
+ * optional Einzelbildern aus dem Video ein Rezept.
  */
 export async function importRecipe(
   ai: Ai,
@@ -180,13 +182,15 @@ export async function importRecipe(
     task: "Rezept-Import",
     schema: ImportSchema,
     system:
-      "Du liest Kochvideos von Instagram und TikTok aus. Rekonstruiere das Rezept aus Beschreibung, " +
-      "Texteinblendungen und Bildern. Fehlende Mengen schätzt du realistisch. " +
-      `Schreibe das Rezept auf ${languageName(input.language)}. ${RECIPE_RULES}`,
+      "Du liest Kochvideos von Instagram, TikTok und YouTube aus. Rekonstruiere das Rezept aus Beschreibung, " +
+      "Texteinblendungen und Bildern. Fehlende Mengen schätzt du realistisch. Erfinde aber kein Rezept nur aus " +
+      "einem Titel oder dem Namen eines Gerichts: Nennen weder Beschreibung noch Bilder Zutaten, ist es kein " +
+      `Rezept (isRecipe = false). Schreibe das Rezept auf ${languageName(input.language)}. ${RECIPE_RULES}`,
     images,
     text:
-      `Plattform: ${input.post?.platform ?? "Video"}\n` +
+      `Plattform: ${input.post ? PLATFORM_NAMES[input.post.platform] : "Video"}\n` +
       `Autor:in: ${input.post?.author ?? "unbekannt"}\n` +
+      (input.post?.title ? `Titel: ${input.post.title}\n` : "") +
       `Beschreibung:\n${caption || "(keine)"}\n\n` +
       "Die Bilder sind das Vorschaubild bzw. Einzelbilder aus dem Video in zeitlicher Reihenfolge.",
   });

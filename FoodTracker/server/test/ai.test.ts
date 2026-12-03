@@ -324,10 +324,11 @@ describe("KI-Endpunkte", () => {
     for (const header of [undefined, "", "0", "abc", "1e3", "0x1", "1.0", "9999999"]) expect(hasAiConsent(header), String(header)).toBe(false);
   });
 
-  it("melden in /api/health, welche KI aktiv ist", async () => {
-    expect(await (await offline().request("/api/health")).json()).toEqual({ ok: true, ai: { provider: null, model: null, state: "not_configured" } });
+  it("melden in /api/health, welche KI aktiv ist und welche Links der Import liest", async () => {
+    const platforms = { import: { platforms: ["instagram", "tiktok", "youtube"] } };
+    expect(await (await offline().request("/api/health")).json()).toEqual({ ok: true, ai: { provider: null, model: null, state: "not_configured" }, ...platforms });
     const app = createApp({ ai: new Ai(settings(), fakeOllama().fetchFn) });
-    expect(await (await app.request("/api/health")).json()).toEqual({ ok: true, ai: { provider: "ollama", model: "gemma4:e4b", state: "ready" } });
+    expect(await (await app.request("/api/health")).json()).toEqual({ ok: true, ai: { provider: "ollama", model: "gemma4:e4b", state: "ready" }, ...platforms });
   });
 
   it("importieren ein Rezept aus der Beschreibung mit lokaler KI", async () => {
@@ -352,6 +353,83 @@ describe("KI-Endpunkte", () => {
     const { recipe } = await res.json();
     expect(recipe).toMatchObject({ name: "Kartoffelsalat", ingredients: [{ ingredientId: "kartoffeln", amount: 300 }], source: { kind: "import", platform: "video" } });
     expect(ollama.chats()[0]!.body!.messages[1].content).toContain("600 g Kartoffeln");
+  });
+
+  describe("Import aus einem YouTube-Link (9.4 Teil 2)", () => {
+    const ID = "abcDEF12345";
+    const WATCH = `https://www.youtube.com/watch?v=${ID}`;
+    const draft = {
+      isRecipe: true,
+      recipe: {
+        name: "Linsen-Bolognese",
+        mealTypes: ["dinner"],
+        cookMinutes: 30,
+        servings: 2,
+        ingredients: [{ ingredientId: "kartoffeln", amount: 400 }],
+        otherIngredients: [],
+        steps: ["Kochen"],
+        tags: [],
+      },
+    };
+    /** Nachgebautes YouTube: oEmbed immer, die Seite mit oder ohne Beschreibung. */
+    const youtube = (description: string | null) => {
+      const urls: string[] = [];
+      const fetchFn: FetchLike = async (url) => {
+        urls.push(url);
+        if (url.startsWith("https://www.youtube.com/oembed?")) return Response.json({ title: "Linsen-Bolognese", author_name: "Kochkanal" });
+        if (url === WATCH && description !== null) {
+          const details = JSON.stringify({ videoId: ID, title: "Linsen-Bolognese", author: "Kochkanal", shortDescription: description });
+          return new Response(`<script>var ytInitialPlayerResponse = {"videoDetails":${details}};</script>`, { headers: { "Content-Type": "text/html" } });
+        }
+        return new Response("", { status: 404 });
+      };
+      return { fetchFn, urls };
+    };
+
+    it("liest Titel, Kanal und Beschreibung und speichert den Link ohne Tracking", async () => {
+      quiet();
+      const ollama = fakeOllama({ chat: () => reply(draft) });
+      const app = createApp({ ai: new Ai(settings(), ollama.fetchFn), social: { fetchFn: youtube("Zutaten: 200 g rote Linsen, 1 Dose Tomaten").fetchFn } });
+      const res = await post(app, "/api/recipes/import", { url: `https://youtu.be/${ID}?si=abc`, language: "de" });
+      expect(res.status).toBe(200);
+      const { recipe, author } = await res.json();
+      expect(author).toBe("Kochkanal");
+      expect(recipe.source).toEqual({ kind: "import", url: WATCH, platform: "youtube" });
+      expect(recipe.media.videos).toEqual([{ platform: "youtube", url: WATCH, author: "Kochkanal" }]);
+      const text = ollama.chats()[0]!.body!.messages[1].content as string;
+      expect(text).toContain("Plattform: YouTube");
+      expect(text).toContain("Titel: Linsen-Bolognese");
+      expect(text).toContain("200 g rote Linsen");
+    });
+
+    it("bittet ohne Beschreibung um die Caption oder das Video, statt aus dem Titel zu raten (ohne KI-Anfrage)", async () => {
+      quiet();
+      const ollama = fakeOllama({ chat: () => reply(draft) });
+      const app = createApp({ ai: new Ai(settings(), ollama.fetchFn), social: { fetchFn: youtube(null).fetchFn } });
+      const res = await post(app, "/api/recipes/import", { url: WATCH, language: "de" });
+      expect(res.status).toBe(422);
+      expect(await res.json()).toEqual({ error: "social_caption_missing", platform: "youtube", title: "Linsen-Bolognese" });
+      expect(ollama.chats()).toEqual([]);
+      // Mit eingefügter Beschreibung geht es.
+      const withCaption = await post(app, "/api/recipes/import", { url: WATCH, caption: "200 g rote Linsen", language: "de" });
+      expect(withCaption.status).toBe(200);
+      expect(ollama.chats()).toHaveLength(1);
+    });
+
+    it("meldet fetch_failed, wenn es den Beitrag gar nicht gibt", async () => {
+      quiet();
+      const nothing: FetchLike = async () => new Response("", { status: 404 });
+      const app = createApp({ ai: new Ai(settings(), fakeOllama({ chat: () => reply(draft) }).fetchFn), social: { fetchFn: nothing } });
+      const res = await post(app, "/api/recipes/import", { url: WATCH, language: "de" });
+      expect(res.status).toBe(422);
+      expect(await res.json()).toEqual({ error: "social_fetch_failed" });
+    });
+
+    it("lehnt YouTube-Links ohne einzelnes Video vor der Einwilligung ab", async () => {
+      const res = await post(offline(), "/api/recipes/import", { url: "https://www.youtube.com/@kochkanal" }, null);
+      expect(res.status).toBe(422);
+      expect(await res.json()).toEqual({ error: "social_unsupported_url" });
+    });
   });
 });
 

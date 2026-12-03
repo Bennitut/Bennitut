@@ -22,7 +22,7 @@ import { RateLimiter, TooManyRequestsError, defaultRequestLimits, type RequestLi
 import { bodyLimits, httpsOnly, securityHeaders } from "./http/security.js";
 import { logError } from "./log.js";
 import { resetMail, type Mailer } from "./mail/mailer.js";
-import { SocialFetchError, detectPlatform, fetchSocialPost } from "./social/fetchPost.js";
+import { IMPORT_PLATFORMS, SocialFetchError, detectPlatform, fetchSocialPost, socialOptionsFromEnv, type SocialFetchOptions } from "./social/fetchPost.js";
 import { openSqlite, type Db } from "./storage/db.js";
 import { MemoryImageStore, isImageKey, type ImageStore } from "./storage/images.js";
 import { migrate } from "./storage/migrations.js";
@@ -237,6 +237,7 @@ export function createApp({
   authLimits = defaultAuthLimits(),
   limits: limitOverrides = {},
   trustProxy = false,
+  social = socialOptionsFromEnv(),
   warn = console.warn,
 }: {
   /**
@@ -264,6 +265,11 @@ export function createApp({
    * (TRUST_PROXY, siehe http/proxy.ts); `true` heißt wie TRUST_PROXY=1 der letzte Eintrag in X-Forwarded-For.
    */
   trustProxy?: TrustProxy | boolean;
+  /**
+   * Rezept-Import aus Links (social/fetchPost.ts): Schlüssel für Instagram-oEmbed und die YouTube Data API
+   * (META_OEMBED_TOKEN, YOUTUBE_API_KEY); Tests geben ein nachgebautes fetch mit.
+   */
+  social?: SocialFetchOptions;
   /** Hinweise fürs Fenster bzw. Protokoll, z. B. wenn TRUST_PROXY nicht zum Weg der Anfragen passt. */
   warn?: (message: string) => void;
 } = {}) {
@@ -357,7 +363,7 @@ export function createApp({
     if (err instanceof AnalysisError) return c.json({ error: `analysis_${err.code}` }, 422);
     if (err instanceof AiError) return c.json({ error: `ai_${err.code}` }, AI_ERROR_STATUS[err.code]);
     if (err instanceof PlanError) return c.json({ error: `plan_${err.code}`, detail: err.detail }, 422);
-    if (err instanceof SocialFetchError) return c.json({ error: `social_${err.code}` }, 422);
+    if (err instanceof SocialFetchError) return c.json({ ...err.details, error: `social_${err.code}` }, 422);
     if (err instanceof AuthError) {
       const status = (
         {
@@ -382,8 +388,11 @@ export function createApp({
     return c.json({ error: "internal" }, 500);
   });
 
-  /** Lebenszeichen und welche KI gerade nutzbar ist (Profilzeile in der App). */
-  app.get("/api/health", async (c) => c.json({ ok: true, ai: await ai.status() }));
+  /**
+   * Lebenszeichen, welche KI gerade nutzbar ist (Profilzeile in der App) und aus welchen Plattformen der Rezept-Import
+   * Links liest (die App schickt nur diese; ältere Server ohne Angabe lesen Instagram und TikTok).
+   */
+  app.get("/api/health", async (c) => c.json({ ok: true, ai: await ai.status(), import: { platforms: IMPORT_PLATFORMS } }));
   /**
    * Nur das Lebenszeichen – für den Health-Check von Docker (http/health.ts) und den des Hosters. Fragt weder KI noch
    * Datenbank: Ollama hinter einem Tunnel bekäme sonst alle paar Sekunden eine Anfrage, und eine kostenlose Datenbank
@@ -467,9 +476,12 @@ export function createApp({
     requireConsent(c);
     await ai.require();
     await aiQuota(c);
-    const post = body.url ? await fetchSocialPost(body.url) : null;
-    if (post && !post.caption && !post.thumbnail && !body.caption && body.frames.length === 0) {
-      throw new SocialFetchError("fetch_failed");
+    const post = body.url ? await fetchSocialPost(body.url, social) : null;
+    // Ohne Beschreibung, eigenen Text und Bilder aus dem Video ließe sich das Rezept nur raten (aus Titel bzw.
+    // Vorschaubild) – dann bittet die App darum, die Beschreibung einzufügen oder das Video zu wählen.
+    if (post && !post.caption && !body.caption?.trim() && body.frames.length === 0) {
+      if (!post.title && !post.thumbnail) throw new SocialFetchError("fetch_failed");
+      throw new SocialFetchError("caption_missing", { platform: post.platform, ...(post.title ? { title: post.title.slice(0, 200) } : {}) });
     }
     const recipe = await importRecipe(ai, { post, caption: body.caption ?? null, frames: body.frames, language: body.language });
     return c.json({ recipe, author: post?.author ?? null });

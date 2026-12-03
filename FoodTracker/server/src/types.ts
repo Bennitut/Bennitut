@@ -115,7 +115,7 @@ export type RecipeSource =
   | { kind: "katalog" }
   | { kind: "eigen" }
   | { kind: "ki" }
-  | { kind: "import"; url?: string; platform?: "instagram" | "tiktok" | "video" }
+  | { kind: "import"; url?: string; platform?: "instagram" | "tiktok" | "youtube" | "video" }
   | { kind: "community"; communityId: string; author: string };
 
 export interface Recipe {

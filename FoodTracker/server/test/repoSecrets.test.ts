@@ -42,7 +42,7 @@ const SECRET_PATTERNS: [name: string, pattern: RegExp][] = [
   ["Google-API-Schlüssel", /\bAIza[0-9A-Za-z_-]{35}\b/],
   ["Passwort in einer Adresse", /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqps?|smtps?):\/\/[^\s:/@"'`]+:(?![.…*<>x]+@|PASSWORT@|PASSWORD@|passwort@|password@|\$\{)[^\s@/"'`]{4,}@/],
   // Wie in einer .env-Datei (NAME=Wert); nicht gemeint sind Platzhalter („…“, „${key}“) und Namen anderer Variablen.
-  ["Schlüssel in einer Einstellung", /\b(?:ANTHROPIC_API_KEY|OLLAMA_API_KEY|OLLAMA_RELAY_KEY|S3_SECRET_ACCESS_KEY|SMTP_PASS|GOOGLE_CLIENT_SECRET)=["']?(?![A-Z][A-Z0-9_]*\b)[^\s"'`#…$]{8,}/],
+  ["Schlüssel in einer Einstellung", /\b(?:ANTHROPIC_API_KEY|OLLAMA_API_KEY|OLLAMA_RELAY_KEY|S3_SECRET_ACCESS_KEY|SMTP_PASS|GOOGLE_CLIENT_SECRET|YOUTUBE_API_KEY|META_OEMBED_TOKEN)=["']?(?![A-Z][A-Z0-9_]*\b)[^\s"'`#…$]{8,}/],
 ];
 
 const isExample = (match: string) => /EXAMPLE/i.test(match);
@@ -87,9 +87,11 @@ describe.skipIf(files === null)("Keine Geheimnisse im Repository", () => {
       j("OLLAMA_RELAY_KEY", "=Zq3X9mN2vB7cL4kJ8hG1fD6sA0pO5iU3yT"),
       j("-----BEGIN OPENSSH ", "PRIVATE KEY-----"),
       j("SMTP_PASS", "=abcdefghijklmnop"),
+      j("YOUTUBE_API_KEY", "=", "AIza", "SyAbCdEfGhIjKlMnOpQrStUvWxYz0123456"),
+      j("META_OEMBED_TOKEN", "=1234567890123|abcdef0123456789abcdef"),
     ];
     for (const sample of samples) expect(SECRET_PATTERNS.some(([, p]) => p.test(sample)), sample).toBe(true);
-    for (const placeholder of ["postgresql://nutzer:…@host/db", "postgresql://USER:PASSWORT@host", "S3_SECRET_ACCESS_KEY=…", "OLLAMA_RELAY_KEY=${key}", "OLLAMA_API_KEY = OLLAMA_RELAY_KEY", "# SMTP_PASS=", "AKIAIOSFODNN7EXAMPLE"]) {
+    for (const placeholder of ["postgresql://nutzer:…@host/db", "postgresql://USER:PASSWORT@host", "S3_SECRET_ACCESS_KEY=…", "OLLAMA_RELAY_KEY=${key}", "OLLAMA_API_KEY = OLLAMA_RELAY_KEY", "# SMTP_PASS=", "# YOUTUBE_API_KEY=", "AKIAIOSFODNN7EXAMPLE"]) {
       expect(SECRET_PATTERNS.some(([, p]) => p.test(placeholder) && !isExample(placeholder)), placeholder).toBe(false);
     }
     expect(FORBIDDEN_FILES.some((p) => p.test("FoodTracker/server/.env"))).toBe(true);
