@@ -50,8 +50,9 @@ Standbilder und Ton mit ffmpeg, Gesprochenes über einen Whisper-Server unter `W
 in Fassung 3, ffmpeg im Docker-Image). Seit 3 Uhr **lädt die App das Video hoch** (9.4 Teil 3, App: Fortschritt,
 Schritte der Auswertung, „Abbrechen“, Hinweis zum Ton; Einwilligung in Fassung 3) – damit ist 9.4 fertig. Seit 7 Uhr
 ist **9.5 fertig** (alle Checks grün; `npm run web:e2e` spielt Konto, Abmelden, Browserdaten löschen, Anmelden und den
-Reel-Import mit Testvideo Ende zu Ende durch; die Frage nach dem Hosting-Weg steht unter „Offene Fragen“) – **damit ist
-Vorrang 1 fertig**. Als Nächstes Vorrang 2 in der Reihenfolge der Antworten: „Rezeptfotos selbst ausliefern“
+Reel-Import mit Testvideo Ende zu Ende durch) – **damit ist Vorrang 1 fertig**. Benjamins Antwort auf die Frage nach dem
+Hosting-Weg (04.12.2026, 07:18): **erst Weg (a), Laptop mit Cloudflare Tunnel und Ollama, später Render mit Neon (b)** –
+in `BETRIEB` eingetragen (unter „Offene Fragen“). Als Nächstes Vorrang 2 in der Reihenfolge der Antworten: „Rezeptfotos selbst ausliefern“
 (Antwort 2), dann das Kontaktformular (Antwort 6, bei den Server-Themen); danach die Daueraufgabe „Videos je Sprache“
 (der Rest von 8.3), dann die Punkte 8–10.
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
@@ -78,7 +79,10 @@ Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gi
   Aufwachen), Konten bei Render und Neon ohne Kreditkarte, KI-Anfragen gehen kostenlos an Ollama auf dem Laptop (nur,
   wenn er läuft); `BETRIEB` Weg „b“ mit KI „ollama-laptop“. (3) **Noch offen – erst im WLAN testen**: nichts ändert
   sich. **Bis zur Antwort:** `BETRIEB` bleibt leer, Teil B bleibt „Entwurf“, die Nachtschicht macht mit Vorrang 2
-  weiter.
+  weiter. – beantwortet 04.12.2026 07:18 (im Chat): „1“ – erst Laptop mit Cloudflare Tunnel (a), später Render mit
+  Neon (b). Umgesetzt: `BETRIEB` auf Weg „a“ mit KI „ollama“, `stand` 4. Dezember 2026 (`app/src/legal/angaben.ts`,
+  Test in `app/test/legal.test.ts`), `docs/recht/README.md` Entscheidung 5 abgehakt. Einrichten macht Benjamin nach
+  `docs/SERVER-HOSTING.md`, Weg (a); den Umzug auf (b) sagt er an. Reihenfolge unverändert: weiter mit Vorrang 2.
 
 ## Vorrang 1: Server im Internet mit Konten, dauerhafter Speicherung und Reel-Import (9, Benjamins Wunsch vom 24.11.2026, 23:22 Uhr)
 
