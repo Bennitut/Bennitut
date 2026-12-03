@@ -52,10 +52,10 @@ export default function TodayScreen() {
             const recipe = recipes.get(meal.recipeId);
             const name = recipe ? i18n.recipe(recipe).name : meal.recipeName;
             const eaten = eatenMeals.includes(mealKey(meal));
-            const image = recipe ? imageFor(recipe)?.uri : undefined;
+            const image = recipe ? imageFor(recipe) : undefined;
             return (
               <View key={mealKey(meal)} style={[styles.row, { paddingVertical: 4 }]}>
-                <RecipeThumb uri={image} />
+                <RecipeThumb image={image} />
                 <Pressable style={{ flex: 1, gap: 2 }} onPress={() => router.push(`/recipe/${encodeURIComponent(meal.recipeId)}`)}>
                   <Muted>{i18n.mealType(meal.mealType)}</Muted>
                   <Text style={styles.text}>{name}</Text>

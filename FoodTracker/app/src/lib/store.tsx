@@ -38,6 +38,8 @@ import {
   type ServerSetting,
 } from "./serverAddress";
 import { resolveImage, resolveImageUri } from "./serverImages";
+import { RECIPE_PHOTO_FILES } from "./recipePhotoFiles";
+import { withPhotoFile, type ShownImage } from "./recipePhotos";
 import { sessionStore } from "./sessionStore";
 import { checkedToBook, deliveryToBook } from "./shopping";
 import type {
@@ -50,7 +52,6 @@ import type {
   PlannedMeal,
   RatingSummary,
   Recipe,
-  RecipeMedia,
   RecipeOverride,
   RecipePhoto,
   RecipeText,
@@ -323,8 +324,11 @@ interface Store extends PersistedState {
   topPhotos: Record<string, RecipePhoto>;
   /** Lädt Bewertungen und Top-Fotos vom Server; ohne Verbindung bleibt der letzte Stand. */
   refreshFeedback: () => Promise<void>;
-  /** Anzeigefoto: eigenes Foto, sonst bestbewertetes Galeriefoto, sonst Katalogfoto. */
-  imageFor: (recipe: Recipe) => RecipeMedia["image"];
+  /**
+   * Anzeigefoto: eigenes Foto, sonst bestbewertetes Galeriefoto, sonst Katalogfoto – dieses aus der eigenen Datei
+   * (`file`, lib/recipePhotos.ts) statt von Wikimedia oder Flickr. Anzeigen mit photoSource().
+   */
+  imageFor: (recipe: Recipe) => ShownImage | undefined;
   /** Durchschnittliche Sterne je Rezept mit mindestens einer Bewertung (für den Planer). */
   ratingAverages: () => Record<string, number>;
   setShared: (recipeId: string, communityId: string | null) => void;
@@ -884,8 +888,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         const top = topPhotos[recipe.id];
         if (top) return { uri: top.uri, credit: top.authorName || undefined };
-        // Fotos geteilter Rezepte liegen im Bildspeicher des Servers (Pfad statt data-URI, lib/serverImages.ts).
-        return resolveImage(recipe.media?.image, serverUrl());
+        // Fotos geteilter Rezepte liegen im Bildspeicher des Servers (Pfad statt data-URI, lib/serverImages.ts);
+        // Katalogfotos – auch in Kopien – kommen aus der eigenen Datei.
+        return withPhotoFile(resolveImage(recipe.media?.image, serverUrl()), RECIPE_PHOTO_FILES);
       },
       ratingAverages: () =>
         Object.fromEntries(Object.entries(state.ratings).filter(([, r]) => r.count > 0).map(([id, r]) => [id, r.avg])),

@@ -12,6 +12,7 @@ import { ingredientEmoji } from "../../lib/emoji";
 import { useI18n } from "../../lib/i18n";
 import { recipeNutrients } from "../../lib/nutrition";
 import { newId } from "../../lib/pantry";
+import { photoSource } from "../../lib/recipePhotos";
 import { needsTranslation } from "../../lib/recipeText";
 import { useStore } from "../../lib/store";
 import type { Recipe } from "../../lib/types";
@@ -139,7 +140,7 @@ export default function RecipeDetailScreen() {
       {consent.dialog}
       {image ? (
         <View style={{ gap: 4 }}>
-          <Image source={{ uri: image.uri }} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 14 }} resizeMode="cover" accessibilityIgnoresInvertColors />
+          <Image source={photoSource(image)} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 14 }} resizeMode="cover" accessibilityIgnoresInvertColors />
           {image.credit ? (
             <Text
               style={[styles.muted, image.source ? { textDecorationLine: "underline" } : null]}

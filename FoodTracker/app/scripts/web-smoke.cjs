@@ -113,6 +113,15 @@ async function main() {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
   const failures = [];
+  // Rezeptfotos kommen aus der Web-Version selbst (assets/recipes, Vorrang 2, Antwort 2 vom 24.11.2026): keine Anfrage
+  // an Wikimedia oder Flickr, auch nicht für Vorschaubilder; die eigenen Dateien laden.
+  const foreignPhotos = new Set();
+  context.on("request", (r) => /(^|\.)(wikimedia\.org|staticflickr\.com|flickr\.com)$/.test(new URL(r.url()).hostname) && foreignPhotos.add(r.url()));
+  const ownPhotos = new Set();
+  context.on("response", (r) => {
+    const { pathname } = new URL(r.url());
+    if (r.url().startsWith(origin) && r.status() === 200 && /\/recipes\/[a-z0-9_]+\.[0-9a-f]+\.jpg$/.test(pathname)) ownPhotos.add(pathname);
+  });
 
   // Bei GitHub Pages kommen Direktlinks wie /plan absichtlich als 404.html mit Status 404 – das meldet Chromium
   // als „Failed to load resource“. Nur diese Meldung für genau diese Adressen ist erwartet.
@@ -209,7 +218,7 @@ async function main() {
   // Lange Listen („Entdecken“, Tauschen im Plan) zeigen zuerst 30 Rezepte – jede Zeile lädt ein Foto.
   try {
     const photos = new Set();
-    page.on("request", (r) => r.resourceType() === "image" && r.url().startsWith("https://") && photos.add(r.url()));
+    page.on("request", (r) => r.resourceType() === "image" && photos.add(r.url()));
     const more = (shown) => page.getByText(new RegExp(`^Mehr anzeigen \\(${shown} von \\d+\\)$`));
     await tap("Rezepte");
     photos.clear();
@@ -221,6 +230,7 @@ async function main() {
     if (await page.getByText(/konnten nicht geladen werden/).count()) throw new Error("„Entdecken“ meldet, dass Community-Rezepte nicht geladen werden konnten");
     if (photos.size > 30) throw new Error(`„Entdecken“ lädt ${photos.size} Fotos auf einmal`);
     const first = photos.size;
+    if (first === 0) throw new Error("„Entdecken“ lädt keine Fotos");
     await more(30).waitFor({ timeout: 5_000 });
     await more(30).click();
     await more(60).waitFor({ timeout: 5_000 });
@@ -474,6 +484,10 @@ async function main() {
   } catch (e) {
     failures.push(`Rezept-Import: ${e.message.split("\n")[0]}`);
   }
+
+  if (foreignPhotos.size) failures.push(`Rezeptfotos: ${foreignPhotos.size} Anfrage(n) an Wikimedia oder Flickr, z. B. ${[...foreignPhotos][0]}`);
+  else if (ownPhotos.size < 10) failures.push(`Rezeptfotos: nur ${ownPhotos.size} aus der Web-Version geladen`);
+  else console.log(`Rezeptfotos: ${ownPhotos.size} aus der Web-Version geladen, keine Anfrage an Wikimedia oder Flickr.`);
 
   await browser.close();
   server.close();

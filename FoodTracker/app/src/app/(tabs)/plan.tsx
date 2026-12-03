@@ -158,11 +158,11 @@ export default function PlanScreen() {
     const recipe = recipes.get(meal.recipeId);
     const name = recipe ? i18n.recipe(recipe).name : meal.recipeName;
     const eaten = eatenMeals.includes(mealKey(meal));
-    const image = recipe ? store.imageFor(recipe)?.uri : undefined;
+    const image = recipe ? store.imageFor(recipe) : undefined;
     return (
       <View key={mealKey(meal)} style={{ gap: 4, paddingVertical: 6, borderTopWidth: 1, borderColor: colors.border }}>
         <Pressable onPress={() => router.push(`/recipe/${encodeURIComponent(meal.recipeId)}`)} style={[styles.row, { justifyContent: "flex-start" }]}>
-          <RecipeThumb uri={image} />
+          <RecipeThumb image={image} />
           <View style={{ flex: 1, gap: 2 }}>
             <Muted>
               {i18n.mealType(meal.mealType)}
@@ -315,7 +315,7 @@ export default function PlanScreen() {
                 if (!recipe) return null;
                 return (
                   <Pressable key={id} onPress={() => chooseAlternative(id)} style={[styles.card, styles.row, { justifyContent: "flex-start" }]} accessibilityRole="button">
-                    <RecipeThumb uri={store.imageFor(recipe)?.uri} />
+                    <RecipeThumb image={store.imageFor(recipe)} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.text}>
                         {favoriteIds.includes(id) ? "♥ " : ""}

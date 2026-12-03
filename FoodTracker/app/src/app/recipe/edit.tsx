@@ -8,6 +8,8 @@ import { api, imageUrl } from "../../lib/api";
 import { CATALOG_VIDEO_LANGUAGES } from "../../lib/catalog";
 import { newId } from "../../lib/pantry";
 import { CameraDeniedError, pickRecipePhoto } from "../../lib/photos";
+import { RECIPE_PHOTO_FILES } from "../../lib/recipePhotoFiles";
+import { photoSource, withPhotoFile } from "../../lib/recipePhotos";
 import { useStore } from "../../lib/store";
 import { MEAL_TYPES, type MealType, type Recipe, type RecipeVideo } from "../../lib/types";
 import { editableVideo, replaceEditableVideo } from "../../lib/videos";
@@ -63,6 +65,8 @@ export default function RecipeEditorScreen() {
   const [other, setOther] = useState(existingText?.otherIngredients.join("\n") ?? "");
   const [steps, setSteps] = useState(existingText?.steps.join("\n") ?? "");
   const [photo, setPhoto] = useState(existing?.media?.image);
+  const photoUri = imageUrl(photo?.uri);
+  const shownPhoto = photo && photoUri ? withPhotoFile({ ...photo, uri: photoUri }, RECIPE_PHOTO_FILES) : undefined;
   // Bearbeitet wird der eigene Link; Katalogvideos einer Kopie (je Sprache eines) bleiben unverändert.
   const [videoUrl, setVideoUrl] = useState(editableVideo(existing?.media?.videos ?? [], CATALOG_VIDEO_LANGUAGES)?.url ?? "");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -161,9 +165,10 @@ export default function RecipeEditorScreen() {
       </Card>
 
       <Card title={t("editor.photo")} icon="📷">
-        {/* Kopie eines geteilten Rezepts: Das Foto liegt im Bildspeicher des Servers, gespeichert bleibt der Pfad. */}
-        {photo && imageUrl(photo.uri) ? (
-          <Image source={{ uri: imageUrl(photo.uri) }} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 10 }} resizeMode="cover" />
+        {/* Kopie eines geteilten Rezepts: Das Foto liegt im Bildspeicher des Servers, gespeichert bleibt der Pfad. Kopie
+            eines Katalogrezepts: Das Foto kommt aus der eigenen Datei, gespeichert bleibt die Adresse des Originals. */}
+        {shownPhoto ? (
+          <Image source={photoSource(shownPhoto)} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 10 }} resizeMode="cover" />
         ) : null}
         <View style={styles.chipRow}>
           <Button label={t("scan.takePhoto")} variant="secondary" onPress={() => pickPhoto("camera")} />

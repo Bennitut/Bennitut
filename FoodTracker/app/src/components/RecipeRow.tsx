@@ -18,7 +18,7 @@ export function RecipeRow({ recipe, favorite, subtitle }: { recipe: Recipe; favo
       onPress={() => router.push(`/recipe/${encodeURIComponent(recipe.id)}`)}
       style={[styles.row, { paddingVertical: 8 }]}
     >
-      <RecipeThumb uri={image?.uri} />
+      <RecipeThumb image={image} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.text}>{i18n.recipe(recipe).name}</Text>
         <Muted>
