@@ -20,7 +20,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Rezepte verbessern** | „Problem melden“ markiert ein Rezept (Text, Mengen, Foto) zum späteren Verbessern (`GET /api/recipes/flags` listet die Meldungen). „Text mit KI verbessern“ lässt Claude Name, Schritte und Gewürze an Zutaten und Mengen anpassen; der neue Text kann übernommen oder verworfen werden. |
 | **Plan anpassen** | Einzelne Gerichte 🔒 fixieren oder ⇄ gegen ein passendes anderes Rezept tauschen; der Rest wird neu verteilt, damit trotzdem nichts übrig bleibt. Lieblingsrezepte werden bevorzugt eingeplant. |
 | **Rezepte** | Eigene Rezepte anlegen und bearbeiten, Katalog- und Community-Rezepte als eigene Kopie anpassen, Favoriten markieren. |
-| **Instagram, TikTok & YouTube** | Link zu einem Koch-Video einfügen (Knopf „📋 Einfügen“ für einen kopierten Link, auf dem iPhone ohne Rückfrage; Tracking-Angaben wie `igsh` oder `si` fallen weg) oder über „Teilen“ an die installierte Web-App schicken (Android) → der Server holt die öffentlichen Angaben (Titel, Beschreibung, Vorschaubild), die KI liest daraus und (optional) aus Einzelbildern des gespeicherten Videos – auch im Browser – ein Rezept mit Mengen. Ohne lesbare Beschreibung rät sie nicht aus dem Titel, sondern die App bittet um die Caption oder das Video. |
+| **Instagram, TikTok & YouTube** | Link zu einem Koch-Video einfügen (Knopf „📋 Einfügen“ für einen kopierten Link, auf dem iPhone ohne Rückfrage; Tracking-Angaben wie `igsh` oder `si` fallen weg) oder über „Teilen“ an die installierte Web-App schicken (Android) → der Server holt die öffentlichen Angaben (Titel, Beschreibung, Vorschaubild), die KI liest daraus und (optional) aus dem gespeicherten Video – auch im Browser – ein Rezept mit Mengen. Das Video lädt die App mit Fortschritt hoch, der Server wertet Standbilder und Ton aus (mit Spracherkennung) und löscht es gleich danach; ältere Server bekommen 6 Einzelbilder daraus. Ohne lesbare Beschreibung rät die KI nicht aus dem Titel, sondern die App bittet um die Caption oder das Video. |
 | **Community** | Eigene Rezepte teilen, Rezepte anderer entdecken (beliebt/neu) und als Favorit speichern. Favoriten zählen als „Likes“. |
 | **Zero Waste** | Rezepte werden so kombiniert, dass gekaufte Packungen aufgebraucht werden; vorhandene Vorräte kommen zuerst dran; Verderbliches wird nur innerhalb der Haltbarkeit eingeplant; Reste geöffneter Dosen zählen als Verschwendung. Was trotzdem übrig wäre, wird als „♻️ Reste mitverwenden“ auf passende Gerichte verteilt. |
 | **Vorrat** | Eigener Tab mit dem aktuellen Lagerbestand der Küche, nach Kategorien sortiert, mit geschätzter Resthaltbarkeit („bald verbrauchen“), Mengen zum Nachzählen und Rezeptvorschlägen, die mit dem Vorhandenen kochbar sind. Was man in der Einkaufsliste abhakt, bucht ein Tipp auf „Abgehaktes in den Vorrat“ als ganze Packungen in den Vorrat – auch ohne Server; was später doch geliefert wird, kommt nicht doppelt dazu. |
@@ -463,7 +463,9 @@ Ernährungshistorie (Umzug in den eigenen Speicher, „Alles“, Export, Import 
 vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
 Rezept-Import mit einem nachgestellten Server (`page.route`): Link über „Teilen“ (`share_target` im Manifest) und aus
 der Zwischenablage ohne Tracking, YouTube je nach `import.platforms`, 6 Einzelbilder aus einer Video-Datei (WebM, mit
-ffmpeg erzeugt – ohne ffmpeg übersprungen), Anfrage mit Einwilligung, Rezept speichern; er braucht Playwright (einmalig
+ffmpeg erzeugt – ohne ffmpeg übersprungen), Anfrage mit Einwilligung, Rezept speichern, dazu das Hochladen des Videos
+(Einwilligung Fassung 3, Größe, Dauer und Typ; der Inhalt geht an einen echten kleinen Server, weil Playwright beim
+Abfangen keine Dateien sieht), die Schritte der Auswertung, „Abbrechen“ und zu große Videos; er braucht Playwright (einmalig
 im App-Ordner: `npm install --no-save playwright && npx playwright install chromium`).
 `npm run web:account` baut die Web-Version für einen Server auf Port 3917, startet ihn mit leeren Daten und spielt im
 Browser durch: Umzug einer Tagebuch-Sicherung aus `data/diary/` beim Start, Umzug von Community-Rezepten, Fotos mit
@@ -675,10 +677,21 @@ Sperren, kein Herunterladen der Videos (Werkzeuge wie yt-dlp verstoßen gegen di
   um die Caption oder das Video. Gibt es den Beitrag gar nicht: `social_fetch_failed`.
   Findet die KI in der Beschreibung kein Rezept (sie soll keins aus einem Titel erfinden) und ging nur der Link mit,
   fragt die App, ob es nur im Video steht.
-- **Gespeichertes Video:** Die App schneidet 6 Einzelbilder aus dem Video (auf dem Handy mit `expo-video-thumbnails`,
-  im Browser über `<video>` und `<canvas>`, höchstens 1280 Pixel), die KI liest daraus Texteinblendungen und Zutaten.
-  Den Ton wertet sie so noch nicht aus – das kann der Server, sobald die App das Video hochlädt (nächster Punkt).
-- **Video hochladen (Server, seit 04.12.2026; die App folgt):** Der Server wertet ein hochgeladenes Video selbst aus
+- **Gespeichertes Video bei älteren Servern:** Meldet der Server keinen Video-Import, schneidet die App 6 Einzelbilder
+  aus dem Video (auf dem Handy mit `expo-video-thumbnails`, im Browser über `<video>` und `<canvas>`, höchstens
+  1280 Pixel), die KI liest daraus Texteinblendungen und Zutaten – ohne Ton. Ebenso bei Videos, die größer bzw. länger
+  sind, als der Server annimmt (mit Hinweis).
+- **Video hochladen (App, seit 04.12.2026, 3 Uhr):** Meldet der Server `import.video`, lädt die App das gewählte Video
+  selbst hoch (`app/src/lib/videoJob.ts`, `videoUpload.ts`): Auftrag anlegen (mit Größe und Dauer aus der Auswahl), dann
+  das Video per `PUT` – auf iPhone und Android mit dem Upload von `expo-file-system` (`File.createUploadTask`, in Expo Go
+  enthalten, mit Fortschritt; im Vordergrund, weil meist im WLAN an den Laptop), im Browser mit `XMLHttpRequest`
+  (`upload.onprogress`) – und danach alle 2 Sekunden der Stand. Die App zeigt den Schritt (hochladen mit Prozent,
+  Warteschlange, Standbilder, Ton, Spracherkennung, Rezept) mit Balken und „Abbrechen“; Abbrechen, Verlassen des
+  Bildschirms und Fehler beim Hochladen löschen den Auftrag auf dem Server (sonst belegte er einen der zwei Plätze),
+  kurze WLAN-Aussetzer beim Nachfragen übersteht sie. `404` heißt: Der Server kennt den Auftrag nicht mehr (neu
+  gestartet) – bitte noch einmal. Am Ende sagt sie, ob der Ton dabei war (`transcript`). Vorher fragt sie einmal neu um
+  Einwilligung (**Fassung 3**: Ton und Standbilder, Spracherkennung, Löschen gleich nach der Auswertung).
+- **Video hochladen (Server, seit 04.12.2026, 1 Uhr):** Der Server wertet ein hochgeladenes Video selbst aus
   (`server/src/video/`), als Hintergrundauftrag, weil das Minuten dauern kann: `POST /api/recipes/import/video`
   (Sprache, optional Beschreibung, Link, Größe und Dauer) legt einen Auftrag an, `PUT /api/recipes/import/video/<id>`
   nimmt das Video als rohen Inhalt (`video/*`) und schreibt es Stück für Stück in eine Datei (nie ganz in den
@@ -693,9 +706,10 @@ Sperren, kein Herunterladen der Videos (Werkzeuge wie yt-dlp verstoßen gegen di
   ersten Bytes; ffmpeg bekommt das Format fest vorgegeben, nur lokale Dateien und keine riesigen Bilder – sonst könnte
   eine als Video getarnte Playlist ffmpeg Dateien des Servers lesen lassen. Weil Ton und Standbilder an Spracherkennung
   und KI gehen, verlangt der Server dafür die Einwilligung in **Fassung 3** (`X-AI-Consent: 3`); die übrigen
-  KI-Funktionen bleiben bei Fassung 2, bis die App die neue erfragt. `GET /api/health` nennt den Video-Import unter
-  `import.video` (`maxBytes`, `maxSeconds`, `transcription`) – nur dann lädt die App künftig das Video hoch, älteren
-  Servern schickt sie weiter Einzelbilder. Ohne ffmpeg gibt es keinen Video-Import (`503 video_import_unavailable`).
+  KI-Funktionen nehmen weiter Fassung 2 an – die App fragt seit 04.12.2026 Fassung 3 ab, ältere Apps funktionieren dort
+  weiter. `GET /api/health` nennt den Video-Import unter `import.video` (`maxBytes`, `maxSeconds`, `transcription`) –
+  nur dann lädt die App das Video hoch, älteren Servern schickt sie weiter Einzelbilder. Ohne ffmpeg gibt es keinen
+  Video-Import (`503 video_import_unavailable`).
 - **Spracherkennung (`WHISPER_URL`):** eine austauschbare Stelle (`server/src/ai/whisper.ts`): whisper.cpp
   (`whisper-server`, Adresse ohne Pfad = `/inference`, Sprache „auto“) oder ein OpenAI-kompatibler Server
   (`…/v1/audio/transcriptions`, Modell aus `WHISPER_MODEL`, z. B. Speaches mit faster-whisper; auch die kostenpflichtige
