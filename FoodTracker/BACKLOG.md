@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 04.12.2026, 7 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 04.12.2026, 9 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -52,16 +52,18 @@ Schritte der Auswertung, „Abbrechen“, Hinweis zum Ton; Einwilligung in Fassu
 ist **9.5 fertig** (alle Checks grün; `npm run web:e2e` spielt Konto, Abmelden, Browserdaten löschen, Anmelden und den
 Reel-Import mit Testvideo Ende zu Ende durch) – **damit ist Vorrang 1 fertig**. Benjamins Antwort auf die Frage nach dem
 Hosting-Weg (04.12.2026, 07:18): **erst Weg (a), Laptop mit Cloudflare Tunnel und Ollama, später Render mit Neon (b)** –
-in `BETRIEB` eingetragen (unter „Offene Fragen“). Als Nächstes Vorrang 2 in der Reihenfolge der Antworten: „Rezeptfotos selbst ausliefern“
-(Antwort 2), dann das Kontaktformular (Antwort 6, bei den Server-Themen); danach die Daueraufgabe „Videos je Sprache“
-(der Rest von 8.3), dann die Punkte 8–10.
+in `BETRIEB` eingetragen (unter „Offene Fragen“). Seit 04.12., 9 Uhr kommen **alle 177 Rezeptfotos aus dem eigenen
+Projekt** (Vorrang 2, Antwort 2: verkleinert in `app/assets/recipes/`, zusammen 12 MB, `cd server && npm run
+photos:recipes`; keine Anfrage mehr an Wikimedia oder Flickr, Datenschutzerklärung angepasst). Als Nächstes das
+Kontaktformular (Antwort 6, bei den Server-Themen); danach die Daueraufgabe „Videos je Sprache“ (der Rest von 8.3), dann
+die Punkte 8–10.
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–7, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
-Sprache), „Impressum & Datenschutz in App und Web-Version“ und Impressum Variante B.
+Sprache), „Impressum & Datenschutz in App und Web-Version“, Impressum Variante B und die Rezeptfotos (Antwort 2).
 **Benjamins Antworten vom 24.11.2026 (gegen 23:30 Uhr, im Chat per Auswahlmenü):** (1) Impressum **Variante B** –
 umgestellt; seine Angaben hat Claude im Chat in `app/src/legal/angaben.ts` eingetragen (Commit 69027d1), nur noch
-prüfen. (2) Rezeptfotos **Variante (a), selbst ausliefern**. (3) **Kein Mindestalter** – die App bleibt für alle offen,
+prüfen. (2) Rezeptfotos **Variante (a), selbst ausliefern** (fertig seit 04.12.). (3) **Kein Mindestalter** – die App bleibt für alle offen,
 auch Konto und KI-Funktionen; keine Altersgrenze und keine Altersprüfung, aber der Hinweis zur Zustimmung eines
 Elternteils. (4) „Löschen geht in der Web-Version nicht“: nicht dringend, nicht vorziehen. (5) `start-test.cmd` holt
 den neuesten Stand selbst (erledigt). (6) **Kontaktformular**, sobald der Server steht. Einzelheiten: Vorrang 2.
@@ -501,8 +503,8 @@ Vorrang 1.
   nirgends sonst wiederholen. – erledigt 25.11.2026: `npm run web:pages` baut ohne `--entwurf`, der Rauchtest unter
   `/Bennitut/` findet Impressum und Datenschutzerklärung vollständig; „Entwurf“ steht nur noch bei Teil B (nur mit
   Server sichtbar, bis es den Server für andere gibt). Die elf `[[PRÜFEN]]`-Stellen stehen im PR.
-- [ ] 2. Rezeptfotos **Variante (a), selbst ausliefern** – eigener Abschnitt „Vorrang: Rezeptfotos selbst ausliefern“
-  unten.
+- [x] 2. Rezeptfotos **Variante (a), selbst ausliefern** – eigener Abschnitt „Vorrang: Rezeptfotos selbst ausliefern“
+  unten, fertig am 04.12.2026 (alle 177 Fotos aus dem eigenen Projekt).
 - [x] 3. **Kein Mindestalter** (Benjamins Entscheidung, nachdem er die Folgen kannte): Die App bleibt für alle offen,
   auch Konto und KI-Funktionen. Keine Altersgrenze und keine Altersprüfung, aber der Hinweis, dass Kinder unter 14 und –
   für Gesundheitsdaten wie Allergien oder das Ernährungstagebuch – Minderjährige unter 18 nur mit Zustimmung eines
@@ -547,7 +549,21 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 108** · **es: 1*
   Kern dasselbe ist: Kartoffeln mit Quark und Leinöl (statt Ofenkartoffeln mit Kräuterquark), Rösti mit Lauch und
   Gruyère, Frikadellen ohne Rotkohl, ungarische gefüllte Paprika, Burrito statt Wrap. Weiter mit `griechischer_salat`.
 
-## Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a)
+## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
+
+04.12.2026: Alle 177 Katalogfotos liegen verkleinert in `app/assets/recipes/<rezept-id>.jpg` (höchstens 800 px breit,
+JPEG, zusammen 12,0 MB; Flickr in der Größe „c“, Wikimedia als Vorschaubild in der Standardbreite 960 px – andere Breiten
+lehnt Wikimedia inzwischen mit HTTP 400 ab, neue Vorschaubilder drosselt es mit HTTP 429). `cd server && npm run
+photos:recipes` (`server/scripts/recipe-photos.ts`) holt nur Fehlendes bzw. in `recipeImages.ts` Geändertes, löscht Fotos
+von Rezepten ohne Foto, wartet bei HTTP 429 und nimmt keine Weiterleitungen (Platzhalter, Fehlerseiten); dazu
+`quellen.json` (Original-Adresse und Größe je Rezept) und `app/src/lib/recipePhotoFiles.ts`. Flickr war aus der Cloud
+erreichbar – kein Workflow und kein Skript für den Laptop nötig, also auch keine Frage an Benjamin. Beim Anzeigen tritt
+die eigene Datei an die Stelle der Adresse (`app/src/lib/recipePhotos.ts`, auch in Kopien und in der Vorschau im
+Editor); gespeichert, abgeglichen und geteilt wird weiter die Adresse des Originals, Bildnachweis und Link bleiben. Der
+Web-Rauchtest zählt: 43 Fotos aus der Web-Version, keine Anfrage an Wikimedia oder Flickr (Gegenprobe ohne eigene
+Dateien: 43 Anfragen, Test rot), ebenso unter `/Bennitut/`; die Bundles für iOS und Android enthalten alle 177.
+Datenschutzerklärung (Abschnitt 4 „Rezeptfotos“, „Kurz gesagt“), Bildnachweis („verkleinert“) und `docs/recht/`
+angepasst. 18 Server- und 6 App-Tests (419 bzw. 285).
 
 Die frei lizenzierten Fotos aus `server/src/data/recipeImages.ts` einmalig herunterladen, verkleinern (etwa 800 px
 breit, JPEG oder WebP; Gesamtgröße messen, Ziel höchstens etwa 15 MB) und aus dem eigenen Projekt ausliefern, so dass
@@ -558,16 +574,19 @@ schnelle Abfragen mit HTTP 429) und 133 von Flickr (`live.staticflickr.com`, aus
 heute höchstens 500 px (Wikimedia-Vorschaubilder) bzw. 640 px (Flickr-Größe „z“) groß – für etwa 800 px größere
 Fassungen der Quelle nehmen (Flickr „c“ = 800 px, Wikimedia-Vorschaubild in einer Standardbreite).
 
-- [ ] Skript zum Herunterladen und Verkleinern (nur fehlende Fotos, Pausen gegen HTTP 429), Ablage im Projekt, z. B.
-  `app/assets/recipes/<rezept-id>.jpg`; Gesamtgröße messen.
-- [ ] Flickr-Fotos: zuerst ein GitHub-Actions-Workflow, der sie herunterlädt, verkleinert und in `claude/nightly`
+- [x] Skript zum Herunterladen und Verkleinern (nur fehlende Fotos, Pausen gegen HTTP 429), Ablage im Projekt, z. B.
+  `app/assets/recipes/<rezept-id>.jpg`; Gesamtgröße messen. (04.12.2026: `npm run photos:recipes`, 12,0 MB.)
+- [x] Flickr-Fotos: zuerst ein GitHub-Actions-Workflow, der sie herunterlädt, verkleinert und in `claude/nightly`
   committet (nur dieser Branch); geht das nicht, ein Skript für Benjamins Laptop zum Doppelklicken – dann Benjamin wie
   in Abschnitt 5a der Anweisungen fragen. Fotos, die sich noch nicht herunterladen ließen, bleiben bis dahin wie bisher.
-- [ ] App und Web-Version zeigen die eigenen Dateien (in Expo Go und im Web-Export prüfen, dass keine Anfrage mehr an
+  (04.12.2026: nicht nötig – Flickr war aus der Cloud erreichbar, alle 133 in Größe „c“ geholt.)
+- [x] App und Web-Version zeigen die eigenen Dateien (in Expo Go und im Web-Export prüfen, dass keine Anfrage mehr an
   Wikimedia oder Flickr geht – der Web-Rauchtest kann das zählen); Bildnachweis unter dem Foto und Link zur Quelle
-  bleiben.
-- [ ] Danach Abschnitt 4 der Datenschutzerklärung (Rezeptfotos) und „Kurz gesagt“ in `app/src/legal/texte.ts` und
+  bleiben. (04.12.2026: Web-Rauchtest zählt die Anfragen; in Expo Go ohne Gerät nicht prüfbar, die Bundles für iOS und
+  Android enthalten die Fotos.)
+- [x] Danach Abschnitt 4 der Datenschutzerklärung (Rezeptfotos) und „Kurz gesagt“ in `app/src/legal/texte.ts` und
   `docs/recht/datenschutz.md` anpassen bzw. streichen, Bildnachweis im Impressum und `docs/recht/README.md` nachziehen.
+  (04.12.2026: Abschnitt 4 gekürzt statt gestrichen, damit die Nummern der übrigen Abschnitte bleiben.)
 
 ## ✅ Vorrang: Impressum Variante B (10.1, Benjamins Entscheidung vom 24.11.2026) – erledigt 24.11.2026
 
@@ -782,6 +801,11 @@ Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Be
 
 ## Ideen und Erkenntnisse
 
+- **Katalogfotos nur über `recipeImages.ts` ändern:** Admins können über `PUT /api/admin/recipes/:id` auch `media` eines
+  Katalogrezepts ändern (die Admin-Ansicht der App bietet das nicht an). Ein so gesetztes Foto mit fremder Adresse lädt
+  die App wieder von dort – der Anbieter erführe die IP-Adresse, und Abschnitt 4 der Datenschutzerklärung stimmte nicht
+  mehr. Neue Katalogfotos deshalb in `server/src/data/recipeImages.ts` eintragen und `cd server && npm run
+  photos:recipes` laufen lassen; bei Gelegenheit fremde Bildadressen in Admin-Änderungen ablehnen. (04.12.2026)
 - **Checks bei jedem Push (GitHub Actions):** Ein Workflow, der bei Pushes auf `claude/nightly` und bei PRs `npm run
   check` in `app/` und `server/` laufen lässt (für öffentliche Repositories kostenlos) – Benjamin sähe im PR ein grünes
   Häkchen statt nur der Tabelle, und ein Fehler fiele auch auf, wenn ein Lauf die Checks übersieht. Später ebenso
@@ -1126,14 +1150,19 @@ Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Be
   Weiß 2,9 : 1 (empfohlen ab 4,5 : 1), z. B. „⚠️ bald verbrauchen“ unter „Könnte schlecht werden“ und die
   Resthaltbarkeit im Vorrat. Der neue Hinweis „Bald verfügbar“ nimmt deshalb #A0561A (4,9 : 1). Bei Gelegenheit
   `colors.warning` für Text abdunkeln. (24.11.2026)
-- **Fotos verschwinden an der Quelle:** Zwei Flickr-Fotos gab es am 24.11.2026 nicht mehr (Pancakes, Tofu-Gemüse-Pfanne,
+- ✅ **Fotos verschwinden an der Quelle:** Zwei Flickr-Fotos gab es am 24.11.2026 nicht mehr (Pancakes, Tofu-Gemüse-Pfanne,
   jetzt Platzhalter). Dann zeigt die App ein leeres Bild, und der Link unter dem Foto führt ins Leere. Ab und zu prüfen
   (z. B. monatlich) oder die Fotos langfristig selbst ausliefern (siehe Datenschutz). Die Fotos der übrigen Rezepte
-  gibt es noch (vier Wikimedia-Abfragen wurden gedrosselt). (24.11.2026)
+  gibt es noch (vier Wikimedia-Abfragen wurden gedrosselt). (24.11.2026) Erledigt 04.12.2026: Die App zeigt eigene
+  Fassungen aus `app/assets/recipes/`; verschwindet ein Foto an der Quelle, bleibt es sichtbar, nur der Link unter dem
+  Foto führt dann ins Leere.
 - **Fotos und Videos aus der Cloud prüfen:** Openverse lieferte am 24.11.2026 keine Treffer (selbst für „tofu“),
   Wikimedia drosselt schnelle Abfragen (HTTP 429, ein paar Sekunden Pause hilft), Flickr-Bilder selbst sind gesperrt,
   Flickr-Seiten mit Titel, Beschreibung und Schlagwörtern aber lesbar. YouTube-Titel kommen über oEmbed; fünf Videos
   antworten dort mit 401 (Einbetten abgeschaltet, Vorschaubild vorhanden – der Link funktioniert). (24.11.2026)
+  Nachtrag 04.12.: Flickr-Bilder waren aus der Cloud erreichbar (alle 133 in Größe „c“); Wikimedia liefert
+  Vorschaubilder nur noch in festen Breiten (https://w.wiki/GHai, z. B. 500 und 960 px, sonst HTTP 400) und drosselt
+  neu erzeugte mit HTTP 429 – nach ein paar Sekunden kommt dasselbe Bild aus dem Zwischenspeicher.
 - ✅ **Server ohne CORS:** Der Server schickte keine CORS-Header; im Browser mit `npx expo start` (Taste `w`, Port 8081)
   scheiterten Anfragen an Port 3000 deshalb mit „Keine Verbindung zum Server.“ (Expo Go war nicht betroffen). (24.11.2026)
   Erledigt 24.11.2026 mit Vorrang 8.1: `hono/cors` für localhost, 127.0.0.1 und private Netze, weitere über
@@ -1247,12 +1276,13 @@ Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Be
   `live.staticflickr.com` – dabei sehen diese Dienste die IP-Adresse. In der Datenschutzerklärung erwähnen oder die
   Fotos später selbst ausliefern. (23.11.2026) Erledigt 24.11.2026: in `docs/recht/datenschutz.md`, Abschnitt 4,
   beschrieben; „Rezeptfotos selbst ausliefern“ steht als eigener Punkt unten, Benjamin entscheidet (im PR gefragt).
-- **Rezeptfotos selbst ausliefern:** Löst zwei Probleme auf einmal: Wikimedia und Flickr erfahren keine IP-Adressen
+- ✅ **Rezeptfotos selbst ausliefern:** Löst zwei Probleme auf einmal: Wikimedia und Flickr erfahren keine IP-Adressen
   mehr (Abschnitt 4 der Datenschutzerklärung entfällt), und Fotos verschwinden nicht mehr an der Quelle (siehe unten).
   Laut `recipeImages.ts` erlauben alle 177 Fotos kommerzielle Nutzung (79 × CC BY 2.0, 2 × CC BY 3.0, 94 × CC BY-SA
   2.0–4.0, 2 × CC0/gemeinfrei); Urheber:in und Lizenz müssen sichtbar bleiben. Vorher die Größe messen – für die
   Web-Version unkritisch, in der App wird das Paket größer. Benjamin hat am 24.11.2026 Variante (a) gewählt – steht
-  jetzt als Vorrang oben. (24.11.2026)
+  jetzt als Vorrang oben. (24.11.2026) Erledigt 04.12.2026: alle 177 Fotos aus `app/assets/recipes/` (12 MB; App-Paket
+  und Web-Export entsprechend größer, im Browser lädt jede Seite nur die gezeigten Fotos).
 - ✅ **Konto löschen fehlt:** App und Server können ein Konto anlegen und abmelden, aber nicht löschen. Vor dem Start der
   Anmeldung nötig – Recht auf Löschung (Art. 17 DSGVO); auch Apple verlangt für Apps mit Konten eine Löschfunktion in
   der App (vor dem Einreichen in den App-Review-Richtlinien nachlesen). (24.11.2026) Erledigt 26.11.2026: im Server seit
