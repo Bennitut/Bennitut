@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 04.12.2026, 1 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 04.12.2026, 3 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -47,8 +47,9 @@ Vorschaubild über oEmbed, die Beschreibung mit `YOUTUBE_API_KEY` über die offi
 Seite; ohne lesbare Beschreibung bittet die App um Caption oder Video, statt die KI raten zu lassen). Seit 04.12., 1 Uhr
 **wertet der Server hochgeladene Videos aus** (9.4 Teil 3, Server: Hintergrundauftrag mit Hochladen in eine Datei,
 Standbilder und Ton mit ffmpeg, Gesprochenes über einen Whisper-Server unter `WHISPER_URL`, dann die KI; Einwilligung
-in Fassung 3, ffmpeg im Docker-Image). Als Nächstes Teil 3 in der App: das Video hochladen, Fortschritt zeigen,
-Einwilligung Fassung 3 erfragen.
+in Fassung 3, ffmpeg im Docker-Image). Seit 3 Uhr **lädt die App das Video hoch** (9.4 Teil 3, App: Fortschritt,
+Schritte der Auswertung, „Abbrechen“, Hinweis zum Ton; Einwilligung in Fassung 3) – damit ist 9.4 fertig. Als Nächstes
+9.5: alle Checks, End-to-End-Test im Browser mit echtem Server und die Frage nach dem Hosting-Weg.
 Danach Vorrang 2 (Benjamins Antworten vom 24.11.2026 gegen 23:30 Uhr, mit
 „Rezeptfotos selbst ausliefern“), dann die Daueraufgabe „Videos je Sprache“ (der Rest von 8.3), dann die Punkte 8–10.
 Der Tagesbericht kommt jeden Tag nach dem Teilschritt von Vorrang 1. Schon erledigt (Abschnitte weiter unten): Punkte
@@ -406,7 +407,7 @@ Datenbank), dazu Konten und Sitzungen (auf kostenlosen Cloud-Diensten gehen Date
   `/api/health` im Container – grün. `.env.example`, README („Video-Import mit Ton“, whisper.cpp unter Windows),
   `SERVER-HOSTING.md`. 53 Server-Tests (401; ffmpeg-Tests laufen nur, wo ffmpeg installiert ist), von Hand mit echtem
   Server, nachgebautem Ollama und Whisper geprüft (MP4 mit Content-Length, WebM ohne, 413 angekündigt und gestreamt).
-- [ ] App: hochgeladenes Video (Teil 3, App). Meldet der Server `import.video` in `/api/health`, lädt die App das
+- [x] App: hochgeladenes Video (Teil 3, App). Meldet der Server `import.video` in `/api/health`, lädt die App das
   gewählte Video selbst hoch (mit Ton) statt der Einzelbilder; älteren Servern schickt sie weiter Einzelbilder
   (`lib/videoFrames.ts`). Ablauf: `POST /api/recipes/import/video` (mit `size` aus `asset.fileSize` und `durationMs`,
   zu Großes gleich mit Hinweis), dann `PUT` mit Fortschritt beim Hochladen (im Browser `XMLHttpRequest` mit
@@ -416,7 +417,21 @@ Datenbank), dazu Konten und Sitzungen (auf kostenlosen Cloud-Diensten gehen Date
   `transcript` („ohne Ton ausgewertet“). Einwilligung Fassung 3: `AI_CONSENT_VERSION` in `app/src/lib/aiConsent.ts`
   auf 3 (dann auch im Server angleichen), Dialogtext und B3 nennen Ton und Standbilder, Spracherkennung (Whisper auf dem
   Server bzw. Laptop des Betreibers) und das Löschen gleich nach der Auswertung (fünf Sprachen). Fehlercodes
-  `video_*` in den Texten. Web-Rauchtest mit nachgestelltem Server.
+  `video_*` in den Texten. Web-Rauchtest mit nachgestelltem Server. – erledigt 04.12.2026: `lib/videoJob.ts` (ohne
+  native Module): `videoImportSupport` liest `import.video`, `videoPlan` entscheidet „hochladen“ oder – älterer Server,
+  zu groß, zu lang (mit Hinweis) – Einzelbilder wie bisher; `runVideoJob` legt an, lädt hoch, fragt alle 2 Sekunden
+  nach (bis zu 3 WLAN-Aussetzer hintereinander), meldet jeden Schritt; Abbrechen, Verlassen des Bildschirms und Fehler
+  beim Hochladen löschen den Auftrag (`DELETE`), `404` heißt `video_job_lost` („neu gestartet, bitte noch einmal“), 413
+  heißt `video_too_large`. `lib/videoUpload.ts`: auf dem Handy `File.createUploadTask` aus `expo-file-system` (in Expo
+  Go, `PUT` mit dem Video als Inhalt, Fortschritt, im Vordergrund), im Browser `XMLHttpRequest` mit
+  `upload.onprogress` und `asset.file`. Import-Bildschirm: Zeile „✓ Name · 0:42 · 48 MB · Bilder und Ton werden auf dem
+  Server ausgewertet“, Text je Schritt mit Balken, „Abbrechen“, danach der Hinweis zum Ton (`transcript`). Einwilligung
+  **Fassung 3** in der App (Dialog nennt Video mit Ton, Standbilder, Whisper und das Löschen); der Server verlangt sie
+  weiter nur für den Video-Import – ältere Apps mit Fassung 2 behalten die übrigen KI-Funktionen (Test). Datenschutz B3
+  und `docs/recht/datenschutz.md` mit eigenem Absatz zum Video. Fehlertexte `video_*` und `errors.cancelled`, Grenzen in
+  MB und Minuten (`errorParams`), fünf Sprachen. 17 App-Tests (278); der Web-Rauchtest lädt ein WebM an einen echten
+  kleinen Server hoch (Playwright sieht beim Abfangen keine Dateien) und prüft Einwilligung 3, Größe, Dauer, Typ,
+  Schritte, Hinweis zum Ton, Abbrechen und zu große Videos.
 - [x] Quelle und Link im importierten Rezept speichern; das hochgeladene Video nach der Auswertung löschen. Tests mit
   kurzen, selbst erzeugten Testvideos (ffmpeg `testsrc`, Stille oder Sprachsynthese) und nachgebauten KI-Antworten.
   – erledigt 04.12.2026: Mit Link im Auftrag kommen Quelle (`source.url`, `source.platform`) und Link zum Beitrag ins
@@ -773,6 +788,15 @@ Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Be
 - **Standbilder an Szenenwechseln:** Der Server nimmt Standbilder in gleichen Abständen. Texteinblendungen mit Zutaten
   stehen oft nur kurz im Bild; ffmpeg kann Szenenwechsel finden (`select='gt(scene,0.3)'`) – Bilder dort plus einige
   gleichmäßig verteilte träfen sie öfter. Erst mit echten Reels vergleichen. (04.12.2026)
+- **Video-Upload am Handy ungeprüft:** `File.createUploadTask` (expo-file-system 58.0.16) lädt in Expo Go hoch – am
+  iPhone und unter Android nicht ausprobiert, nur Typen, Bundles und der Browser. Benjamin bitte einmal ein Reel wählen
+  und „Rezept erstellen“: Laufen die Prozent hoch, kommt danach „Standbilder aus dem Video …“? Falls das Hochladen am
+  iPhone scheitert, die Meldung schicken. Die App nutzt die Sitzung im Vordergrund (berechenbarer im WLAN); wechselt man
+  während des Hochladens die App, kann es abbrechen – mit `sessionType: "background"` liefe es weiter, das erst am
+  Gerät vergleichen. (04.12.2026)
+- **Video-Import im Hintergrund weiterlaufen lassen:** Verlässt man den Import-Bildschirm, bricht die App den Auftrag ab
+  (sonst fragte niemand mehr nach, das Ergebnis verfiele nach 30 Minuten). Schöner wäre: weiter auswerten, das Rezept
+  später als Hinweis anbieten (Auftrags-ID im Speicher, beim nächsten Start nachfragen). (04.12.2026)
 - **Abbrechen während der KI-Antwort:** „Abbrechen“ beendet ffmpeg und Whisper sofort, eine laufende Anfrage an die KI
   aber nicht (`Ai.generate` kennt kein AbortSignal) – das Ergebnis wird nur verworfen. Bei Claude kostet die Anfrage
   trotzdem. (04.12.2026)
