@@ -384,6 +384,8 @@ cd app && npm run web:pages && npm run web:smoke -- dist-pages   # dasselbe wie 
                                                                  # (solange Impressum-Angaben fehlen: web:pages -- --entwurf)
 cd app && npm run web:account   # Konten und Einwilligung vor der KI im Browser mit echtem Server (eigener Port 3917,
                                 # leere Daten im Temp-Ordner)
+cd app && npm run web:e2e       # Ende zu Ende wie beim Ausprobieren: Konto, Daten, abmelden, Browserdaten löschen,
+                                # anmelden – alles wieder da; Rezept aus einem Testvideo mit Ton (Port 3919, braucht ffmpeg)
 cd server && npm run docker:smoke   # Docker-Image bauen und als Container prüfen (braucht Docker und curl)
 ```
 
@@ -482,6 +484,16 @@ schickt mit Einwilligung, danach keine Frage mehr, der Server lehnt Anfragen ohn
 Datenbank): falsche Adresse, Adresse ohne Server („Trotzdem verwenden“), Wechsel – abgemeldet auch beim bisherigen
 Server, eigene Geräte-ID, das Tagebuch kommt beim neuen an; dann zieht dieser Server auf eine leere Datenbank um und die
 App gleicht von vorn ab; zurück zur Standard-Adresse gilt die alte Geräte-ID.
+`npm run web:e2e` spielt in einem Browser durch, was du nach dem Server im Internet ausprobieren sollst (rund eine
+halbe Minute plus Bauen): Konto anlegen; Fragebogen und Monatsplan, eine Mahlzeit „Gegessen“, zwei Zeilen der
+Einkaufsliste abhaken und in den Vorrat buchen, ein Favorit; warten, bis alles beim Server ist; abmelden, Browserdaten
+löschen (alles, was die Seite gespeichert hat), neu anmelden – Plan, Tagebuch, Häkchen, Vorrat und Favorit sind
+wieder da. Dann ein Rezept aus einem selbst erzeugten Testvideo mit Ton (8 Sekunden WebM): Die App lädt es hoch, der
+Server zieht mit echtem ffmpeg 6 Standbilder und den Ton heraus und schickt den Ton an Whisper, Bilder, Gesprochenes
+und Beschreibung an die KI – beide sind nachgebaut, damit der Test ohne Grafikkarte und ohne Kosten läuft; danach
+liegt nichts mehr vom Video auf dem Server. Zum Schluss noch einmal Browserdaten löschen und anmelden: Das importierte
+Rezept ist mit dem Konto wieder da. Der Test-Server bekommt eine leere Datenbank im Temp-Ordner; Werte aus
+`server/.env`, die den Test verfälschen würden (Datenbank, Objektspeicher, KI, Proxy), überschreibt das Skript.
 `npm run docker:smoke` baut das Image, startet es mit einem Volume, wartet, bis der Health-Check „healthy“ meldet, und
 prüft: im Image nur `dist/`, `node_modules/` (ohne Werkzeuge zum Bauen und Testen) und `package.json`, der Server läuft
 nicht als root, Lebenszeichen und `/api/health`, CORS für die Web-Version (und nicht für fremde Websites), Dev-Login aus
