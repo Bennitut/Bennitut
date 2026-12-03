@@ -44,9 +44,10 @@ die KI über die Weiterleitung vom Laptop („KI vom Laptop“ unten) oder vorer
   vor allem B1: wer den Server betreibt, wo er läuft, welche Dienste beteiligt sind (Weg a: dein Laptop und Cloudflare;
   Weg b: Render, Neon und bei „KI vom Laptop“ zusätzlich Cloudflare und dein Laptop), Verträge zur
   Auftragsverarbeitung (Art. 28 DSGVO) mit diesen Diensten. Die Texte für beide Wege und alle KI-Varianten sind fertig
-  (Stand der Dienste 27.11.2026): 👤 in `app/src/legal/angaben.ts` unter `BETRIEB` den Weg (`weg: "a"` oder `"b"`)
-  und die KI (`ki: "claude"`, `"ollama"`, `"ollama-laptop"` oder `"keine"`) eintragen, dann zeigt die App nur die
-  passenden Sätze. Übrig bleiben ein paar `[[PRÜFEN]]` (z. B. der Vertrag mit Cloudflare – nur mit Konto) und die
+  (Stand der Dienste 27.11.2026): In `app/src/legal/angaben.ts` stehen unter `BETRIEB` der Weg (`weg: "a"` oder
+  `"b"`) und die KI (`ki: "claude"`, `"ollama"`, `"ollama-laptop"` oder `"keine"`), dann zeigt die App nur die
+  passenden Sätze. Seit deiner Entscheidung vom 04.12.2026 ist dort Weg (a) mit Ollama eingetragen; beim Umzug auf
+  Weg (b) 👤 umstellen (oder der Nachtschicht Bescheid geben). Übrig bleiben ein paar `[[PRÜFEN]]` (z. B. der Vertrag mit Cloudflare – nur mit Konto) und die
   anderen Platzhalter in Teil B (`docs/recht/README.md`). Mit Server-Adresse in der Web-Version (`FOODTRACKER_API_URL`,
   unten) bricht `npm run web:pages` ab, solange dort Platzhalter stehen – gewollt.
 - **Admin:** `ADMIN_EMAILS=<deine Adresse>`. Ein Konto mit Passwort wird damit erst Admin, wenn die Adresse bestätigt

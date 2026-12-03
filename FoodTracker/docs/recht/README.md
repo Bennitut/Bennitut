@@ -69,15 +69,16 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    Einwilligung vor den KI-Funktionen (Art. 9 DSGVO) fragt die App seit 26.11.2026 vor der ersten Nutzung ab (im Profil
    widerrufbar); offen ist sie noch für die Sicherung der Ernährungshistorie (B6). Konto löschen gibt es seit 26.11.2026
    in App und Server (Recht auf Löschung, Art. 17 DSGVO).
-5. **Betrieb des Servers** (kommt mit Vorrang 1, 9.5 – die Nachtschicht fragt dich, welchen Weg aus
-   [`../SERVER-HOSTING.md`](../SERVER-HOSTING.md) du nimmst): In `app/src/legal/angaben.ts` unter `BETRIEB` den Weg
-   (`weg`: „a“ = Laptop mit Cloudflare Tunnel, „b“ = Render mit Neon) und die KI (`ki`: „claude“, „ollama“,
-   „ollama-laptop“ = KI vom Laptop, nur bei Weg b, oder „keine“) eintragen. Dann zeigt die App in „Kurz gesagt“, B1
-   und B3 nur die passenden Sätze; die Texte zu Cloudflare, Render, Neon und Anthropic sind seit 27.11.2026 fertig
-   (Stand der Dienste unten bei den Quellen). Offen bleiben je Weg ein paar `[[PRÜFEN]]` – vor allem der Vertrag zur
-   Auftragsverarbeitung mit Cloudflare (nur mit Konto, ein Quick Tunnel ist laut Cloudflare nur zum Testen gedacht) und
-   der Vertrag mit Neon bzw. Databricks. Wechselt die KI später, fragt die App vor der nächsten KI-Funktion neu, sobald
-   die Nachtschicht die Fassung der Einwilligung erhöht (zuletzt am 27.11.2026 auf 2).
+5. ✅ **Betrieb des Servers: erst Weg (a), später (b)** (entschieden am 04.12.2026): Zuerst läuft der Server auf
+   deinem Laptop, aus dem Internet erreichbar über Cloudflare Tunnel, die KI über Ollama auf dem Laptop; für echte
+   Tester:innen später Render mit Neon ([`../SERVER-HOSTING.md`](../SERVER-HOSTING.md)). Eingetragen in
+   `app/src/legal/angaben.ts` unter `BETRIEB` (`weg: "a"`, `ki: "ollama"`), `stand` auf den 4. Dezember 2026; die App
+   zeigt in „Kurz gesagt“, B1 und B3 nur die Sätze für den Laptop. Beim Umzug auf (b) dort `weg: "b"` und die KI
+   („ollama-laptop“ = KI vom Laptop, „claude“ oder „keine“) eintragen und `stand` neu setzen – die Texte zu Render, Neon
+   und Anthropic sind seit 27.11.2026 fertig (Stand der Dienste unten bei den Quellen). Offen bleiben für Weg (a) ein
+   paar `[[PRÜFEN]]` – vor allem der Vertrag zur Auftragsverarbeitung mit Cloudflare (nur mit Konto, ein Quick Tunnel
+   ist laut Cloudflare nur zum Testen gedacht). Wechselt die KI später, fragt die App vor der nächsten KI-Funktion neu,
+   sobald die Nachtschicht die Fassung der Einwilligung erhöht (zuletzt am 04.12.2026 auf 3, für den Video-Import).
 
 ## Wo die Texte stehen
 

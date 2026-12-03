@@ -36,7 +36,8 @@ Stand: [[ANGABE: Datum]]
   technisch bedingt deine IP-Adresse (Abschnitte 3 und 4).
 
 > **Für Benjamin:** In der App stellst du Weg und KI einmal in `app/src/legal/angaben.ts` unter `BETRIEB` ein; dann
-> zeigt sie in „Kurz gesagt“, B1 und B3 nur die passenden Sätze (`app/src/legal/texte.ts`).
+> zeigt sie in „Kurz gesagt“, B1 und B3 nur die passenden Sätze (`app/src/legal/texte.ts`). Seit 04.12.2026 steht dort
+> Weg (a) mit Ollama (deine Entscheidung: erst der Laptop, später Render mit Neon).
 
 ## 1. Verantwortlich
 

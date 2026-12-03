@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { bulletText, contactLine, describePlaceholder, isMissing, missingIn, orPlaceholder, parseInline, placeholdersIn } from "../src/lib/legal";
-import { ANGABEN, type Angaben, type Betrieb } from "../src/legal/angaben";
+import { ANGABEN, BETRIEB, type Angaben, type Betrieb } from "../src/legal/angaben";
 import { datenschutz, impressum, legalDocuments, missingLegalInfo } from "../src/legal/texte";
 
 /** Ausgedachte, vollständige Angaben – nur für die Tests. */
@@ -222,6 +222,15 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
     return found.blocks.join("\n");
   };
   const missingLabels = (betrieb: Betrieb) => missingLegalInfo({ withServer: true }, COMPLETE, betrieb).map((p) => `${p.type}: ${p.label}`);
+
+  it("folgt Benjamins Antwort vom 04.12.2026: erst Weg a (Laptop mit Cloudflare Tunnel) mit Ollama", () => {
+    assert.deepEqual(BETRIEB, { weg: "a", ki: "ollama" });
+    // Mit den echten Einstellungen fragt Teil B nicht mehr nach Weg und KI und nennt den Laptop statt eines Hosters.
+    const missing = missingLegalInfo({ withServer: true }, COMPLETE).map((p) => `${p.type}: ${p.label}`);
+    assert.ok(!missing.some((m) => /Weg des Servers|KI des Servers/.test(m)), missing.join("\n"));
+    const b1 = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B1. Server")?.blocks.join("\n") ?? "";
+    assert.ok(b1.includes("auf meinem eigenen Rechner") && b1.includes("Cloudflare Tunnel"), b1);
+  });
   const VARIANTEN: Betrieb[] = [
     OFFEN,
     { weg: "a", ki: "ollama" },

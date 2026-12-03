@@ -47,7 +47,7 @@ export const ANGABEN: Angaben = {
   ort: "Wien",
   email: "tut.benjamin@gmail.com",
   zweiterKontakt: "+43 660 5551543",
-  stand: "24. November 2026",
+  stand: "4. Dezember 2026",
   webAdresse: "bennitut.github.io",
 };
 
@@ -75,7 +75,9 @@ export interface Betrieb {
   ki: "" | "claude" | "ollama" | "ollama-laptop" | "keine";
 }
 
+// Benjamins Antwort vom 04.12.2026: erst Weg a (Laptop mit Cloudflare Tunnel, KI über Ollama auf dem Laptop), später
+// für echte Tester:innen Weg b – beim Umzug hier umstellen.
 export const BETRIEB: Betrieb = {
-  weg: "",
-  ki: "",
+  weg: "a",
+  ki: "ollama",
 };
