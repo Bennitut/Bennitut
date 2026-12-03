@@ -764,6 +764,11 @@ Bis dahin simuliert der **Demo-Lieferdienst** Bestellung und Lieferung.
 - Alle Rezepttexte im Katalog sind eigens für FoodTracker geschrieben und dürfen kommerziell genutzt werden.
   Fotos stammen aus freien Lizenzen (CC0, Public Domain, CC BY, CC BY-SA, über Openverse von Wikimedia Commons
   und Flickr); Urheber und Lizenz stehen unter dem Foto und verlinken die Quelle. Noch nicht jedes Rezept hat ein Foto.
+  App und Web-Version zeigen eigene, auf höchstens 800 px verkleinerte Fassungen aus `app/assets/recipes/` (zusammen
+  rund 12 MB), ohne Anfrage an Wikimedia oder Flickr; gespeichert und geteilt wird weiter die Adresse des Originals.
+  Nach Änderungen an `server/src/data/recipeImages.ts`: `cd server && npm run photos:recipes` – holt nur Fehlendes
+  bzw. Geändertes, löscht Fotos von Rezepten ohne Foto und schreibt `app/src/lib/recipePhotoFiles.ts` (braucht ffmpeg;
+  ein Server-Test erinnert daran).
   YouTube-Videos werden nur verlinkt; noch nicht jedes Rezept hat eines in jeder Sprache (Stand in `BACKLOG.md`,
   „Daueraufgabe: Videos je Sprache“), dann sucht die App auf YouTube. TikTok und Instagram bieten keine offene Suche;
   dafür gibt es Suchlinks.
