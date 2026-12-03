@@ -1,7 +1,8 @@
+import { tmpdir } from "node:os";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { AI_CONSENT_HEADER, requireAiConsent } from "./ai/consent.js";
+import { AI_CONSENT_HEADER, VIDEO_IMPORT_CONSENT_VERSION, requireAiConsent } from "./ai/consent.js";
 import { Ai, aiSettingsFromEnv } from "./ai/provider.js";
 import { analyzeMealPhoto, analyzeReceipt, generateRecipes, improveRecipe, importRecipe, translateRecipe } from "./ai/tasks.js";
 import { AI_ERROR_STATUS, AiError, AnalysisError } from "./ai/types.js";
@@ -29,6 +30,8 @@ import { migrate } from "./storage/migrations.js";
 import { SyncFullError, SyncStore } from "./storage/sync.js";
 import { DatabaseIdField, IsoTime, UserDataSyncBody, exportUserData, removeUserData, syncUserData } from "./sync/userData.js";
 import { ALLERGENS, CUISINES, FOOD_RULES, type Recipe } from "./types.js";
+import { VideoJobs } from "./video/jobs.js";
+import { recipeFromVideo, videoJobFailure, type VideoImportInput, type VideoImportResult, type VideoImportSettings } from "./video/pipeline.js";
 
 const MediaType = z.enum(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const ImagePayload = z.object({ data: z.string().min(1), mediaType: MediaType });
@@ -138,6 +141,19 @@ const ImportBody = z
   })
   .refine((b) => b.url || b.caption || b.frames.length > 0, "URL, Text oder Videobilder angeben");
 
+/** Auftrag für den Import aus einem hochgeladenen Video (9.4 Teil 3); das Video selbst kommt danach per PUT. */
+const VideoImportBody = z.object({
+  language: Language,
+  caption: z.string().max(5000).optional(),
+  url: z.string().url().max(2000).optional(),
+  /** Größe der Datei in Bytes, falls bekannt – zu große lehnt der Server ab, bevor sie hochgeladen werden. */
+  size: z.number().int().min(0).optional(),
+  /** Dauer in Millisekunden, falls bekannt – zu lange ebenso. */
+  durationMs: z.number().min(0).optional(),
+});
+/** Zufällige ID eines Auftrags (UUID). */
+const JobId = z.string().regex(/^[0-9a-f-]{36}$/);
+
 /**
  * Zufällige Kennung des Geräts (in der App aus Buchstaben und Ziffern). Nur diese Zeichen: Sonst könnte sich jemand
  * mit „user:<Konto-ID>“ als fremdes Konto ausgeben – Konten handeln intern unter genau diesem Namen (actorId).
@@ -238,6 +254,7 @@ export function createApp({
   limits: limitOverrides = {},
   trustProxy = false,
   social = socialOptionsFromEnv(),
+  video = null,
   warn = console.warn,
 }: {
   /**
@@ -270,6 +287,11 @@ export function createApp({
    * (META_OEMBED_TOKEN, YOUTUBE_API_KEY); Tests geben ein nachgebautes fetch mit.
    */
   social?: SocialFetchOptions;
+  /**
+   * Rezept-Import aus hochgeladenen Videos (video/pipeline.ts): ffmpeg, Spracherkennung und Grenzen. null = gibt es
+   * nicht (ffmpeg fehlt oder VIDEO_MAX_MB=0) – index.ts prüft beim Start, ob ffmpeg läuft.
+   */
+  video?: VideoImportSettings | null;
   /** Hinweise fürs Fenster bzw. Protokoll, z. B. wenn TRUST_PROXY nicht zum Weg der Anfragen passt. */
   warn?: (message: string) => void;
 } = {}) {
@@ -284,6 +306,15 @@ export function createApp({
   const synced = new SyncStore(db);
   /** Katalog inklusive Änderungen der Admins. */
   const catalogRecipes = () => overrides.apply(RECIPES);
+  /** Hintergrundaufträge für den Import aus hochgeladenen Videos (video/jobs.ts), nacheinander ausgewertet. */
+  const videoJobs = video
+    ? new VideoJobs<VideoImportInput, VideoImportResult>({
+        tmpDir: video.tmpDir ?? tmpdir(),
+        maxBytes: video.maxBytes,
+        run: (ctx) => recipeFromVideo(video, { ai, social }, ctx),
+        failure: videoJobFailure,
+      })
+    : null;
 
   const bearer = (c: Context) => c.req.header("Authorization")?.match(/^Bearer (.+)$/)?.[1];
   const currentUser = async (c: Context): Promise<User | undefined> => {
@@ -389,10 +420,20 @@ export function createApp({
   });
 
   /**
-   * Lebenszeichen, welche KI gerade nutzbar ist (Profilzeile in der App) und aus welchen Plattformen der Rezept-Import
-   * Links liest (die App schickt nur diese; ältere Server ohne Angabe lesen Instagram und TikTok).
+   * Lebenszeichen, welche KI gerade nutzbar ist (Profilzeile in der App), aus welchen Plattformen der Rezept-Import
+   * Links liest (die App schickt nur diese; ältere Server ohne Angabe lesen Instagram und TikTok) und ob er hochgeladene
+   * Videos auswertet (`video`: Grenzen und ob das Gesprochene erkannt wird; ohne Angabe schickt die App Einzelbilder).
    */
-  app.get("/api/health", async (c) => c.json({ ok: true, ai: await ai.status(), import: { platforms: IMPORT_PLATFORMS } }));
+  app.get("/api/health", async (c) =>
+    c.json({
+      ok: true,
+      ai: await ai.status(),
+      import: {
+        platforms: IMPORT_PLATFORMS,
+        ...(video ? { video: { maxBytes: video.maxBytes, maxSeconds: video.maxSeconds, transcription: video.whisper !== null } } : {}),
+      },
+    }),
+  );
   /**
    * Nur das Lebenszeichen – für den Health-Check von Docker (http/health.ts) und den des Hosters. Fragt weder KI noch
    * Datenbank: Ollama hinter einem Tunnel bekäme sonst alle paar Sekunden eine Anfrage, und eine kostenlose Datenbank
@@ -485,6 +526,77 @@ export function createApp({
     }
     const recipe = await importRecipe(ai, { post, caption: body.caption ?? null, frames: body.frames, language: body.language });
     return c.json({ recipe, author: post?.author ?? null });
+  });
+
+  // Rezept-Import aus einem hochgeladenen Video (9.4 Teil 3) als Hintergrundauftrag (video/jobs.ts): anlegen, Video
+  // hochladen, Status abfragen bzw. abbrechen. Gehört dem Konto bzw. Gerät, das ihn angelegt hat.
+  const videoUnavailable = (c: Context) => c.json({ error: "video_import_unavailable" }, 503);
+  const jobIdOf = (c: Context) => {
+    const id = JobId.safeParse(c.req.param("id"));
+    return id.success ? id.data : null;
+  };
+
+  app.post("/api/recipes/import/video", async (c) => {
+    const body = VideoImportBody.parse(await readJson(c));
+    if (!video || !videoJobs) return videoUnavailable(c);
+    if (body.url && !detectPlatform(body.url)) throw new SocialFetchError("unsupported_url");
+    if (body.size !== undefined && body.size > video.maxBytes) return c.json({ error: "payload_too_large", maxBytes: video.maxBytes }, 413);
+    if (body.durationMs !== undefined && body.durationMs > video.maxSeconds * 1000) return c.json({ error: "video_too_long", maxSeconds: video.maxSeconds }, 422);
+    // Ton und Standbilder gehen an Spracherkennung und KI: erst mit der Einwilligung in Fassung 3 (ai/consent.ts).
+    requireAiConsent(c.req.header(AI_CONSENT_HEADER), VIDEO_IMPORT_CONSENT_VERSION);
+    await ai.require();
+    const owner = await actorId(c);
+    const busy = (reason: "busy" | "full") => {
+      c.header("Retry-After", "60");
+      return c.json({ error: reason === "busy" ? "video_import_busy" : "video_import_full", retryAfter: 60 }, 429);
+    };
+    const blocked = videoJobs.blocked(owner);
+    if (blocked) return busy(blocked);
+    await aiQuota(c);
+    const created = videoJobs.create(owner, { language: body.language, caption: body.caption?.trim() || null, url: body.url ?? null });
+    if (!created.ok) return busy(created.reason);
+    return c.json({ ...created.job, maxBytes: video.maxBytes }, 201);
+  });
+
+  /** Das Video selbst als Inhalt der Anfrage (video/*), Stück für Stück in eine Datei – nie ganz im Arbeitsspeicher. */
+  app.put("/api/recipes/import/video/:id", async (c) => {
+    if (!video || !videoJobs) return videoUnavailable(c);
+    const owner = await actorId(c);
+    const id = jobIdOf(c);
+    if (!id) return c.json({ error: "not_found" }, 404);
+    const type = c.req.header("Content-Type")?.toLowerCase() ?? "";
+    if (type && !type.startsWith("video/") && !type.startsWith("application/octet-stream")) return c.json({ error: "video_unsupported" }, 415);
+    const length = c.req.header("Content-Length");
+    const declared = length && /^\d+$/.test(length) ? Number(length) : null;
+    const uploaded = await videoJobs.upload(owner, id, c.req.raw.body, declared);
+    if (uploaded.ok) return c.json(uploaded.job, 202);
+    switch (uploaded.reason) {
+      case "not_found":
+        return c.json({ error: "not_found" }, 404);
+      case "conflict":
+        return c.json({ error: "video_upload_conflict" }, 409);
+      case "too_large":
+        return c.json({ error: "payload_too_large", maxBytes: video.maxBytes }, 413);
+      case "unsupported":
+        return c.json({ error: "video_unsupported" }, 415);
+      default:
+        return c.json({ error: "invalid_request" }, 400);
+    }
+  });
+
+  /** Stand des Auftrags; fertig mit `recipe`, `author`, `transcript` und `frames`, gescheitert mit `error`. */
+  app.get("/api/recipes/import/video/:id", async (c) => {
+    const id = jobIdOf(c);
+    const view = videoJobs && id ? videoJobs.view(await actorId(c), id) : undefined;
+    if (!view) return c.json({ error: "not_found" }, 404);
+    const { result, details, ...rest } = view;
+    c.header("Cache-Control", "no-store");
+    return c.json({ ...rest, ...details, ...result });
+  });
+
+  app.delete("/api/recipes/import/video/:id", async (c) => {
+    const id = jobIdOf(c);
+    return videoJobs && id && (await videoJobs.cancel(await actorId(c), id)) ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
   });
 
   app.post("/api/recipes/translate", async (c) => {

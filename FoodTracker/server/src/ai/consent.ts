@@ -12,15 +12,22 @@ import { AiError } from "./types.js";
  */
 export const AI_CONSENT_VERSION = 2;
 
+/**
+ * Mindestens diese Fassung verlangt der Rezept-Import aus einem hochgeladenen Video (9.4 Teil 3): Dabei gehen der Ton
+ * (an die Spracherkennung, ai/whisper.ts) und Standbilder an die KI – das deckt eine ältere Zustimmung nicht. Die übrigen
+ * KI-Funktionen bleiben bei AI_CONSENT_VERSION, bis die App die neue Fassung erfragt.
+ */
+export const VIDEO_IMPORT_CONSENT_VERSION = 3;
+
 /** Header der App mit der Fassung, der zugestimmt wurde (z. B. „1“). */
 export const AI_CONSENT_HEADER = "X-AI-Consent";
 
-/** Ob der Header eine Zustimmung zur aktuellen (oder einer neueren) Fassung nennt. */
-export function hasAiConsent(header: string | undefined): boolean {
-  return header !== undefined && /^\d{1,6}$/.test(header.trim()) && Number(header) >= AI_CONSENT_VERSION;
+/** Ob der Header eine Zustimmung zur verlangten (oder einer neueren) Fassung nennt. */
+export function hasAiConsent(header: string | undefined, minimum: number = AI_CONSENT_VERSION): boolean {
+  return header !== undefined && /^\d{1,6}$/.test(header.trim()) && Number(header) >= minimum;
 }
 
 /** Wirft AiError „consent_required“ (403), bevor Daten an die KI gehen. */
-export function requireAiConsent(header: string | undefined): void {
-  if (!hasAiConsent(header)) throw new AiError("consent_required");
+export function requireAiConsent(header: string | undefined, minimum: number = AI_CONSENT_VERSION): void {
+  if (!hasAiConsent(header, minimum)) throw new AiError("consent_required");
 }

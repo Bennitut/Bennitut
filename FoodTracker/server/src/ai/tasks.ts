@@ -164,8 +164,14 @@ export async function generateRecipes(ai: Ai, preferences: string, count: number
 const PLATFORM_NAMES = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube" } as const;
 
 /**
- * Macht aus einem Beitrag bei Instagram, TikTok oder YouTube (Titel, Beschreibung bzw. Caption, Vorschaubild) und
- * optional Einzelbildern aus dem Video ein Rezept.
+ * So viel Gesprochenes geht höchstens an die KI (rund acht Minuten Sprache): Mit Anweisungen, Zutatenkatalog und bis
+ * zu zwölf Bildern passt das noch in die Kontextlänge von Ollama (OLLAMA_NUM_CTX, Standard 16384 Tokens).
+ */
+export const MAX_TRANSCRIPT_CHARS = 8000;
+
+/**
+ * Macht aus einem Beitrag bei Instagram, TikTok oder YouTube (Titel, Beschreibung bzw. Caption, Vorschaubild),
+ * optional Einzelbildern aus dem Video und dem darin Gesprochenen (Spracherkennung beim hochgeladenen Video) ein Rezept.
  */
 export async function importRecipe(
   ai: Ai,
@@ -174,17 +180,21 @@ export async function importRecipe(
     caption: string | null;
     frames: FetchedImage[];
     language: string;
+    /** Automatisch erkannter Text aus dem Ton des Videos (ai/whisper.ts); null = keiner. */
+    transcript?: string | null;
   },
 ): Promise<Recipe> {
   const caption = [input.post?.caption, input.caption].filter(Boolean).join("\n\n");
   const images = [...(input.post?.thumbnail ? [input.post.thumbnail] : []), ...input.frames].slice(0, 12);
+  const transcript = input.transcript?.trim().slice(0, MAX_TRANSCRIPT_CHARS) || null;
   const result = await ai.generate({
     task: "Rezept-Import",
     schema: ImportSchema,
     system:
       "Du liest Kochvideos von Instagram, TikTok und YouTube aus. Rekonstruiere das Rezept aus Beschreibung, " +
+      (transcript ? "gesprochenem Text, " : "") +
       "Texteinblendungen und Bildern. Fehlende Mengen schätzt du realistisch. Erfinde aber kein Rezept nur aus " +
-      "einem Titel oder dem Namen eines Gerichts: Nennen weder Beschreibung noch Bilder Zutaten, ist es kein " +
+      `einem Titel oder dem Namen eines Gerichts: Nennen weder Beschreibung${transcript ? ", gesprochener Text" : ""} noch Bilder Zutaten, ist es kein ` +
       `Rezept (isRecipe = false). Schreibe das Rezept auf ${languageName(input.language)}. ${RECIPE_RULES}`,
     images,
     text:
@@ -192,6 +202,7 @@ export async function importRecipe(
       `Autor:in: ${input.post?.author ?? "unbekannt"}\n` +
       (input.post?.title ? `Titel: ${input.post.title}\n` : "") +
       `Beschreibung:\n${caption || "(keine)"}\n\n` +
+      (transcript ? `Gesprochener Text im Video (automatisch erkannt, kann Hörfehler enthalten):\n${transcript}\n\n` : "") +
       "Die Bilder sind das Vorschaubild bzw. Einzelbilder aus dem Video in zeitlicher Reihenfolge.",
   });
   if (!result.isRecipe || !result.recipe) throw new AnalysisError("not_a_recipe");

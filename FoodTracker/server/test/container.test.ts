@@ -121,6 +121,14 @@ describe("Dockerfile", () => {
     expect(env).not.toMatch(/ALLOW_DEV_LOGIN|ANTHROPIC_API_KEY|DATABASE_URL|SMTP_PASS/);
   });
 
+  it("bringt ffmpeg für den Video-Import mit – ohne Paketlisten im Image", () => {
+    const install = instructions.find((line) => line.includes("apt-get install"));
+    expect(install).toMatch(/--no-install-recommends ffmpeg/);
+    expect(install).toMatch(/rm -rf \/var\/lib\/apt\/lists/);
+    // Erst im Betrieb (zweiter Abschnitt) gebraucht, nicht beim Bauen.
+    expect(instructions.indexOf(install!)).toBeGreaterThan(instructions.lastIndexOf("FROM node:26-slim"));
+  });
+
   it("prüft die Gesundheit mit dem Skript, das /api/health/live fragt", () => {
     expect(instructions.find((line) => line.startsWith("HEALTHCHECK"))).toMatch(/CMD \["node", "dist\/healthcheck\.js"\]$/);
     const ignore = readFileSync(new URL("../.dockerignore", import.meta.url), "utf8").split("\n").filter((l) => l && !l.startsWith("#"));

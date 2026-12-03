@@ -90,11 +90,21 @@ export function bodyLimitFor(method: string, path: string): number {
   return BODY_LIMITS.find(([m, p]) => m === method && p.test(path))?.[2] ?? DEFAULT_BODY_LIMIT;
 }
 
+/**
+ * Uploads, die der Server selbst Stück für Stück in eine Datei schreibt und dabei begrenzt: das Video beim Rezept-Import
+ * (video/jobs.ts, VIDEO_MAX_MB). Die allgemeine Grenze puffert Anfragen ohne Content-Length ganz im Arbeitsspeicher –
+ * bei bis zu 90 MB zu viel für einen kleinen Server (Render gratis: 512 MB).
+ */
+export const STREAMED_UPLOADS: readonly (readonly [method: string, path: RegExp])[] = [["PUT", /^\/api\/recipes\/import\/video\/[^/]+$/]];
+
+export const isStreamedUpload = (method: string, path: string) => STREAMED_UPLOADS.some(([m, p]) => m === method && p.test(path));
+
 /** Größengrenze je Schnittstelle (BODY_LIMITS); darüber 413 `payload_too_large`, ohne den Rest zu lesen. */
 export function bodyLimits(): MiddlewareHandler {
   const bySize = new Map<number, MiddlewareHandler>();
   const tooLarge = (c: Context, maxBytes: number) => c.json({ error: "payload_too_large", maxBytes }, 413);
   return (c, next) => {
+    if (isStreamedUpload(c.req.method, c.req.path)) return next();
     const maxSize = bodyLimitFor(c.req.method, c.req.path);
     let limit = bySize.get(maxSize);
     if (!limit) {

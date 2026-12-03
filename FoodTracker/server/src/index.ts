@@ -1,7 +1,9 @@
 // Zuerst server/.env lesen, damit alle anderen Module die Einstellungen schon sehen.
 import { ENV_FILE, envFileLoaded } from "./env.js";
+import { tmpdir } from "node:os";
 import { serve } from "@hono/node-server";
 import { Ai, aiConfigProblem, aiSettingsFromEnv } from "./ai/provider.js";
+import { whisperConfigProblem, whisperSettingsFromEnv } from "./ai/whisper.js";
 import { createApp } from "./app.js";
 import { normalizeOrigins } from "./http/cors.js";
 import { parseTrustProxy } from "./http/proxy.js";
@@ -15,6 +17,9 @@ import type { ImageStore } from "./storage/images.js";
 import { importLegacyCommunity, importLegacyDiary, importLegacyFeedback, importLegacyOverrides, importLegacyUsers } from "./storage/legacy.js";
 import { migrate } from "./storage/migrations.js";
 import { imageStoreFromEnv, objectStorageHint } from "./storage/objectStorage.js";
+import { removeStaleVideoDirs } from "./video/jobs.js";
+import { videoLimitsFromEnv } from "./video/settings.js";
+import { checkVideoTools, videoToolsFromEnv } from "./video/tools.js";
 
 /** Kommagetrennte Liste aus einer Umgebungsvariable. */
 const list = (value: string | undefined) => (value ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -33,11 +38,20 @@ if (aiProblem) {
   console.error(`\nDie Einstellungen für die KI stimmen nicht: ${aiProblem}\n`);
   process.exit(1);
 }
+// Spracherkennung für den Video-Import (ai/whisper.ts): Lieber nicht starten, als einen Schlüssel unverschlüsselt zu schicken.
+const whisper = whisperSettingsFromEnv();
+const whisperProblem = whisper ? whisperConfigProblem(whisper) : null;
+if (whisperProblem) {
+  console.error(`\nDie Einstellungen für die Spracherkennung stimmen nicht: ${whisperProblem}\n`);
+  process.exit(1);
+}
 // Rate-Limits (http/proxy.ts, http/rateLimit.ts): welchem Header die Adresse entnommen wird und wie viele KI-Anfragen
-// pro Stunde gehen. Unklare Werte lassen den Server nicht starten – lieber gar nicht als falsch geschützt.
+// pro Stunde gehen; dazu die Grenzen für Videos (video/settings.ts). Unklare Werte lassen den Server nicht starten –
+// lieber gar nicht als falsch geschützt.
 const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
 const aiPerHour = parseAiPerHour(process.env.AI_REQUESTS_PER_HOUR);
-for (const setting of [trustProxy, aiPerHour]) {
+const videoLimits = videoLimitsFromEnv();
+for (const setting of [trustProxy, aiPerHour, videoLimits]) {
   if (!setting.ok) {
     console.error(`\n${setting.problem}\n`);
     process.exit(1);
@@ -45,6 +59,17 @@ for (const setting of [trustProxy, aiPerHour]) {
 }
 const trust = trustProxy.ok ? trustProxy.trust : false;
 const perHour = aiPerHour.ok ? aiPerHour.perHour : 0;
+const { maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds } = videoLimits.ok ? videoLimits : { maxBytes: 0, maxSeconds: 0 };
+
+// Rezept-Import aus hochgeladenen Videos (video/): nur, wenn ffmpeg und ffprobe laufen (PATH bzw. FFMPEG_PATH); sonst
+// schickt die App wie bisher Einzelbilder. Reste abgestürzter Aufträge im Ordner für temporäre Dateien wegräumen.
+const videoTools = videoToolsFromEnv();
+const videoCheck = videoMaxBytes > 0 ? await checkVideoTools(videoTools) : ("off" as const);
+const video = videoCheck !== "off" && videoCheck.ok ? { tools: videoTools, whisper, maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds } : null;
+if (video) {
+  const stale = await removeStaleVideoDirs(tmpdir());
+  if (stale > 0) console.log(`Video-Import: ${stale === 1 ? "einen liegen gebliebenen Ordner" : `${stale} liegen gebliebene Ordner`} eines früheren Laufs gelöscht.`);
+}
 
 // Datenbank (storage/db.ts): mit DATABASE_URL Postgres, sonst die SQLite-Datei. Lieber gar nicht starten als ohne
 // Konten – die Meldung sagt, was zu tun ist (die Adresse selbst nie ausgeben, sie enthält das Passwort).
@@ -160,6 +185,7 @@ const app = createApp({
   mailer,
   trustProxy: trust,
   limits: defaultRequestLimits(perHour),
+  video,
 });
 const server = serve({ fetch: app.fetch, port }, async () => {
   const status = await ai.status();
@@ -177,6 +203,7 @@ const server = serve({ fetch: app.fetch, port }, async () => {
       corsOrigins,
       container: runtime.container,
       limits: { trustProxy: trust, aiPerHour: perHour },
+      video: { tools: videoCheck, whisper, maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds },
     }),
   );
   if (devLogin.allowed) {

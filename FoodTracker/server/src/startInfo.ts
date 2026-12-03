@@ -1,5 +1,6 @@
 import { networkInterfaces } from "node:os";
 import type { AiStatus } from "./ai/provider.js";
+import type { WhisperSettings } from "./ai/whisper.js";
 import { trustProxyLine, type TrustProxy } from "./http/proxy.js";
 import { displayUrl } from "./urls.js";
 
@@ -55,6 +56,29 @@ export function corsLine(extra: readonly string[]): string {
     : "localhost und eigenes Netz (weitere Websites mit CORS_ORIGINS, z. B. https://bennitut.github.io)";
 }
 
+/** Video-Import beim Start: ffmpeg gefunden (mit Fassung), nicht gefunden (mit Grund) oder abgeschaltet. */
+export interface VideoStartInfo {
+  tools: { ok: true; version: string } | { ok: false; problem: string } | "off";
+  whisper: WhisperSettings | null;
+  maxBytes: number;
+  maxSeconds: number;
+}
+
+/** Ob der Server hochgeladene Videos auswertet, ob er das Gesprochene erkennt und bis zu welcher Größe – mit nächstem Schritt. */
+export function videoLine(video: VideoStartInfo, container = false): string {
+  if (video.tools === "off") return "aus (VIDEO_MAX_MB=0)";
+  if (!video.tools.ok) {
+    return container
+      ? `aus – ${video.tools.problem}. Im Image gehört ffmpeg dazu (Dockerfile); sonst FFMPEG_PATH setzen.`
+      : `aus – ${video.tools.problem}. Einmalig: winget install Gyan.FFmpeg, dann den Server neu starten.`;
+  }
+  const limits = `Videos bis ${Math.round(video.maxBytes / (1024 * 1024))} MB und ${Math.round(video.maxSeconds / 60)} Minuten`;
+  const speech = video.whisper
+    ? `Gesprochenes mit Whisper unter ${displayUrl(video.whisper.url)}`
+    : "ohne Spracherkennung – nur Bilder und Beschreibung (WHISPER_URL, siehe README)";
+  return `an (ffmpeg ${video.tools.version}), ${speech}; ${limits}`;
+}
+
 /** Woher die Adresse für die Rate-Limits kommt und wie viele KI-Anfragen gehen (TRUST_PROXY, AI_REQUESTS_PER_HOUR). */
 export function limitsLine({ trustProxy, aiPerHour }: { trustProxy: TrustProxy; aiPerHour: number }): string {
   const ai = aiPerHour > 0 ? `KI höchstens ${aiPerHour} Anfragen pro Stunde je Adresse bzw. Konto` : "KI ohne Grenze (AI_REQUESTS_PER_HOUR=0)";
@@ -80,6 +104,8 @@ export function startupMessage(input: {
   container?: boolean;
   /** TRUST_PROXY und AI_REQUESTS_PER_HOUR (http/proxy.ts, http/rateLimit.ts); ohne Angabe keine Zeile dazu. */
   limits?: { trustProxy: TrustProxy; aiPerHour: number };
+  /** Rezept-Import aus hochgeladenen Videos (ffmpeg, Whisper); ohne Angabe keine Zeile dazu. */
+  video?: VideoStartInfo;
 }): string {
   const { port, addresses, container = false } = input;
   const lines = [
@@ -94,6 +120,7 @@ export function startupMessage(input: {
             : "  Im WLAN:             keine Netzwerkadresse gefunden – ist der Rechner mit dem WLAN verbunden?",
         ]),
     `  ${aiLine(input.ai, input.ollama, container)}`,
+    ...(input.video ? [`  Video-Import:        ${videoLine(input.video, container)}`] : []),
     ...(input.mail === undefined
       ? []
       : [

@@ -32,6 +32,9 @@ ENV NODE_ENV=production \
     PORT=3000 \
     CORS_ORIGINS=https://bennitut.github.io
 WORKDIR /app
+# ffmpeg für den Rezept-Import aus hochgeladenen Videos (Standbilder und Ton, src/video/) – macht das Image deutlich
+# größer. Ohne ffmpeg liefe der Server auch, nur ohne Video-Import (die App schickt dann Einzelbilder).
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 # package.json: "type": "module" – ohne sie liest Node dist/*.js nicht als ES-Module.
 COPY package.json ./
 COPY --from=build /app/node_modules ./node_modules

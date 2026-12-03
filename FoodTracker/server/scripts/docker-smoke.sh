@@ -78,6 +78,15 @@ grep -q "Im Container:        Port 3000" <<<"$logs" || fail "Startmeldung ohne P
 grep -q "Browser (CORS):      localhost und eigenes Netz, dazu https://bennitut.github.io" <<<"$logs" || fail "Startmeldung ohne CORS"
 ! grep -q "Im WLAN" <<<"$logs" || fail "Startmeldung nennt WLAN-Adressen"
 
+echo "== Video-Import: ffmpeg im Image, Server meldet ihn"
+docker exec "$NAME" ffmpeg -version >/dev/null 2>&1 || fail "ffmpeg fehlt im Image"
+docker exec "$NAME" ffprobe -version >/dev/null 2>&1 || fail "ffprobe fehlt im Image"
+[ "$(curl -fsS "${BASE}/api/health" | json import.video.maxSeconds)" = "600" ] || fail "/api/health nennt keinen Video-Import"
+grep -q "Video-Import:        an (ffmpeg" <<<"$logs" || fail "Startmeldung ohne Video-Import"
+# Ohne KI im Container: Der Auftrag wird abgelehnt, bevor ein Video hochgeladen wird.
+[ "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Device-Id: smoke-test-1' -H 'X-AI-Consent: 3' \
+  -d '{"language":"de"}' "${BASE}/api/recipes/import/video")" = "503" ] || fail "Video-Import ohne KI nicht mit 503 abgelehnt"
+
 echo "== Konto anlegen"
 token="$(curl -fsS -X POST -H 'Content-Type: application/json' \
   -d '{"email":"docker-smoke@example.org","password":"geheim-geheim-123","name":"Docker"}' "${BASE}/api/auth/register" | json token)"

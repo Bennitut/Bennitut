@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiLine, corsLine, displayUrl, lanAddresses, startupMessage } from "../src/startInfo.js";
+import { aiLine, corsLine, displayUrl, lanAddresses, startupMessage, videoLine } from "../src/startInfo.js";
 
 const OLLAMA = { url: "http://127.0.0.1:11434", model: "gemma4:e4b" };
 const nic = (address: string, internal = false) => ({ address, family: "IPv4" as const, internal, netmask: "255.255.255.0", mac: "00:00:00:00:00:00", cidr: null });
@@ -73,5 +73,28 @@ describe("Startmeldung des Servers", () => {
     expect(aiLine({ provider: "claude", model: "claude-opus-5-5", state: "not_configured" }, remote, true)).toContain("Umgebungsvariable ANTHROPIC_API_KEY");
     expect(displayUrl("kein url")).toBe("(keine gültige Adresse)");
     expect(displayUrl("http://127.0.0.1:11434")).toBe("http://127.0.0.1:11434");
+  });
+
+  it("nennt, ob und wie der Server hochgeladene Videos auswertet", () => {
+    const limits = { maxBytes: 90 * 1024 * 1024, maxSeconds: 600 };
+    const whisper = { url: "http://127.0.0.1:8080/inference", kind: "whisper.cpp" as const, model: "whisper-1", timeoutMs: 300_000 };
+    expect(videoLine({ tools: { ok: true, version: "8.0" }, whisper, ...limits })).toBe(
+      "an (ffmpeg 8.0), Gesprochenes mit Whisper unter http://127.0.0.1:8080; Videos bis 90 MB und 10 Minuten",
+    );
+    const noWhisper = videoLine({ tools: { ok: true, version: "8.0" }, whisper: null, ...limits });
+    expect(noWhisper).toContain("ohne Spracherkennung");
+    expect(noWhisper).toContain("WHISPER_URL");
+    // Unter Windows der nächste Schritt, im Container der Hinweis aufs Image.
+    expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden (nicht im PATH)" }, whisper: null, ...limits })).toBe(
+      "aus – ffmpeg nicht gefunden (nicht im PATH). Einmalig: winget install Gyan.FFmpeg, dann den Server neu starten.",
+    );
+    expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden (nicht im PATH)" }, whisper: null, ...limits }, true)).not.toContain("winget");
+    expect(videoLine({ tools: "off", whisper: null, ...limits })).toBe("aus (VIDEO_MAX_MB=0)");
+    // Die Adresse von Whisper ohne Zugangsdaten und Pfad.
+    expect(videoLine({ tools: { ok: true, version: "8.0" }, whisper: { ...whisper, url: "https://stt.example.org/geheim?key=abc", kind: "openai" }, ...limits })).not.toContain("geheim");
+    // In der Startmeldung als eigene Zeile, wenn angegeben.
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    expect(startupMessage({ ...base, video: { tools: "off", whisper: null, ...limits } })).toContain("Video-Import:        aus (VIDEO_MAX_MB=0)");
+    expect(startupMessage(base)).not.toContain("Video-Import");
   });
 });
