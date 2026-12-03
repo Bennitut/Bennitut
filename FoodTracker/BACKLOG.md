@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 04.12.2026, 3 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 04.12.2026, 7 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -48,11 +48,13 @@ Seite; ohne lesbare Beschreibung bittet die App um Caption oder Video, statt die
 **wertet der Server hochgeladene Videos aus** (9.4 Teil 3, Server: Hintergrundauftrag mit Hochladen in eine Datei,
 Standbilder und Ton mit ffmpeg, Gesprochenes über einen Whisper-Server unter `WHISPER_URL`, dann die KI; Einwilligung
 in Fassung 3, ffmpeg im Docker-Image). Seit 3 Uhr **lädt die App das Video hoch** (9.4 Teil 3, App: Fortschritt,
-Schritte der Auswertung, „Abbrechen“, Hinweis zum Ton; Einwilligung in Fassung 3) – damit ist 9.4 fertig. Als Nächstes
-9.5: alle Checks, End-to-End-Test im Browser mit echtem Server und die Frage nach dem Hosting-Weg.
-Danach Vorrang 2 (Benjamins Antworten vom 24.11.2026 gegen 23:30 Uhr, mit
-„Rezeptfotos selbst ausliefern“), dann die Daueraufgabe „Videos je Sprache“ (der Rest von 8.3), dann die Punkte 8–10.
-Der Tagesbericht kommt jeden Tag nach dem Teilschritt von Vorrang 1. Schon erledigt (Abschnitte weiter unten): Punkte
+Schritte der Auswertung, „Abbrechen“, Hinweis zum Ton; Einwilligung in Fassung 3) – damit ist 9.4 fertig. Seit 7 Uhr
+ist **9.5 fertig** (alle Checks grün; `npm run web:e2e` spielt Konto, Abmelden, Browserdaten löschen, Anmelden und den
+Reel-Import mit Testvideo Ende zu Ende durch; die Frage nach dem Hosting-Weg steht unter „Offene Fragen“) – **damit ist
+Vorrang 1 fertig**. Als Nächstes Vorrang 2 in der Reihenfolge der Antworten: „Rezeptfotos selbst ausliefern“
+(Antwort 2), dann das Kontaktformular (Antwort 6, bei den Server-Themen); danach die Daueraufgabe „Videos je Sprache“
+(der Rest von 8.3), dann die Punkte 8–10.
+Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–7, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
 Sprache), „Impressum & Datenschutz in App und Web-Version“ und Impressum Variante B.
@@ -62,6 +64,21 @@ prüfen. (2) Rezeptfotos **Variante (a), selbst ausliefern**. (3) **Kein Mindest
 auch Konto und KI-Funktionen; keine Altersgrenze und keine Altersprüfung, aber der Hinweis zur Zustimmung eines
 Elternteils. (4) „Löschen geht in der Web-Version nicht“: nicht dringend, nicht vorziehen. (5) `start-test.cmd` holt
 den neuesten Stand selbst (erledigt). (6) **Kontaktformular**, sobald der Server steht. Einzelheiten: Vorrang 2.
+
+## Offene Fragen
+
+Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gilt. Kommt eine Antwort, hier
+„beantwortet TT.MM.JJJJ HH:MM: …“ ergänzen und die Reihenfolge anpassen.
+
+- **Hosting-Weg für den Server im Internet (9.5)** – gefragt 04.12.2026 06:51: Welchen Weg aus `docs/SERVER-HOSTING.md`
+  nimmst du? (1) **Erst Laptop mit Cloudflare Tunnel (a), später Render mit Neon (b)** – empfohlen: kein Konto nötig,
+  KI kostenlos über Ollama, erreichbar, solange der Laptop läuft; die Nachtschicht trägt in `BETRIEB` Weg „a“ mit KI
+  „ollama“ ein, Teil B der Datenschutzerklärung zeigt die Sätze für den Laptop; für echte Tester:innen später (b).
+  (2) **Gleich Render mit Neon (b), KI vom Laptop**: immer erreichbar (schläft nach 15 Minuten, rund eine Minute
+  Aufwachen), Konten bei Render und Neon ohne Kreditkarte, KI-Anfragen gehen kostenlos an Ollama auf dem Laptop (nur,
+  wenn er läuft); `BETRIEB` Weg „b“ mit KI „ollama-laptop“. (3) **Noch offen – erst im WLAN testen**: nichts ändert
+  sich. **Bis zur Antwort:** `BETRIEB` bleibt leer, Teil B bleibt „Entwurf“, die Nachtschicht macht mit Vorrang 2
+  weiter.
 
 ## Vorrang 1: Server im Internet mit Konten, dauerhafter Speicherung und Reel-Import (9, Benjamins Wunsch vom 24.11.2026, 23:22 Uhr)
 
@@ -442,10 +459,26 @@ Datenbank), dazu Konten und Sitzungen (auf kostenlosen Cloud-Diensten gehen Date
 
 **9.5 Prüfen und berichten**
 
-- [ ] Alle Checks, dazu ein End-to-End-Test im Browser mit laufendem Server: registrieren, Daten anlegen, abmelden,
+- [x] Alle Checks, dazu ein End-to-End-Test im Browser mit laufendem Server: registrieren, Daten anlegen, abmelden,
   Browserdaten löschen, neu anmelden, Daten sind wieder da; Reel-Import mit einem Testvideo. Im PR „In 5 Minuten
   testen“ um Konto und Reel-Import ergänzen und Benjamin per Auswahlmenü fragen, welchen Hosting-Weg aus
-  `SERVER-HOSTING.md` er nehmen will (a oder b).
+  `SERVER-HOSTING.md` er nehmen will (a oder b). – erledigt 04.12.2026: `npm run web:e2e` (`app/scripts/web-e2e.cjs`,
+  Port 3919, rund 30 s plus Bauen): Konto anlegen; Fragebogen und Monatsplan, eine Mahlzeit „Gegessen“ (Tagebuch), zwei
+  Zeilen abgehakt und gebucht, ein Favorit; warten, bis alles beim Server ist; abmelden, Browserdaten löschen (in
+  Chromium `Storage.clearDataForOrigin`, alles der Seite), neu anmelden über den Hinweis im leeren Plan – derselbe Plan
+  mit 90 Mahlzeiten, Tagebuch, Häkchen, gebuchte Zeilen, Vorrat und Favorit sind wieder da. Dann der Reel-Import mit
+  einem selbst erzeugten Testvideo (8 s WebM mit Ton): Die App lädt es hoch, der Server arbeitet mit echtem ffmpeg,
+  Whisper und Ollama sind nachgebaut (geprüft: WAV und „auto“ an Whisper, 6 JPEG-Standbilder, Gesprochenes ohne
+  `[MUSIC]` und die Beschreibung an die KI, ohne Streaming und Denken, mit JSON-Schema), danach kein Ordner des Videos
+  mehr auf dem Server, das Rezept im Konto; nach erneutem Löschen und Anmelden ist es wieder da. Ohne Link zu
+  Instagram, damit der Test keine echte Plattform anfragt (Link und Quelle prüfen Server-Tests und Web-Rauchtest).
+  Gegenprobe: Gibt der Server das Gesprochene nicht an die KI bzw. übernimmt die App den Vorrat beim Abgleich nicht,
+  schlägt der Test fehl. `npm run lint` prüft jetzt auch `scripts/` und `app.config.js` (`expo lint` nahm ohne Pfade
+  nur `src/`; ein fehlendes `require("node:buffer")` fiel so nicht auf). Alle Checks grün: Server 401, App 278,
+  Web-Export und Rauchtest, Pages-Build und Rauchtest unter `/Bennitut/`, `web:account`, `web:e2e`, Bundles für iOS und
+  Android, expo-doctor 20/20, `docker:smoke` (Basis-Image vom Spiegel, Docker Hub antwortete 429). Die Frage nach dem
+  Hosting-Weg steht oben unter „Offene Fragen“ (ein Auswahlmenü gab es in diesem Lauf nicht), „In 5 Minuten testen“
+  im PR beschreibt Konto und Reel-Import – damit ist Vorrang 1 fertig.
 
 **Danach, sobald der Server steht (Server-Themen)**
 
@@ -484,7 +517,7 @@ Vorrang 1.
 
 ## Daueraufgabe: Tagesbericht als PDF (Benjamins Wunsch vom 23.11.2026)
 
-Jeden Tag einmal, nach dem Teilschritt von Vorrang 1 (vorher direkt nach dem Setup): Fehlt
+Jeden Tag einmal, nach der obersten Aufgabe des Laufs (vorher direkt nach dem Setup): Fehlt
 `reports/<Vortag>.pdf` (Datum des Vortags in Japan-Zeit, `JJJJ-MM-TT`) oder wurde sie noch am Vortag selbst
 committet (vorläufiger Stand), und gab es am Vortag Commits auf `claude/nightly`, dann
 `node FoodTracker/reports/make-report.cjs <Vortag>` ausführen, die PDF committen und pushen, im PR unter
@@ -744,6 +777,14 @@ veröffentlichen, nur vorbereiten; einschalten und mergen macht Benjamin.
 Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Bedienbarkeit vor neuen Funktionen.
 
 ## Ideen und Erkenntnisse
+
+- **Checks bei jedem Push (GitHub Actions):** Ein Workflow, der bei Pushes auf `claude/nightly` und bei PRs `npm run
+  check` in `app/` und `server/` laufen lässt (für öffentliche Repositories kostenlos) – Benjamin sähe im PR ein grünes
+  Häkchen statt nur der Tabelle, und ein Fehler fiele auch auf, wenn ein Lauf die Checks übersieht. Später ebenso
+  `web:smoke` und `web:e2e` (brauchen Playwright und ffmpeg auf dem Runner). (04.12.2026)
+- **Ende-zu-Ende mit echtem Ollama und Whisper:** `npm run web:e2e` baut KI und Spracherkennung nach. Auf dem Laptop
+  einmal von Hand mit echtem Ollama (`gemma4:e4b`) und whisper.cpp ein echtes Kochvideo importieren – erst das zeigt, ob
+  Modell und Schema zusammen gute Rezepte liefern. Benjamin im PR darum bitten. (04.12.2026)
 
 - **YouTube-Beschreibung ohne Schlüssel unzuverlässig:** Ohne `YOUTUBE_API_KEY` liest der Server die Beschreibung aus
   der öffentlichen Seite. Laut einem Bericht aus dem Discourse-Forum (November 2025) bekommen Server von YouTube teils
