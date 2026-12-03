@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 03.12.2026, 21 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 03.12.2026, 22 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -42,7 +42,10 @@ nicht kennt, die App lässt sie warten, ohne ständig neu zu fragen, und sagt es
 03.12., 21 Uhr gibt es den **Reel-Import in der App** (9.4 Teil 1: Knopf „📋 Einfügen“ – auf dem iPhone der von iOS
 ohne Rückfrage –, der Link kommt aus geteiltem Text ohne Tracking-Angaben, „Teilen“ an die installierte Web-App auf
 Android, gespeichertes Video auch im Browser; YouTube-Links nimmt die App, sobald der Server sie in `/api/health`
-nennt). Als Nächstes Teil 2: Der Server liest Links mit öffentlichen Angaben, auch YouTube.
+nennt). Seit 22 Uhr **liest der Server Links mit öffentlichen Angaben, auch YouTube** (9.4 Teil 2: Titel, Kanal,
+Vorschaubild über oEmbed, die Beschreibung mit `YOUTUBE_API_KEY` über die offizielle API, sonst aus der öffentlichen
+Seite; ohne lesbare Beschreibung bittet die App um Caption oder Video, statt die KI raten zu lassen). Als Nächstes
+Teil 3: Der Server wertet ein hochgeladenes Video aus (Ton und Standbilder).
 Danach Vorrang 2 (Benjamins Antworten vom 24.11.2026 gegen 23:30 Uhr, mit
 „Rezeptfotos selbst ausliefern“), dann die Daueraufgabe „Videos je Sprache“ (der Rest von 8.3), dann die Punkte 8–10.
 Der Tagesbericht kommt jeden Tag nach dem Teilschritt von Vorrang 1. Schon erledigt (Abschnitte weiter unten): Punkte
@@ -352,12 +355,27 @@ Datenbank), dazu Konten und Sitzungen (auf kostenlosen Cloud-Diensten gehen Date
   (`colors.warningText`, Kontrast 4,9 : 1). Fünf Sprachen. 13 App-Tests (259); der Web-Rauchtest spielt den Import mit
   nachgestelltem Server durch (Teilen, Zwischenablage, YouTube je Server, 6 Einzelbilder aus einem WebM, Einwilligung,
   Anfrage mit bereinigtem Link, Speichern).
-- [ ] Server bei einem Link: nur öffentlich zugängliche Angaben ohne Anmeldung (oEmbed, Open-Graph-Titel und
+- [x] Server bei einem Link: nur öffentlich zugängliche Angaben ohne Anmeldung (oEmbed, Open-Graph-Titel und
   -Beschreibung, bei YouTube die öffentliche Seite). Keine Anmeldung bei Instagram oder TikTok, keine Umgehung von
   Sperren, kein Herunterladen der Videos mit Werkzeugen wie yt-dlp. Reicht die Beschreibung nicht, bittet die App, das
   Video hochzuladen oder die Caption einzufügen. Dazu `import: { platforms: ["instagram", "tiktok", "youtube"] }` in
   `GET /api/health` (die App nimmt YouTube-Links erst dann, Teil 1) und die Texte `errors.social_unsupported_url` und
-  `recipes.importRecipe` („📲 Aus Instagram/TikTok“) um YouTube ergänzen.
+  `recipes.importRecipe` („📲 Aus Instagram/TikTok“) um YouTube ergänzen. – erledigt 03.12.2026:
+  `server/src/social/fetchPost.ts` liest YouTube (Videos, Shorts, `youtu.be`; nur Links zu einem einzelnen Video):
+  Titel, Kanal und Vorschaubild über oEmbed (ohne Schlüssel), die Beschreibung mit `YOUTUBE_API_KEY` über die offizielle
+  YouTube Data API (`videos.list`, 1 von 10.000 Einheiten am Tag, ohne Kosten), sonst aus `videoDetails` der
+  öffentlichen Seite – nur für genau dieses Video, ohne Cookies; Cookie-Abfrage (EU) und das Gerüst, das YouTube Servern
+  seit Ende 2025 teils schickt, umgeht der Server nicht. Link im Rezept ohne Tracking (`watch?v=…` bzw. `shorts/…`),
+  `source.platform: "youtube"`. Instagram: Die Anmeldeseite (Weiterleitung, `og:url` eines anderen Beitrags) zählt
+  nicht mehr als Beitrag; Open Graph liest jetzt auch `og:title` und `name=`, Apostrophe in `content="…"` schnitten
+  Captions vorher ab. Seiten höchstens 4 MB (gestreamt, der Anfang reicht). Ohne lesbare Beschreibung (auch nur
+  Hashtags und Links), eigenen Text und Einzelbilder fragt der Server die KI nicht, sondern antwortet `422
+  social_caption_missing` mit Plattform und Titel; die App nennt den Titel und bittet um Caption oder Video. Findet die
+  KI kein Rezept und ging nur der Link mit, fragt die App, ob es nur im Video steht (`lib/socialLink.ts`,
+  `importProblem`); die KI soll kein Rezept mehr aus einem Titel allein erfinden. Die Einwilligung nennt jetzt auch den
+  Titel (ohne neue Fassung: dieselben öffentlichen Angaben, derselbe Empfänger). Fünf Sprachen; README,
+  `.env.example`, `docs/SERVER-HOSTING.md` („Rezept-Import aus YouTube“: Schlüssel anlegen), Datenschutz B3. 19
+  Server-Tests (348), 2 App-Tests (261); der Web-Rauchtest spielt beide Hinweise durch.
 - [ ] Server bei einem hochgeladenen Video: mit ffmpeg Ton und einige Standbilder; Transkription über eine austauschbare
   Stelle (Whisper lokal, z. B. über transformers.js auf der CPU, oder ein Whisper-Server unter `WHISPER_URL`; Wahl im PR
   begründen); eingeblendeten Text über das Bildmodell der KI-Stelle; daraus mit demselben Zod-Schema ein Rezept. Ohne KI
@@ -674,6 +692,18 @@ veröffentlichen, nur vorbereiten; einschalten und mergen macht Benjamin.
 Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Bedienbarkeit vor neuen Funktionen.
 
 ## Ideen und Erkenntnisse
+
+- **YouTube-Beschreibung ohne Schlüssel unzuverlässig:** Ohne `YOUTUBE_API_KEY` liest der Server die Beschreibung aus
+  der öffentlichen Seite. Laut einem Bericht aus dem Discourse-Forum (November 2025) bekommen Server von YouTube teils
+  nur ein Gerüst der Seite mit allgemeinem Text, aus EU-Rechenzentren kommt oft erst die Cookie-Abfrage. Der Server
+  nimmt dann keine Beschreibung (kein Raten aus allgemeinem Text) – die App bittet um die Caption. Den Aufbau echter
+  Seiten (YouTube, Instagram) konnte die Nachtschicht nicht prüfen: Die Cloud-Sitzung erreicht diese Seiten nicht, die
+  Tests bauen sie nach. Benjamin bitte einmal mit dem Server auf dem Laptop einen YouTube-Link mit Rezept in der
+  Beschreibung importieren; für Weg (b) einen kostenlosen Schlüssel anlegen (`docs/SERVER-HOSTING.md`). (03.12.2026)
+- **Nutzungsbedingungen von YouTube:** Sie erlauben automatisierten Zugriff auf die Website nur eingeschränkt; der
+  offizielle Weg ist die YouTube Data API (`YOUTUBE_API_KEY`). Mit Schlüssel lädt der Server die Seite gar nicht erst.
+  Vor dem Start für andere den Schlüssel einrichten und die API-Bedingungen (Developer Policies) lesen – z. B. zur
+  Anzeige von Inhalten und zum Speichern von Daten aus der API. (03.12.2026)
 
 - **Teilen-Ziel in der App:** Damit FoodTracker im „Teilen“-Menü von Instagram und TikTok erscheint, braucht die App
   eine Share Extension (iOS) bzw. einen Intent-Filter (Android) – in Expo Go nicht möglich, erst mit einem eigenen
