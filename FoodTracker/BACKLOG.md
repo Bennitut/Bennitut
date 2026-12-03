@@ -38,8 +38,11 @@ Rate-Limits für alle Anfragen, KI und Uploads, Größengrenzen je Schnittstelle
 Datenschutzerklärung für beide Wege** (9.3 Teil 5: `BETRIEB` in `app/src/legal/angaben.ts` wählt Weg a oder b und die
 KI, Texte zu Cloudflare, Render, Neon und Anthropic nach deren Verträgen; Einwilligung in Fassung 2 mit „KI vom
 Laptop“). Seit 03.12. gleicht die App auch mit einem **älteren Server** ab (9.3 Teil 6: der Server übergeht Arten, die er
-nicht kennt, die App lässt sie warten, ohne ständig neu zu fragen, und sagt es im Profil) – damit ist 9.3 fertig. Als
-Nächstes der Reel-Import (9.4), zuerst der Teil in der App.
+nicht kennt, die App lässt sie warten, ohne ständig neu zu fragen, und sagt es im Profil) – damit ist 9.3 fertig. Seit
+03.12., 21 Uhr gibt es den **Reel-Import in der App** (9.4 Teil 1: Knopf „📋 Einfügen“ – auf dem iPhone der von iOS
+ohne Rückfrage –, der Link kommt aus geteiltem Text ohne Tracking-Angaben, „Teilen“ an die installierte Web-App auf
+Android, gespeichertes Video auch im Browser; YouTube-Links nimmt die App, sobald der Server sie in `/api/health`
+nennt). Als Nächstes Teil 2: Der Server liest Links mit öffentlichen Angaben, auch YouTube.
 Danach Vorrang 2 (Benjamins Antworten vom 24.11.2026 gegen 23:30 Uhr, mit
 „Rezeptfotos selbst ausliefern“), dann die Daueraufgabe „Videos je Sprache“ (der Rest von 8.3), dann die Punkte 8–10.
 Der Tagesbericht kommt jeden Tag nach dem Teilschritt von Vorrang 1. Schon erledigt (Abschnitte weiter unten): Punkte
@@ -330,19 +333,40 @@ Datenbank), dazu Konten und Sitzungen (auf kostenlosen Cloud-Diensten gehen Date
 
 **9.4 Import von Instagram-Reels, TikTok und YouTube Shorts**
 
-- [ ] App: Link einfügen (in Expo Go zusätzlich einen kopierten Link aus der Zwischenablage anbieten; ein echtes
+- [x] App: Link einfügen (in Expo Go zusätzlich einen kopierten Link aus der Zwischenablage anbieten; ein echtes
   Teilen-Ziel braucht einen eigenen Build → „Ideen und Erkenntnisse“) und alternativ das Video selbst hochladen
-  (gespeichertes Reel oder Bildschirmaufnahme aus der Mediathek).
+  (gespeichertes Reel oder Bildschirmaufnahme aus der Mediathek). – erledigt 03.12.2026: `expo-clipboard` (in Expo Go
+  enthalten): neben dem Feld „📋 Einfügen“, auf dem iPhone ab iOS 16 der Einfügen-Knopf von iOS (ohne die Frage „…
+  möchte einfügen“); liegt ein Link in der Zwischenablage, sagt die App es (`hasUrlAsync`, löst die Frage nicht aus –
+  auch beim Zurückkehren aus Instagram). `lib/socialLink.ts`: Link in geteiltem Text finden (auch ohne „https://“ und
+  mit Satzzeichen), Plattform nach Host (Instagram, TikTok, YouTube; keine Täuschung durch ähnliche Namen), Tracking weg
+  (`igsh`, `_t`, `sender_device` …, bei YouTube alles außer `v`), Prüfung vor dem Absenden mit Hinweis (erkannt, kein
+  Link, Website, „liest dein Server noch nicht“). Die App schickt nur Links, die der Server in `GET /api/health` unter
+  `import.platforms` nennt – ältere Server ohne Angabe: Instagram und TikTok; damit ist YouTube in der App fertig, sobald
+  Teil 2 es im Server nennt. **Teilen an die Web-App:** `share_target` im Manifest (GET auf `/recipe/import` mit `url`,
+  `text`, `title`, mit Unterpfad bei Pages) – installiert auf Android erscheint FoodTracker im „Teilen“-Menü, der Link
+  landet im Feld. **Video:** gespeichertes Reel oder Bildschirmaufnahme jetzt auch im Browser (`lib/videoFrames.ts`:
+  `<video>` und `<canvas>`, höchstens 1280 Pixel, JPEG 0,7); im Browser liefert expo-image-picker die Dauer in Sekunden
+  (`lib/videoImport.ts`). Gewähltes Video mit Name und Dauer, „Entfernen“; auf dem iPhone fragt die App vorher nach der
+  Mediathek (laut Expo-Doku nötig fürs Originalvideo); unlesbare Videos mit Hinweis (im Browser auf HEVC). Das ganze Video mit Ton hochladen kommt mit Teil 3 (braucht den Server). Hinweistexte in dunklerem Orange
+  (`colors.warningText`, Kontrast 4,9 : 1). Fünf Sprachen. 13 App-Tests (259); der Web-Rauchtest spielt den Import mit
+  nachgestelltem Server durch (Teilen, Zwischenablage, YouTube je Server, 6 Einzelbilder aus einem WebM, Einwilligung,
+  Anfrage mit bereinigtem Link, Speichern).
 - [ ] Server bei einem Link: nur öffentlich zugängliche Angaben ohne Anmeldung (oEmbed, Open-Graph-Titel und
   -Beschreibung, bei YouTube die öffentliche Seite). Keine Anmeldung bei Instagram oder TikTok, keine Umgehung von
   Sperren, kein Herunterladen der Videos mit Werkzeugen wie yt-dlp. Reicht die Beschreibung nicht, bittet die App, das
-  Video hochzuladen oder die Caption einzufügen.
+  Video hochzuladen oder die Caption einzufügen. Dazu `import: { platforms: ["instagram", "tiktok", "youtube"] }` in
+  `GET /api/health` (die App nimmt YouTube-Links erst dann, Teil 1) und die Texte `errors.social_unsupported_url` und
+  `recipes.importRecipe` („📲 Aus Instagram/TikTok“) um YouTube ergänzen.
 - [ ] Server bei einem hochgeladenen Video: mit ffmpeg Ton und einige Standbilder; Transkription über eine austauschbare
   Stelle (Whisper lokal, z. B. über transformers.js auf der CPU, oder ein Whisper-Server unter `WHISPER_URL`; Wahl im PR
   begründen); eingeblendeten Text über das Bildmodell der KI-Stelle; daraus mit demselben Zod-Schema ein Rezept. Ohne KI
   `ai_not_configured`. Als Hintergrundauftrag mit Statusabfrage und Fortschritt in der App. Weil dann Video bzw. Ton
   an die KI gehen: Einwilligungstext (`aiConsent.sendsImport`, B3) erweitern und die Fassung erhöhen (siehe „Fassung
-  der Einwilligung erhöhen“).
+  der Einwilligung erhöhen“). In der App: Meldet der Server das in `/api/health` (z. B. `import.video`), lädt sie das
+  gewählte Video selbst hoch (mit Ton, Fortschritt) statt der Einzelbilder; älteren Servern schickt sie weiter
+  Einzelbilder (`lib/videoFrames.ts`). Im Browser liegt die Datei als `asset.file` vor (FormData), auf dem Handy unter
+  `asset.uri`.
 - [ ] Quelle und Link im importierten Rezept speichern; das hochgeladene Video nach der Auswertung löschen. Tests mit
   kurzen, selbst erzeugten Testvideos (ffmpeg `testsrc`, Stille oder Sprachsynthese) und nachgebauten KI-Antworten.
 
@@ -647,6 +671,24 @@ veröffentlichen, nur vorbereiten; einschalten und mergen macht Benjamin.
 Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Bedienbarkeit vor neuen Funktionen.
 
 ## Ideen und Erkenntnisse
+
+- **Teilen-Ziel in der App:** Damit FoodTracker im „Teilen“-Menü von Instagram und TikTok erscheint, braucht die App
+  eine Share Extension (iOS) bzw. einen Intent-Filter (Android) – in Expo Go nicht möglich, erst mit einem eigenen
+  Build (z. B. Config-Plugin wie `expo-share-intent`; Doku zur Expo-Version lesen). Der Import-Bildschirm nimmt den Link
+  schon als Parameter (`/recipe/import?url=…&text=…`), wie beim Teilen an die installierte Web-App auf Android (Web Share
+  Target, seit 03.12.). Safari auf dem iPhone kennt kein Web Share Target – dort bleibt „Link kopieren“ und „📋
+  Einfügen“. (03.12.2026)
+- **Videos vom iPhone im Browser:** iPhone-Videos sind oft HEVC (H.265); Chrome unter Windows spielt das nur mit
+  Hardware-Unterstützung, sonst meldet der Import „Dieses Video kann der Browser nicht abspielen“. Mit dem Hochladen
+  des Videos (9.4 Teil 3) wertet der Server mit ffmpeg aus – dann spielt das keine Rolle mehr. (03.12.2026)
+- **expo-image-picker im Browser:** gibt die Videodauer in Sekunden statt Millisekunden zurück (reicht
+  `HTMLVideoElement.duration` durch); die App rechnet um (`lib/videoImport.ts`, `pickedDurationMs`). Bei einem
+  Expo-Update prüfen, ob das behoben ist, sonst würde die App die Dauer tausendfach nehmen – der Test in
+  `videoImport.test.ts` hält nur die Umrechnung fest. (03.12.2026)
+- **Video-Auswahl auf dem iPhone prüfen:** Laut Expo-Doku braucht iOS für Videos mit den Standard-Einstellungen
+  (`allowsEditing: false`, Passthrough) die Berechtigung für die Mediathek, sonst fragt es erst nach der Auswahl. Die
+  App fragt seit 03.12. vorher (`requestMediaLibraryPermissionsAsync`, nur iOS). Ungeprüft am Gerät: Benjamin bitte
+  einmal in Expo Go ein Reel aus der Mediathek wählen – erscheint „✓ … 6 Bilder aus dem Video“? (03.12.2026)
 
 - **Speicherplatz je Konto begrenzen:** Ein Konto darf heute bis zu 3000 eigene Rezepte mit Foto (je bis rund 1,5 MB)
   und 2000 „Nur ich“-Fotos speichern – mehrere GB; Konten sind kostenlos (10 pro Stunde und Adresse). Bei Neon gratis
