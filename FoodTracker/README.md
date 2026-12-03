@@ -20,7 +20,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Rezepte verbessern** | „Problem melden“ markiert ein Rezept (Text, Mengen, Foto) zum späteren Verbessern (`GET /api/recipes/flags` listet die Meldungen). „Text mit KI verbessern“ lässt Claude Name, Schritte und Gewürze an Zutaten und Mengen anpassen; der neue Text kann übernommen oder verworfen werden. |
 | **Plan anpassen** | Einzelne Gerichte 🔒 fixieren oder ⇄ gegen ein passendes anderes Rezept tauschen; der Rest wird neu verteilt, damit trotzdem nichts übrig bleibt. Lieblingsrezepte werden bevorzugt eingeplant. |
 | **Rezepte** | Eigene Rezepte anlegen und bearbeiten, Katalog- und Community-Rezepte als eigene Kopie anpassen, Favoriten markieren. |
-| **Instagram & TikTok** | Link zu einem Koch-Video einfügen → Claude liest Beschreibung, Vorschaubild und (optional) Einzelbilder aus dem gespeicherten Video und macht daraus ein Rezept mit Mengen. |
+| **Instagram & TikTok** | Link zu einem Koch-Video einfügen (Knopf „📋 Einfügen“ für einen kopierten Link, auf dem iPhone ohne Rückfrage; Tracking-Angaben wie `igsh` fallen weg) oder über „Teilen“ an die installierte Web-App schicken (Android) → die KI liest Beschreibung, Vorschaubild und (optional) Einzelbilder aus dem gespeicherten Video – auch im Browser – und macht daraus ein Rezept mit Mengen. YouTube-Links erkennt die App schon; lesen kann sie der Server, sobald er sie in `/api/health` nennt. |
 | **Community** | Eigene Rezepte teilen, Rezepte anderer entdecken (beliebt/neu) und als Favorit speichern. Favoriten zählen als „Likes“. |
 | **Zero Waste** | Rezepte werden so kombiniert, dass gekaufte Packungen aufgebraucht werden; vorhandene Vorräte kommen zuerst dran; Verderbliches wird nur innerhalb der Haltbarkeit eingeplant; Reste geöffneter Dosen zählen als Verschwendung. Was trotzdem übrig wäre, wird als „♻️ Reste mitverwenden“ auf passende Gerichte verteilt. |
 | **Vorrat** | Eigener Tab mit dem aktuellen Lagerbestand der Küche, nach Kategorien sortiert, mit geschätzter Resthaltbarkeit („bald verbrauchen“), Mengen zum Nachzählen und Rezeptvorschlägen, die mit dem Vorhandenen kochbar sind. Was man in der Einkaufsliste abhakt, bucht ein Tipp auf „Abgehaktes in den Vorrat“ als ganze Packungen in den Vorrat – auch ohne Server; was später doch geliefert wird, kommt nicht doppelt dazu. |
@@ -127,7 +127,8 @@ ersten KI-Funktion fragt die App einmal um Erlaubnis (widerrufbar im Profil unte
 Einwilligung lehnt der Server ab (`403 ai_consent_required`, Header `X-AI-Consent`).
 
 **Instagram:** Instagram gibt die Beschreibung ohne Anmeldung oft nicht heraus. Dann die Caption des Beitrags
-kopieren und beim Import ins Feld „Beschreibung“ einfügen.
+kopieren und beim Import ins Feld „Beschreibung“ einfügen – oder das Reel speichern bzw. beim Abspielen eine
+Bildschirmaufnahme machen und unter „Gespeichertes Video“ auswählen.
 
 ### Von Hand (alle Systeme)
 
@@ -325,7 +326,10 @@ KI-Rezepte, Import, Übersetzen, Community und Bestellungen.
 `npm run web:export` baut die statische Web-Version nach `app/dist/` – eine Single-Page-App, die ohne Server
 läuft und auf jedem Webspace liegen kann (Direktlinks wie `/plan` brauchen eine Weiterleitung auf `index.html`).
 Daten bleiben im Browser (localStorage). „Foto aufnehmen“ öffnet im Handy-Browser die Kamera, am PC einen
-Dateidialog; Einzelbilder aus Videos und die Apple-Anmeldung gibt es nur in der App. Ohne fest eingetragenen
+Dateidialog; Einzelbilder aus Videos schneidet der Browser selbst (`<video>` und `<canvas>`; MP4 mit H.264 und WebM
+gehen überall, HEVC-Videos vom iPhone nur, wo der Browser sie abspielen kann), die Apple-Anmeldung gibt es nur in der
+App. Installiert auf Android, erscheint FoodTracker im „Teilen“-Menü (Web Share Target): Ein geteilter Link öffnet den
+Rezept-Import. Ohne fest eingetragenen
 Server (`EXPO_PUBLIC_API_URL` beim Export) fragt die Web-Version keinen Server an; Foto-/Bon-Erkennung, Import,
 Übersetzen, Community, Bestellungen, Bewertungen, „Problem melden“, „Text mit KI verbessern“ und die Anmeldung zeigen
 dann „🚧 Bald verfügbar“ statt einer Fehlermeldung, eigene Fotos bleiben privat, das Feld für KI-Wünsche im Plan ist
@@ -365,7 +369,9 @@ der Zeitumstellung), Vorrat und Haltbarkeit, Nährwerte und Kalorienbedarf, den 
 aufruft (mit den Einkaufslisten ist jedes Gericht kochbar), Neuplanen und Tauschen (Startdatum, fixierte Gerichte),
 die Übersetzungen (gleiche Platzhalter in allen Sprachen, kein doppeltes Emoji in Kartentiteln), die Rezepttexte
 je Sprache (Fallback auf Englisch, wann „Übersetzen“ erscheint, mit KI verbesserte Texte), die langen Rezeptlisten
-(„Entdecken“ und Tauschen zeigen zuerst 30 Rezepte, Sortierung nach Bewertung) und „Abgehaktes in den Vorrat“ (ganze
+(„Entdecken“ und Tauschen zeigen zuerst 30 Rezepte, Sortierung nach Bewertung), die Links beim Rezept-Import (Link in
+geteiltem Text finden, Plattform nach Host ohne Täuschung, Tracking entfernen, Plattformen des Servers) und die
+Einzelbilder aus Videos (Zeitpunkte, Größe, Dauer im Browser in Sekunden) und „Abgehaktes in den Vorrat“ (ganze
 Packungen, nichts doppelt – auch nicht, wenn danach eine Bestellung geliefert wird) sowie Tagebuch und Historie (Umzug
 aus dem alten Speicherort, nichts wird automatisch gelöscht, Löschmarken, Abgleich mit dem echten Server-Speicher,
 Auswertung bis „Alles“, CSV und Import ohne Duplikate), Impressum/Datenschutz (Platzhalter erkennen, vollständige
@@ -429,7 +435,11 @@ Der Web-Rauchtest öffnet jede Seite in headless Chromium und spielt Fragebogen 
 abhaken und in den Vorrat buchen) → Vorrat durch, danach „Entdecken“ und Tauschen (nicht alle Fotos auf einmal),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (Umzug in den eigenen Speicher, „Alles“, Export, Import nach gelöschten Browserdaten, Hinweis bei
-vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen); er braucht Playwright (einmalig im App-Ordner: `npm install --no-save playwright && npx playwright install chromium`).
+vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
+Rezept-Import mit einem nachgestellten Server (`page.route`): Link über „Teilen“ (`share_target` im Manifest) und aus
+der Zwischenablage ohne Tracking, YouTube je nach `import.platforms`, 6 Einzelbilder aus einer Video-Datei (WebM, mit
+ffmpeg erzeugt – ohne ffmpeg übersprungen), Anfrage mit Einwilligung, Rezept speichern; er braucht Playwright (einmalig
+im App-Ordner: `npm install --no-save playwright && npx playwright install chromium`).
 `npm run web:account` baut die Web-Version für einen Server auf Port 3917, startet ihn mit leeren Daten und spielt im
 Browser durch: Umzug einer Tagebuch-Sicherung aus `data/diary/` beim Start, Umzug von Community-Rezepten, Fotos mit
 Sternen und Admin-Änderungen aus den JSON-Dateien (die App zeigt die Fotos danach vom Server: Galerie, Foto eines
@@ -624,8 +634,16 @@ Die Plattformen erlauben kein offizielles Herunterladen von Videos. Der Import n
 - **TikTok:** die öffentliche oEmbed-Schnittstelle (Beschreibung + Vorschaubild, ohne Schlüssel).
 - **Instagram:** oEmbed mit Meta-App-Token, sonst die Vorschau-Metadaten der Seite. Je nach Beitrag
   liefert Instagram ohne Anmeldung wenig – dann die Caption ins Feld „Beschreibung“ kopieren.
-- **Gespeichertes Video (beide):** Die App schneidet 6 Einzelbilder aus dem Video, die KI liest
-  daraus Texteinblendungen und Zutaten.
+- **Gespeichertes Video (beide):** Die App schneidet 6 Einzelbilder aus dem Video (auf dem Handy mit
+  `expo-video-thumbnails`, im Browser über `<video>` und `<canvas>`, höchstens 1280 Pixel), die KI liest daraus
+  Texteinblendungen und Zutaten. Den Ton wertet sie noch nicht aus (kommt mit dem Hochladen des Videos, 9.4).
+- **Link in die App:** Feld „Link zum Beitrag“, Knopf „📋 Einfügen“ (auf dem iPhone der Einfügen-Knopf von iOS ohne
+  die Frage „… möchte einfügen“; liegt ein Link in der Zwischenablage, weist die App darauf hin) oder „Teilen“ an die
+  installierte Web-App (Android, Web Share Target: `share_target` in `app/public/manifest.json` öffnet
+  `/recipe/import?url=…&text=…`). Die App holt den Link aus dem geteilten Text, entfernt Tracking-Angaben (`igsh`,
+  `_t`, `sender_device`, bei YouTube alles außer `v`) und schickt nur Links, die der Server lesen kann: Er nennt sie in
+  `GET /api/health` unter `import.platforms`, ältere Server ohne Angabe lesen Instagram und TikTok
+  (`app/src/lib/socialLink.ts`).
 
 Der Server ruft nur Instagram-, TikTok- und deren Bild-Server über HTTPS ab, auch bei
 Weiterleitungen (Schutz vor Server-Side Request Forgery).
@@ -663,5 +681,6 @@ Bis dahin simuliert der **Demo-Lieferdienst** Bestellung und Lieferung.
 
 - Echten Lieferdienst-Partner anbinden
 - Zutatenkatalog an eine Produktdatenbank (z. B. Open Food Facts) anbinden, Barcode-Scan
-- „Teilen“-Menü von Instagram/TikTok direkt in die App (Share Extension)
+- „Teilen“-Menü von Instagram/TikTok direkt in die App (Share Extension, braucht einen eigenen Build; die installierte
+  Web-App auf Android kann es schon)
 - Mehrere Lieferungen pro Plan für sehr verderbliche Zutaten (Fisch, Fleisch)
