@@ -6,6 +6,8 @@ export type SocialPlatform = "instagram" | "tiktok" | "youtube";
 
 export const SOCIAL_PLATFORMS: readonly SocialPlatform[] = ["instagram", "tiktok", "youtube"];
 
+export const PLATFORM_NAMES: Record<SocialPlatform, string> = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube" };
+
 /**
  * Plattformen, deren Links ein Server liest, der dazu nichts sagt (alle bis 03.12.2026): Instagram und TikTok.
  * Neuere Server nennen sie in GET /api/health unter `import.platforms`.
@@ -121,4 +123,33 @@ export function importPlatforms(health: { import?: { platforms?: unknown } } | n
   const listed = health?.import?.platforms;
   if (!Array.isArray(listed)) return [...DEFAULT_IMPORT_PLATFORMS];
   return SOCIAL_PLATFORMS.filter((p) => listed.includes(p));
+}
+
+export type ImportProblem =
+  | { key: "import.captionMissing"; params: { platform: string } }
+  | { key: "import.captionMissingTitled"; params: { platform: string; title: string } }
+  | { key: "import.noRecipeInPost"; params: Record<string, never> };
+
+/** Längere Titel kürzt die Meldung (YouTube erlaubt 100 Zeichen, Seitentitel bei Instagram sind oft die ganze Caption). */
+const MAX_TITLE = 80;
+
+/**
+ * Was der Import nach einer Ablehnung des Servers sagt, wo der allgemeine Fehlertext zu wenig hilft (9.4 Teil 2):
+ * - `social_caption_missing`: Den Beitrag gibt es, aber ohne lesbare Beschreibung – mit Titel, falls der Server einen
+ *   nennt; die App bittet um die Caption oder das Video, statt ein Rezept aus dem Titel raten zu lassen.
+ * - `analysis_not_a_recipe`, wenn nur der Link ging: Vielleicht steht das Rezept nur im Video.
+ * null = der allgemeine Text (`errors.<code>`).
+ */
+export function importProblem(code: string, details: Record<string, unknown>, sent: { caption: boolean; frames: boolean }): ImportProblem | null {
+  if (code === "social_caption_missing") {
+    const platform = SOCIAL_PLATFORMS.find((p) => p === details.platform);
+    if (!platform) return null;
+    const raw = typeof details.title === "string" ? details.title.replace(/\s+/g, " ").trim() : "";
+    const title = raw.length > MAX_TITLE ? `${raw.slice(0, MAX_TITLE - 1).trimEnd()}…` : raw;
+    return title
+      ? { key: "import.captionMissingTitled", params: { platform: PLATFORM_NAMES[platform], title } }
+      : { key: "import.captionMissing", params: { platform: PLATFORM_NAMES[platform] } };
+  }
+  if (code === "analysis_not_a_recipe" && !sent.caption && !sent.frames) return { key: "import.noRecipeInPost", params: {} };
+  return null;
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { checkLink, cleanSocialLink, findLink, importPlatforms, sharedLink, socialPlatform } from "../src/lib/socialLink";
+import { checkLink, cleanSocialLink, findLink, importPlatforms, importProblem, sharedLink, socialPlatform } from "../src/lib/socialLink";
 
 describe("Links zu Koch-Videos (Rezept-Import)", () => {
   it("findet den Link in geteiltem Text, auch ohne Leerzeichen davor oder mit Satzzeichen danach", () => {
@@ -93,5 +93,36 @@ describe("Links zu Koch-Videos (Rezept-Import)", () => {
     assert.deepEqual(importPlatforms({ import: {} }), ["instagram", "tiktok"]);
     assert.deepEqual(importPlatforms({ import: { platforms: ["youtube", "instagram", "tiktok"] } }), ["instagram", "tiktok", "youtube"]);
     assert.deepEqual(importPlatforms({ import: { platforms: ["instagram", "myspace"] } }), ["instagram"]);
+  });
+});
+
+describe("Hinweise nach einer Ablehnung des Servers (9.4 Teil 2)", () => {
+  const onlyLink = { caption: false, frames: false };
+  it("bittet ohne lesbare Beschreibung um Caption oder Video – mit dem gefundenen Titel", () => {
+    assert.deepEqual(importProblem("social_caption_missing", { platform: "youtube", title: "Linsen-Bolognese" }, onlyLink), {
+      key: "import.captionMissingTitled",
+      params: { platform: "YouTube", title: "Linsen-Bolognese" },
+    });
+    assert.deepEqual(importProblem("social_caption_missing", { platform: "tiktok" }, onlyLink), { key: "import.captionMissing", params: { platform: "TikTok" } });
+    assert.deepEqual(importProblem("social_caption_missing", { platform: "instagram", title: "  \n " }, onlyLink), {
+      key: "import.captionMissing",
+      params: { platform: "Instagram" },
+    });
+    // Lange Titel (bei Instagram oft die ganze Caption) gekürzt, Zeilenumbrüche weg.
+    const long = importProblem("social_caption_missing", { platform: "instagram", title: `koch on Instagram:\n${"Pasta ".repeat(30)}` }, onlyLink);
+    assert.equal(long?.key, "import.captionMissingTitled");
+    const title = (long?.params as { title: string }).title;
+    assert.ok(title.length <= 80 && title.endsWith("…") && !title.includes("\n"), title);
+    // Unbekannte Plattform: der allgemeine Text.
+    assert.equal(importProblem("social_caption_missing", { platform: "myspace", title: "x" }, onlyLink), null);
+    assert.equal(importProblem("social_caption_missing", {}, onlyLink), null);
+  });
+
+  it("vermutet das Rezept im Video, wenn nur der Link ging und die KI keins fand", () => {
+    assert.deepEqual(importProblem("analysis_not_a_recipe", {}, onlyLink), { key: "import.noRecipeInPost", params: {} });
+    assert.equal(importProblem("analysis_not_a_recipe", {}, { caption: true, frames: false }), null);
+    assert.equal(importProblem("analysis_not_a_recipe", {}, { caption: false, frames: true }), null);
+    assert.equal(importProblem("social_fetch_failed", {}, onlyLink), null);
+    assert.equal(importProblem("network", {}, onlyLink), null);
   });
 });

@@ -531,7 +531,13 @@ async function smokeImport(browser, { origin, site, base, failures, expected404 
     const { pathname } = new URL(request.url());
     if (pathname === "/api/health") return json(200, { ok: true, ai: { provider: "ollama", model: "test", state: "ready" }, ...(healthImport ? { import: healthImport } : {}) });
     if (pathname === "/api/recipes/import" && request.method() === "POST") {
-      sent.push({ body: request.postDataJSON(), consent: request.headers()["x-ai-consent"] });
+      const body = request.postDataJSON();
+      sent.push({ body, consent: request.headers()["x-ai-consent"] });
+      // Wie der Server (9.4 Teil 2): YouTube-Video ohne lesbare Beschreibung bzw. eine Caption ohne Rezept.
+      if (/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(body.url ?? "") && !body.caption && !body.frames?.length) {
+        return json(422, { error: "social_caption_missing", platform: "youtube", title: "Linsen-Bolognese" });
+      }
+      if (body.url?.includes("tiktok.com") && !body.caption && !body.frames?.length) return json(422, { error: "analysis_not_a_recipe" });
       return json(200, { recipe, author: null });
     }
     unknown.push(`${request.method()} ${pathname}`);
@@ -540,8 +546,11 @@ async function smokeImport(browser, { origin, site, base, failures, expected404 
 
   const page = await context.newPage();
   page.on("pageerror", (e) => failures.push(`/recipe/import: ${e.message}`));
-  // 404 des nachgestellten Servers für Schnittstellen, die er nicht nachbildet, sind erwartet (wie Direktlinks bei Pages).
-  const fake404 = (m) => /status of 404/.test(m.text()) && (m.location().url ?? "").startsWith(fake);
+  // 404 des nachgestellten Servers für Schnittstellen, die er nicht nachbildet, sind erwartet (wie Direktlinks bei Pages),
+  // ebenso die 422 des Imports, mit denen er Hinweise der App auslöst (unten).
+  const fake404 = (m) =>
+    (/status of 404/.test(m.text()) && (m.location().url ?? "").startsWith(fake)) ||
+    (/status of 422/.test(m.text()) && (m.location().url ?? "") === `${fake}/api/recipes/import`);
   page.on("console", (m) => m.type() === "error" && !fake404(m) && !expected404(m) && failures.push(`/recipe/import: ${m.text()}`));
   const linkField = page.getByLabel("Link zum Beitrag", { exact: true });
   const see = (text) => page.getByText(text, { exact: false }).first().waitFor({ timeout: 10_000 });
@@ -633,9 +642,24 @@ async function smokeImport(browser, { origin, site, base, failures, expected404 
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL((url) => url.pathname === `${base}/recipe/import_smoke`, { timeout: 10_000 });
   await see("Spaghetti mit Pesto");
+
+  // Nur ein Link und der Server findet keine lesbare Beschreibung bzw. die KI kein Rezept darin (9.4 Teil 2): Die App
+  // bittet um Caption oder Video – mit dem Titel, den der Server nennt. Die Einwilligung gilt schon.
+  healthImport = { platforms: ["instagram", "tiktok", "youtube"] };
+  await page.goto(`${site}/recipe/import`, { waitUntil: "networkidle" });
+  await linkField.fill("https://youtu.be/abcDEF12345?si=xyz");
+  await see("✓ Link zu YouTube erkannt");
+  await page.getByRole("button", { name: "Rezept erstellen", exact: true }).click();
+  await see("„Linsen-Bolognese“ bei YouTube gefunden, aber ohne Beschreibung");
+  await linkField.fill("https://www.tiktok.com/@koch/video/7234567890");
+  await page.getByRole("button", { name: "Rezept erstellen", exact: true }).click();
+  await see("In der Beschreibung des Beitrags steht kein Rezept. Steht es nur im Video?");
+  const linkOnly = sent.slice(1).map((s) => s.body.url);
+  if (linkOnly.join(" ") !== "https://youtu.be/abcDEF12345 https://www.tiktok.com/@koch/video/7234567890") throw new Error(`Nur-Link-Anfragen: ${linkOnly.join(", ")}`);
+  healthImport = undefined;
   await context.close();
   console.log(
-    `Rezept-Import ok: Link über „Teilen“ und aus der Zwischenablage ohne Tracking, YouTube je nach Server, ${frames} Einzelbilder aus einer Video-Datei, Anfrage mit Einwilligung, Rezept gespeichert${unknown.length ? ` (nicht nachgebildet: ${[...new Set(unknown)].join(", ")})` : ""}.`,
+    `Rezept-Import ok: Link über „Teilen“ und aus der Zwischenablage ohne Tracking, YouTube je nach Server, ${frames} Einzelbilder aus einer Video-Datei, Anfrage mit Einwilligung, Rezept gespeichert, Hinweise ohne lesbare Beschreibung bzw. ohne Rezept darin${unknown.length ? ` (nicht nachgebildet: ${[...new Set(unknown)].join(", ")})` : ""}.`,
   );
 }
 

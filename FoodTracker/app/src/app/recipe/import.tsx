@@ -6,15 +6,13 @@ import { AppState, Platform, Text, TextInput, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
 import { Button, Card, Chip, ErrorText, Field, Muted, Screen, colors, styles } from "../../components/ui";
 import { ComingSoon } from "../../components/ComingSoon";
-import { api, hasServer, type ImagePayload } from "../../lib/api";
+import { ApiError, api, hasServer, type ImagePayload } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
-import { checkLink, cleanSocialLink, findLink, importPlatforms, sharedLink, type SocialPlatform } from "../../lib/socialLink";
+import { PLATFORM_NAMES, checkLink, cleanSocialLink, findLink, importPlatforms, importProblem, sharedLink, type SocialPlatform } from "../../lib/socialLink";
 import { useStore } from "../../lib/store";
 import type { Recipe } from "../../lib/types";
 import { extractFrames } from "../../lib/videoFrames";
 import { formatDuration, pickedDurationMs } from "../../lib/videoImport";
-
-const PLATFORM_NAMES: Record<SocialPlatform, string> = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube" };
 
 /** Ein gewähltes Video (gespeichertes Reel, Bildschirmaufnahme, Video-Datei) mit den Einzelbildern für die KI. */
 interface PickedVideo {
@@ -142,7 +140,9 @@ export default function ImportRecipeScreen() {
       });
       setRecipe(result.recipe);
     } catch (e) {
-      setError(i18n.error(e));
+      // Ohne lesbare Beschreibung bzw. ohne Rezept darin: um Caption oder Video bitten (lib/socialLink.ts, importProblem).
+      const problem = e instanceof ApiError ? importProblem(e.code, e.details, { caption: !!caption.trim(), frames: frames.length > 0 }) : null;
+      setError(problem ? t(problem.key, problem.params) : i18n.error(e));
     } finally {
       setLoading(null);
     }
