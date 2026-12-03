@@ -88,6 +88,7 @@ Einmalig in PowerShell:
 winget install Git.Git
 winget install OpenJS.NodeJS.LTS
 winget install Ollama.Ollama
+winget install Gyan.FFmpeg     # für den Rezept-Import aus hochgeladenen Videos (Standbilder und Ton)
 # PowerShell schließen und neu öffnen, dann:
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   # sonst blockiert PowerShell npm
 ollama pull gemma4:e4b                                # KI-Modell, das auch Bilder versteht (rund 9,4 GB)
@@ -129,6 +130,23 @@ Einwilligung lehnt der Server ab (`403 ai_consent_required`, Header `X-AI-Consen
 **Instagram:** Instagram gibt die Beschreibung ohne Anmeldung oft nicht heraus. Dann die Caption des Beitrags
 kopieren und beim Import ins Feld „Beschreibung“ einfügen – oder das Reel speichern bzw. beim Abspielen eine
 Bildschirmaufnahme machen und unter „Gespeichertes Video“ auswählen.
+
+**Video-Import mit Ton (optional):** Mit ffmpeg (oben) wertet der Server hochgeladene Videos selbst aus – Standbilder für
+Texteinblendungen, dazu den Ton. Damit die KI auch das **Gesprochene** bekommt, braucht es zusätzlich einen
+Whisper-Server, z. B. [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (Open Source, kostenlos, läuft auf dem
+Prozessor oder der Grafikkarte): unter „Releases“ die Windows-Fassung herunterladen (mit NVIDIA-Grafikkarte die mit
+„cublas“ im Namen; welche Dateien eine Version anbietet, ändert sich), entpacken, ein mehrsprachiges Modell laden (z. B.
+`ggml-small.bin` von [huggingface.co/ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp), rund
+470 MB; ohne „.en“ im Namen, sonst nur Englisch) und im entpackten Ordner starten:
+
+```powershell
+.\whisper-server.exe -m ggml-small.bin --host 127.0.0.1 --port 8080
+```
+
+Dann in `server\.env` die Zeile `WHISPER_URL=http://127.0.0.1:8080` einschalten und den Server neu starten. Die
+Startmeldung zeigt unter „Video-Import“, ob ffmpeg gefunden wurde und ob das Gesprochene erkannt wird. Ohne Whisper
+liest die KI nur Bilder und Beschreibung – bei Reels mit eingeblendeten Zutaten reicht das oft. Ungeprüft unter
+Windows (die Nachtschicht hat nur Linux); bitte melden, wenn etwas hakt.
 
 ### Von Hand (alle Systeme)
 
@@ -186,8 +204,13 @@ docker run -d --name foodtracker -p 3000:3000 -v foodtracker-data:/app/data food
   und KI zu fragen (eine kostenlose Datenbank wie Neon darf schlafen, solange niemand die App nutzt, und Ollama hinter
   einem Tunnel bekommt keine Anfragen). Docker prüft ihn alle 30 Sekunden (`docker ps` zeigt „healthy“), beim Hoster
   denselben Pfad als Health-Check eintragen. `/api/health` sagt zusätzlich, welche KI nutzbar ist (Profilzeile der App).
+- **Video-Import:** Das Image bringt ffmpeg mit (Debian-Paket; macht es rund 460 MB größer, insgesamt rund 1 GB).
+  Das Gesprochene erkennt der Server nur mit einem Whisper-Server (`WHISPER_URL`, „Instagram, TikTok und YouTube“) –
+  auf einem kostenlosen Cloud-Dienst ohne Grafikkarte gibt es den meist nicht; dann liest die KI Standbilder und
+  Beschreibung.
 - **Ohne Docker** (Hoster mit Node.js): `npm ci --include=dev && npm run build`, gestartet mit `npm run start:prod`
-  (Node mit `dist/index.js`, ohne `tsx`); `NODE_ENV=production` dann selbst setzen.
+  (Node mit `dist/index.js`, ohne `tsx`); `NODE_ENV=production` dann selbst setzen, für den Video-Import ffmpeg
+  installieren.
 
 ### Sicherheit im Internet
 
@@ -209,7 +232,9 @@ Was der Server selbst tut, damit er gefahrlos im Internet stehen kann (Vorrang 1
   antwortet der Server mit `429` und `Retry-After`; die App nennt die Wartezeit.
 - **Größengrenzen je Schnittstelle** statt 30 MB für alles: Abgleich mit dem Konto 32 MB, Rezept-Import 24 MB, Foto
   bzw. Kassenbon 12 MB, Plan 8 MB, Sicherung des Tagebuchs 4 MB, geteiltes Rezept 2 MB, Foto der Galerie 1 MB, alles
-  andere 512 KB; darüber `413 payload_too_large`.
+  andere 512 KB; darüber `413 payload_too_large`. Ausnahme: Das Video beim Rezept-Import schreibt der Server Stück für
+  Stück in eine Datei und begrenzt es dabei selbst (`VIDEO_MAX_MB`) – die allgemeine Grenze puffert Anfragen ohne
+  Content-Length ganz im Arbeitsspeicher.
 - **Protokoll ohne Geheimnisse:** Unerwartete Fehler stehen ohne E-Mail-Adressen, Tokens, Passwörter, Schlüssel und
   Zugangsdaten in Adressen im Protokoll, nur mit dem Muster der Route (ohne Suchbegriffe). Kaputtes JSON ist ein
   `400 invalid_request` und landet gar nicht im Protokoll (die Meldung von `JSON.parse` enthält den Anfang des Textes).
@@ -652,7 +677,33 @@ Sperren, kein Herunterladen der Videos (Werkzeuge wie yt-dlp verstoßen gegen di
   fragt die App, ob es nur im Video steht.
 - **Gespeichertes Video:** Die App schneidet 6 Einzelbilder aus dem Video (auf dem Handy mit `expo-video-thumbnails`,
   im Browser über `<video>` und `<canvas>`, höchstens 1280 Pixel), die KI liest daraus Texteinblendungen und Zutaten.
-  Den Ton wertet sie noch nicht aus (kommt mit dem Hochladen des Videos, 9.4).
+  Den Ton wertet sie so noch nicht aus – das kann der Server, sobald die App das Video hochlädt (nächster Punkt).
+- **Video hochladen (Server, seit 04.12.2026; die App folgt):** Der Server wertet ein hochgeladenes Video selbst aus
+  (`server/src/video/`), als Hintergrundauftrag, weil das Minuten dauern kann: `POST /api/recipes/import/video`
+  (Sprache, optional Beschreibung, Link, Größe und Dauer) legt einen Auftrag an, `PUT /api/recipes/import/video/<id>`
+  nimmt das Video als rohen Inhalt (`video/*`) und schreibt es Stück für Stück in eine Datei (nie ganz in den
+  Arbeitsspeicher; höchstens `VIDEO_MAX_MB`, Standard 90 MB – Cloudflare lässt 100 MB je Anfrage durch), `GET …/<id>`
+  meldet Schritt und Fortschritt und am Ende das Rezept, `DELETE …/<id>` bricht ab. Ausgewertet wird nacheinander:
+  Dauer prüfen (höchstens `VIDEO_MAX_MINUTES`, Standard 10), 6 bis 10 Standbilder mit ffmpeg (höchstens 1280 Pixel,
+  Hochkant bleibt hochkant), den Ton als WAV (16 kHz mono) an die Spracherkennung (`WHISPER_URL`, nächster Absatz), dann
+  Standbilder, Gesprochenes, Beschreibung und – mit Link – die öffentlichen Angaben zum Beitrag an die KI, mit demselben
+  Schema wie beim Link. Video, Ton und Standbilder löscht der Server gleich danach, Ergebnisse vergisst er nach
+  30 Minuten, nicht hochgeladene Aufträge nach 15; je Gerät bzw. Konto zwei offene Aufträge, insgesamt fünf; ein
+  Auftrag zählt wie eine KI-Anfrage zum Rate-Limit. Angenommen werden nur MP4/MOV/3GP und WebM/Matroska, erkannt an den
+  ersten Bytes; ffmpeg bekommt das Format fest vorgegeben, nur lokale Dateien und keine riesigen Bilder – sonst könnte
+  eine als Video getarnte Playlist ffmpeg Dateien des Servers lesen lassen. Weil Ton und Standbilder an Spracherkennung
+  und KI gehen, verlangt der Server dafür die Einwilligung in **Fassung 3** (`X-AI-Consent: 3`); die übrigen
+  KI-Funktionen bleiben bei Fassung 2, bis die App die neue erfragt. `GET /api/health` nennt den Video-Import unter
+  `import.video` (`maxBytes`, `maxSeconds`, `transcription`) – nur dann lädt die App künftig das Video hoch, älteren
+  Servern schickt sie weiter Einzelbilder. Ohne ffmpeg gibt es keinen Video-Import (`503 video_import_unavailable`).
+- **Spracherkennung (`WHISPER_URL`):** eine austauschbare Stelle (`server/src/ai/whisper.ts`): whisper.cpp
+  (`whisper-server`, Adresse ohne Pfad = `/inference`, Sprache „auto“) oder ein OpenAI-kompatibler Server
+  (`…/v1/audio/transcriptions`, Modell aus `WHISPER_MODEL`, z. B. Speaches mit faster-whisper; auch die kostenpflichtige
+  Schnittstelle von OpenAI mit `WHISPER_API_KEY`). Bewusst kein Whisper im Node-Server selbst (z. B. transformers.js):
+  das bräuchte native Pakete (onnxruntime-node, mehrere hundert MB), lüde das Modell beim ersten Mal von Hugging Face und
+  bräuchte mehr Arbeitsspeicher, als ein kostenloser Cloud-Dienst hat (Render: 512 MB); whisper.cpp läuft dagegen
+  schnell auf der Grafikkarte des Laptops. Fällt die Spracherkennung aus, kommt das Rezept aus Bildern und Beschreibung
+  (`transcript: "failed"` im Ergebnis; sonst `ok`, `empty`, `no_audio` oder `not_configured`).
 - **Link in die App:** Feld „Link zum Beitrag“, Knopf „📋 Einfügen“ (auf dem iPhone der Einfügen-Knopf von iOS ohne
   die Frage „… möchte einfügen“; liegt ein Link in der Zwischenablage, weist die App darauf hin) oder „Teilen“ an die
   installierte Web-App (Android, Web Share Target: `share_target` in `app/public/manifest.json` öffnet

@@ -327,6 +327,23 @@ Kosten: keine – die API rechnet mit einem Kontingent statt mit Geld (10.000 Ei
 Ist es aufgebraucht, liest der Server wieder die öffentliche Seite. Mit Schlüssel lädt er die Seite gar nicht erst.
 Von der Nachtschicht nicht mit einem echten Schlüssel ausprobiert (sie legt keine Konten an).
 
+## Rezept-Import aus hochgeladenen Videos (beide Wege)
+
+Lädt jemand ein gespeichertes Reel oder eine Bildschirmaufnahme hoch, zieht der Server mit **ffmpeg** Standbilder und
+den Ton heraus und schickt sie an die KI (Ton zuerst an die Spracherkennung). Die App nutzt das, sobald `/api/health`
+es meldet; sonst schickt sie wie bisher einzelne Bilder aus dem Video.
+
+- **Weg (a), Laptop:** ffmpeg einmalig installieren (`winget install Gyan.FFmpeg`). Für das Gesprochene zusätzlich
+  whisper.cpp auf dem Laptop und `WHISPER_URL=http://127.0.0.1:8080` in `server\.env` (README, „Video-Import mit
+  Ton“). Videos gehen durch den Tunnel – Cloudflare lässt höchstens **100 MB je Anfrage** durch, deshalb gilt
+  `VIDEO_MAX_MB=90` als Standard. Die Auswertung läuft im Hintergrund: Die 125-Sekunden-Grenze von Cloudflare betrifft
+  nur das Hochladen selbst, nicht die Minuten danach.
+- **Weg (b), Render:** ffmpeg steckt im Docker-Image. Eine Spracherkennung gibt es dort nicht (keine Grafikkarte, zu
+  wenig Arbeitsspeicher) – ohne `WHISPER_URL` liest die KI Standbilder und Beschreibung. Ein Whisper-Server auf dem
+  Laptop ließe sich wie Ollama über einen Tunnel erreichen; die Weiterleitung (`npm run ollama:relay`) kann das noch
+  nicht (steht im Backlog). Hochgeladene Videos liegen nur kurz im Ordner für temporäre Dateien des Containers und sind
+  nach der Auswertung gelöscht – dafür braucht es kein Volume.
+
 ## Wechsel und Umzug
 
 - **Laptop → Render (oder umgekehrt):** Ein Werkzeug, das die Datenbank mitnimmt, gibt es noch nicht. Der neue Server
