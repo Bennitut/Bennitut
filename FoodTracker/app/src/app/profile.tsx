@@ -10,6 +10,7 @@ import type { TKey } from "../i18n";
 import { providerName } from "../lib/account";
 import { hasAiConsent } from "../lib/aiConsent";
 import { api, hasServer } from "../lib/api";
+import type { DataKind } from "../lib/dataSync";
 import { formatDate, formatDay } from "../lib/dates";
 import { HISTORY_RANGES, backupFileName, diaryCsv, diaryJson, historySummary, type HistoryRange } from "../lib/history";
 import { offerFile, pickBackupFile } from "../lib/historyFiles";
@@ -20,6 +21,16 @@ import { useStore } from "../lib/store";
 
 const RANGE_LABELS: Record<HistoryRange, TKey> = { 7: "profile.days7", 30: "profile.days30", 365: "history.days365", all: "history.daysAll" };
 const BAR_LEGEND: Record<"day" | "week" | "month", TKey> = { day: "history.barsDay", week: "history.barsWeek", month: "history.barsMonth" };
+/** Was zu einer Art des Abgleichs gehört – für den Hinweis, wenn ein älterer Server sie nicht kennt. */
+const KIND_LABELS: Record<DataKind, TKey> = {
+  settings: "history.kindSettings",
+  plan: "history.kindPlan",
+  pantry: "history.kindPantry",
+  recipes: "history.kindRecipes",
+  favorites: "history.kindFavorites",
+  texts: "history.kindTexts",
+  photos: "history.kindPhotos",
+};
 /** Tage pro Seite in der Liste der vergangenen Tage. */
 const DAYS_PAGE = 30;
 
@@ -107,6 +118,11 @@ export default function ProfileScreen() {
       case "local":
         return t("history.dataLocal");
       case "synced":
+        // Ein älterer Server kennt nicht alles, was diese App abgleicht: sagen, was auf dem Gerät bleibt.
+        if (dataSyncStatus.lacking.length > 0) {
+          const kinds = dataSyncStatus.lacking.map((kind) => t(KIND_LABELS[kind])).join(", ");
+          return t("history.dataPartial", { time: syncTime(dataSyncStatus.at), kinds });
+        }
         return t("history.dataDone", { time: syncTime(dataSyncStatus.at) });
       case "syncing":
         return t("history.dataRunning");

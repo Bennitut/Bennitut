@@ -762,39 +762,73 @@ function compact(kind: DataKind, state: SyncedState, k: KindSync): KindSync {
 }
 
 /**
+ * Arten, die ein Server nicht kennt und deshalb die ganze Anfrage ablehnt – so machten es Server bis 03.12.2026 (400
+ * „invalid_request“, in den Einzelheiten `unrecognized_keys` bei „kinds“; lib/api.ts legt die Antwort als `details` in den
+ * Fehler). Neuere Server übergehen unbekannte Arten und antworten nur zu den übrigen. Sonst eine leere Liste.
+ */
+export function unknownKindsIn(error: unknown): string[] {
+  if (!error || typeof error !== "object" || (error as { code?: unknown }).code !== "invalid_request") return [];
+  const body = (error as { details?: unknown }).details;
+  const issues = isObject(body) ? body.details : undefined;
+  if (!Array.isArray(issues)) return [];
+  return issues.flatMap((issue) =>
+    isObject(issue) && issue.code === "unrecognized_keys" && Array.isArray(issue.path) && issue.path.length === 1 && issue.path[0] === "kinds" && strings(issue.keys) ? issue.keys : [],
+  );
+}
+
+/** Ergebnis von syncData. */
+export interface DataSyncOutcome<S> {
+  /** Arbeitet das Ergebnis in den dann aktuellen Zustand ein (in der Zwischenzeit Geändertes bleibt erhalten). */
+  apply: (current: S) => S;
+  /**
+   * Arten, die der Server nicht kennt (er ist älter als die App), samt den übergangenen (`skip`): Nichts davon ist
+   * abgeglichen, Änderungen warten weiter – store.tsx merkt sie sich für die Sitzung und fragt erst wieder, wenn sie neu
+   * abgleicht (Profil, zurück in der App, anderer Server).
+   */
+  unknown: DataKind[];
+}
+
+/**
  * Gleicht alle Arten mit dem Konto auf dem Server ab: lädt Geändertes und Gelöschtes hoch und holt,
  * was das Gerät noch nicht kennt. Ist das Konto neu für dieses Gerät (erste Anmeldung, anderes Konto), geht alles hoch
  * und alles kommt zurück – ebenso, wenn der Server eine andere Datenbank hat als beim letzten Abgleich (umgezogen,
  * andere Adresse; er sagt dann `reset`, ohne etwas zu übernehmen) oder eine Marke noch keine Kennung der Datenbank hat.
- * Liefert eine Funktion, die das Ergebnis in den dann aktuellen Zustand einarbeitet (in der Zwischenzeit Geändertes
- * bleibt erhalten und geht beim nächsten Mal hoch).
+ * Kennt der Server eine Art nicht (älter als die App), bleibt sie, wie sie ist, und die übrigen gleichen sich trotzdem
+ * ab; `skip`: Arten, von denen das schon bekannt ist (gehen gar nicht erst mit).
  */
 export async function syncData<S extends SyncedState>(
   state: S,
   owner: string,
   call: (request: DataSyncRequest) => Promise<DataSyncResponse>,
-  now = () => new Date(),
-): Promise<(current: S) => S> {
+  options: { skip?: readonly DataKind[]; now?: () => Date } = {},
+): Promise<DataSyncOutcome<S>> {
+  const unknown = new Set<DataKind>(options.skip ?? []);
+  const kinds = DATA_KINDS.filter((kind) => !unknown.has(kind));
   const begin = (kind: DataKind, fresh: boolean) => {
     const k = state.dataSync[kind];
     const { records, skipped } = fresh ? uploadRecords(kind, state) : uploadRecords(kind, state, k.pending);
-    return { kind, fresh, since: fresh ? 0 : k.mark!.rev, queue: records, skipped, sent: [] as RemoteRecord[], received: [] as RemoteRecord[], more: true, failed: false };
+    return { kind, fresh, since: fresh ? 0 : k.mark!.rev, queue: records, skipped, sent: [] as RemoteRecord[], received: [] as RemoteRecord[], more: true };
   };
   const known = (mark: SyncMark | null): mark is SyncMark & { db: string | null } => mark?.owner === owner && mark.db !== undefined;
   // Alle Arten gehen in einer Anfrage, also gehören ihre Revisionen zu derselben Datenbank. Eine Art, die zuletzt mit
   // einer anderen abgeglichen hat (oder noch ohne Kennung), fängt von vorn an.
-  const marks = DATA_KINDS.map((kind) => state.dataSync[kind].mark);
+  const marks = kinds.map((kind) => state.dataSync[kind].mark);
   const first = marks.find(known);
   /** Datenbank, zu der die Revisionen gehören (null: unbekannt bzw. ein Server ohne Kennung) – der Server prüft sie. */
   let database = first ? first.db : null;
-  let runs = DATA_KINDS.map((kind, i) => {
+  let runs = kinds.map((kind, i) => {
     const mark = marks[i] ?? null;
     return begin(kind, !(first && known(mark) && mark.db === first.db));
   });
+  /** Arten, die der Server nicht kennt: Sie fallen aus dem Abgleich, nichts davon gilt als abgeglichen. */
+  const drop = (lacking: Iterable<DataKind>) => {
+    for (const kind of lacking) unknown.add(kind);
+    runs = runs.filter((r) => !unknown.has(r.kind));
+  };
   let serverOwner = owner;
   let reset = false;
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const active = runs.filter((r) => !r.failed && (r.queue.length > 0 || r.more));
+    const active = runs.filter((r) => r.queue.length > 0 || r.more);
     if (active.length === 0) break;
     const request: DataSyncRequest = { ...(database ? { database } : {}), kinds: {} };
     const chunks = new Map<DataKind, RemoteRecord[]>();
@@ -803,35 +837,47 @@ export async function syncData<S extends SyncedState>(
       chunks.set(run.kind, chunk);
       request.kinds[run.kind] = { since: run.since, changes: chunk };
     }
-    const response = await call(request);
-    if (response?.reset === true) {
+    let response: DataSyncResponse;
+    try {
+      response = await call(request);
+    } catch (e) {
+      // Ein älterer Server lehnt die ganze Anfrage ab, wenn er eine Art nicht kennt: ohne diese Arten noch einmal.
+      const named = new Set(unknownKindsIn(e));
+      const lacking = active.filter((run) => named.has(run.kind));
+      if (lacking.length === 0) throw e;
+      for (const run of active) run.queue.unshift(...chunks.get(run.kind)!);
+      drop(lacking.map((run) => run.kind));
+      continue;
+    }
+    // Keine Antwort des Abgleichs (z. B. eine Seite eines Proxys): wie ohne Verbindung, nicht als „Art unbekannt“.
+    if (!isObject(response)) throw new Error("Unerwartete Antwort beim Abgleich");
+    if (response.reset === true) {
       // Andere Datenbank: Der Server hat nichts übernommen – alle Arten von vorn (Fotos als Bild, nur einmal).
       if (reset || typeof response.database !== "string" || !response.database) throw new SyncResetError();
       reset = true;
       database = response.database;
-      runs = DATA_KINDS.map((kind) => begin(kind, true));
+      runs = kinds.filter((kind) => !unknown.has(kind)).map((kind) => begin(kind, true));
       continue;
     }
-    database = typeof response?.database === "string" && response.database ? response.database : null;
-    if (typeof response?.owner === "string" && response.owner) serverOwner = response.owner;
+    const results = response.kinds;
+    if (!isObject(results)) throw new Error("Unerwartete Antwort beim Abgleich");
+    database = typeof response.database === "string" && response.database ? response.database : null;
+    if (typeof response.owner === "string" && response.owner) serverOwner = response.owner;
+    // Ein Server, der eine Art nicht kennt (älter als die App), antwortet zu ihr nicht.
+    drop(active.filter((run) => !isObject(results[run.kind])).map((run) => run.kind));
     for (const run of active) {
-      const result = response?.kinds?.[run.kind];
-      // Ein Server, der die Art nicht kennt: nichts davon gilt als abgeglichen.
-      if (!result) {
-        run.failed = true;
-        continue;
-      }
+      const result = results[run.kind];
+      if (!isObject(result)) continue;
       run.sent.push(...chunks.get(run.kind)!);
       if (Array.isArray(result.changes)) run.received.push(...result.changes);
       if (Number.isInteger(result.rev) && result.rev >= 0) run.since = result.rev;
       run.more = result.more === true;
     }
   }
-  const at = now().toISOString();
-  return (current) => {
+  const at = (options.now?.() ?? new Date()).toISOString();
+  const apply = (current: S) => {
     let next = current;
     for (const run of runs) {
-      if (run.failed) continue;
       next = applyRemote(next, run.kind, run.received);
       const k = next.dataSync[run.kind];
       // Hochgeladenes ist erledigt, sofern es seitdem nicht noch einmal geändert wurde; Unannehmbares bleibt nur hier.
@@ -848,17 +894,25 @@ export async function syncData<S extends SyncedState>(
     }
     return next;
   };
+  return { apply, unknown: DATA_KINDS.filter((kind) => unknown.has(kind)) };
 }
 
+// Die folgenden Auswertungen lassen Arten aus, die der Server nicht kennt (`except`, siehe DataSyncOutcome.unknown) –
+// auf die wartet die App, ohne es immer wieder zu versuchen.
+const kindsExcept = (except: readonly DataKind[]) => DATA_KINDS.filter((kind) => !except.includes(kind));
+
 /** Wie viele Änderungen auf den Abgleich warten. */
-export const pendingChanges = (sync: DataSync) => DATA_KINDS.reduce((n, kind) => n + sync[kind].pending.length, 0);
+export const pendingChanges = (sync: DataSync, except: readonly DataKind[] = []) => kindsExcept(except).reduce((n, kind) => n + sync[kind].pending.length, 0);
 
 /** Ob alle Arten zuletzt mit diesem Konto abgeglichen wurden. */
-export const syncedWith = (sync: DataSync, owner: string) => DATA_KINDS.every((kind) => sync[kind].mark?.owner === owner);
+export const syncedWith = (sync: DataSync, owner: string, except: readonly DataKind[] = []) => kindsExcept(except).every((kind) => sync[kind].mark?.owner === owner);
 
 /** Ältester der letzten Abgleiche (ISO) – so lange ist sicher alles auf dem Stand. */
-export function lastSynced(sync: DataSync): string | null {
-  const times = DATA_KINDS.map((kind) => sync[kind].mark?.at ?? null);
+export function lastSynced(sync: DataSync, except: readonly DataKind[] = []): string | null {
+  const times = kindsExcept(except).map((kind) => sync[kind].mark?.at ?? null);
   if (times.some((t) => t === null)) return null;
   return (times as string[]).sort()[0] ?? null;
 }
+
+/** Gleiche Arten in derselben Reihenfolge (z. B. zweimal dieselbe Liste unbekannter Arten). */
+export const sameKinds = (a: readonly DataKind[], b: readonly DataKind[]) => a.length === b.length && a.every((kind, i) => kind === b[i]);

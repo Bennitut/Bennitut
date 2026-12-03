@@ -17,7 +17,7 @@ import {
   setServer as setApiServer,
 } from "./api";
 import { INGREDIENTS, RECIPES, applyOverrides } from "./catalog";
-import { emptyDataSync, lastSynced, pendingChanges, readDataSync, syncData, syncedWith, trackChanges, type DataSync } from "./dataSync";
+import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, type DataKind, type DataSync } from "./dataSync";
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
 import { addEntry, emptyDiary, loadDiary, removeEntry, saveDiary, syncDiary, type DiaryState } from "./diary";
@@ -253,8 +253,13 @@ export interface DiarySyncStatus {
 export interface DataSyncStatus {
   state: "off" | "local" | "waiting" | "syncing" | "synced" | "offline";
   pending: number;
-  /** Letzter erfolgreicher Abgleich aller Arten (ISO). */
+  /** Letzter erfolgreicher Abgleich aller Arten (ISO) – ohne die, die der Server nicht kennt (`lacking`). */
   at: string | null;
+  /**
+   * Arten, die der Server nicht kennt (er ist älter als die App): Sie bleiben auf dem Gerät, bis er sie kennt; `state`
+   * und `pending` gelten für die übrigen.
+   */
+  lacking: DataKind[];
 }
 
 interface Store extends PersistedState {
@@ -351,6 +356,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [syncRequest, setSyncRequest] = useState(0);
   const [dataSyncState, setDataSyncState] = useState<"idle" | "syncing" | "offline">("idle");
   const [dataSyncRequest, setDataSyncRequest] = useState(0);
+  /**
+   * Arten des Abgleichs, die der Server in dieser Sitzung nicht kennt (älter als die App, lib/dataSync.ts): Bei ihnen
+   * wartet die App, statt es nach jedem Abgleich sofort wieder zu versuchen. Neu gefragt wird beim nächsten Start, beim
+   * Öffnen des Profils, beim Zurückkehren in die App und mit einem anderen Server.
+   */
+  const [serverLacks, setServerLacks] = useState<DataKind[]>([]);
   const [deviceClaim, setDeviceClaim] = useState<DeviceClaim | null>(null);
   /** Im Profil eingetragene Server-Adresse und Geräte-IDs je Adresse (eigener Schlüssel, lib/serverAddress.ts). */
   const [serverSetting, setServerSetting] = useState<ServerSetting>(emptyServerSetting);
@@ -475,6 +486,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refreshSync = useCallback(() => {
     sync.current.pulled = false;
     dataRef.current.pulled = false;
+    // Vielleicht ist der Server inzwischen aktualisiert: auch die Arten wieder anbieten, die er nicht kannte.
+    setServerLacks((lacks) => (lacks.length > 0 ? [] : lacks));
     setSyncRequest((n) => n + 1);
     setDataSyncRequest((n) => n + 1);
   }, []);
@@ -534,9 +547,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Abgleich von Einstellungen, Plan mit Einkaufsliste, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten und eigenen
   // Fotos – nur mit Konto (lib/dataSync.ts): beim Start bzw. nach der Anmeldung einmal, danach kurz nach jeder Änderung;
   // ohne Verbindung in einer Minute noch einmal. Ein anderes Konto als beim letzten Mal bekommt alles vom Gerät und schickt alles zurück.
+  // Arten, die der Server nicht kennt (`serverLacks`), zählen dabei nicht – sonst finge der Abgleich sofort wieder an.
   const signedIn = session !== null;
-  const dataPending = pendingChanges(state.dataSync);
-  const dataSyncedFor = syncedWith(state.dataSync, owner);
+  const dataPending = pendingChanges(state.dataSync, serverLacks);
+  const dataSyncedFor = syncedWith(state.dataSync, owner, serverLacks);
   useEffect(() => {
     dataRef.current.latest = state;
   }, [state]);
@@ -554,10 +568,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         d.running = true;
         setDataSyncState("syncing");
         try {
-          const apply = await syncData(d.latest, owner, api.dataSync);
+          const { apply, unknown } = await syncData(d.latest, owner, api.dataSync, { skip: serverLacks });
           d.pulled = true;
           // Ohne update: Was vom Server kommt, muss nicht wieder hoch.
           setState((current) => apply(current));
+          setServerLacks((lacks) => (sameKinds(lacks, unknown) ? lacks : unknown));
           setDataSyncState("idle");
           // Während des Abgleichs Geändertes gleich hinterherschicken.
           setDataSyncRequest((n) => n + 1);
@@ -580,7 +595,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       if (retry) clearTimeout(retry);
     };
-  }, [ready, owner, signedIn, dataPending, dataSyncedFor, dataSyncRequest, server.url]);
+  }, [ready, owner, signedIn, dataPending, dataSyncedFor, dataSyncRequest, server.url, serverLacks]);
 
   // Nach jeder Anmeldung einmal: Was dieses Gerät ohne Konto auf dem Server hat (Fotos, Sterne, geteilte Rezepte,
   // Favoriten, Meldungen, Sicherung des Tagebuchs), gehört danach dem Konto (lib/deviceClaim.ts). Ohne Verbindung beim
@@ -700,11 +715,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ? "syncing"
               : dataSyncState === "offline"
                 ? "offline"
-                : pendingChanges(state.dataSync) > 0 || !syncedWith(state.dataSync, owner)
+                : pendingChanges(state.dataSync, serverLacks) > 0 || !syncedWith(state.dataSync, owner, serverLacks)
                   ? "waiting"
                   : "synced",
-        pending: pendingChanges(state.dataSync),
-        at: lastSynced(state.dataSync),
+        pending: pendingChanges(state.dataSync, serverLacks),
+        at: lastSynced(state.dataSync, serverLacks),
+        lacking: hasServer() && session ? serverLacks : [],
       },
       refreshSync,
       storageIssues,
@@ -898,11 +914,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // Mit dem neuen Server gleich abgleichen (Tagebuch auch ohne Konto) und dessen Bewertungen holen.
         sync.current.pulled = false;
         dataRef.current.pulled = false;
+        setServerLacks([]);
         setSyncRequest((n) => n + 1);
         setDataSyncRequest((n) => n + 1);
       },
     };
-  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, owner, refreshSync, update, deviceClaim, serverSetting, server]);
+  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, owner, refreshSync, update, deviceClaim, serverSetting, server]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

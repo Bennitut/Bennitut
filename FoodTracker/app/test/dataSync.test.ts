@@ -11,14 +11,18 @@ import {
   UPLOAD_CHARS,
   applyRemote,
   emptyDataSync,
+  lastSynced,
   parseTextId,
+  pendingChanges,
   readDataSync,
   readPhoto,
   readRecipe,
   readSettings,
   recordsOf,
   syncData,
+  syncedWith,
   trackChanges,
+  unknownKindsIn,
   uploadRecords,
   type DataSyncRequest,
   type DataSyncResponse,
@@ -117,7 +121,7 @@ async function server() {
       return JSON.parse(JSON.stringify(await syncUserData(store, owner, body, images, lookup))) as DataSyncResponse;
     };
   const run = async (device: Device, owner = "user:1") => {
-    device.state = (await syncData(device.state, owner, call(owner)))(device.state);
+    device.state = (await syncData(device.state, owner, call(owner))).apply(device.state);
   };
   return { store, images, gallery, requests, call, run };
 }
@@ -303,7 +307,7 @@ describe("Abgleich mit dem Konto auf dem Server", () => {
   it("behält, was während des Abgleichs dazukam, und schickt es beim nächsten Mal", async () => {
     const { call, run, store } = await server();
     const d = new Device({ settings: settings() }, true);
-    const apply = await syncData(d.state, "user:1", call("user:1"));
+    const { apply } = await syncData(d.state, "user:1", call("user:1"));
     d.change({ pantry: [post("reis", 500)] });
     d.state = apply(d.state);
     assert.deepEqual(d.pending(), ["reis@2026-11-27"]);
@@ -900,10 +904,10 @@ describe("Abgleich mit dem Konto: neuer Server, neue Datenbank (Abgleich-Marken 
       return response;
     };
     const d = new Device({ settings: settings(), pantry: [post("reis", 500)] }, true);
-    d.state = (await syncData(d.state, "user:1", old))(d.state);
+    d.state = (await syncData(d.state, "user:1", old)).apply(d.state);
     assert.ok(DATA_KINDS.every((kind) => d.state.dataSync[kind].mark?.db === null));
     d.change({ pantry: [post("reis", 400)] });
-    d.state = (await syncData(d.state, "user:1", old))(d.state);
+    d.state = (await syncData(d.state, "user:1", old)).apply(d.state);
     assert.equal(requests.length, 2);
     assert.equal(requests[1]?.database, undefined);
     assert.deepEqual(requests[1]?.kinds.pantry?.changes.map((r) => r.id), ["reis@2026-11-27"]);
@@ -912,5 +916,116 @@ describe("Abgleich mit dem Konto: neuer Server, neue Datenbank (Abgleich-Marken 
     const before = d.state;
     await assert.rejects(syncData(d.state, "user:1", async () => ({ owner: "user:1", database: `db-${Math.random()}`, reset: true, kinds: {} })), SyncResetError);
     assert.equal(d.state, before);
+  });
+});
+
+/** Fehler wie ApiError aus lib/api.ts (das in den Tests nicht läuft): Code und die ganze Antwort des Servers. */
+class HttpError extends Error {
+  constructor(
+    readonly code: string,
+    readonly details: Record<string, unknown> = {},
+  ) {
+    super(code);
+  }
+}
+
+describe("Abgleich: neuere App, älterer Server", () => {
+  /** Ein Gerät mit Daten aller Arten von vor dem Abgleich, darunter ein privates Foto der Galerie. */
+  const device = () => new Device({ settings: settings(), pantry: [post("reis", 500)], favoriteIds: ["shakshuka"], myPhotos: [shot("p_alt", jpeg(1))] }, true);
+  const withoutPhotos = (request: DataSyncRequest): DataSyncRequest => {
+    const { photos: _photos, ...kinds } = request.kinds;
+    return { ...request, kinds };
+  };
+
+  it("gleicht mit einem Server, der eine Art nicht kennt, die übrigen ab – die eine wartet, bis er sie kennt", async () => {
+    const { call, store, images } = await server();
+    // Ein Server ohne „photos“ (wie vor 9.2 Teil 6, aber schon nachsichtig): kennt die Art nicht und antwortet ohne sie.
+    const requests: DataSyncRequest[] = [];
+    const older = async (request: DataSyncRequest) => {
+      requests.push(request);
+      return call("user:1")(withoutPhotos(request));
+    };
+    const d = device();
+    const first = await syncData(d.state, "user:1", older);
+    d.state = first.apply(d.state);
+    assert.deepEqual(first.unknown, ["photos"]);
+    assert.equal(requests.length, 1, "kein zweiter Versuch mit derselben Art");
+    assert.equal(await store.count(USER_DATA.pantry, "user:1"), 1);
+    assert.equal(await store.count(USER_DATA.favorites, "user:1"), 1);
+    assert.equal(await store.count(USER_DATA.photos, "user:1"), 0);
+    // Alles außer den Fotos gilt als abgeglichen – store.tsx fragt deshalb nicht ständig neu.
+    assert.equal(d.state.dataSync.photos.mark, null);
+    assert.equal(syncedWith(d.state.dataSync, "user:1"), false);
+    assert.equal(syncedWith(d.state.dataSync, "user:1", first.unknown), true);
+    assert.equal(lastSynced(d.state.dataSync), null);
+    assert.equal(typeof lastSynced(d.state.dataSync, first.unknown), "string");
+
+    // Ein neues Foto wartet; mit `skip` geht die Art gar nicht erst mit, das Übrige wie gewohnt.
+    d.change({ myPhotos: [...d.state.myPhotos, shot("p_neu", jpeg(2))], pantry: [post("reis", 300)] });
+    assert.equal(pendingChanges(d.state.dataSync), 2);
+    assert.equal(pendingChanges(d.state.dataSync, ["photos"]), 1);
+    const second = await syncData(d.state, "user:1", older, { skip: first.unknown });
+    d.state = second.apply(d.state);
+    assert.deepEqual(second.unknown, ["photos"]);
+    assert.equal(requests.at(-1)?.kinds.photos, undefined);
+    assert.deepEqual(d.pending(), ["p_neu"]);
+    assert.equal(pendingChanges(d.state.dataSync, second.unknown), 0);
+
+    // Server aktualisiert (nächste Sitzung, ohne `skip`): Jetzt gehen beide Fotos hoch, alles ist abgeglichen.
+    const updated = await syncData(d.state, "user:1", call("user:1"));
+    d.state = updated.apply(d.state);
+    assert.deepEqual(updated.unknown, []);
+    assert.equal(await store.count(USER_DATA.photos, "user:1"), 2);
+    assert.equal(images.keys().length, 2);
+    assert.deepEqual(d.pending(), []);
+    assert.equal(syncedWith(d.state.dataSync, "user:1"), true);
+  });
+
+  it("kommt mit einem Server bis 03.12.2026 zurecht, der die ganze Anfrage ablehnt (400 mit unrecognized_keys)", async () => {
+    const { call, store } = await server();
+    // So prüfte der Server bis 03.12.2026 – hier ohne „photos“ – und so antwortete er (app.ts, onError).
+    const strict = UserDataSyncBody.extend({ kinds: UserDataSyncBody.shape.kinds.omit({ photos: true }).strict() });
+    const requests: DataSyncRequest[] = [];
+    const older = async (request: DataSyncRequest) => {
+      requests.push(request);
+      const checked = strict.safeParse(JSON.parse(JSON.stringify(request)));
+      if (!checked.success) throw new HttpError("invalid_request", { error: "invalid_request", details: JSON.parse(JSON.stringify(checked.error.issues)) });
+      return call("user:1")(request);
+    };
+    const d = device();
+    const outcome = await syncData(d.state, "user:1", older);
+    d.state = outcome.apply(d.state);
+    assert.deepEqual(outcome.unknown, ["photos"]);
+    assert.equal(requests.length, 2, "abgelehnt, dann ohne die Fotos noch einmal");
+    assert.ok(requests[0]?.kinds.photos && !requests[1]?.kinds.photos);
+    // Beim zweiten Versuch gehen dieselben Einträge mit – nichts ist verloren.
+    assert.deepEqual(requests[1]?.kinds.pantry, requests[0]?.kinds.pantry);
+    assert.equal(await store.count(USER_DATA.pantry, "user:1"), 1);
+    assert.equal(syncedWith(d.state.dataSync, "user:1", outcome.unknown), true);
+    assert.deepEqual(d.pending(), []);
+
+    // Mit `skip`: nur eine Anfrage.
+    requests.length = 0;
+    d.change({ pantry: [post("reis", 250)] });
+    d.state = (await syncData(d.state, "user:1", older, { skip: outcome.unknown })).apply(d.state);
+    assert.equal(requests.length, 1);
+    assert.deepEqual(d.pending(), []);
+
+    // Andere Fehler bleiben Fehler (wie ohne Verbindung, später noch einmal).
+    const invalid = async () => Promise.reject(new HttpError("invalid_request", { error: "invalid_request", details: [{ code: "invalid_type", path: ["kinds", "pantry"] }] }));
+    await assert.rejects(syncData(d.state, "user:1", invalid));
+    await assert.rejects(syncData(d.state, "user:1", async () => ({}) as DataSyncResponse), /Unerwartete Antwort/);
+  });
+
+  it("liest unbekannte Arten nur aus der Ablehnung eines Servers", () => {
+    const rejection = (issues: unknown) => new HttpError("invalid_request", { error: "invalid_request", details: issues });
+    assert.deepEqual(unknownKindsIn(rejection([{ code: "unrecognized_keys", keys: ["photos", "orders"], path: ["kinds"], message: "Unrecognized keys" }])), ["photos", "orders"]);
+    assert.deepEqual(unknownKindsIn(rejection([{ code: "unrecognized_keys", keys: ["neu"], path: [] }])), [], "unbekanntes Feld der Anfrage, keine Art");
+    assert.deepEqual(unknownKindsIn(rejection([{ code: "unrecognized_keys", keys: ["x"], path: ["kinds", "pantry", "changes", 0] }])), []);
+    assert.deepEqual(unknownKindsIn(rejection([{ code: "too_big", path: ["kinds"] }])), []);
+    assert.deepEqual(unknownKindsIn(rejection("kaputt")), []);
+    assert.deepEqual(unknownKindsIn(new HttpError("network")), []);
+    assert.deepEqual(unknownKindsIn(new Error("network")), []);
+    assert.deepEqual(unknownKindsIn(null), []);
   });
 });
