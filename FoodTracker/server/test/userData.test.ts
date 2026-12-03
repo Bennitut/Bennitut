@@ -145,7 +145,6 @@ describe("Abgleich von Einstellungen, Plan und Vorrat (/api/sync)", () => {
     const { token } = await devLogin("Prüfung");
     const bad = async (kinds: unknown) => (await call({ kinds }, token)).status;
     const one = (id: string, data: unknown, updatedAt = T(1)) => ({ since: 0, changes: [{ id, updatedAt, data }] });
-    expect(await bad({ orders: { since: 0 } })).toBe(400); // unbekannte Art
     expect(await bad({ settings: one("profil", { onboarded: true }) })).toBe(400);
     expect(await bad({ settings: one("settings", [1, 2]) })).toBe(400);
     expect(await bad({ settings: one("settings", { notes: "x".repeat(20_001) }) })).toBe(400);
@@ -160,6 +159,30 @@ describe("Abgleich von Einstellungen, Plan und Vorrat (/api/sync)", () => {
     expect(await bad({ pantry: { since: 2 ** 31 } })).toBe(400);
     // Löschmarken brauchen keinen Inhalt; Felder, die eine neuere App mitschickt, bleiben erhalten.
     expect(await bad({ pantry: one("reis@2026-11-27", null), settings: one("settings", { onboarded: true, neuesFeld: 1 }) })).toBe(200);
+  });
+
+  it("übergeht Arten, die er nicht kennt (neuere App), und gleicht die übrigen ab", async () => {
+    const { token, user } = await devLogin("Neuere App");
+    // Eine App von morgen schickt zusätzlich „orders“ und „shoppingNotes“ – vorher lehnte der Server alles mit 400 ab.
+    const first = await sync(
+      {
+        kinds: {
+          pantry: { since: 0, changes: [{ id: "reis@2026-11-27", updatedAt: T(1), data: { amount: 500 } }] },
+          orders: { since: 0, changes: [{ id: "bestellung-1", updatedAt: T(1), data: { items: 3 } }] },
+          shoppingNotes: { since: 0 },
+        },
+      },
+      token,
+    );
+    expect(Object.keys(first.kinds)).toEqual(["pantry"]);
+    expect(first.kinds.pantry).toEqual({ rev: 1, changes: [], more: false });
+    // Gespeichert ist nur der Vorrat; was zu den unbekannten Arten kam, landet nirgends.
+    expect(ids((await sync(nothingSince(), token)).kinds.pantry?.changes)).toEqual(["reis@2026-11-27"]);
+    expect(await db.all("SELECT DISTINCT kind FROM sync_records WHERE owner = ?", [`user:${user.id}`])).toEqual([{ kind: "pantry" }]);
+    // Nur Unbekanntes: eine gültige Antwort ohne Arten.
+    expect((await sync({ kinds: { orders: { since: 0 } } }, token)).kinds).toEqual({});
+    // Bekannte Arten prüft er weiter genau.
+    expect((await call({ kinds: { orders: { since: 0 }, pantry: { since: 0, changes: [{ id: "reis", updatedAt: T(2), data: { amount: 1 } }] } } }, token)).status).toBe(400);
   });
 
   it("nennt die Kennung der Datenbank; mit einer anderen übernimmt der Server nichts und sagt reset", async () => {

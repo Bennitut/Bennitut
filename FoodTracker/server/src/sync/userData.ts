@@ -248,20 +248,24 @@ const kindBody = (kind: UserDataKind) => z.object({ since: Rev, changes: z.array
  */
 export const DatabaseIdField = z.string().min(1).max(100).optional();
 
-/** Anfrage an POST /api/sync: je Art, ab welcher Revision die App alles kennt, und was sie geändert hat. */
+/**
+ * Anfrage an POST /api/sync: je Art, ab welcher Revision die App alles kennt, und was sie geändert hat. Arten, die dieser
+ * Server nicht kennt (eine neuere App), übergeht er – sie fehlen in der Antwort, und die App wartet bei ihnen, bis der
+ * Server sie kennt (app/src/lib/dataSync.ts, „Neuere App, älterer Server“). Server bis 03.12.2026 lehnten so eine Anfrage
+ * ganz ab (400 mit `unrecognized_keys`) – damit kommt die App ebenfalls zurecht.
+ */
 export const UserDataSyncBody = z.object({
   database: DatabaseIdField,
-  kinds: z
-    .object({
-      settings: kindBody(USER_DATA.settings).optional(),
-      plan: kindBody(USER_DATA.plan).optional(),
-      pantry: kindBody(USER_DATA.pantry).optional(),
-      recipes: kindBody(USER_DATA.recipes).optional(),
-      favorites: kindBody(USER_DATA.favorites).optional(),
-      texts: kindBody(USER_DATA.texts).optional(),
-      photos: kindBody(USER_DATA.photos).optional(),
-    })
-    .strict(),
+  // Ohne `.strict()`: Unbekannte Schlüssel fallen beim Prüfen weg.
+  kinds: z.object({
+    settings: kindBody(USER_DATA.settings).optional(),
+    plan: kindBody(USER_DATA.plan).optional(),
+    pantry: kindBody(USER_DATA.pantry).optional(),
+    recipes: kindBody(USER_DATA.recipes).optional(),
+    favorites: kindBody(USER_DATA.favorites).optional(),
+    texts: kindBody(USER_DATA.texts).optional(),
+    photos: kindBody(USER_DATA.photos).optional(),
+  }),
 });
 export type UserDataSyncRequest = z.infer<typeof UserDataSyncBody>;
 
