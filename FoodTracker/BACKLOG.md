@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 03.12.2026, 20 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 03.12.2026, 21 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -481,6 +481,9 @@ war nichts anzupassen, nur `package-lock.json` neu erzeugt und `tsconfig.json` s
 expo-doctor 20/20, `npx expo install --check`, `npm run check` (112 App-, 56 Server-Tests), Web-Export und Rauchtest,
 `expo export` für iOS und Android, das Manifest von `npx expo start` (`exposdk:58.0.0`) und die Entwicklungs-Bundles,
 die Expo Go für iOS und Android lädt. Android ohne Gerät nicht abschließend prüfbar (unter „Ideen und Erkenntnisse“).
+03.12.2026: expo-doctor meldete sechs Pakete mit neueren Fassungen innerhalb von SDK 58 (u. a. `expo` 58.1.1,
+`expo-router` 58.0.34) – mit `npx expo install --fix` angehoben, danach expo-doctor 20/20, `npm ci` sauber, alle Checks,
+Web-Export und Rauchtest, Konto-Test im Browser und `expo export` für iOS und Android grün.
 
 Expo Go aus dem App Store bzw. Play Store unterstützt nur SDK 58 („Project is incompatible with this version of Expo
 Go“), auf iOS lässt sich keine ältere Version installieren. Nach dem Upgrade-Leitfaden heben, Breaking Changes prüfen,
