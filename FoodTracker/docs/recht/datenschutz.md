@@ -280,7 +280,7 @@ löschst.
 |---|---|
 | Mahlzeit fotografieren | das Foto und die Sprache |
 | Kassenbon fotografieren | das Foto und die Sprache |
-| Rezept aus TikTok, Instagram oder YouTube übernehmen | Titel und Beschreibung des Beitrags, Vorschaubild und ausgewählte Einzelbilder des Videos |
+| Rezept aus TikTok, Instagram oder YouTube übernehmen | Titel und Beschreibung des Beitrags, Vorschaubild und – wenn du ein Video auswählst – Standbilder daraus und das Gesprochene als Text |
 | Rezept übersetzen | Name, Schritte und Gewürze des Rezepts, Zielsprache |
 | „Text mit KI verbessern“ | Name, Zutaten mit Mengen, Schritte, Kochzeit und was du am Rezept bemängelst |
 | Monatsplan mit Wünschen | nur der Text, den du ins Wunschfeld schreibst, und die Sprache |
@@ -319,13 +319,27 @@ für die Zukunft widerrufen; vor der nächsten KI-Funktion fragt FoodTracker dan
 > (`server/src/ai/consent.ts`). Ändert sich wesentlich, was an wen geht, die Fassung in `app/src/lib/aiConsent.ts` und
 > im Server erhöhen – dann fragt die App neu. Fassung 2 seit 27.11.2026: Der Dialog nennt „KI vom Laptop“ (ein Modell
 > auf einem Rechner des Betreibers, den der Server über Cloudflare erreicht) als dritte Möglichkeit neben Claude und
-> einem Modell auf dem Server. Auf dem Server gespeichert wird die Einwilligung bisher nicht (Nachweis nach Art. 7
+> einem Modell auf dem Server. Fassung 3 seit 04.12.2026: Der Dialog nennt beim Rezept-Import das Video mit Ton,
+> Standbilder, die Spracherkennung (Whisper) und das Löschen gleich nach der Auswertung; der Server verlangt Fassung 3
+> nur für das Hochladen eines Videos. Auf dem Server gespeichert wird die Einwilligung bisher nicht (Nachweis nach Art. 7
 > Abs. 1 DSGVO, siehe `BACKLOG.md`).
 
 Für den Rezept-Import ruft der Server mit dem Link, den du eingibst, öffentliche Angaben zum Beitrag (Titel,
 Beschreibung, Vorschaubild) bei der jeweiligen Plattform ab: bei TikTok (tiktok.com), bei Instagram (instagram.com bzw.
 über die Schnittstelle von Meta, graph.facebook.com) oder bei YouTube von Google (youtube.com, ytimg.com bzw. über die
 YouTube Data API, googleapis.com). Deine IP-Adresse erfahren diese Dienste dabei nicht, die Anfrage stellt der Server.
+
+Wählst du beim Rezept-Import ein Video aus, lädt FoodTracker es auf den Server (ältere Server bekommen nur einige Bilder
+daraus). Der Server legt es nur für die Auswertung in einer temporären Datei ab, zieht Standbilder und den Ton heraus und
+lässt das Gesprochene – falls eingerichtet – von einer Spracherkennung (Whisper) in Text umwandeln, die auf dem
+Server-Rechner bzw. einem Rechner des Betreibers läuft. An die KI gehen die Standbilder, dieser Text, die Beschreibung
+und die Sprache, nicht das Video selbst. Video, Ton und Standbilder löscht der Server gleich nach der Auswertung, das
+fertige Rezept hält er höchstens 30 Minuten zum Abholen bereit.
+
+> **Für Benjamin, vor dem Veröffentlichen löschen:** Der Absatz gilt für whisper.cpp auf dem Laptop (Weg a) bzw. ohne
+> Spracherkennung (Weg b, dort gibt es keine). Nutzt du eine Spracherkennung bei einem Anbieter (z. B. die
+> kostenpflichtige Schnittstelle von OpenAI über `WHISPER_API_KEY`), braucht es einen eigenen Absatz mit diesem
+> Empfänger.
 
 ### B4. Community, Fotos, Bewertungen und Meldungen
 

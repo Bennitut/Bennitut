@@ -32,6 +32,7 @@ import type { DiarySyncRequest, DiarySyncResponse } from "./diary";
 import { defaultServer, type ServerAddress } from "./serverAddress";
 import { resolveImageUri } from "./serverImages";
 import type { ServerHealth } from "./serverStatus";
+import type { VideoJobView } from "./videoJob";
 
 /**
  * Standard-Adresse des Backends (lib/serverAddress.ts): EXPO_PUBLIC_API_URL beim Start bzw. Bauen, sonst während der
@@ -116,6 +117,10 @@ export function setAiConsent(consent: AiConsent | null) {
   aiConsent = consent;
 }
 
+/** Rezept-Import aus einem hochgeladenen Video (lib/videoJob.ts): Auftrag anlegen, dann …/<id>. */
+const VIDEO_IMPORT_PATH = "/api/recipes/import/video";
+const videoJobPath = (id: string) => `${VIDEO_IMPORT_PATH}/${encodeURIComponent(id)}`;
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!isLoaded) await loaded;
   // Adresse, Geräte-ID und Anmeldung gehören zusammen und gelten ab dem Aufruf (ohne `await` davor): Wechselt danach die
@@ -130,9 +135,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // bricht nach 240 Sekunden selbst ab und meldet „ai_timeout“; ohne Server soll die App nicht ewig warten.
   const slow = path.startsWith("/api/analyze") || /^\/api\/recipes\/(import|translate|improve)$/.test(path) || path === "/api/plan";
   const controller = new AbortController();
-  // Der Abgleich schickt beim ersten Mal alles (Tagebuch bis zu 2000 Einträge pro Anfrage, dazu Plan und Vorrat).
-  const syncing = path === "/api/diary/sync" || path === "/api/sync";
-  const timer = setTimeout(() => controller.abort(), slow ? 300_000 : syncing ? 60_000 : 10_000);
+  // Der Abgleich schickt beim ersten Mal alles (Tagebuch bis zu 2000 Einträge pro Anfrage, dazu Plan und Vorrat). Ein
+  // Video-Import fragt beim Anlegen, ob die KI bereit ist (lokal kann Ollama gerade erst starten).
+  const longer = path === "/api/diary/sync" || path === "/api/sync" || path === VIDEO_IMPORT_PATH;
+  const timer = setTimeout(() => controller.abort(), slow ? 300_000 : longer ? 60_000 : 10_000);
   try {
     res = await fetch(`${base}${path}`, {
       signal: controller.signal,
@@ -156,6 +162,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   clearTimeout(timer);
   if (!res.ok) throw new ApiError(typeof body.error === "string" ? body.error : "internal", typeof body === "object" ? body : {});
   return body as T;
+}
+
+/**
+ * Adresse und Header zum Hochladen eines Videos (lib/videoUpload.ts) – wie bei jeder Anfrage mit Geräte-ID und
+ * Anmeldung, aber gesendet wird über einen eigenen Weg mit Fortschritt (expo-file-system bzw. XMLHttpRequest).
+ */
+export async function videoUploadTarget(id: string): Promise<{ url: string; headers: Record<string, string> }> {
+  if (!isLoaded) await loaded;
+  if (!server.url) throw new ApiError("network");
+  return {
+    url: `${server.url}${videoJobPath(id)}`,
+    headers: { "X-Device-Id": deviceId, ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) },
+  };
 }
 
 const post = <T>(path: string, body: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body) });
@@ -238,6 +257,14 @@ export const api = {
 
   importRecipe: (body: { url?: string; caption?: string; frames: ImagePayload[]; language: string }) =>
     postAi<{ recipe: Recipe; author: string | null }>("/api/recipes/import", body),
+
+  /** Video-Import (9.4 Teil 3): Auftrag anlegen – nur mit Einwilligung in Fassung 3; das Video kommt danach per PUT. */
+  createVideoImport: (body: { language: string; caption?: string; url?: string; size?: number; durationMs?: number }) =>
+    postAi<VideoJobView>(VIDEO_IMPORT_PATH, body),
+  /** Stand des Auftrags: wartend, in Arbeit (Schritt, Fortschritt), fertig mit Rezept oder gescheitert. */
+  videoImportStatus: (id: string) => request<VideoJobView>(videoJobPath(id)),
+  /** Abbrechen: Der Server löscht Auftrag und Video. */
+  cancelVideoImport: (id: string) => send<void>("DELETE", videoJobPath(id)),
 
   translateRecipe: (text: RecipeText, targetLanguage: string) =>
     postAi<RecipeText>("/api/recipes/translate", { text, targetLanguage }),

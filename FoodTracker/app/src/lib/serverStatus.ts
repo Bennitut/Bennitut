@@ -9,8 +9,11 @@ export interface ServerHealth {
     model: string | null;
     state: "ready" | "not_configured" | "unreachable" | "model_missing";
   };
-  /** Rezept-Import: Plattformen, deren Links der Server liest (lib/socialLink.ts, importPlatforms); ältere ohne. */
-  import?: { platforms?: string[] };
+  /**
+   * Rezept-Import: Plattformen, deren Links der Server liest (lib/socialLink.ts, importPlatforms), und ob er
+   * hochgeladene Videos auswertet (lib/videoJob.ts, videoImportSupport); ältere ohne.
+   */
+  import?: { platforms?: string[]; video?: { maxBytes: number; maxSeconds: number; transcription: boolean } };
 }
 
 export type ServerLineKey =

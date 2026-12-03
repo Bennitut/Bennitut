@@ -7,12 +7,15 @@
 
 /**
  * Fassung des Einwilligungstexts. Erhöhen, wenn sich wesentlich ändert, was an wen geht (ein neuer KI-Anbieter, eine
- * Funktion, die andere Daten schickt) – dann fragt die App beim nächsten Mal neu. Muss zu `AI_CONSENT_VERSION` im
- * Server passen (ein Test prüft das).
+ * Funktion, die andere Daten schickt) – dann fragt die App beim nächsten Mal neu. Mindestens so hoch wie jede Fassung,
+ * die der Server verlangt (`AI_CONSENT_VERSION` und `VIDEO_IMPORT_CONSENT_VERSION` in server/src/ai/consent.ts; ein
+ * Test prüft das).
  * 1 (26.11.2026): Claude von Anthropic oder ein Modell auf dem Server. 2 (27.11.2026): dazu „KI vom Laptop“ – ein
  * Modell auf einem Rechner des Betreibers, den der Server über Cloudflare erreicht (docs/SERVER-HOSTING.md).
+ * 3 (04.12.2026): Rezept-Import aus einem hochgeladenen Video – der Server zieht Standbilder und den Ton heraus, eine
+ * Spracherkennung macht aus dem Gesprochenen Text, Video, Ton und Standbilder löscht er gleich danach.
  */
-export const AI_CONSENT_VERSION = 2;
+export const AI_CONSENT_VERSION = 3;
 
 /** Header, mit dem die App bei KI-Anfragen die Fassung nennt, der zugestimmt wurde. */
 export const AI_CONSENT_HEADER = "X-AI-Consent";

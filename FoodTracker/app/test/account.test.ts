@@ -37,12 +37,16 @@ describe("Konto mit E-Mail und Passwort", () => {
   });
 
   it("nennt die Wartezeit nach zu vielen Versuchen in ganzen Minuten", () => {
-    assert.deepEqual(errorParams({ retryAfter: 30 }), { minutes: 1, min: 10 });
-    assert.deepEqual(errorParams({ retryAfter: 900 }), { minutes: 15, min: 10 });
-    assert.deepEqual(errorParams({ retryAfter: 901, minLength: 12 }), { minutes: 16, min: 12 });
+    const video = { mb: 90, max: 10 };
+    assert.deepEqual(errorParams({ retryAfter: 30 }), { minutes: 1, min: 10, ...video });
+    assert.deepEqual(errorParams({ retryAfter: 900 }), { minutes: 15, min: 10, ...video });
+    assert.deepEqual(errorParams({ retryAfter: 901, minLength: 12 }), { minutes: 16, min: 12, ...video });
     // Älterer Server ohne Angaben: Standardwerte statt „{minutes}“ im Text.
-    assert.deepEqual(errorParams({}), { minutes: 1, min: 10 });
-    assert.deepEqual(errorParams({ retryAfter: "bald", minLength: -1 }), { minutes: 1, min: 10 });
+    assert.deepEqual(errorParams({}), { minutes: 1, min: 10, ...video });
+    assert.deepEqual(errorParams({ retryAfter: "bald", minLength: -1 }), { minutes: 1, min: 10, ...video });
+    // Grenzen für Videos (VIDEO_MAX_MB, VIDEO_MAX_MINUTES) in MB bzw. Minuten.
+    assert.deepEqual(errorParams({ maxBytes: 50 * 1024 * 1024, maxSeconds: 300 }), { minutes: 1, min: 10, mb: 50, max: 5 });
+    assert.deepEqual(errorParams({ maxBytes: 0, maxSeconds: "lang" }), { minutes: 1, min: 10, ...video });
   });
 
   it("benennt Datei und Anmeldeart", () => {

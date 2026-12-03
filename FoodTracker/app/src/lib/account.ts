@@ -23,14 +23,22 @@ export const looksLikeEmail = (email: string) => email.trim().length <= 254 && E
 /** Dateiname für „Meine Daten exportieren“, wie ihn auch der Server vorschlägt. */
 export const accountExportName = (date: string) => `foodtracker-konto-${date}.json`;
 
+/** Standardgrenzen des Servers für Videos (VIDEO_MAX_MB, VIDEO_MAX_MINUTES), falls die Antwort keine nennt. */
+const VIDEO_MAX_MB = 90;
+const VIDEO_MAX_MINUTES = 10;
+
 /**
  * Werte für Fehlertexte aus der Antwort des Servers: Wartezeit nach zu vielen Versuchen in ganzen Minuten
- * (aufgerundet, mindestens 1) und Mindestlänge des Passworts. Fehlen sie (älterer Server), gelten Standardwerte.
+ * (aufgerundet, mindestens 1), Mindestlänge des Passworts und die Grenzen für Videos beim Rezept-Import (`mb`,
+ * `max` in Minuten). Fehlen sie (älterer Server), gelten Standardwerte.
  */
-export function errorParams(details: Record<string, unknown>): { minutes: number; min: number } {
-  const retryAfter = typeof details.retryAfter === "number" && details.retryAfter > 0 ? details.retryAfter : 60;
-  const min = typeof details.minLength === "number" && details.minLength > 0 ? details.minLength : PASSWORD_MIN_LENGTH;
-  return { minutes: Math.max(1, Math.ceil(retryAfter / 60)), min };
+export function errorParams(details: Record<string, unknown>): { minutes: number; min: number; mb: number; max: number } {
+  const positive = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value > 0;
+  const retryAfter = positive(details.retryAfter) ? details.retryAfter : 60;
+  const min = positive(details.minLength) ? details.minLength : PASSWORD_MIN_LENGTH;
+  const mb = positive(details.maxBytes) ? Math.max(1, Math.round(details.maxBytes / (1024 * 1024))) : VIDEO_MAX_MB;
+  const max = positive(details.maxSeconds) ? Math.max(1, Math.round(details.maxSeconds / 60)) : VIDEO_MAX_MINUTES;
+  return { minutes: Math.max(1, Math.ceil(retryAfter / 60)), min, mb, max };
 }
 
 const PROVIDER_NAMES = { apple: "Apple", google: "Google", dev: "Test" } as const;

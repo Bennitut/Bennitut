@@ -507,6 +507,21 @@ async function smokeImport(browser, { origin, site, base, failures, expected404 
   let healthImport; // undefined = älterer Server ohne Angabe (liest Instagram und TikTok)
   const sent = [];
   const unknown = [];
+  // Video-Import (9.4 Teil 3): Aufträge, hochgeladene Videos, Abfragen und Abbrüche; `polls` = Antworten der Reihe nach.
+  const videoJobs = { created: [], uploads: [], statusCalls: 0, cancelled: [], polls: [] };
+  // Das Hochladen geht an einen echten kleinen Server: Beim Abfangen sieht Playwright den Inhalt einer Datei (Blob) nicht.
+  const uploadServer = http.createServer((req, res) => {
+    let bytes = 0;
+    req.on("data", (chunk) => (bytes += chunk.length));
+    req.on("end", () => {
+      const id = req.url.split("/").pop();
+      videoJobs.uploads.push({ id, type: req.headers["content-type"], bytes, length: Number(req.headers["content-length"] ?? -1) });
+      res.writeHead(202, { "Content-Type": "application/json", "Access-Control-Allow-Origin": origin });
+      res.end(JSON.stringify({ id, status: "queued", progress: 0, position: 1 }));
+    });
+  });
+  await new Promise((resolve) => uploadServer.listen(0, "127.0.0.1", resolve));
+  const uploadPort = uploadServer.address().port;
   const recipe = {
     id: "import_smoke",
     language: "de",
@@ -539,6 +554,22 @@ async function smokeImport(browser, { origin, site, base, failures, expected404 
       }
       if (body.url?.includes("tiktok.com") && !body.caption && !body.frames?.length) return json(422, { error: "analysis_not_a_recipe" });
       return json(200, { recipe, author: null });
+    }
+    if (pathname === "/api/recipes/import/video" && request.method() === "POST") {
+      const id = `00000000-0000-4000-8000-00000000000${videoJobs.created.length + 1}`;
+      videoJobs.created.push({ id, body: request.postDataJSON(), consent: request.headers()["x-ai-consent"] });
+      return json(201, { id, status: "uploading", progress: 0, maxBytes: healthImport?.video?.maxBytes });
+    }
+    const jobPath = pathname.match(/^\/api\/recipes\/import\/video\/([0-9a-f-]{36})$/);
+    if (jobPath && request.method() === "PUT") return route.continue({ url: `http://127.0.0.1:${uploadPort}${pathname}` });
+    if (jobPath && request.method() === "GET") {
+      videoJobs.statusCalls++;
+      const next = videoJobs.polls.length > 1 ? videoJobs.polls.shift() : videoJobs.polls[0];
+      return json(200, { id: jobPath[1], ...next });
+    }
+    if (jobPath && request.method() === "DELETE") {
+      videoJobs.cancelled.push(jobPath[1]);
+      return route.fulfill({ status: 204, headers: cors });
     }
     unknown.push(`${request.method()} ${pathname}`);
     return json(404, { error: "not_found" });
@@ -657,9 +688,68 @@ async function smokeImport(browser, { origin, site, base, failures, expected404 
   const linkOnly = sent.slice(1).map((s) => s.body.url);
   if (linkOnly.join(" ") !== "https://youtu.be/abcDEF12345 https://www.tiktok.com/@koch/video/7234567890") throw new Error(`Nur-Link-Anfragen: ${linkOnly.join(", ")}`);
   healthImport = undefined;
+
+  // Video-Import mit Ton (9.4 Teil 3): Meldet der Server `import.video`, lädt die App das Video hoch, zeigt die Schritte
+  // der Auswertung und am Ende, was mit dem Ton war; „Abbrechen“ löscht den Auftrag; zu Große gehen als Einzelbilder.
+  let videoChecks = "Video-Import übersprungen (ffmpeg fehlt)";
+  if (video) {
+    const pickVideo = async () => {
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 10_000 }), page.getByText("🎬 Video auswählen", { exact: true }).click()]);
+      await chooser.setFiles(video);
+    };
+    const videoBytes = fs.statSync(video).size;
+    healthImport = { platforms: ["instagram", "tiktok", "youtube"], video: { maxBytes: 90 * 1024 * 1024, maxSeconds: 600, transcription: false } };
+    videoJobs.polls = [
+      { status: "processing", progress: 0.08, step: "frames" },
+      { status: "processing", progress: 0.6, step: "recipe" },
+      { status: "done", progress: 1, recipe, author: null, transcript: "not_configured", frames: 6 },
+    ];
+    await page.goto(`${site}/recipe/import`, { waitUntil: "networkidle" });
+    await see("(bis 90 MB und 10 Min.): Der Server wertet Bilder daraus aus");
+    await linkField.fill("https://www.instagram.com/reel/C8xYz12/");
+    await pickVideo();
+    await see(`✓ ${path.basename(video)} · 0:08 · `);
+    await see("Bilder werden auf dem Server ausgewertet");
+    await page.getByRole("button", { name: "Rezept erstellen", exact: true }).click();
+    // Fassung 3 der Einwilligung: Wer nur Fassung 2 zugestimmt hat, wird neu gefragt (hier gilt schon Fassung 3).
+    if (await page.getByRole("button", { name: "Einverstanden", exact: true }).count()) await page.getByRole("button", { name: "Einverstanden", exact: true }).click();
+    await see("Die KI schreibt das Rezept …");
+    await see("Prüfe das Rezept und speichere es.");
+    await see("Ohne Ton ausgewertet – auf dem Server ist keine Spracherkennung eingerichtet. Das Rezept stammt aus 6 Bildern");
+    const [job] = videoJobs.created;
+    if (videoJobs.created.length !== 1 || job.consent !== "3") throw new Error(`Aufträge: ${videoJobs.created.length}, Einwilligung im Header: ${job?.consent}`);
+    if (job.body.size !== videoBytes || Math.abs(job.body.durationMs - 8000) > 500 || job.body.url !== "https://www.instagram.com/reel/C8xYz12/" || !job.body.language?.startsWith("de")) {
+      throw new Error(`Auftrag: ${JSON.stringify(job.body)}`);
+    }
+    const [upload] = videoJobs.uploads;
+    if (videoJobs.uploads.length !== 1 || upload.id !== job.id || upload.type !== "video/webm" || upload.bytes !== videoBytes || upload.length !== videoBytes) {
+      throw new Error(`Hochgeladen: ${JSON.stringify(videoJobs.uploads)} (Datei: ${videoBytes} Bytes)`);
+    }
+    if (videoJobs.statusCalls !== 3 || videoJobs.cancelled.length) throw new Error(`${videoJobs.statusCalls} Abfragen, abgebrochen: ${videoJobs.cancelled.join(", ")}`);
+
+    // Abbrechen während der Auswertung: Der Auftrag wird auf dem Server gelöscht.
+    videoJobs.polls = [{ status: "processing", progress: 0.3, step: "transcribe" }];
+    await page.getByRole("button", { name: "Rezept erstellen", exact: true }).click();
+    await see("Gesprochenes wird erkannt …");
+    await page.getByRole("button", { name: "Abbrechen", exact: true }).click();
+    await see("Import abgebrochen.");
+    const second = videoJobs.created[1]?.id;
+    if (!second || videoJobs.cancelled.join(" ") !== second) throw new Error(`Abbrechen löschte ${videoJobs.cancelled.join(", ") || "nichts"} statt ${second}`);
+
+    // Größer als der Server annimmt: Einzelbilder aus dem Video wie bei älteren Servern, mit Hinweis.
+    healthImport = { platforms: ["instagram", "tiktok", "youtube"], video: { maxBytes: 1000, maxSeconds: 600, transcription: true } };
+    await page.goto(`${site}/recipe/import`, { waitUntil: "networkidle" });
+    await see("Der Server wertet Bilder und Ton aus und löscht das Video gleich danach.");
+    await pickVideo();
+    await see("6 Bilder aus dem Video");
+    await see("Zu groß zum Hochladen (bis 0,1 MB) – die App schickt stattdessen 6 Bilder daraus, ohne Ton.");
+    healthImport = undefined;
+    videoChecks = "Video hochgeladen (Einwilligung Fassung 3, Größe, Dauer, Typ), Schritte und Hinweis zum Ton, Abbrechen löscht den Auftrag, zu große Videos als Einzelbilder";
+  }
+  uploadServer.close();
   await context.close();
   console.log(
-    `Rezept-Import ok: Link über „Teilen“ und aus der Zwischenablage ohne Tracking, YouTube je nach Server, ${frames} Einzelbilder aus einer Video-Datei, Anfrage mit Einwilligung, Rezept gespeichert, Hinweise ohne lesbare Beschreibung bzw. ohne Rezept darin${unknown.length ? ` (nicht nachgebildet: ${[...new Set(unknown)].join(", ")})` : ""}.`,
+    `Rezept-Import ok: Link über „Teilen“ und aus der Zwischenablage ohne Tracking, YouTube je nach Server, ${frames} Einzelbilder aus einer Video-Datei, Anfrage mit Einwilligung, Rezept gespeichert, Hinweise ohne lesbare Beschreibung bzw. ohne Rezept darin; ${videoChecks}${unknown.length ? ` (nicht nachgebildet: ${[...new Set(unknown)].join(", ")})` : ""}.`,
   );
 }
 

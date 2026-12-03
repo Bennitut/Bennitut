@@ -161,6 +161,19 @@ function summaryWithServer(b: Betrieb): string[] {
   ];
 }
 
+/**
+ * B3, Rezept-Import aus einem gewählten Video (9.4 Teil 3, Einwilligung Fassung 3). Die Spracherkennung läuft auf dem
+ * Server-Rechner bzw. einem Rechner des Betreibers (whisper.cpp, README „Video-Import mit Ton“); eine Spracherkennung
+ * bei einem Anbieter (z. B. die Schnittstelle von OpenAI) bräuchte einen eigenen Absatz.
+ */
+const VIDEO_IMPORT_TEXT =
+  "Wählst du beim Rezept-Import ein Video aus, lädt FoodTracker es auf den Server (ältere Server bekommen nur einige " +
+  "Bilder daraus). Der Server legt es nur für die Auswertung in einer temporären Datei ab, zieht Standbilder und den Ton " +
+  "heraus und lässt das Gesprochene – falls eingerichtet – von einer Spracherkennung (Whisper) in Text umwandeln, die " +
+  "auf dem Server-Rechner bzw. einem Rechner des Betreibers läuft. An die KI gehen die Standbilder, dieser Text, die " +
+  "Beschreibung und die Sprache, nicht das Video selbst. Video, Ton und Standbilder löscht der Server gleich nach der " +
+  "Auswertung, das fertige Rezept hält er höchstens 30 Minuten zum Abholen bereit.";
+
 /** B3: an wen die KI-Funktionen Daten schicken (Einleitung vor der Liste und Absätze danach). */
 function aiRecipient(b: Betrieb): { intro: string; after: string[] } {
   if (b.ki === "claude") {
@@ -445,7 +458,7 @@ function partB(b: Betrieb): LegalSection[] {
               "- Mahlzeit fotografieren: das Foto und die Sprache",
               "- Kassenbon fotografieren: das Foto und die Sprache",
               "- Rezept aus TikTok, Instagram oder YouTube übernehmen: Titel und Beschreibung des Beitrags, Vorschaubild " +
-                "und ausgewählte Einzelbilder des Videos",
+                "und – wenn du ein Video auswählst – Standbilder daraus und das Gesprochene als Text",
               "- Rezept übersetzen: Name, Schritte und Gewürze des Rezepts, Zielsprache",
               "- „Text mit KI verbessern“: Name, Zutaten mit Mengen, Schritte, Kochzeit und was du am Rezept bemängelst",
               "- Monatsplan mit Wünschen: nur der Text, den du ins Wunschfeld schreibst, und die Sprache",
@@ -461,6 +474,7 @@ function partB(b: Betrieb): LegalSection[] {
                 "(instagram.com bzw. über die Schnittstelle von Meta, graph.facebook.com) oder bei YouTube von Google " +
                 "(youtube.com, ytimg.com bzw. über die YouTube Data API, googleapis.com). Deine IP-Adresse erfahren diese " +
                 "Dienste dabei nicht, die Anfrage stellt der Server.",
+              VIDEO_IMPORT_TEXT,
             ],
     },
     {

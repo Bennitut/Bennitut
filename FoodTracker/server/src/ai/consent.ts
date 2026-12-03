@@ -14,8 +14,9 @@ export const AI_CONSENT_VERSION = 2;
 
 /**
  * Mindestens diese Fassung verlangt der Rezept-Import aus einem hochgeladenen Video (9.4 Teil 3): Dabei gehen der Ton
- * (an die Spracherkennung, ai/whisper.ts) und Standbilder an die KI – das deckt eine ältere Zustimmung nicht. Die übrigen
- * KI-Funktionen bleiben bei AI_CONSENT_VERSION, bis die App die neue Fassung erfragt.
+ * (an die Spracherkennung, ai/whisper.ts) und Standbilder an die KI – das deckt eine ältere Zustimmung nicht. Die App
+ * fragt seit 04.12.2026 Fassung 3 ab (app/src/lib/aiConsent.ts). Die übrigen KI-Funktionen bleiben bewusst bei
+ * AI_CONSENT_VERSION: Für sie hat sich nichts geändert, ältere Apps mit Fassung 2 funktionieren dort weiter.
  */
 export const VIDEO_IMPORT_CONSENT_VERSION = 3;
 
