@@ -307,6 +307,26 @@ KI-Funktion nennt diesen Weg seit 27.11.2026 (Fassung 2 der Einwilligung).
 
 ---
 
+## Rezept-Import aus YouTube (optional, beide Wege)
+
+Bei einem YouTube-Link holt der Server Titel, Kanal und Vorschaubild über die öffentliche oEmbed-Schnittstelle von
+YouTube (ohne Schlüssel). Die **Beschreibung** – dort steht bei Kochvideos meist das Rezept – liest er ohne Schlüssel
+aus der öffentlichen Seite des Videos. Das klappt nicht überall: In der EU zeigt YouTube Servern oft erst eine
+Cookie-Abfrage, Rechenzentren wie das von Render bekommen teils nur ein Gerüst der Seite. Der Server umgeht das nicht;
+die App bittet dann, die Beschreibung einzufügen oder das Video zu wählen. Außerdem erlauben YouTubes
+Nutzungsbedingungen automatisierten Zugriff auf die Website nur eingeschränkt – der offizielle Weg ist die API:
+
+1. 👤 Mit einem Google-Konto https://console.cloud.google.com öffnen, ein Projekt anlegen (z. B. „FoodTracker“).
+2. „APIs & Dienste“ → „Bibliothek“ → **YouTube Data API v3** aktivieren.
+3. „APIs & Dienste“ → „Anmeldedaten“ → „Anmeldedaten erstellen“ → **API-Schlüssel**; den Schlüssel am besten auf die
+   YouTube Data API v3 beschränken.
+4. 👤 Den Schlüssel als `YOUTUBE_API_KEY` eintragen (Weg a: `server\.env`, Weg b: Render → Environment) und den Server
+   neu starten. Geheim halten, nicht ins Repository.
+
+Kosten: keine – die API rechnet mit einem Kontingent statt mit Geld (10.000 Einheiten am Tag, ein Import braucht 1).
+Ist es aufgebraucht, liest der Server wieder die öffentliche Seite. Mit Schlüssel lädt er die Seite gar nicht erst.
+Von der Nachtschicht nicht mit einem echten Schlüssel ausprobiert (sie legt keine Konten an).
+
 ## Wechsel und Umzug
 
 - **Laptop → Render (oder umgekehrt):** Ein Werkzeug, das die Datenbank mitnimmt, gibt es noch nicht. Der neue Server
@@ -346,7 +366,8 @@ KI-Funktion nennt diesen Weg seit 27.11.2026 (Fassung 2 der Einwilligung).
 2. In der App ein Konto registrieren, einen Plan anlegen, etwas ins Tagebuch eintragen.
 3. Abmelden, in einem anderen Browser (oder nach dem Löschen der Browserdaten) anmelden – Plan und Tagebuch sind wieder
    da.
-4. Mit KI: ein Foto erkennen lassen oder ein Rezept importieren.
+4. Mit KI: ein Foto erkennen lassen oder ein Rezept importieren (z. B. ein YouTube-Video mit dem Rezept in der
+   Beschreibung – ohne `YOUTUBE_API_KEY` klappt das bei Render oft nicht, siehe oben).
 5. Im Log (Server-Fenster bzw. Render → Logs) stehen keine Fehler – und kein „Hinweis: … TRUST_PROXY …“. Steht dort
    einer, passt `TRUST_PROXY` nicht zum Weg der Anfragen; der Hinweis sagt, welcher Wert stimmt.
 6. `http://<adresse>/api/health` (ohne „s“) leitet auf https um; in der App nimmt 👤 Profil → Server eine Adresse mit
@@ -355,5 +376,5 @@ KI-Funktion nennt diesen Weg seit 27.11.2026 (Fassung 2 der Einwilligung).
 ## Was es kostet
 
 Alles hier ist kostenlos, solange du im Gratis-Rahmen bleibst und keine Zahlungsmethode hinterlegst: Render und Neon
-pausieren dann, statt etwas zu berechnen. Geld kosten nur die Claude-API, eine eigene Domain und ein Wechsel in einen
-bezahlten Tarif.
+pausieren dann, statt etwas zu berechnen. Die YouTube Data API (optional) rechnet nur mit einem Tageskontingent. Geld
+kosten nur die Claude-API, eine eigene Domain und ein Wechsel in einen bezahlten Tarif.

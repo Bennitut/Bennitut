@@ -20,7 +20,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Rezepte verbessern** | „Problem melden“ markiert ein Rezept (Text, Mengen, Foto) zum späteren Verbessern (`GET /api/recipes/flags` listet die Meldungen). „Text mit KI verbessern“ lässt Claude Name, Schritte und Gewürze an Zutaten und Mengen anpassen; der neue Text kann übernommen oder verworfen werden. |
 | **Plan anpassen** | Einzelne Gerichte 🔒 fixieren oder ⇄ gegen ein passendes anderes Rezept tauschen; der Rest wird neu verteilt, damit trotzdem nichts übrig bleibt. Lieblingsrezepte werden bevorzugt eingeplant. |
 | **Rezepte** | Eigene Rezepte anlegen und bearbeiten, Katalog- und Community-Rezepte als eigene Kopie anpassen, Favoriten markieren. |
-| **Instagram & TikTok** | Link zu einem Koch-Video einfügen (Knopf „📋 Einfügen“ für einen kopierten Link, auf dem iPhone ohne Rückfrage; Tracking-Angaben wie `igsh` fallen weg) oder über „Teilen“ an die installierte Web-App schicken (Android) → die KI liest Beschreibung, Vorschaubild und (optional) Einzelbilder aus dem gespeicherten Video – auch im Browser – und macht daraus ein Rezept mit Mengen. YouTube-Links erkennt die App schon; lesen kann sie der Server, sobald er sie in `/api/health` nennt. |
+| **Instagram, TikTok & YouTube** | Link zu einem Koch-Video einfügen (Knopf „📋 Einfügen“ für einen kopierten Link, auf dem iPhone ohne Rückfrage; Tracking-Angaben wie `igsh` oder `si` fallen weg) oder über „Teilen“ an die installierte Web-App schicken (Android) → der Server holt die öffentlichen Angaben (Titel, Beschreibung, Vorschaubild), die KI liest daraus und (optional) aus Einzelbildern des gespeicherten Videos – auch im Browser – ein Rezept mit Mengen. Ohne lesbare Beschreibung rät sie nicht aus dem Titel, sondern die App bittet um die Caption oder das Video. |
 | **Community** | Eigene Rezepte teilen, Rezepte anderer entdecken (beliebt/neu) und als Favorit speichern. Favoriten zählen als „Likes“. |
 | **Zero Waste** | Rezepte werden so kombiniert, dass gekaufte Packungen aufgebraucht werden; vorhandene Vorräte kommen zuerst dran; Verderbliches wird nur innerhalb der Haltbarkeit eingeplant; Reste geöffneter Dosen zählen als Verschwendung. Was trotzdem übrig wäre, wird als „♻️ Reste mitverwenden“ auf passende Gerichte verteilt. |
 | **Vorrat** | Eigener Tab mit dem aktuellen Lagerbestand der Küche, nach Kategorien sortiert, mit geschätzter Resthaltbarkeit („bald verbrauchen“), Mengen zum Nachzählen und Rezeptvorschlägen, die mit dem Vorhandenen kochbar sind. Was man in der Einkaufsliste abhakt, bucht ein Tipp auf „Abgehaktes in den Vorrat“ als ganze Packungen in den Vorrat – auch ohne Server; was später doch geliefert wird, kommt nicht doppelt dazu. |
@@ -57,7 +57,7 @@ FoodTracker/
     ├── src/planner/      Zero-Waste-Planer (Simulated Annealing + Resteverwertung) und Monatsplaner
     ├── src/ai/           KI für Fotos, Kassenbons, Rezept-Import, Übersetzung, Rezeptvorschläge: Prompts in tasks.ts,
     │                     Claude oder Ollama über provider.ts (eine Stelle für alle KI-Anfragen), Einwilligung in consent.ts
-    ├── src/social/       Instagram/TikTok-Beiträge laden (nur erlaubte Hosts)
+    ├── src/social/       Öffentliche Angaben zu Beiträgen bei Instagram, TikTok und YouTube (nur erlaubte Hosts)
     ├── src/community/    Geteilte Rezepte und Favoriten, Fotos, Sterne und „Problem melden“ (in der Datenbank)
     ├── src/delivery/     Lieferdienst-Schnittstelle + Demo-Anbieter
     ├── src/diary/        Sicherung der Ernährungshistorie (in der Datenbank, pro Konto bzw. Gerät)
@@ -627,26 +627,43 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   Profils und beim Zurückkehren in die App wieder – nach einem Update des Servers geht es so von selbst weiter.
 - **Grenze:** Eine SQLite-Datei gehört genau einem laufenden Server.
 
-## Instagram und TikTok
+## Instagram, TikTok und YouTube
 
-Die Plattformen erlauben kein offizielles Herunterladen von Videos. Der Import nutzt deshalb:
+Die Plattformen erlauben kein offizielles Herunterladen von Videos. Der Server liest deshalb nur, was ohne Anmeldung
+öffentlich ist (`server/src/social/fetchPost.ts`) – keine Anmeldung bei Instagram oder TikTok, keine Umgehung von
+Sperren, kein Herunterladen der Videos (Werkzeuge wie yt-dlp verstoßen gegen die Nutzungsbedingungen):
 
-- **TikTok:** die öffentliche oEmbed-Schnittstelle (Beschreibung + Vorschaubild, ohne Schlüssel).
-- **Instagram:** oEmbed mit Meta-App-Token, sonst die Vorschau-Metadaten der Seite. Je nach Beitrag
-  liefert Instagram ohne Anmeldung wenig – dann die Caption ins Feld „Beschreibung“ kopieren.
-- **Gespeichertes Video (beide):** Die App schneidet 6 Einzelbilder aus dem Video (auf dem Handy mit
-  `expo-video-thumbnails`, im Browser über `<video>` und `<canvas>`, höchstens 1280 Pixel), die KI liest daraus
-  Texteinblendungen und Zutaten. Den Ton wertet sie noch nicht aus (kommt mit dem Hochladen des Videos, 9.4).
+- **TikTok:** die öffentliche oEmbed-Schnittstelle (Caption, Autor:in, Vorschaubild, ohne Schlüssel); reicht die Caption
+  nicht, die Vorschau-Angaben der Seite (Open Graph).
+- **Instagram:** oEmbed mit Meta-App-Token (`META_OEMBED_TOKEN`), sonst Open Graph der Seite. Ohne Anmeldung gibt
+  Instagram meist nur die Anmeldeseite heraus – die erkennt der Server (Weiterleitung zur Anmeldung, `og:url` eines
+  anderen Beitrags) und nimmt dann nichts. Dann die Caption ins Feld „Beschreibung“ kopieren.
+- **YouTube** (Videos und Shorts, auch `youtu.be`): Titel, Kanal und Vorschaubild über oEmbed (ohne Schlüssel); die
+  ganze Beschreibung mit `YOUTUBE_API_KEY` über die offizielle YouTube Data API (`videos.list`, 1 von 10.000 Einheiten
+  am Tag, kostenlos; siehe `docs/SERVER-HOSTING.md`), sonst aus der öffentlichen Seite des Videos (`videoDetails` in
+  `ytInitialPlayerResponse`, nur für genau dieses Video). Seit Ende 2025 schickt YouTube Servern teils nur ein Gerüst
+  der Seite, in der EU oft erst eine Cookie-Abfrage – dann gibt es ohne Schlüssel keine Beschreibung. Der Link im Rezept
+  ist immer `https://www.youtube.com/watch?v=…` bzw. `…/shorts/…`.
+- **Zu wenig für ein Rezept:** Hat der Beitrag keine lesbare Beschreibung (gar keine oder nur Hashtags, Erwähnungen und
+  Links) und schickt die App weder eigenen Text noch Einzelbilder, fragt der Server die KI gar nicht erst, sondern
+  antwortet mit `422 social_caption_missing` samt Plattform und Titel; die App nennt den gefundenen Titel und bittet
+  um die Caption oder das Video. Gibt es den Beitrag gar nicht: `social_fetch_failed`.
+  Findet die KI in der Beschreibung kein Rezept (sie soll keins aus einem Titel erfinden) und ging nur der Link mit,
+  fragt die App, ob es nur im Video steht.
+- **Gespeichertes Video:** Die App schneidet 6 Einzelbilder aus dem Video (auf dem Handy mit `expo-video-thumbnails`,
+  im Browser über `<video>` und `<canvas>`, höchstens 1280 Pixel), die KI liest daraus Texteinblendungen und Zutaten.
+  Den Ton wertet sie noch nicht aus (kommt mit dem Hochladen des Videos, 9.4).
 - **Link in die App:** Feld „Link zum Beitrag“, Knopf „📋 Einfügen“ (auf dem iPhone der Einfügen-Knopf von iOS ohne
   die Frage „… möchte einfügen“; liegt ein Link in der Zwischenablage, weist die App darauf hin) oder „Teilen“ an die
   installierte Web-App (Android, Web Share Target: `share_target` in `app/public/manifest.json` öffnet
   `/recipe/import?url=…&text=…`). Die App holt den Link aus dem geteilten Text, entfernt Tracking-Angaben (`igsh`,
   `_t`, `sender_device`, bei YouTube alles außer `v`) und schickt nur Links, die der Server lesen kann: Er nennt sie in
-  `GET /api/health` unter `import.platforms`, ältere Server ohne Angabe lesen Instagram und TikTok
-  (`app/src/lib/socialLink.ts`).
+  `GET /api/health` unter `import.platforms` (seit 03.12.2026 mit YouTube), ältere Server ohne Angabe lesen Instagram
+  und TikTok (`app/src/lib/socialLink.ts`).
 
-Der Server ruft nur Instagram-, TikTok- und deren Bild-Server über HTTPS ab, auch bei
-Weiterleitungen (Schutz vor Server-Side Request Forgery).
+Der Server ruft nur Instagram, TikTok, YouTube, Meta (`graph.facebook.com`), Google (`www.googleapis.com`) und deren
+Bild-Server über HTTPS ab, auch bei Weiterleitungen (Schutz vor Server-Side Request Forgery); YouTube-Adressen baut er aus
+der Video-ID selbst. Seiten liest er höchstens bis 4 MB, Vorschaubilder bis 5 MB, ohne Cookies.
 
 ## Lieferdienste anbinden
 

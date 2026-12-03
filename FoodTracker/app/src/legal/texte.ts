@@ -444,8 +444,8 @@ function partB(b: Betrieb): LegalSection[] {
               ai.intro,
               "- Mahlzeit fotografieren: das Foto und die Sprache",
               "- Kassenbon fotografieren: das Foto und die Sprache",
-              "- Rezept aus TikTok oder Instagram übernehmen: Beschreibung des Beitrags, Vorschaubild und ausgewählte " +
-                "Einzelbilder des Videos",
+              "- Rezept aus TikTok, Instagram oder YouTube übernehmen: Titel und Beschreibung des Beitrags, Vorschaubild " +
+                "und ausgewählte Einzelbilder des Videos",
               "- Rezept übersetzen: Name, Schritte und Gewürze des Rezepts, Zielsprache",
               "- „Text mit KI verbessern“: Name, Zutaten mit Mengen, Schritte, Kochzeit und was du am Rezept bemängelst",
               "- Monatsplan mit Wünschen: nur der Text, den du ins Wunschfeld schreibst, und die Sprache",
@@ -456,8 +456,10 @@ function partB(b: Betrieb): LegalSection[] {
                 "Zustimmung nichts an die KI; ändert sich, was an wen geht, fragt FoodTracker erneut. Im Profil unter " +
                 "„KI-Funktionen“ kannst du die Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen; vor der " +
                 "nächsten KI-Funktion fragt FoodTracker dann wieder. Zum Alter siehe Abschnitt „Mindestalter“.",
-              "Für den Rezept-Import fragt der Server mit dem Link, den du eingibst, die öffentliche Schnittstelle von " +
-                "TikTok (tiktok.com) bzw. von Meta für Instagram (graph.facebook.com) ab. Deine IP-Adresse erfahren diese " +
+              "Für den Rezept-Import ruft der Server mit dem Link, den du eingibst, öffentliche Angaben zum Beitrag (Titel, " +
+                "Beschreibung, Vorschaubild) bei der jeweiligen Plattform ab: bei TikTok (tiktok.com), bei Instagram " +
+                "(instagram.com bzw. über die Schnittstelle von Meta, graph.facebook.com) oder bei YouTube von Google " +
+                "(youtube.com, ytimg.com bzw. über die YouTube Data API, googleapis.com). Deine IP-Adresse erfahren diese " +
                 "Dienste dabei nicht, die Anfrage stellt der Server.",
             ],
     },
