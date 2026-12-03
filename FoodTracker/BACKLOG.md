@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 27.11.2026, 22 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 03.12.2026, 20 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -37,7 +37,9 @@ Rate-Limits für alle Anfragen, KI und Uploads, Größengrenzen je Schnittstelle
 `TRUST_PROXY=cloudflare`; die App nimmt kein `http://` ins Internet mehr an), seit 22 Uhr **Teil B der
 Datenschutzerklärung für beide Wege** (9.3 Teil 5: `BETRIEB` in `app/src/legal/angaben.ts` wählt Weg a oder b und die
 KI, Texte zu Cloudflare, Render, Neon und Anthropic nach deren Verträgen; Einwilligung in Fassung 2 mit „KI vom
-Laptop“). Als Nächstes in 9.3 „Neuere App, älterer Server“, dann der Reel-Import (9.4).
+Laptop“). Seit 03.12. gleicht die App auch mit einem **älteren Server** ab (9.3 Teil 6: der Server übergeht Arten, die er
+nicht kennt, die App lässt sie warten, ohne ständig neu zu fragen, und sagt es im Profil) – damit ist 9.3 fertig. Als
+Nächstes der Reel-Import (9.4), zuerst der Teil in der App.
 Danach Vorrang 2 (Benjamins Antworten vom 24.11.2026 gegen 23:30 Uhr, mit
 „Rezeptfotos selbst ausliefern“), dann die Daueraufgabe „Videos je Sprache“ (der Rest von 8.3), dann die Punkte 8–10.
 Der Tagesbericht kommt jeden Tag nach dem Teilschritt von Vorrang 1. Schon erledigt (Abschnitte weiter unten): Punkte
@@ -312,9 +314,19 @@ Datenbank), dazu Konten und Sitzungen (auf kostenlosen Cloud-Diensten gehen Date
   Server): Der Dialog nennt „KI vom Laptop“ als dritte Möglichkeit (fünf Sprachen), die App fragt einmal neu. Der
   Reel-Import kommt mit 9.4 in B3 (dort schon vorgesehen). 10 App-Tests (243), `npm run web:account` mit Fassung 2 grün.
 
-- [ ] Abgleich über verschiedene Fassungen von App und Server (unter „Ideen und Erkenntnisse“: „Neuere App, älterer
+- [x] Abgleich über verschiedene Fassungen von App und Server (unter „Ideen und Erkenntnisse“: „Neuere App, älterer
   Server“ – dort steht, dass es vor dem Server im Internet erledigt sein soll): Der Server übergeht unbekannte Arten,
-  die App merkt sich je Sitzung, welche Arten der Server kennt, und wartet bei den anderen.
+  die App merkt sich je Sitzung, welche Arten der Server kennt, und wartet bei den anderen. – erledigt 03.12.2026:
+  Server: `kinds` in `UserDataSyncBody` ohne `.strict()` – unbekannte Arten fallen weg, die Antwort nennt nur die
+  bekannten. App: `syncData` liefert `{ apply, unknown }` – Arten ohne Antwort und solche, wegen derer ein Server bis
+  03.12.2026 mit 400 ablehnte (`unrecognized_keys` bei „kinds“, `unknownKindsIn`; dann dieselben Einträge ohne sie noch
+  einmal), behalten Marke und wartende Änderungen; Option `skip`. `store.tsx` merkt sie für die Sitzung
+  (`serverLacks`) und lässt sie bei `pendingChanges`, `syncedWith` und `lastSynced` aus – kein Abgleich in Schleife;
+  neu gefragt beim Start, im Profil, beim Zurückkehren in die App und mit anderem Server. Eine Antwort ohne `kinds`
+  (Seite eines Proxys) zählt als Fehler. Profil: „Zuletzt abgeglichen … – außer <Arten>: Das kennt dieser Server noch
+  nicht …“ (fünf Sprachen); README „Neuere App, älterer Server“. 1 Server-Test (329), 3 App-Tests (246), `npm run
+  web:account` stellt den älteren Server mit `page.route` nach (Favorit kommt an, Foto wartet, keine Anfragen in
+  Schleife, nach dem Update kommt das Foto) – damit ist 9.3 fertig.
 
 **9.4 Import von Instagram-Reels, TikTok und YouTube Shorts**
 
@@ -735,13 +747,19 @@ Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Be
   mit Server – dann verlangt `npm run web:pages` auch Teil B der Datenschutzerklärung ohne Platzhalter und bricht sonst
   ab (gewollt). Vorher Teil B ausfüllen und `CORS_ORIGINS=https://bennitut.github.io` am Server setzen (9.3).
   (27.11.2026)
-- **Neuere App, älterer Server:** Kennt der Server eine Art des Abgleichs nicht (z. B. `photos` mit einem noch laufenden
+- ✅ **Neuere App, älterer Server:** Kennt der Server eine Art des Abgleichs nicht (z. B. `photos` mit einem noch laufenden
   älteren Server-Fenster), lehnt er die ganze Anfrage mit 400 ab (`UserDataSyncBody` ist `strict`) – dann gleicht gar
   nichts ab, die App versucht es jede Minute. Nur den Server nachsichtig zu machen, reicht nicht: Die App zählt eine Art
   ohne Antwort als „nicht abgeglichen“ und finge sofort wieder an (`syncedWith` bliebe falsch). Vor dem Server im
   Internet (9.3) beides zusammen: Server übergeht unbekannte Arten, die App merkt sich je Sitzung, welche Arten der
   Server kennt, und wartet bei den anderen. Bis dahin: Server-Fenster schließen, bevor `start-test.cmd` neu startet.
-  (27.11.2026)
+  (27.11.2026) Erledigt 03.12.2026 mit 9.3 Teil 6: genau so, dazu kommt die App auch mit den Servern bis 03.12.2026 zurecht,
+  die mit 400 ablehnen (sie liest die unbekannten Arten aus der Ablehnung); Hinweis im Profil, was auf dem Gerät bleibt.
+- **Abgelehnter Inhalt einer Art bremst alle:** Lehnt der Server Einträge einer Art ab, die er kennt (400, z. B. wenn eine
+  neuere App ein Feld anders füllt, als ein älterer Server prüft), scheitert weiter die ganze Anfrage, und die App
+  versucht es jede Minute. Für dieselbe Fassung verhindert das `acceptable()` in `lib/dataSync.ts` (schickt nur, was der
+  Server annimmt). Falls es bei gemischten Fassungen vorkommt: wie bei unbekannten Arten die betroffene Art aus dem Pfad
+  der Ablehnung (`kinds.<Art>.…`) lesen, nur sie warten lassen und im Profil nennen. (03.12.2026)
 - **Privates Foto der Galerie nur am aufnehmenden Gerät öffentlich machen:** Auf anderen Geräten des Kontos liegt nur der
   Pfad, `POST /api/recipes/:id/photos` will eine data-URI – deshalb fehlt dort „Öffentlich machen“. Lösung: Der Server
   nimmt auch den Pfad eines eigenen Fotos (Eintrag `photos` des Kontos mit diesem Schlüssel) und legt eine Kopie in die
