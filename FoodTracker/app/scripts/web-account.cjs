@@ -12,7 +12,11 @@
 //                                     # frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurück, eine dort
 //                                     # abgehakte Zeile kommt im ersten an; ein Favorit, eine Kopie mit eigenem
 //                                     # Foto und ein „Nur ich“-Foto der Galerie kommen ebenso mit (die Fotos im
-//                                     # zweiten vom Server, im ersten bleiben sie auf dem Gerät); „Meine Daten
+//                                     # zweiten vom Server, im ersten bleiben sie auf dem Gerät); ein älterer
+//                                     # Server, der „photos“ nicht kennt (nachgestellt, lehnt ab wie bis 03.12.2026):
+//                                     # ein Favorit kommt an, ein neues Foto wartet, keine Anfragen in Schleife,
+//                                     # Hinweis im Profil – nach dem Update des Servers kommt das Foto beim
+//                                     # nächsten Öffnen des Profils an; „Meine Daten
 //                                     # exportieren“ (mit Plan, Vorrat, Rezept samt Foto, Favorit und „Nur ich“-
 //                                     # Foto), Konto löschen (falsch/richtig, Fotos danach weg);
 //                                     # dabei die Sicherung des Tagebuchs in der Datenbank (Umzug einer Datei aus
@@ -440,7 +444,9 @@ async function main() {
 
     // Plan, Einkaufsliste, Vorrat und Essgewohnheiten mit dem Konto (lib/dataSync.ts): hier anlegen, dann in einem
     // frischen Browser (wie nach gelöschten Browserdaten) anmelden – alles ist wieder da, Häkchen gehen in beide Richtungen.
-    page.on("response", (r) => r.url().endsWith("/api/sync") && r.status() !== 200 && r.status() !== 401 && failures.push(`Abgleich von Plan und Vorrat: HTTP ${r.status()}`));
+    // Ausnahme: der nachgestellte ältere Server weiter unten, der Anfragen mit „photos“ ablehnt.
+    let olderServer = false;
+    page.on("response", (r) => r.url().endsWith("/api/sync") && r.status() !== 200 && r.status() !== 401 && !olderServer && failures.push(`Abgleich von Plan und Vorrat: HTTP ${r.status()}`));
     const tapOn = async (p, text) => {
       await p.getByText(text, { exact: true }).last().click();
       await p.waitForTimeout(300);
@@ -606,7 +612,54 @@ async function main() {
     if ((await third.getByRole("button", { name: "Öffentlich machen", exact: true }).count()) !== 0) failures.push("„Öffentlich machen“ für ein Foto, das nicht auf diesem Gerät liegt");
     await recipeContext.close();
     step("Favorit, Kopie mit eigenem Foto und „Nur ich“-Foto der Galerie: im frischen Browser da, Fotos dort vom Server, im ersten auf dem Gerät mit Pfad");
+
+    // Neuere App, älterer Server: Ein Server bis 03.12.2026, der „photos“ nicht kennt, lehnte jede Anfrage damit ab (400
+    // mit `unrecognized_keys`) – nachgestellt über page.route. Die App gleicht ohne die Fotos ab, versucht es nicht
+    // ständig neu, sagt es im Profil und holt die Fotos nach, sobald der Server sie kennt.
+    const olderRequests = [];
+    olderServer = true;
+    await page.route(`${API}/api/sync`, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const kinds = Object.keys(route.request().postDataJSON()?.kinds ?? {});
+      olderRequests.push(kinds);
+      if (!kinds.includes("photos")) return route.continue();
+      const issue = { code: "unrecognized_keys", keys: ["photos"], path: ["kinds"], message: 'Unrecognized key: "photos"' };
+      return route.fulfill({ status: 400, headers: { "Access-Control-Allow-Origin": site }, contentType: "application/json", body: JSON.stringify({ error: "invalid_request", details: [issue] }) });
+    });
+    await page.goto(`${site}/recipe/shakshuka`, { waitUntil: "networkidle" });
+    const [olderChooser] = await Promise.all([page.waitForEvent("filechooser"), button("🖼️ Galerie").click()]);
+    await olderChooser.setFiles(photoFile);
+    await button("🔒 Nur ich").click();
+    await button("Speichern").last().click();
+    await button("♡ Favorit").click();
+    const shakshukaPhoto = (k) => (k.photos?.changes ?? []).find((r) => r.data?.recipeId === "shakshuka");
+    const withFavorite = await waitForServer((k) => (k.favorites?.changes ?? []).some((r) => r.id === "shakshuka" && r.data));
+    if (!(withFavorite.favorites?.changes ?? []).some((r) => r.id === "shakshuka" && r.data)) failures.push("Älterer Server: Favorit kam nicht an");
+    const afterFavorite = olderRequests.length;
+    await page.waitForTimeout(4000);
+    if (olderRequests.length !== afterFavorite || afterFavorite > 4) failures.push(`Älterer Server: ${olderRequests.length} Anfragen (${afterFavorite} bis zum Favoriten) – fragt die App ständig neu? ${JSON.stringify(olderRequests)}`);
+    if (!olderRequests.some((kinds) => kinds.includes("photos")) || olderRequests.at(-1)?.includes("photos")) failures.push(`Älterer Server: Fotos nicht einmal angeboten bzw. weiter geschickt: ${JSON.stringify(olderRequests)}`);
+    if (shakshukaPhoto(withFavorite)) failures.push("Älterer Server: Foto kam trotzdem an");
     await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
+    await see("außer eigene Fotos der Galerie: Das kennt dieser Server noch nicht", "Hinweis auf den älteren Server im Profil");
+    step("Älterer Server ohne „photos“ (lehnt ab wie bis 03.12.2026): Favorit kommt an, Foto wartet, keine Anfragen in Schleife, Hinweis im Profil");
+
+    // Server aktualisiert, während die App läuft: Beim nächsten Öffnen des Profils fragt sie wieder mit allen Arten – das
+    // wartende Foto kommt an. Vorher neu laden, damit die App „photos“ in dieser Sitzung als unbekannt kennt.
+    const beforePlan = olderRequests.length;
+    await page.goto(`${site}/plan`, { waitUntil: "networkidle" });
+    for (let i = 0; i < 40 && olderRequests.length < beforePlan + 2; i++) await page.waitForTimeout(250);
+    await page.waitForTimeout(500);
+    if (olderRequests.length !== beforePlan + 2) failures.push(`Älterer Server nach dem Neuladen: ${olderRequests.length - beforePlan} statt 2 Anfragen`);
+    await page.unroute(`${API}/api/sync`);
+    olderServer = false;
+    await page.getByRole("link", { name: "Profil", exact: true }).click();
+    await page.waitForURL(/\/profile$/);
+    const withPhoto = await waitForServer((k) => shakshukaPhoto(k)?.data.uri?.startsWith("/api/images/"));
+    if (!shakshukaPhoto(withPhoto)?.data.uri?.startsWith("/api/images/")) failures.push(`Nach dem Update des Servers: Foto nicht im Konto: ${JSON.stringify(shakshukaPhoto(withPhoto))}`);
+    await see("sind auf allen deinen Geräten gleich", "Abgleich nach dem Update des Servers");
+    if (await page.getByText("Das kennt dieser Server noch nicht", { exact: false }).count()) failures.push("Hinweis auf den älteren Server nach dem Update noch da");
+    step("Server aktualisiert: beim nächsten Öffnen des Profils kommt das wartende Foto an, Hinweis weg");
     await see("Angemeldet als Nachtschicht", "zurück im Profil");
 
     const [download] = await Promise.all([page.waitForEvent("download"), button("📦 Meine Daten exportieren").click()]);
