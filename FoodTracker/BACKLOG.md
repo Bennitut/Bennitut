@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 04.12.2026, 9 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 04.12.2026, 13 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -54,19 +54,22 @@ Reel-Import mit Testvideo Ende zu Ende durch) – **damit ist Vorrang 1 fertig**
 Hosting-Weg (04.12.2026, 07:18): **erst Weg (a), Laptop mit Cloudflare Tunnel und Ollama, später Render mit Neon (b)** –
 in `BETRIEB` eingetragen (unter „Offene Fragen“). Seit 04.12., 9 Uhr kommen **alle 177 Rezeptfotos aus dem eigenen
 Projekt** (Vorrang 2, Antwort 2: verkleinert in `app/assets/recipes/`, zusammen 12 MB, `cd server && npm run
-photos:recipes`; keine Anfrage mehr an Wikimedia oder Flickr, Datenschutzerklärung angepasst). Als Nächstes das
-Kontaktformular (Antwort 6, bei den Server-Themen); danach die Daueraufgabe „Videos je Sprache“ (der Rest von 8.3), dann
-die Punkte 8–10.
+photos:recipes`; keine Anfrage mehr an Wikimedia oder Flickr, Datenschutzerklärung angepasst). Seit 04.12., 13 Uhr gibt
+es das **Kontaktformular** (Antwort 6: 👤 Profil → ✉️ Kontakt; mit Server an `POST /api/contact` und von dort per E-Mail an
+`CONTACT_EMAIL` oder in den Admin-Bereich, ohne Server über die E-Mail-App) – damit ist Vorrang 2 fertig. Die Frage nach
+der Telefonnummer im Impressum steht unter „Offene Fragen“. Als Nächstes die Daueraufgabe „Videos je Sprache“ (der Rest
+von 8.3), dann die Punkte 8–10.
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–7, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
-Sprache), „Impressum & Datenschutz in App und Web-Version“, Impressum Variante B und die Rezeptfotos (Antwort 2).
+Sprache), „Impressum & Datenschutz in App und Web-Version“, Impressum Variante B, die Rezeptfotos (Antwort 2) und das
+Kontaktformular (Antwort 6).
 **Benjamins Antworten vom 24.11.2026 (gegen 23:30 Uhr, im Chat per Auswahlmenü):** (1) Impressum **Variante B** –
 umgestellt; seine Angaben hat Claude im Chat in `app/src/legal/angaben.ts` eingetragen (Commit 69027d1), nur noch
 prüfen. (2) Rezeptfotos **Variante (a), selbst ausliefern** (fertig seit 04.12.). (3) **Kein Mindestalter** – die App bleibt für alle offen,
 auch Konto und KI-Funktionen; keine Altersgrenze und keine Altersprüfung, aber der Hinweis zur Zustimmung eines
 Elternteils. (4) „Löschen geht in der Web-Version nicht“: nicht dringend, nicht vorziehen. (5) `start-test.cmd` holt
-den neuesten Stand selbst (erledigt). (6) **Kontaktformular**, sobald der Server steht. Einzelheiten: Vorrang 2.
+den neuesten Stand selbst (erledigt). (6) **Kontaktformular** (fertig seit 04.12.). Einzelheiten: Vorrang 2.
 
 ## Offene Fragen
 
@@ -85,6 +88,18 @@ Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gi
   Neon (b). Umgesetzt: `BETRIEB` auf Weg „a“ mit KI „ollama“, `stand` 4. Dezember 2026 (`app/src/legal/angaben.ts`,
   Test in `app/test/legal.test.ts`), `docs/recht/README.md` Entscheidung 5 abgehakt. Einrichten macht Benjamin nach
   `docs/SERVER-HOSTING.md`, Weg (a); den Umzug auf (b) sagt er an. Reihenfolge unverändert: weiter mit Vorrang 2.
+- **Telefonnummer aus dem Impressum? (Antwort 6, Kontaktformular)** – gefragt 04.12.2026 13:10: Das Kontaktformular ist
+  fertig. Soll es im Impressum die Telefonnummer als zweiten Kontaktweg ersetzen (die WKO verlangt neben der E-Mail
+  einen zweiten, z. B. Telefon oder Web-Formular)? Das Formular erreicht dich nur über einen Server. Bei Weg (a) ändert
+  sich die Adresse des Quick Tunnels bei jedem Start; die Web-Version auf GitHub Pages bekommt deshalb keine feste
+  Server-Adresse und kann dort nur die E-Mail-App öffnen. Ohne zweiten Kontaktweg baut `npm run web:pages` die
+  Web-Version nicht (Schutz vor einem unvollständigen Impressum). (1) **Raus, sobald der Server eine feste Adresse hat
+  (Weg b)** – empfohlen: Bis dahin bleibt die Nummer; beim Umzug auf Render stellt die Nachtschicht `zweiterKontakt` in
+  `app/src/legal/angaben.ts` auf „Kontaktformular“, und du trägst `FOODTRACKER_API_URL` ein. (2) **Gleich raus:**
+  `zweiterKontakt: "Kontaktformular"` – in der App mit Server steht dann der Link zum Formular; die Web-Version auf GitHub
+  Pages geht erst mit fester Server-Adresse online. (3) **Nein, die Nummer bleibt.** **Bis zur Antwort:** Die Nummer
+  bleibt. Das weicht von der Vorgabe „ja“ aus Antwort 6 ab, weil bei Weg (a) sonst die Web-Version nicht mehr gebaut
+  würde; die Umstellung ist eine Zeile in `angaben.ts`.
 
 ## Vorrang 1: Server im Internet mit Konten, dauerhafter Speicherung und Reel-Import (9, Benjamins Wunsch vom 24.11.2026, 23:22 Uhr)
 
@@ -488,9 +503,23 @@ Datenbank), dazu Konten und Sitzungen (auf kostenlosen Cloud-Diensten gehen Date
 
 **Danach, sobald der Server steht (Server-Themen)**
 
-- [ ] Kontaktformular in App und Web-Version (Vorrang 2, Antwort 6): Nachricht an den Server, von dort per E-Mail weiter
+- [x] Kontaktformular in App und Web-Version (Vorrang 2, Antwort 6): Nachricht an den Server, von dort per E-Mail weiter
   oder zum Abholen abgelegt. Ist es fertig, Benjamin per Auswahlmenü fragen, ob die Telefonnummer aus dem Impressum soll
-  (Vorgabe: ja).
+  (Vorgabe: ja). – erledigt 04.12.2026: Server: `POST /api/contact` (Thema, Nachricht mit 10–5000 Zeichen, freiwillig Name
+  und Antwortadresse, Sprache, Gerät; mit und ohne Konto, ohne Konto weder Geräte-ID noch IP-Adresse gespeichert),
+  Migration 4 `contact_messages`. Mit `SMTP_*` und `CONTACT_EMAIL` im Hintergrund per E-Mail weiter (Reply-To =
+  Antwortadresse, im Betreff nichts aus der Eingabe), danach gelöscht; sonst bzw. wenn die Mail scheitert, im
+  Admin-Bereich (`GET /api/admin/contact`, „✓ Erledigt“ löscht). Höchstens 180 Tage (beim Start, täglich und bei jedem
+  Zugriff aufgeräumt), höchstens 1000 Nachrichten (`503 contact_full`), 5 je Adresse und Stunde, 100 am Tag
+  (`429 contact_rate_limited`); Konto löschen löscht mit (Fremdschlüssel), der Export enthält sie; `/api/health` meldet
+  `contact: true`, die Startmeldung den Weg ohne die Adresse. App: 👤 Profil → ✉️ Kontakt (auch unter „Impressum &
+  Datenschutz“), Prüfen wie der Server, angemeldet mit der Adresse des Kontos vorausgefüllt; ohne Server, mit älterem
+  Server oder nach einem Fehler „✉️ Mit der E-Mail-App senden“ (mailto mit Betreff, Text und Name an die Adresse aus dem
+  Impressum). Admin-Bereich: Reiter „Nachrichten“ mit „✉️ Antworten“ und „✓ Erledigt“. Fünf Sprachen. Rechtstexte:
+  Absatz zu E-Mails in Abschnitt 1, B8 „Kontaktformular“; `zweiterKontakt: "Kontaktformular"` zeigt im Impressum einen
+  Link zum Formular – nur mit Server, sonst fehlt der zweite Kontaktweg. Die Frage nach der Telefonnummer steht unter
+  „Offene Fragen“ (Auswahlmenü gab es in diesem Lauf nicht; bis zur Antwort bleibt die Nummer). 22 Server-Tests (441),
+  8 App-Tests (293), der Web-Rauchtest spielt das Formular ohne und mit nachgestelltem Server durch.
 
 ## Vorrang 2: Benjamins Antworten vom 24.11.2026, gegen 23:30 Uhr (10, im Chat per Auswahlmenü)
 
@@ -518,8 +547,9 @@ Vorrang 1.
   Erkenntnisse“.
 - [x] 5. `start-test.cmd` holt den neuesten Stand selbst (Commits ac6a7b2 und 870bdc5 von Claude aus dem Chat) – erledigt
   24.11.2026, unter „Ideen und Erkenntnisse“.
-- [ ] 6. **Kontaktformular**, damit die Telefonnummer später wieder aus dem Impressum kann – steht bei den Server-Themen
-  in Vorrang 1 („Danach“).
+- [x] 6. **Kontaktformular**, damit die Telefonnummer später wieder aus dem Impressum kann – steht bei den Server-Themen
+  in Vorrang 1 („Danach“). – erledigt 04.12.2026: Formular in App und Web-Version, Nachrichten per E-Mail oder im
+  Admin-Bereich (Einzelheiten bei Vorrang 1, „Danach“); die Frage nach der Telefonnummer unter „Offene Fragen“.
 
 ## Daueraufgabe: Tagesbericht als PDF (Benjamins Wunsch vom 23.11.2026)
 
@@ -800,6 +830,15 @@ veröffentlichen, nur vorbereiten; einschalten und mergen macht Benjamin.
 Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Bedienbarkeit vor neuen Funktionen.
 
 ## Ideen und Erkenntnisse
+
+- **Kontaktformular in der Web-Version auf GitHub Pages:** Es erreicht den Server nur mit fester Adresse
+  (`FOODTRACKER_API_URL`). Bei Weg (a) mit Quick Tunnel öffnet es dort nur die E-Mail-App; erst mit Weg (b) oder einem
+  festen Tunnel mit eigener Domain gehen Nachrichten aus der Web-Version an den Server. Bei Weg (b) kommt hinzu: Render
+  gratis sperrt die SMTP-Ports von Gmail, ohne Mail-Dienst mit Port 2525 (z. B. Brevo) landen die Nachrichten im
+  Admin-Bereich statt im Postfach. (04.12.2026)
+- **Antworten aus dem Admin-Bereich:** „✉️ Antworten“ öffnet heute die eigene E-Mail-App mit Betreff. Mit Mail-Dienst
+  auf dem Server ginge auch eine Antwort direkt aus der App (mit Absender `SMTP_FROM`) – erst, wenn es Tester:innen
+  gibt und Benjamin das möchte. (04.12.2026)
 
 - **Katalogfotos nur über `recipeImages.ts` ändern:** Admins können über `PUT /api/admin/recipes/:id` auch `media` eines
   Katalogrezepts ändern (die Admin-Ansicht der App bietet das nicht an). Ein so gesetztes Foto mit fremder Adresse lädt
