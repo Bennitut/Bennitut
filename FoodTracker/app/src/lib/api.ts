@@ -26,6 +26,7 @@ import type {
   ShoppingItem,
 } from "./types";
 import { aiConsentHeaders, type AiConsent } from "./aiConsent";
+import type { ContactMessageView, contactPayload } from "./contact";
 import type { DataSyncRequest, DataSyncResponse } from "./dataSync";
 import type { DeviceClaim } from "./deviceClaim";
 import type { DiarySyncRequest, DiarySyncResponse } from "./diary";
@@ -297,6 +298,9 @@ export const api = {
   flagRecipe: (recipeId: string, reason: FlagReason, note: string) =>
     post<void>(`/api/recipes/${encodeURIComponent(recipeId)}/flags`, { reason, note }),
 
+  /** Kontaktformular (lib/contact.ts): Nachricht an den Betreiber – mit und ohne Konto. */
+  sendContact: (body: ReturnType<typeof contactPayload>) => post<{ id: string; createdAt: string }>("/api/contact", body),
+
   /** Lässt Claude Name, Schritte und Sonstiges an Zutaten und Mengen anpassen. */
   improveRecipe: (body: { text: RecipeText; ingredients: { name: string; amount: string }[]; cookMinutes: number; problem: string; language: string }) =>
     postAi<ImprovedRecipe>("/api/recipes/improve", body),
@@ -333,6 +337,9 @@ export const api = {
   adminPhotos: async () => withImageUrls(await request<RecipePhoto[]>("/api/admin/photos")),
   adminDeletePhoto: (id: string) => send<void>("DELETE", `/api/admin/photos/${id}`),
   adminDeleteCommunity: (id: string) => send<void>("DELETE", `/api/admin/community/${id}`),
+  /** Nachrichten aus dem Kontaktformular, die nicht per E-Mail weitergeleitet wurden; „Erledigt“ löscht sie. */
+  adminContactMessages: () => request<ContactMessageView[]>("/api/admin/contact"),
+  adminResolveContact: (id: string) => send<void>("DELETE", `/api/admin/contact/${encodeURIComponent(id)}`),
   overrides: () => request<Record<string, RecipeOverride>>("/api/recipes/overrides"),
   adminSaveRecipe: (id: string, patch: RecipePatch) => send<RecipeOverride>("PUT", `/api/admin/recipes/${encodeURIComponent(id)}`, patch),
   adminResetRecipe: (id: string) => send<void>("DELETE", `/api/admin/recipes/${encodeURIComponent(id)}`),

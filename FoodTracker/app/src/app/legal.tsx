@@ -1,6 +1,7 @@
+import { router } from "expo-router";
 import { Text } from "react-native";
 import { DRAFT_TEXT, LegalText, legalDraftState } from "../components/Legal";
-import { Badge, Card, Muted, Screen, colors, styles } from "../components/ui";
+import { Badge, Button, Card, Muted, Screen, colors, styles } from "../components/ui";
 import { hasServer } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { describePlaceholder } from "../lib/legal";
@@ -35,6 +36,7 @@ export default function LegalScreen() {
       <Card>
         <LegalText sections={docs.impressum} />
       </Card>
+      <Button label={`${t("contact.button")} ›`} variant="secondary" onPress={() => router.push("/contact")} />
       <Card>
         <LegalText sections={docs.datenschutz} />
       </Card>

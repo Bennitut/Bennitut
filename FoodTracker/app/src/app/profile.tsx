@@ -377,6 +377,7 @@ export default function ProfileScreen() {
 
       <Button label={`🌐 ${t("profile.settings")} ›`} variant="secondary" onPress={() => router.push("/settings")} />
       <Button label={`🖥️ ${t("server.title")} ›`} variant="secondary" onPress={() => router.push("/server")} />
+      <Button label={`${t("contact.button")} ›`} variant="secondary" onPress={() => router.push("/contact")} />
       <Button
         label={`§ ${t("legal.title")}${legalDraftState().draft ? ` · ${t("legal.draftBadge")}` : ""} ›`}
         variant="secondary"

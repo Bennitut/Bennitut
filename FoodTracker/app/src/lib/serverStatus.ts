@@ -14,6 +14,8 @@ export interface ServerHealth {
    * hochgeladene Videos auswertet (lib/videoJob.ts, videoImportSupport); ältere ohne.
    */
   import?: { platforms?: string[]; video?: { maxBytes: number; maxSeconds: number; transcription: boolean } };
+  /** Kontaktformular (lib/contact.ts): true, wenn der Server POST /api/contact kennt; ältere ohne. */
+  contact?: boolean;
 }
 
 export type ServerLineKey =

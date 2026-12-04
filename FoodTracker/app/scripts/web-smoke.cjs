@@ -10,7 +10,9 @@
 //                                     # dann die Ernährungshistorie: Umzug aus dem alten Speicherort, „Alles“,
 //                                     # Export (JSON, CSV), Import nach gelöschten Browserdaten ohne Duplikate und
 //                                     # der Hinweis bei vollem Speicher; dazu „Impressum & Datenschutz“ (Link oben
-//                                     # auf jeder Seite, „Entwurf“, solange Angaben fehlen, Hinweis auf Englisch)
+//                                     # auf jeder Seite, „Entwurf“, solange Angaben fehlen, Hinweis auf Englisch),
+//                                     # zuletzt das Kontaktformular (ohne Server über die E-Mail-App, mit
+//                                     # nachgestelltem Server Prüfen, Senden, Dank, Hinweis bei 429, älterer Server)
 //   npm run web:pages && npm run web:smoke -- dist-pages   # dasselbe für GitHub Pages (Unterpfad /Bennitut)
 //
 // Den Unterpfad erkennt der Test selbst an den Skript-Pfaden in index.html. Gibt es eine 404.html, verhält sich
@@ -26,7 +28,7 @@ const path = require("node:path");
 
 // npm-Skripte laufen im App-Ordner; dort legt `expo export` den Ordner dist/ an.
 const DIST = path.resolve(process.argv[2] ?? "dist");
-const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/admin", "/users", "/legal"];
+const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/admin", "/users", "/legal", "/contact"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
 
 /** Unterpfad aus den Skript-Pfaden von index.html, z. B. "/Bennitut" – oder "" für die Wurzel. */
@@ -485,6 +487,15 @@ async function main() {
     failures.push(`Rezept-Import: ${e.message.split("\n")[0]}`);
   }
 
+  // Kontaktformular (Vorrang 2, Antwort 6): ohne Server über die E-Mail-App (mailto mit Betreff, Text und Name), mit
+  // nachgestelltem Server an POST /api/contact – Prüfen vor dem Absenden, Dank mit Antwortadresse, bei 429 Hinweis und
+  // zusätzlich der Weg über die E-Mail-App, ein älterer Server ohne `contact` wie ohne Server.
+  try {
+    await smokeContact(browser, { site, failures, expected404 });
+  } catch (e) {
+    failures.push(`Kontaktformular: ${e.message.split("\n")[0]}`);
+  }
+
   if (foreignPhotos.size) failures.push(`Rezeptfotos: ${foreignPhotos.size} Anfrage(n) an Wikimedia oder Flickr, z. B. ${[...foreignPhotos][0]}`);
   else if (ownPhotos.size < 10) failures.push(`Rezeptfotos: nur ${ownPhotos.size} aus der Web-Version geladen`);
   else console.log(`Rezeptfotos: ${ownPhotos.size} aus der Web-Version geladen, keine Anfrage an Wikimedia oder Flickr.`);
@@ -496,6 +507,123 @@ async function main() {
     process.exit(1);
   }
   console.log("Web-Rauchtest bestanden.");
+}
+
+async function smokeContact(browser, { site, failures, expected404 }) {
+  const origin = new URL(site).origin;
+  const fresh = async (server) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    // Linking.openURL öffnet im Browser per window.open – hier nur mitschreiben (mailto: öffnete sonst ein Mailprogramm).
+    await context.addInitScript(() => {
+      window.open = (url) => {
+        (window.__opened = window.__opened || []).push(String(url));
+        return null;
+      };
+    });
+    if (server) {
+      await context.addInitScript((address) => {
+        if (!localStorage.getItem("foodtracker/server/v1")) localStorage.setItem("foodtracker/server/v1", JSON.stringify({ custom: address, deviceIds: {} }));
+      }, server);
+    }
+    return context;
+  };
+  const watch = (page, what, allowed = () => false) => {
+    page.on("pageerror", (e) => failures.push(`${what}: ${e.message}`));
+    page.on("console", (m) => m.type() === "error" && !expected404(m) && !allowed(m) && failures.push(`${what}: ${m.text()}`));
+  };
+  const button = (page, name) => page.getByRole("button", { name, exact: true });
+  const see = (page, text) => page.getByText(text, { exact: typeof text === "string" }).first().waitFor({ timeout: 10_000 });
+
+  // Ohne Server: kein Feld für die Antwortadresse (die E-Mail geht vom eigenen Postfach aus), Prüfen vor dem Öffnen.
+  const offline = await fresh(null);
+  const page = await offline.newPage();
+  watch(page, "/contact ohne Server");
+  await page.goto(`${site}/contact`, { waitUntil: "networkidle" });
+  await see(page, /^Gerade ohne Server: Die Nachricht geht über deine E-Mail-App an \S+@\S+\.$/);
+  if (await page.getByLabel("E-Mail für die Antwort (freiwillig)", { exact: true }).count()) throw new Error("Feld für die Antwortadresse ohne Server");
+  await button(page, "✉️ Mit der E-Mail-App senden").click();
+  await see(page, "Bitte schreib mindestens 10 Zeichen.");
+  await page.getByLabel("Name (freiwillig)", { exact: true }).fill("Anna");
+  await page.getByLabel("Nachricht", { exact: true }).fill("Wie stelle ich die Portionen um? 100% + Danke");
+  await button(page, "✉️ Mit der E-Mail-App senden").click();
+  const opened = await page.evaluate(() => window.__opened || []);
+  const mail = opened.find((u) => u.startsWith("mailto:"));
+  if (!mail) throw new Error(`ohne Server keine E-Mail geöffnet: ${JSON.stringify(opened)}`);
+  const params = new URLSearchParams(mail.slice(mail.indexOf("?") + 1));
+  if (params.get("subject") !== "FoodTracker: Frage" || params.get("body") !== "Wie stelle ich die Portionen um? 100% + Danke\n\n– Anna") {
+    throw new Error(`E-Mail ohne Server: ${mail.replace(/^mailto:[^?]*/, "mailto:…")}`);
+  }
+  await offline.close();
+
+  // Mit Server, der das Formular kennt.
+  const fake = "http://192.168.77.78:3000";
+  const online = await fresh(fake);
+  const sent = [];
+  let reply = { status: 201, body: { id: "00000000-0000-4000-8000-000000000001", createdAt: "2026-12-04T03:30:00.000Z" } };
+  let withContact = true;
+  await online.route(`${fake}/**`, async (route) => {
+    const request = route.request();
+    const cors = {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Headers": request.headers()["access-control-request-headers"] ?? "*",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const json = (status, body) => route.fulfill({ status, headers: cors, contentType: "application/json", body: JSON.stringify(body) });
+    const { pathname } = new URL(request.url());
+    if (pathname === "/api/health") return json(200, { ok: true, ...(withContact ? { contact: true } : {}) });
+    if (pathname === "/api/contact" && request.method() === "POST") {
+      sent.push(request.postDataJSON());
+      return json(reply.status, reply.body);
+    }
+    return json(404, { error: "not_found" });
+  });
+  const server = await online.newPage();
+  // 404 des nachgestellten Servers für Schnittstellen, die er nicht nachbildet, und die 429 unten sind erwartet.
+  watch(server, "/contact mit Server", (m) => /status of (404|429)/.test(m.text()) && (m.location().url ?? "").startsWith(fake));
+  await server.goto(`${site}/contact`, { waitUntil: "networkidle" });
+  const send = button(server, "📨 Nachricht senden");
+  await send.waitFor({ timeout: 10_000 });
+  await button(server, "Fehler").click();
+  await server.getByLabel("Name (freiwillig)", { exact: true }).fill("Anna");
+  const email = server.getByLabel("E-Mail für die Antwort (freiwillig)", { exact: true });
+  await email.fill("anna(at)example.com");
+  await server.getByLabel("Nachricht", { exact: true }).fill("Die Einkaufsliste springt nach oben.");
+  await send.click();
+  await see(server, "Diese E-Mail-Adresse sieht nicht richtig aus.");
+  if (sent.length) throw new Error("ungültige Adresse trotzdem gesendet");
+  await email.fill("anna@example.com");
+  await send.click();
+  await see(server, "Danke! Deine Nachricht ist angekommen.");
+  await see(server, "Die Antwort kommt an anna@example.com.");
+  try {
+    require("node:assert").deepStrictEqual(sent[0], {
+      topic: "bug",
+      name: "Anna",
+      email: "anna@example.com",
+      message: "Die Einkaufsliste springt nach oben.",
+      language: "de-AT",
+      platform: "web",
+    });
+  } catch {
+    throw new Error(`gesendet: ${JSON.stringify(sent[0])}`);
+  }
+
+  // Zu viele Nachrichten: Hinweis mit Wartezeit, dazu der Weg über die E-Mail-App.
+  reply = { status: 429, body: { error: "contact_rate_limited", retryAfter: 1800 } };
+  await button(server, "Weitere Nachricht schreiben").click();
+  await server.getByLabel("Nachricht", { exact: true }).fill("Noch eine Nachricht hinterher.");
+  await send.click();
+  await see(server, /^Von hier kamen gerade schon einige Nachrichten\. Bitte in etwa 30 Min\./);
+  await button(server, "✉️ Stattdessen mit der E-Mail-App senden").waitFor({ timeout: 10_000 });
+
+  // Älterer Server ohne Kontaktformular: wie ohne Server.
+  withContact = false;
+  await server.goto(`${site}/contact`, { waitUntil: "networkidle" });
+  await button(server, "✉️ Mit der E-Mail-App senden").waitFor({ timeout: 10_000 });
+  if (sent.length !== 2) throw new Error(`${sent.length} statt 2 Nachrichten an den Server`);
+  await online.close();
+  console.log("Kontaktformular ok: ohne Server über die E-Mail-App, mit Server Prüfen, Senden, Dank, Hinweis bei 429, älterer Server.");
 }
 
 /** Kurzes Hochkant-Video als WebM (VP8 – das Chromium von Playwright kann kein H.264); null ohne ffmpeg. */
