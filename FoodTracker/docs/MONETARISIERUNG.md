@@ -37,9 +37,13 @@ Vorschlag für die Kontingente:
   umgehen ließe. Mit 1.000 aktiven Gratis-Konten und je 5 Fotos kostet das rund 2 $ im Monat mit Haiku 5.5 und rund
   80 $ mit Opus 5.5.
 - **Premium 300 KI-Anfragen im Monat**, davon höchstens 20 Video-Importe. Das eifrige Profil unten braucht 76.
-- **Zusätzlich im Server ein Kostendeckel pro Konto und Monat**, berechnet aus Tokens und geschätzten Kosten, die der
-  Server schon heute bei jeder Anfrage protokolliert (`server/src/ai/provider.ts`, Preise in `server/src/ai/models.ts`). Er greift, wenn sich die Anfragen teurer verteilen als
-  angenommen, etwa nur Video-Importe.
+- **Zusätzlich im Server ein Kostendeckel pro Konto und Monat**, berechnet aus Tokens und den geschätzten Kosten jeder
+  Anfrage (Preise in `server/src/ai/models.ts`). Er greift, wenn sich die Anfragen teurer verteilen als angenommen, etwa
+  nur Video-Importe. **Seit 05.12.2026 eingebaut** (`server/src/ai/budget.ts`, Backlog-Punkt 9, Teil 3): Standard 5 $
+  im Monat für alle zusammen (`AI_BUDGET_USD_PER_MONTH`) und 1 $ je Konto (`AI_BUDGET_USD_PER_ACCOUNT`); alle Anfragen
+  ohne Konto teilen sich einen Deckel wie ein Konto, ohne dass der Server Gerät oder Adresse speichert. Danach antwortet
+  der Server bis zum Monatsersten mit `429 ai_budget_exceeded`, die App erklärt es in fünf Sprachen. Für Premium wird
+  daraus später ein höherer Deckel je Konto.
 - Bei Weg (a) und bei „KI vom Laptop“ kosten Anfragen kein Geld. Dort teilen die Kontingente nur die Rechenzeit der
   Grafikkarte auf, die lokal 20 bis 90 Sekunden pro Anfrage braucht.
 
@@ -77,8 +81,10 @@ Mit der Aufteilung seit 04.12. (Übersetzen mit Haiku 5.5, der Rest mit Sonnet 5
 
 Was daraus folgt:
 
-- Ohne Monatskontingent ist die Rechnung bei Anthropic nach oben offen. Das Rate-Limit (`AI_REQUESTS_PER_HOUR`,
-  Standard 40) bremst nur pro Stunde und pro Konto bzw. Adresse.
+- Ohne Monatskontingent wäre die Rechnung bei Anthropic nach oben offen; das Rate-Limit (`AI_REQUESTS_PER_HOUR`,
+  Standard 40) bremst nur pro Stunde und pro Konto bzw. Adresse. Seit 05.12.2026 begrenzt der Monatsdeckel die Kosten
+  auf `AI_BUDGET_USD_PER_MONTH` (Standard 5 $) – gleichzeitige Anfragen können ihn um ein paar Cent überschreiten, die
+  harte Grenze bleibt das Ausgabenlimit in der Claude Console.
 - Gleiche Anfragen kosten seit 04.12.2026 nur einmal: Der Server hält Antworten 24 Stunden im Arbeitsspeicher
   (`server/src/ai/cache.ts`, `AI_CACHE_HOURS`). Das hilft bei Übersetzungen beliebter Rezepte, bei Wiederholungen nach
   einem Verbindungsabbruch und wenn mehrere denselben Beitrag importieren. Fotos sind fast nie gleich, an den
@@ -179,8 +185,9 @@ Gründerservice der WKO.
 
 ## Reihenfolge
 
-1. **Jetzt Backlog-Punkt 9:** Modell je Funktion und Kosten pro Anfrage im Protokoll (seit 04.12.), dann Cache für
-   gleiche Anfragen, Kontingente und Kostendeckel. Das braucht jeder der Wege oben.
+1. **Backlog-Punkt 9 (erledigt 05.12.2026):** Modell je Funktion und Kosten pro Anfrage im Protokoll, Cache für gleiche
+   Anfragen (beides 04.12.) und der Kostendeckel je Monat (05.12.). Das braucht jeder der Wege oben. Offen bleiben die
+   Kontingente (Zahl der Anfragen je Monat ohne bzw. mit Premium) – sie kommen mit Premium.
 2. **Tester:innen gewinnen** und messen, wie viele KI-Anfragen ein aktives Konto im Monat stellt.
 3. **Mit Weg (b) und der Claude-API: Premium in der Web-Version** (Paddle, Jahresabo). Vorher Gewerbe und SVS klären
    und die Datenschutzerklärung ergänzen.

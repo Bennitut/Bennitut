@@ -257,7 +257,11 @@ Render hat keine Grafikkarte, Ollama läuft dort nicht sinnvoll. Drei Möglichke
 - **Claude-API:** `ANTHROPIC_API_KEY` von https://console.anthropic.com – kostet API-Guthaben (nicht im Claude-Abo
   enthalten). Am besten dort ein Ausgabenlimit setzen. Der Server nimmt je Funktion das günstigste Modell, das taugt
   (Haiku 5.5 bzw. Sonnet 5.5, `CLAUDE_MODEL…` in `.env.example`), und schreibt die geschätzten Kosten jeder Anfrage ins
-  Protokoll; Cache und Monatsdeckel (Punkt 9 im Backlog) folgen.
+  Protokoll. Gleiche Anfragen beantwortet er 24 Stunden lang aus dem Zwischenspeicher, und ein **Monatsdeckel** begrenzt
+  die Kosten: Standard 5 $ im Monat für alle zusammen und 1 $ je Konto (alle ohne Konto zusammen wie ein Konto), bei
+  Render als Umgebungsvariablen `AI_BUDGET_USD_PER_MONTH` und `AI_BUDGET_USD_PER_ACCOUNT` änderbar (`0` = kein Deckel).
+  Gezählt wird in der Datenbank, also auch über das Einschlafen bei Render hinweg. Der Deckel rechnet mit Schätzungen –
+  das Ausgabenlimit in der Claude Console ist die harte Grenze.
 - **KI vom Laptop** (kostenlos, nächster Abschnitt): Der Server schickt KI-Anfragen über eine Weiterleitung an Ollama
   auf deinem Laptop. Nur, solange der Laptop läuft – sonst melden Foto, Kassenbon, Import, Übersetzen und KI-Wünsche
   „Die KI ist gerade nicht erreichbar“, alles andere geht weiter.

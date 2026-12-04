@@ -130,7 +130,12 @@ und die geschätzten Kosten („rund 0,0078 $“, bei Ollama „kostenlos“). L
 erste länger (das Modell wird geladen). Kommt genau dieselbe Anfrage noch einmal – dasselbe Foto, derselbe Beitrag,
 dasselbe Rezept in dieselbe Sprache, etwa nach einem Verbindungsabbruch –, antwortet der Server 24 Stunden lang aus dem
 Zwischenspeicher, ohne die KI erneut zu fragen (im Fenster „aus dem Zwischenspeicher … kostenlos“; nicht bei
-KI-Wünschen im Plan, die sollen bei jedem neuen Plan Neues bringen; `AI_CACHE_HOURS`, `0` = aus). Ohne KI melden Foto, Kassenbon, Import, Übersetzen und KI-Wünsche „Auf dem
+KI-Wünschen im Plan, die sollen bei jedem neuen Plan Neues bringen; `AI_CACHE_HOURS`, `0` = aus). Mit Claude gilt ein
+**Monatsdeckel** für die Kosten: Standard 5 $ im Monat für alle zusammen (`AI_BUDGET_USD_PER_MONTH`) und 1 $ je Konto
+(`AI_BUDGET_USD_PER_ACCOUNT`), alle Anfragen ohne Konto zählen zusammen wie ein Konto; `0` = kein Deckel. Ist er
+erreicht, melden die KI-Funktionen bis zum Monatsersten, dass das KI-Budget aufgebraucht ist (`429 ai_budget_exceeded`),
+ohne Konto mit dem Hinweis aufs Anmelden; das Server-Fenster zeigt nach jeder Anfrage „diesen Monat … von …“ und beim
+Start unter „KI-Monatsdeckel“ den Stand. Ollama kostet nichts und zählt nicht. Ohne KI melden Foto, Kassenbon, Import, Übersetzen und KI-Wünsche „Auf dem
 Server ist keine KI eingerichtet“ – alles andere geht auch so. Alle Variablen erklärt `server/.env.example`. Vor der
 ersten KI-Funktion fragt die App einmal um Erlaubnis (widerrufbar im Profil unter „KI-Funktionen“); KI-Anfragen ohne
 Einwilligung lehnt der Server ab (`403 ai_consent_required`, Header `X-AI-Consent`).
@@ -235,7 +240,7 @@ Was der Server selbst tut, damit er gefahrlos im Internet stehen kann (Vorrang 1
 - **Rate-Limits** (im Speicher, je IP-Adresse; IPv6 je /64-Netz): alle Anfragen bis 600 auf einmal, auf Dauer 2 pro
   Sekunde (außer `/api/health/live`); KI-Anfragen (Foto, Kassenbon, Import, Übersetzen, „Text verbessern“, Plan)
   höchstens `AI_REQUESTS_PER_HOUR` pro Stunde je Adresse **und** je Konto (Standard 40, `0` = ohne Grenze; Antworten
-  aus dem KI-Zwischenspeicher zählen mit); Fotos,
+  aus dem KI-Zwischenspeicher zählen mit), dazu mit Claude der Monatsdeckel für die Kosten (oben, „KI wählen“); Fotos,
   geteilte Rezepte und Meldungen 60 pro Stunde; die Sicherung des Tagebuchs ohne Konto 20 000 Einträge pro Stunde (eine
   Geräte-ID kann sich jede:r ausdenken). Dazu wie bisher Anmelden, Registrieren und „Passwort vergessen?“. Darüber
   antwortet der Server mit `429` und `Retry-After`; die App nennt die Wartezeit.
@@ -460,7 +465,10 @@ bleibt beim Löschen stehen, fremdes Rezept bzw. unbekannte ID ohne Pfad, Export
 Adressen, Passwort ändern und per Code zurücksetzen, Konto mit allen Daten löschen, Export ohne Passwort-Hash,
 Übernahme der Gerätedaten beim Anmelden ohne Doppeltes, keine Geräte-ID, die sich als Konto ausgibt) und dass ohne
 Einwilligung keine Anfrage an die KI geht (`403 ai_consent_required` für jede KI-Funktion, Eingaben werden vorher
-geprüft, Planen ohne Wünsche braucht keine) sowie die Sicherheit im Internet (`security.test.ts`: nur über https mit
+geprüft, Planen ohne Wünsche braucht keine), den Monatsdeckel für die KI-Kosten (`aiBudget.test.ts`: Zählung je Konto,
+ohne Konto gemeinsam und für alle in SQLite und Postgres, `429 ai_budget_exceeded` mit Bereich und Tag, Abbruch vor dem
+Laden eines Beitrags, Zwischenspeicher und Ollama kostenlos, unbrauchbare Antworten zählen mit, Export, Konto löschen
+und Löschen nach dem Folgemonat) sowie die Sicherheit im Internet (`security.test.ts`: nur über https mit
 Umleitung bzw. `403 https_required` und HSTS, Header jeder Antwort, Größengrenzen mit und ohne Content-Length,
 `TRUST_PROXY` in allen Varianten – gefälschte Header helfen nicht am Rate-Limit vorbei –, Hinweise ohne Adressen,
 Rate-Limits für alle Anfragen, KI je Adresse und Konto, Uploads und die Sicherung ohne Konto, Protokolle ohne
