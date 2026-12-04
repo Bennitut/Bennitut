@@ -73,11 +73,15 @@ export function claudePrice(model: string): ClaudePrice | null {
   return id ? CLAUDE_PRICES[id]! : null;
 }
 
+/** Der höchste bekannte Preis (nach der Ausgabe) – für den Monatsdeckel, wenn ein Modell keinen Eintrag hat. */
+export const HIGHEST_CLAUDE_PRICE: ClaudePrice = Object.values(CLAUDE_PRICES).reduce((a, b) => (b.output > a.output ? b : a));
+
 /**
  * Geschätzte Kosten einer Anfrage in US-Dollar: jeder Versuch (bei einem Fallback auch der abgelehnte) zum Preis seines
- * Modells – eher etwas zu hoch, denn manche Ablehnungen berechnet Anthropic nicht. null = Preis oder Tokens unbekannt.
+ * Modells – eher etwas zu hoch, denn manche Ablehnungen berechnet Anthropic nicht. Ein Modell ohne bekannten Preis
+ * kostet `fallbackPrice`; null = Preis (ohne `fallbackPrice`) oder Tokens unbekannt.
  */
-export function estimateClaudeCost(usage: AiUsage, requestedModel: string): number | null {
+export function estimateClaudeCost(usage: AiUsage, requestedModel: string, fallbackPrice?: ClaudePrice): number | null {
   const attempts = usage.attempts?.length
     ? usage.attempts
     : usage.inputTokens === undefined || usage.outputTokens === undefined
@@ -86,7 +90,7 @@ export function estimateClaudeCost(usage: AiUsage, requestedModel: string): numb
   if (!attempts) return null;
   let total = 0;
   for (const attempt of attempts) {
-    const price = claudePrice(attempt.model);
+    const price = claudePrice(attempt.model) ?? fallbackPrice;
     if (!price) return null;
     const rate = price.above && attempt.inputTokens > price.above.from ? price.above : price;
     total += (attempt.inputTokens * rate.input + attempt.outputTokens * rate.output) / 1_000_000;
@@ -97,4 +101,9 @@ export function estimateClaudeCost(usage: AiUsage, requestedModel: string): numb
 /** „0,0078 $“ – zwei geltende Ziffern reichen für eine Schätzung. */
 export function formatUsd(amount: number): string {
   return `${amount.toLocaleString("de-AT", { maximumSignificantDigits: 2 })} $`;
+}
+
+/** Beträge für den Monatsdeckel: ab 1 $ mit höchstens zwei Nachkommastellen („12,5 $“), darunter wie formatUsd („0,42 $“). */
+export function formatBudgetUsd(amount: number): string {
+  return amount >= 1 ? `${amount.toLocaleString("de-AT", { maximumFractionDigits: 2 })} $` : formatUsd(amount);
 }

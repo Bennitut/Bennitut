@@ -35,10 +35,12 @@ export async function claudeGenerate<T extends z.ZodType>(req: AiRequest<T>, mod
   } catch (err) {
     throw toAiError(err, model);
   }
-  if (response.stop_reason === "refusal") throw new AnalysisError("refused");
-  if (response.stop_reason === "max_tokens") throw new AnalysisError("too_long");
-  if (!response.parsed_output) throw new AnalysisError("unreadable");
-  return { data: response.parsed_output as z.infer<T>, usage: claudeUsage(response, model) };
+  // Auch unbrauchbare Antworten kosten Tokens – der Verbrauch geht mit, damit er zum Monatsdeckel zählt (ai/budget.ts).
+  const usage = claudeUsage(response, model);
+  if (response.stop_reason === "refusal") throw new AnalysisError("refused", usage);
+  if (response.stop_reason === "max_tokens") throw new AnalysisError("too_long", usage);
+  if (!response.parsed_output) throw new AnalysisError("unreadable", usage);
+  return { data: response.parsed_output as z.infer<T>, usage };
 }
 
 /** Der Teil einer Antwort der Claude-API, aus dem Tokens und Modell kommen. */

@@ -2,8 +2,9 @@ import { tmpdir } from "node:os";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { AiBudget, AiBudgetError, DEFAULT_AI_BUDGET, type AiBudgetSettings } from "./ai/budget.js";
 import { AI_CONSENT_HEADER, VIDEO_IMPORT_CONSENT_VERSION, requireAiConsent } from "./ai/consent.js";
-import { Ai, aiSettingsFromEnv } from "./ai/provider.js";
+import { Ai, aiSettingsFromEnv, type AiClient } from "./ai/provider.js";
 import { analyzeMealPhoto, analyzeReceipt, generateRecipes, improveRecipe, importRecipe, translateRecipe } from "./ai/tasks.js";
 import { AI_ERROR_STATUS, AiError, AnalysisError } from "./ai/types.js";
 import { OverrideStore } from "./admin/overrides.js";
@@ -273,6 +274,7 @@ export function createApp({
   images = new MemoryImageStore(),
   auth = NO_AUTH,
   ai = new Ai(aiSettingsFromEnv()),
+  aiBudget = DEFAULT_AI_BUDGET,
   corsOrigins = [],
   mailer = null,
   contactEmail = null,
@@ -295,6 +297,11 @@ export function createApp({
   auth?: AuthConfig;
   /** Claude oder Ollama (siehe ai/provider.ts); ohne Angabe aus der Umgebung bzw. server/.env. */
   ai?: Ai;
+  /**
+   * Monatsdeckel für die Kosten bei Claude (ai/budget.ts: AI_BUDGET_USD_PER_MONTH, AI_BUDGET_USD_PER_ACCOUNT), gezählt in
+   * `db`; ohne Angabe DEFAULT_AI_BUDGET.
+   */
+  aiBudget?: AiBudgetSettings;
   /** Weitere Websites, die den Server aus dem Browser nutzen dürfen (CORS_ORIGINS). */
   corsOrigins?: string[];
   /** E-Mail-Versand für „Passwort vergessen?“ (SMTP_*); null = gibt es nicht, die App blendet den Knopf aus. */
@@ -338,6 +345,8 @@ export function createApp({
   const contacts = new ContactStore(db);
   /** Alles, was App und Server abgleichen (Tagebuch, Einstellungen, Plan und Vorrat), in der Tabelle sync_records. */
   const synced = new SyncStore(db);
+  /** Geschätzte Kosten der Anfragen an Claude je Monat, für alle und je Konto (Monatsdeckel, ai/budget.ts). */
+  const spending = new AiBudget(aiBudget, db);
   /** Katalog inklusive Änderungen der Admins. */
   const catalogRecipes = () => overrides.apply(RECIPES);
   /** Hintergrundaufträge für den Import aus hochgeladenen Videos (video/jobs.ts), nacheinander ausgewertet. */
@@ -345,7 +354,7 @@ export function createApp({
     ? new VideoJobs<VideoImportInput, VideoImportResult>({
         tmpDir: video.tmpDir ?? tmpdir(),
         maxBytes: video.maxBytes,
-        run: (ctx) => recipeFromVideo(video, { ai, social }, ctx),
+        run: (ctx) => recipeFromVideo(video, { ai: ai.billedTo({ budget: spending, account: ctx.input.account ?? null }), social }, ctx),
         failure: videoJobFailure,
       })
     : null;
@@ -389,6 +398,11 @@ export function createApp({
     if (wait > 0) throw new TooManyRequestsError("ai_rate_limited", wait);
     for (const key of keys) limiter.hit(key);
   };
+  /**
+   * Die KI für diese Anfrage: Kosten bei Claude gehen auf das angemeldete Konto, ohne Konto auf alle ohne Konto
+   * zusammen (Monatsdeckel, ai/budget.ts).
+   */
+  const aiFor = async (c: Context): Promise<AiClient> => ai.billedTo({ budget: spending, account: (await currentUser(c))?.id ?? null });
   /** Neues, das der Server speichert und andere sehen (Fotos, geteilte Rezepte, Meldungen) – auch ohne Konto. */
   const uploadQuota = (c: Context) => {
     const wait = limits.uploads.hit(`upload:${clients.key(c)}`);
@@ -422,6 +436,11 @@ export function createApp({
     if (err instanceof TooManyRequestsError) {
       c.header("Retry-After", String(err.retryAfter));
       return c.json({ error: err.code, retryAfter: err.retryAfter }, 429);
+    }
+    // Monatsdeckel erreicht: für wen (scope) und ab wann es wieder geht (resetAt, retryAfter in Sekunden).
+    if (err instanceof AiBudgetError) {
+      c.header("Retry-After", String(err.retryAfter));
+      return c.json({ error: "ai_budget_exceeded", scope: err.scope, resetAt: err.resetAt, retryAfter: err.retryAfter }, 429);
     }
     if (err instanceof InvalidJsonError) return c.json({ error: "invalid_request" }, 400);
     if (err instanceof z.ZodError) return c.json({ error: "invalid_request", details: err.issues }, 400);
@@ -505,14 +524,14 @@ export function createApp({
     const body = ImageBody.parse(await readJson(c));
     requireConsent(c);
     await aiQuota(c);
-    return c.json(await analyzeMealPhoto(ai, { data: body.imageBase64, mediaType: body.mediaType }, body.language));
+    return c.json(await analyzeMealPhoto(await aiFor(c), { data: body.imageBase64, mediaType: body.mediaType }, body.language));
   });
 
   app.post("/api/analyze/receipt", async (c) => {
     const body = ImageBody.parse(await readJson(c));
     requireConsent(c);
     await aiQuota(c);
-    const receipt = await analyzeReceipt(ai, { data: body.imageBase64, mediaType: body.mediaType }, body.language);
+    const receipt = await analyzeReceipt(await aiFor(c), { data: body.imageBase64, mediaType: body.mediaType }, body.language);
     const pantry = receipt.items.flatMap((i) =>
       i.isFood && i.ingredientId ? [{ ingredientId: i.ingredientId, amount: i.quantity }] : [],
     );
@@ -525,7 +544,7 @@ export function createApp({
     // KI – der Planer rechnet auch ohne KI ein paar Sekunden.
     if (preferences) requireConsent(c);
     await aiQuota(c);
-    const extraRecipes = preferences ? await generateRecipes(ai, preferences, 8, language) : [];
+    const extraRecipes = preferences ? await generateRecipes(await aiFor(c), preferences, 8, language) : [];
     const plan = planMonth({
       request,
       recipes: [...(await catalogRecipes()), ...recipes.map(asRecipe), ...extraRecipes],
@@ -549,9 +568,10 @@ export function createApp({
   app.post("/api/recipes/import", async (c) => {
     const body = ImportBody.parse(await readJson(c));
     if (body.url && !detectPlatform(body.url)) throw new SocialFetchError("unsupported_url");
-    // Ohne Einwilligung bzw. ohne KI gleich abbrechen, bevor der Beitrag geladen wird.
+    // Ohne Einwilligung, ohne KI bzw. mit erreichtem Monatsdeckel gleich abbrechen, bevor der Beitrag geladen wird.
     requireConsent(c);
-    await ai.require();
+    const billed = await aiFor(c);
+    await billed.require();
     await aiQuota(c);
     const post = body.url ? await fetchSocialPost(body.url, social) : null;
     // Ohne Beschreibung, eigenen Text und Bilder aus dem Video ließe sich das Rezept nur raten (aus Titel bzw.
@@ -560,7 +580,7 @@ export function createApp({
       if (!post.title && !post.thumbnail) throw new SocialFetchError("fetch_failed");
       throw new SocialFetchError("caption_missing", { platform: post.platform, ...(post.title ? { title: post.title.slice(0, 200) } : {}) });
     }
-    const recipe = await importRecipe(ai, { post, caption: body.caption ?? null, frames: body.frames, language: body.language });
+    const recipe = await importRecipe(billed, { post, caption: body.caption ?? null, frames: body.frames, language: body.language });
     return c.json({ recipe, author: post?.author ?? null });
   });
 
@@ -580,7 +600,9 @@ export function createApp({
     if (body.durationMs !== undefined && body.durationMs > video.maxSeconds * 1000) return c.json({ error: "video_too_long", maxSeconds: video.maxSeconds }, 422);
     // Ton und Standbilder gehen an Spracherkennung und KI: erst mit der Einwilligung in Fassung 3 (ai/consent.ts).
     requireAiConsent(c.req.header(AI_CONSENT_HEADER), VIDEO_IMPORT_CONSENT_VERSION);
-    await ai.require();
+    // Mit erreichtem Monatsdeckel gar nicht erst hochladen lassen.
+    const account = (await currentUser(c))?.id ?? null;
+    await ai.require({ budget: spending, account });
     const owner = await actorId(c);
     const busy = (reason: "busy" | "full") => {
       c.header("Retry-After", "60");
@@ -589,7 +611,7 @@ export function createApp({
     const blocked = videoJobs.blocked(owner);
     if (blocked) return busy(blocked);
     await aiQuota(c);
-    const created = videoJobs.create(owner, { language: body.language, caption: body.caption?.trim() || null, url: body.url ?? null });
+    const created = videoJobs.create(owner, { language: body.language, caption: body.caption?.trim() || null, url: body.url ?? null, account });
     if (!created.ok) return busy(created.reason);
     return c.json({ ...created.job, maxBytes: video.maxBytes }, 201);
   });
@@ -639,7 +661,7 @@ export function createApp({
     const body = z.object({ text: RecipeTextBody, targetLanguage: z.string().min(2).max(10) }).parse(await readJson(c));
     requireConsent(c);
     await aiQuota(c);
-    return c.json(await translateRecipe(ai, body.text, body.targetLanguage));
+    return c.json(await translateRecipe(await aiFor(c), body.text, body.targetLanguage));
   });
 
   /**
@@ -709,7 +731,7 @@ export function createApp({
       .parse(await readJson(c));
     requireConsent(c);
     await aiQuota(c);
-    return c.json(await improveRecipe(ai, body));
+    return c.json(await improveRecipe(await aiFor(c), body));
   });
 
   app.post("/api/recipes/:id/rating", async (c) => {
@@ -920,8 +942,8 @@ export function createApp({
 
   /**
    * Konto löschen (Art. 17 DSGVO) – mit allen Daten auf dem Server: Sicherung des Tagebuchs, Einstellungen, Plan,
-   * Vorrat, eigene Rezepte mit Fotos, Favoriten, Rezepttexte, geteilte Rezepte, Fotos, Sterne und Meldungen. Konten
-   * mit Passwort bestätigen mit dem Passwort.
+   * Vorrat, eigene Rezepte mit Fotos, Favoriten, Rezepttexte, geteilte Rezepte, Fotos, Sterne, Meldungen und die
+   * gezählten KI-Kosten. Konten mit Passwort bestätigen mit dem Passwort.
    */
   app.delete("/api/auth/me", async (c) => {
     const user = await requireUser(c);
@@ -936,6 +958,7 @@ export function createApp({
     await community.removeActor(actor);
     await feedback.removeActor(actor);
     await removeUserData(synced, actor, images);
+    await spending.removeAccount(user.id);
     if (user.role === "admin") await overrides.anonymize(user.name);
     await users.delete(user.id);
     return c.body(null, 204);
@@ -958,6 +981,8 @@ export function createApp({
       community: await community.exportFor(actor),
       ...(await feedback.exportFor(actor)),
       contact: await contacts.forAccount(user.id),
+      // Gezählte Kosten der Anfragen an Claude je Monat (Monatsdeckel, ai/budget.ts).
+      aiSpend: await spending.exportFor(user.id),
     });
   });
 

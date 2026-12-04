@@ -1,5 +1,7 @@
 import { networkInterfaces } from "node:os";
+import type { AiBudgetSettings, AiMonthSpend } from "./ai/budget.js";
 import type { AiCacheSettings } from "./ai/cache.js";
+import { formatBudgetUsd } from "./ai/models.js";
 import type { AiStatus } from "./ai/provider.js";
 import type { WhisperSettings } from "./ai/whisper.js";
 import { trustProxyLine, type TrustProxy } from "./http/proxy.js";
@@ -95,6 +97,23 @@ export function aiCacheLine({ ttlMs, maxEntries }: AiCacheSettings): string {
 }
 
 /**
+ * Monatsdeckel für die Kosten bei Claude (ai/budget.ts, AI_BUDGET_USD_PER_MONTH und AI_BUDGET_USD_PER_ACCOUNT) und was
+ * der laufende Monat bisher gekostet hat.
+ */
+export function aiBudgetLine({ totalUsd, perAccountUsd }: AiBudgetSettings, spent: AiMonthSpend): string {
+  const anonymous = "(ohne Konto alle zusammen wie ein Konto)";
+  const caps =
+    totalUsd > 0 && perAccountUsd > 0
+      ? `höchstens ${formatBudgetUsd(totalUsd)} im Monat für alle zusammen und ${formatBudgetUsd(perAccountUsd)} je Konto ${anonymous}`
+      : totalUsd > 0
+        ? `höchstens ${formatBudgetUsd(totalUsd)} im Monat für alle zusammen, je Konto kein Deckel`
+        : perAccountUsd > 0
+          ? `für alle zusammen kein Deckel, höchstens ${formatBudgetUsd(perAccountUsd)} im Monat je Konto ${anonymous}`
+          : "kein Deckel (AI_BUDGET_USD_PER_MONTH=0, AI_BUDGET_USD_PER_ACCOUNT=0)";
+  return `${caps} – diesen Monat bisher ${formatBudgetUsd(spent.usd)} für ${spent.requests} ${spent.requests === 1 ? "Anfrage" : "Anfragen"}`;
+}
+
+/**
  * Wohin Nachrichten aus dem Kontaktformular gehen (contact/messages.ts): per E-Mail an CONTACT_EMAIL (braucht SMTP_*)
  * oder in den Admin-Bereich der App. Die Adresse selbst steht nicht in der Startmeldung (Protokoll ohne E-Mail-Adressen).
  */
@@ -128,6 +147,8 @@ export function startupMessage(input: {
   limits?: { trustProxy: TrustProxy; aiPerHour: number };
   /** Zwischenspeicher für gleiche KI-Anfragen (ai/cache.ts); ohne Angabe keine Zeile dazu. */
   aiCache?: AiCacheSettings;
+  /** Monatsdeckel und Stand des Monats (ai/budget.ts) – nur, wenn Claude die KI ist; ohne Angabe keine Zeile dazu. */
+  aiBudget?: { settings: AiBudgetSettings; spent: AiMonthSpend };
   /** Rezept-Import aus hochgeladenen Videos (ffmpeg, Whisper); ohne Angabe keine Zeile dazu. */
   video?: VideoStartInfo;
 }): string {
@@ -158,6 +179,7 @@ export function startupMessage(input: {
     ...(input.corsOrigins ? [`  Browser (CORS):      ${corsLine(input.corsOrigins)}`] : []),
     ...(input.limits ? [`  Rate-Limit:          ${limitsLine(input.limits)}`] : []),
     ...(input.aiCache ? [`  KI-Zwischenspeicher: ${aiCacheLine(input.aiCache)}`] : []),
+    ...(input.aiBudget ? [`  KI-Monatsdeckel:     ${aiBudgetLine(input.aiBudget.settings, input.aiBudget.spent)}`] : []),
     `  Einstellungen:       ${input.envFile ?? (container ? "Umgebungsvariablen (alle erklärt in .env.example)" : "keine server/.env (Vorlage: server/.env.example)")}`,
   ];
   if (container) return lines.join("\n");

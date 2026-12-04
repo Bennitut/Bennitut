@@ -1,6 +1,7 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { Ai } from "../ai/provider.js";
+import { AiBudgetError } from "../ai/budget.js";
+import type { AiClient } from "../ai/provider.js";
 import { importRecipe } from "../ai/tasks.js";
 import { AiError, AnalysisError } from "../ai/types.js";
 import { transcribe, type FetchLike, type WhisperSettings } from "../ai/whisper.js";
@@ -35,6 +36,8 @@ export interface VideoImportInput {
   caption: string | null;
   /** Link zum Beitrag (Instagram, TikTok, YouTube), falls bekannt – kommt als Quelle ins Rezept. */
   url: string | null;
+  /** Konto, dem die Kosten bei Claude zählen (Monatsdeckel, ai/budget.ts); null bzw. ohne Angabe = ohne Konto. */
+  account?: string | null;
 }
 
 /**
@@ -70,7 +73,7 @@ function linkOnly(url: string): SocialPost | null {
 
 export async function recipeFromVideo(
   settings: VideoImportSettings,
-  deps: { ai: Ai; social: SocialFetchOptions },
+  deps: { ai: AiClient; social: SocialFetchOptions },
   { input, file, dir, container, signal, report }: JobContext<VideoImportInput>,
 ): Promise<VideoImportResult> {
   report("probe", 0.02);
@@ -131,6 +134,8 @@ export async function recipeFromVideo(
 /** Fehler einer Auswertung → Code für die App (dieselben wie beim Import aus einem Link, dazu video_*). */
 export function videoJobFailure(err: unknown): JobFailure {
   if (err instanceof VideoImportError) return { error: `video_${err.code}`, ...(Object.keys(err.details).length > 0 ? { details: err.details } : {}) };
+  // Monatsdeckel erreicht (ai/budget.ts): wie bei den anderen KI-Funktionen mit Bereich und dem Tag, ab dem es wieder geht.
+  if (err instanceof AiBudgetError) return { error: "ai_budget_exceeded", details: { scope: err.scope, resetAt: err.resetAt } };
   if (err instanceof AiError) return { error: `ai_${err.code}` };
   if (err instanceof AnalysisError) return { error: `analysis_${err.code}` };
   logError("Fehler beim Video-Import", err);

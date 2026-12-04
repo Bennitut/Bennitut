@@ -2,7 +2,7 @@ import { z } from "zod";
 import { INGREDIENTS } from "../data/catalog.js";
 import type { FetchedImage, SocialPost } from "../social/fetchPost.js";
 import type { Recipe, RecipeText } from "../types.js";
-import type { Ai } from "./provider.js";
+import type { AiClient } from "./provider.js";
 import { AnalysisError } from "./types.js";
 
 // Die KI-Funktionen des Servers: Anweisungen und Antwortformate. Welche KI antwortet (Claude oder Ollama),
@@ -120,7 +120,7 @@ const RECIPE_RULES =
   "in otherIngredients. Schritte kurz und nachvollziehbar.\n\n" +
   `Katalog:\n${catalogText}`;
 
-export function analyzeMealPhoto(ai: Ai, photo: FetchedImage, language: string): Promise<MealAnalysis> {
+export function analyzeMealPhoto(ai: AiClient, photo: FetchedImage, language: string): Promise<MealAnalysis> {
   return ai.generate({
     task: "photo",
     schema: MealAnalysisSchema,
@@ -133,7 +133,7 @@ export function analyzeMealPhoto(ai: Ai, photo: FetchedImage, language: string):
   });
 }
 
-export function analyzeReceipt(ai: Ai, photo: FetchedImage, language: string): Promise<ReceiptAnalysis> {
+export function analyzeReceipt(ai: AiClient, photo: FetchedImage, language: string): Promise<ReceiptAnalysis> {
   return ai.generate({
     task: "receipt",
     schema: ReceiptAnalysisSchema,
@@ -148,7 +148,7 @@ export function analyzeReceipt(ai: Ai, photo: FetchedImage, language: string): P
 }
 
 /** Lässt die KI zusätzliche Rezepte aus den Katalog-Zutaten vorschlagen (KI-Wünsche im Plan). */
-export async function generateRecipes(ai: Ai, preferences: string, count: number, language: string): Promise<Recipe[]> {
+export async function generateRecipes(ai: AiClient, preferences: string, count: number, language: string): Promise<Recipe[]> {
   const result = await ai.generate({
     task: "plan",
     schema: z.object({ recipes: z.array(RecipeDraftSchema) }),
@@ -174,7 +174,7 @@ export const MAX_TRANSCRIPT_CHARS = 8000;
  * optional Einzelbildern aus dem Video und dem darin Gesprochenen (Spracherkennung beim hochgeladenen Video) ein Rezept.
  */
 export async function importRecipe(
-  ai: Ai,
+  ai: AiClient,
   input: {
     post: SocialPost | null;
     caption: string | null;
@@ -233,7 +233,7 @@ export type ImprovedRecipe = z.infer<typeof ImprovedRecipeSchema>;
  * Die Zutatenliste selbst bleibt unverändert, damit Planung und Einkauf stimmen.
  */
 export function improveRecipe(
-  ai: Ai,
+  ai: AiClient,
   input: {
     text: RecipeText;
     ingredients: { name: string; amount: string }[];
@@ -262,7 +262,7 @@ export function improveRecipe(
   });
 }
 
-export function translateRecipe(ai: Ai, text: RecipeText, targetLanguage: string): Promise<RecipeText> {
+export function translateRecipe(ai: AiClient, text: RecipeText, targetLanguage: string): Promise<RecipeText> {
   return ai.generate({
     task: "translate",
     schema: RecipeTextSchema,

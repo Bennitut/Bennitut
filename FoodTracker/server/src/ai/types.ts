@@ -31,7 +31,11 @@ export interface AiResult<T> {
 
 /** Die KI hat geantwortet, aber nicht brauchbar (HTTP 422, in der App errors.analysis_<code>). */
 export class AnalysisError extends Error {
-  constructor(readonly code: "refused" | "too_long" | "unreadable" | "not_a_recipe") {
+  constructor(
+    readonly code: "refused" | "too_long" | "unreadable" | "not_a_recipe",
+    /** Claude: Verbrauch der unbrauchbaren Antwort – die Tokens kosten trotzdem und zählen zum Monatsdeckel (ai/budget.ts). */
+    readonly usage?: AiUsage,
+  ) {
     super(code);
   }
 }

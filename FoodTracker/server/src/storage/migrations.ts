@@ -168,6 +168,23 @@ export const MIGRATIONS: readonly Migration[] = [
       "CREATE INDEX contact_messages_by_account ON contact_messages (account_id)",
     ],
   },
+  {
+    version: 5,
+    name: "KI-Kosten je Monat (Monatsdeckel)",
+    // Geschätzte Kosten der Anfragen an Claude je Kalendermonat (UTC) in Millionstel Dollar und ihre Zahl (ai/budget.ts):
+    // „all“ für alle zusammen, „anonymous“ für alle ohne Konto zusammen, „user:<id>“ je Konto. Je Konto und ohne Konto
+    // nur bis zum Ende des Folgemonats, mit dem Konto sofort; die Summen für alle zusammen bleiben.
+    up: [
+      `CREATE TABLE ai_spend (
+        month TEXT NOT NULL,
+        payer TEXT NOT NULL,
+        micro_usd INTEGER NOT NULL,
+        requests INTEGER NOT NULL,
+        PRIMARY KEY (month, payer)
+      )`,
+      "CREATE INDEX ai_spend_by_payer ON ai_spend (payer)",
+    ],
+  },
 ];
 
 /** Die Datenbank wurde schon von einer neueren Server-Fassung umgebaut – lieber nicht starten als Daten verderben. */

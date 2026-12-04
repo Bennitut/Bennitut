@@ -2,6 +2,7 @@
 import { ENV_FILE, envFileLoaded } from "./env.js";
 import { tmpdir } from "node:os";
 import { serve } from "@hono/node-server";
+import { AiBudget, parseAiBudget } from "./ai/budget.js";
 import { Ai, aiConfigProblem, aiSettingsFromEnv } from "./ai/provider.js";
 import { whisperConfigProblem, whisperSettingsFromEnv } from "./ai/whisper.js";
 import { createApp } from "./app.js";
@@ -47,14 +48,15 @@ if (whisperProblem) {
   process.exit(1);
 }
 // Rate-Limits (http/proxy.ts, http/rateLimit.ts): welchem Header die Adresse entnommen wird und wie viele KI-Anfragen
-// pro Stunde gehen; dazu die Grenzen für Videos (video/settings.ts). Unklare Werte lassen den Server nicht starten –
-// lieber gar nicht als falsch geschützt.
+// pro Stunde gehen; der Monatsdeckel für die Kosten bei Claude (ai/budget.ts); dazu die Grenzen für Videos
+// (video/settings.ts). Unklare Werte lassen den Server nicht starten – lieber gar nicht als falsch geschützt.
 const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
 const aiPerHour = parseAiPerHour(process.env.AI_REQUESTS_PER_HOUR);
+const aiBudget = parseAiBudget(process.env);
 const videoLimits = videoLimitsFromEnv();
 // Kontaktformular (contact/messages.ts): Weiterleitung an CONTACT_EMAIL – eine vertippte Adresse lieber gleich melden.
 const contactEmail = parseContactEmail(process.env.CONTACT_EMAIL);
-for (const setting of [trustProxy, aiPerHour, videoLimits, contactEmail]) {
+for (const setting of [trustProxy, aiPerHour, aiBudget, videoLimits, contactEmail]) {
   if (!setting.ok) {
     console.error(`\n${setting.problem}\n`);
     process.exit(1);
@@ -62,6 +64,7 @@ for (const setting of [trustProxy, aiPerHour, videoLimits, contactEmail]) {
 }
 const trust = trustProxy.ok ? trustProxy.trust : false;
 const perHour = aiPerHour.ok ? aiPerHour.perHour : 0;
+const budgetSettings = aiBudget.ok ? aiBudget.budget : { totalUsd: 0, perAccountUsd: 0 };
 const { maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds } = videoLimits.ok ? videoLimits : { maxBytes: 0, maxSeconds: 0 };
 
 // Rezept-Import aus hochgeladenen Videos (video/): nur, wenn ffmpeg und ffprobe laufen (PATH bzw. FFMPEG_PATH); sonst
@@ -180,6 +183,14 @@ const purgeContacts = () =>
 await purgeContacts();
 setInterval(purgeContacts, 24 * 60 * 60_000).unref();
 
+// Gezählte KI-Kosten je Konto und ohne Konto nach dem Ende des Folgemonats löschen (ai/budget.ts) – beim Start und einmal
+// am Tag, auch wenn niemand Claude fragt (so steht es in der Datenschutzerklärung, B3).
+const spending = new AiBudget(budgetSettings, db);
+const purgeSpending = () =>
+  spending.purgeOld().catch((e: Error) => console.error(`Alte Zählung der KI-Kosten nicht gelöscht (${redact(e.message)}).`));
+await purgeSpending();
+setInterval(purgeSpending, 24 * 60 * 60_000).unref();
+
 const ai = new Ai(aiSettings);
 const mailer = mailerFromEnv();
 const app = createApp({
@@ -197,10 +208,13 @@ const app = createApp({
   contactEmail: contactEmail.ok ? contactEmail.email : null,
   trustProxy: trust,
   limits: defaultRequestLimits(perHour),
+  aiBudget: budgetSettings,
   video,
 });
 const server = serve({ fetch: app.fetch, port }, async () => {
   const status = await ai.status();
+  // Den Monatsdeckel nennt die Startmeldung nur, wenn Claude die KI ist – Ollama kostet nichts.
+  const spent = status.provider === "claude" ? await spending.spent().catch(() => null) : null;
   console.log(
     startupMessage({
       port,
@@ -217,6 +231,7 @@ const server = serve({ fetch: app.fetch, port }, async () => {
       container: runtime.container,
       limits: { trustProxy: trust, aiPerHour: perHour },
       ...(ai.settings.cache ? { aiCache: ai.settings.cache } : {}),
+      ...(spent ? { aiBudget: { settings: budgetSettings, spent } } : {}),
       video: { tools: videoCheck, whisper, maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds },
     }),
   );
