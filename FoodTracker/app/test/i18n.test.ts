@@ -105,6 +105,15 @@ describe("Übersetzungen", () => {
     }
   });
 
+  it("nennt beim aufgebrauchten KI-Budget den Tag – und ohne Konto den Knopf zum Anmelden so, wie er heißt", () => {
+    const keys: TKey[] = ["errors.ai_budget_exceeded", "errors.ai_budget_exceeded_account", "errors.ai_budget_exceeded_anonymous"];
+    for (const language of UI_LANGUAGES) {
+      for (const key of keys) assert.ok(translate(language, key).includes("{date}"), `${language} ${key}: Tag fehlt`);
+      const button = translate(language, "account.signInOrRegister");
+      assert.ok(translate(language, "errors.ai_budget_exceeded_anonymous").includes(button), `${language}: „${button}“ fehlt`);
+    }
+  });
+
   it("nennt im Hinweis unten im Rezept den Knopf „Favorit“ so, wie er heißt", () => {
     // Ohne Server ersetzt feedback.soon Bewerten, Melden und „Text mit KI verbessern“ und rät zu Favoriten.
     for (const language of UI_LANGUAGES) {

@@ -41,6 +41,30 @@ export function errorParams(details: Record<string, unknown>): { minutes: number
   return { minutes: Math.max(1, Math.ceil(retryAfter / 60)), min, mb, max };
 }
 
+/**
+ * Schlüssel für die Fehlermeldung: Nennt der Server einen Bereich (`scope`, z. B. beim aufgebrauchten KI-Budget
+ * „account“ oder „anonymous“), zuerst der Text `errors.<code>_<scope>`, dann der allgemeine `errors.<code>`.
+ */
+export function errorKeys(code: string, details: Record<string, unknown>): string[] {
+  const scope = typeof details.scope === "string" && /^[a-z]{1,20}$/.test(details.scope) ? details.scope : null;
+  return [...(scope ? [`errors.${code}_${scope}`] : []), `errors.${code}`];
+}
+
+/**
+ * Tag, ab dem es wieder geht (`resetAt` vom Server, z. B. beim aufgebrauchten KI-Budget), in der Sprache der App:
+ * „1. Januar“, „January 1“. Der Server zählt Kalendermonate nach UTC, deshalb hier auch UTC. Fehlt die Angabe oder ist
+ * sie unlesbar: der Erste des nächsten Monats.
+ */
+export function resetDate(details: Record<string, unknown>, language: string, now: Date = new Date()): string {
+  const given = typeof details.resetAt === "string" ? new Date(details.resetAt) : null;
+  const date = given && !Number.isNaN(given.getTime()) ? given : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  try {
+    return date.toLocaleDateString(language, { day: "numeric", month: "long", timeZone: "UTC" });
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
 const PROVIDER_NAMES = { apple: "Apple", google: "Google", dev: "Test" } as const;
 
 /** Name der Anmeldeart für „über …“; bei E-Mail und Passwort der übersetzte Text `emailLabel`. */

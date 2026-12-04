@@ -695,6 +695,10 @@ async function smokeImport(browser, { origin, site, base, failures, expected404 
         return json(422, { error: "social_caption_missing", platform: "youtube", title: "Linsen-Bolognese" });
       }
       if (body.url?.includes("tiktok.com") && !body.caption && !body.frames?.length) return json(422, { error: "analysis_not_a_recipe" });
+      // Monatsdeckel für die KI-Kosten erreicht (Backlog-Punkt 9, Teil 3) – hier der für alle ohne Konto.
+      if (body.url?.includes("/reel/BUDGET1/")) {
+        return json(429, { error: "ai_budget_exceeded", scope: "anonymous", resetAt: "2027-01-01T00:00:00.000Z", retryAfter: 3600 });
+      }
       return json(200, { recipe, author: null });
     }
     if (pathname === "/api/recipes/import/video" && request.method() === "POST") {
@@ -720,10 +724,10 @@ async function smokeImport(browser, { origin, site, base, failures, expected404 
   const page = await context.newPage();
   page.on("pageerror", (e) => failures.push(`/recipe/import: ${e.message}`));
   // 404 des nachgestellten Servers für Schnittstellen, die er nicht nachbildet, sind erwartet (wie Direktlinks bei Pages),
-  // ebenso die 422 des Imports, mit denen er Hinweise der App auslöst (unten).
+  // ebenso die 422 und 429 des Imports, mit denen er Hinweise der App auslöst (unten).
   const fake404 = (m) =>
     (/status of 404/.test(m.text()) && (m.location().url ?? "").startsWith(fake)) ||
-    (/status of 422/.test(m.text()) && (m.location().url ?? "") === `${fake}/api/recipes/import`);
+    (/status of 42[29]/.test(m.text()) && (m.location().url ?? "") === `${fake}/api/recipes/import`);
   page.on("console", (m) => m.type() === "error" && !fake404(m) && !expected404(m) && failures.push(`/recipe/import: ${m.text()}`));
   const linkField = page.getByLabel("Link zum Beitrag", { exact: true });
   const see = (text) => page.getByText(text, { exact: false }).first().waitFor({ timeout: 10_000 });
@@ -829,6 +833,12 @@ async function smokeImport(browser, { origin, site, base, failures, expected404 
   await see("In der Beschreibung des Beitrags steht kein Rezept. Steht es nur im Video?");
   const linkOnly = sent.slice(1).map((s) => s.body.url);
   if (linkOnly.join(" ") !== "https://youtu.be/abcDEF12345 https://www.tiktok.com/@koch/video/7234567890") throw new Error(`Nur-Link-Anfragen: ${linkOnly.join(", ")}`);
+  // KI-Budget ohne Konto aufgebraucht: Die App nennt den Tag, ab dem es wieder geht, und das Anmelden als Ausweg.
+  await linkField.fill("https://www.instagram.com/reel/BUDGET1/");
+  await page.getByRole("button", { name: "Rezept erstellen", exact: true }).click();
+  await see(
+    "Das KI-Budget für die Nutzung ohne Konto ist für diesen Monat aufgebraucht. Mit einem Konto geht es gleich weiter (👤 Profil → Anmelden oder registrieren), sonst ab 1. Januar.",
+  );
   healthImport = undefined;
 
   // Video-Import mit Ton (9.4 Teil 3): Meldet der Server `import.video`, lädt die App das Video hoch, zeigt die Schritte
@@ -891,7 +901,7 @@ async function smokeImport(browser, { origin, site, base, failures, expected404 
   uploadServer.close();
   await context.close();
   console.log(
-    `Rezept-Import ok: Link über „Teilen“ und aus der Zwischenablage ohne Tracking, YouTube je nach Server, ${frames} Einzelbilder aus einer Video-Datei, Anfrage mit Einwilligung, Rezept gespeichert, Hinweise ohne lesbare Beschreibung bzw. ohne Rezept darin; ${videoChecks}${unknown.length ? ` (nicht nachgebildet: ${[...new Set(unknown)].join(", ")})` : ""}.`,
+    `Rezept-Import ok: Link über „Teilen“ und aus der Zwischenablage ohne Tracking, YouTube je nach Server, ${frames} Einzelbilder aus einer Video-Datei, Anfrage mit Einwilligung, Rezept gespeichert, Hinweise ohne lesbare Beschreibung bzw. ohne Rezept darin und bei aufgebrauchtem KI-Budget; ${videoChecks}${unknown.length ? ` (nicht nachgebildet: ${[...new Set(unknown)].join(", ")})` : ""}.`,
   );
 }
 
