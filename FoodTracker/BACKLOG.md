@@ -59,8 +59,10 @@ es das **Kontaktformular** (Antwort 6: 👤 Profil → ✉️ Kontakt; mit Serve
 `CONTACT_EMAIL` oder in den Admin-Bereich, ohne Server über die E-Mail-App) – damit ist Vorrang 2 fertig. Die Frage nach
 der Telefonnummer im Impressum steht unter „Offene Fragen“. Seit 04.12., 15 Uhr läuft die Daueraufgabe „Videos je
 Sprache“ (der Rest von 8.3) wieder: Englisch 149 von 236. Seit 04.12., 17 Uhr gibt es das **Monetarisierungskonzept**
-(Punkt 8, `docs/MONETARISIERUNG.md`). **Jetzt:** oberste Aufgabe ist Punkt 9 (KI-Kosten im Server begrenzen, in
-Teilschritten), dann 10; die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf.
+(Punkt 8, `docs/MONETARISIERUNG.md`), seit 19 Uhr nimmt Claude **je Funktion das günstigste Modell, das taugt**, und das
+Serverfenster zeigt die geschätzten Kosten jeder KI-Anfrage (Punkt 9, Teil 1). **Jetzt:** oberste Aufgabe ist der Rest
+von Punkt 9 (Teil 2 Cache für gleiche Anfragen, Teil 3 Monatsdeckel), dann 10; die Videos laufen wie in 8.3 vorgesehen
+danach mit, etwa 40 je Lauf.
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–8, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -832,6 +834,7 @@ veröffentlichen, nur vorbereiten; einschalten und mergen macht Benjamin.
   - 04.12.2026: `docs/MONETARISIERUNG.md` – Premium sind die KI-Funktionen (ohne Premium 5 Anfragen im Monat mit Konto, mit Premium 300, dazu ein Kostendeckel pro Konto); Kosten je Funktion für Opus 5.5, Sonnet 5.5 und Haiku 5.5 aus den Prompts geschätzt (ein eifriges Konto kostet mit Opus rund 19,50 $ im Jahr, mit Haiku rund 0,50 $); Preisideen 2,99 € im Monat bzw. 24,99 € im Jahr; erster Verkaufsweg ohne Vorabkosten ist ein Jahresabo in der Web-Version über Paddle, dazu Ko-fi, Stripe, RevenueCat und die Stores; Steuern und SVS in Österreich laut WKO. Keine Zahlungsanbindung. Preise der Claude-API am Abend noch einmal mit der Preisseite abgeglichen, die Rechnungen im Dokument stimmen.
 - [ ] **9. KI-Kosten im Server begrenzen:** Rate-Limit pro Nutzer oder Gerät, Cache für identische
   Anfragen, günstigstes geeignetes Modell je Funktion, Kostenschätzung pro Anfrage loggen.
+  - 04.12.2026, Teil 1: Modell je Funktion und Kosten im Protokoll (`server/src/ai/models.ts`). Claude nimmt Haiku 5.5 für Übersetzen und „Text verbessern“, Sonnet 5.5 für Foto, Kassenbon, Import und KI-Wünsche (vorher Opus 5.5 für alles; ein eifriges Konto kostet so rund 9,35 $ statt 19,50 $ im Jahr), änderbar mit `CLAUDE_MODEL` bzw. `CLAUDE_MODEL_<FUNKTION>`. Das Serverfenster zeigt bei jeder Anfrage die geschätzten Kosten („rund 0,0078 $“, Preise der Claude-API vom 04.12., bei Haiku über 100.000 Tokens Eingabe der höhere Preis; nach einem serverseitigen Fallback jeder Versuch zum Preis seines Modells und welches Modell geantwortet hat), bei Ollama „kostenlos“; Startmeldung und `/api/health` nennen das Modell je Funktion. Ein vertipptes Modell meldet „KI nicht eingerichtet“ statt „internal“. Das Rate-Limit je Konto und Adresse gibt es seit 9.3 (`AI_REQUESTS_PER_HOUR`). 14 Server-Tests (455). Offen: Teil 2 Cache für gleiche Anfragen, Teil 3 Monatsdeckel für die Kosten (gesamt und je Konto bzw. Adresse) mit eigenem Fehlercode und Text in der App.
 - [ ] **10. Store-Vorbereitung ohne Konten:** `eas.json` mit den Profilen development, preview und
   production sowie Store-Texte DE/EN unter `docs/store/`. Nichts einreichen.
 
@@ -839,6 +842,11 @@ Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Be
 
 ## Ideen und Erkenntnisse
 
+- **Haiku 5.5 gegen Sonnet 5.5 mit echten Fotos vergleichen:** Seit Punkt 9, Teil 1 nimmt Claude für Foto, Kassenbon,
+  Import und KI-Wünsche Sonnet 5.5, weil ungeprüft ist, ob Haiku 5.5 Fotos, Kassenbons und Texteinblendungen gut genug
+  liest – Haiku kostet ein Zwanzigstel. Vergleichen lässt es sich nur mit API-Guthaben
+  (`CLAUDE_MODEL_PHOTO=claude-haiku-5-5` usw.), also erst, wenn Benjamin die Claude-API nutzen will; bis dahin bleibt
+  Sonnet. (04.12.2026)
 - **Kontaktformular in der Web-Version auf GitHub Pages:** Es erreicht den Server nur mit fester Adresse
   (`FOODTRACKER_API_URL`). Bei Weg (a) mit Quick Tunnel öffnet es dort nur die E-Mail-App; erst mit Weg (b) oder einem
   festen Tunnel mit eigener Domain gehen Nachrichten aus der Web-Version an den Server. Bei Weg (b) kommt hinzu: Render
