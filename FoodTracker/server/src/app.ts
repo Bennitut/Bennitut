@@ -10,6 +10,16 @@ import { OverrideStore } from "./admin/overrides.js";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem, type ScryptCost } from "./auth/password.js";
 import { AuthError, RESET_MINUTES, ROLES, UserStore, normalizeEmail, verifyAppleToken, verifyGoogleToken, type User } from "./auth/users.js";
 import { FLAG_REASONS, FeedbackStore } from "./community/feedback.js";
+import {
+  CONTACT_MESSAGE_MAX_LENGTH,
+  CONTACT_MESSAGE_MIN_LENGTH,
+  CONTACT_NAME_MAX_LENGTH,
+  CONTACT_PLATFORMS,
+  CONTACT_TOPICS,
+  ContactStore,
+  contactMail,
+  type ContactMessage,
+} from "./contact/messages.js";
 import { CommunityStore } from "./community/store.js";
 import { DiaryFullError, DiaryStore } from "./diary/store.js";
 import { INGREDIENTS, RECIPES, ingredientById } from "./data/catalog.js";
@@ -186,6 +196,22 @@ const DiarySyncBody = z.object({
     .default([]),
 });
 
+/** Nachricht aus dem Kontaktformular (contact/messages.ts); Länge der Nachricht nach dem Entfernen von Leerraum. */
+const ContactBody = z.object({
+  topic: z.enum(CONTACT_TOPICS).default("other"),
+  name: z.string().trim().max(CONTACT_NAME_MAX_LENGTH).default(""),
+  /** Adresse für die Antwort – freiwillig; "" heißt keine. */
+  email: z
+    .string()
+    .trim()
+    .max(254)
+    .default("")
+    .refine((v) => v === "" || z.email().safeParse(v).success, "Keine gültige E-Mail-Adresse"),
+  message: z.string().trim().min(CONTACT_MESSAGE_MIN_LENGTH).max(CONTACT_MESSAGE_MAX_LENGTH),
+  language: Language,
+  platform: z.enum(CONTACT_PLATFORMS).optional(),
+});
+
 function deviceId(c: Context): string {
   return DeviceId.parse(c.req.header("X-Device-Id"));
 }
@@ -249,6 +275,7 @@ export function createApp({
   ai = new Ai(aiSettingsFromEnv()),
   corsOrigins = [],
   mailer = null,
+  contactEmail = null,
   passwordCost,
   authLimits = defaultAuthLimits(),
   limits: limitOverrides = {},
@@ -272,6 +299,11 @@ export function createApp({
   corsOrigins?: string[];
   /** E-Mail-Versand für „Passwort vergessen?“ (SMTP_*); null = gibt es nicht, die App blendet den Knopf aus. */
   mailer?: Mailer | null;
+  /**
+   * An diese Adresse leitet der Server Nachrichten aus dem Kontaktformular weiter (CONTACT_EMAIL, braucht `mailer`) und
+   * löscht sie danach; null = keine Weiterleitung, die Nachrichten liegen im Admin-Bereich der App.
+   */
+  contactEmail?: string | null;
   /** Rechenaufwand für Passwörter; Standard siehe auth/password.ts, Tests nehmen weniger. */
   passwordCost?: ScryptCost;
   authLimits?: AuthLimits;
@@ -302,6 +334,8 @@ export function createApp({
   const users = new UserStore(db, auth.adminEmails.map((e) => e.toLowerCase()), passwordCost);
   const overrides = new OverrideStore(db);
   const diary = new DiaryStore(db);
+  /** Nachrichten aus dem Kontaktformular (contact/messages.ts). */
+  const contacts = new ContactStore(db);
   /** Alles, was App und Server abgleichen (Tagebuch, Einstellungen, Plan und Vorrat), in der Tabelle sync_records. */
   const synced = new SyncStore(db);
   /** Katalog inklusive Änderungen der Admins. */
@@ -428,6 +462,8 @@ export function createApp({
     c.json({
       ok: true,
       ai: await ai.status(),
+      // Kontaktformular (POST /api/contact); ältere Server ohne Angabe kennen es nicht – dann bietet die App die E-Mail an.
+      contact: true,
       import: {
         platforms: IMPORT_PLATFORMS,
         ...(video ? { video: { maxBytes: video.maxBytes, maxSeconds: video.maxSeconds, transcription: video.whisper !== null } } : {}),
@@ -604,6 +640,49 @@ export function createApp({
     requireConsent(c);
     await aiQuota(c);
     return c.json(await translateRecipe(ai, body.text, body.targetLanguage));
+  });
+
+  /**
+   * Leitet eine Nachricht im Hintergrund per E-Mail weiter und löscht sie danach auf dem Server. Scheitert das, bleibt
+   * sie im Admin-Bereich; ins Protokoll kommt nur der Fehlercode – SMTP-Meldungen enthalten oft Adressen.
+   */
+  const forwardContact = async (message: ContactMessage, account: { name: string; email: string | null } | null) => {
+    if (!mailer || !contactEmail) return;
+    try {
+      await mailer.send({ to: contactEmail, ...(message.email ? { replyTo: message.email } : {}), ...contactMail(message, { account }) });
+    } catch (e) {
+      const { code, responseCode } = e as { code?: unknown; responseCode?: unknown };
+      const reason = [code, responseCode].filter((v) => typeof v === "string" || typeof v === "number").join(" ") || "?";
+      console.error(`Nachricht aus dem Kontaktformular nicht per E-Mail weitergeleitet (${reason}) – sie liegt im Admin-Bereich der App.`);
+      return;
+    }
+    await contacts.remove(message.id).catch(() => undefined);
+  };
+
+  /**
+   * Kontaktformular – mit und ohne Konto. Eine abgelaufene Anmeldung hält nichts auf (die Nachricht kommt dann ohne
+   * Konto an). Ungültige Eingaben zählen nicht zur Grenze; die App prüft sie schon vor dem Absenden.
+   */
+  app.post("/api/contact", async (c) => {
+    const body = ContactBody.parse(await readJson(c));
+    const sender = `contact:${clients.key(c)}`;
+    const wait = Math.max(limits.contact.wait(sender), limits.contactTotal.wait("contact:all"));
+    if (wait > 0) throw new TooManyRequestsError("contact_rate_limited", wait);
+    const user = await currentUser(c);
+    const saved = await contacts.add({
+      topic: body.topic,
+      name: body.name,
+      email: body.email || null,
+      message: body.message,
+      language: body.language,
+      platform: body.platform ?? null,
+      accountId: user?.id ?? null,
+    });
+    if (saved === "full") return c.json({ error: "contact_full" }, 503);
+    limits.contact.hit(sender);
+    limits.contactTotal.hit("contact:all");
+    void forwardContact(saved, user ? { name: user.name, email: user.email } : null);
+    return c.json({ id: saved.id, createdAt: saved.createdAt }, 201);
   });
 
   // Bewertungen, Fotos und Meldungen zu Rezepten (Katalog, eigene und Community).
@@ -878,6 +957,7 @@ export function createApp({
       ...(await exportUserData(synced, actor, images)),
       community: await community.exportFor(actor),
       ...(await feedback.exportFor(actor)),
+      contact: await contacts.forAccount(user.id),
     });
   });
 
@@ -952,6 +1032,19 @@ export function createApp({
   app.delete("/api/admin/photos/:id", async (c) => {
     await requireAdmin(c);
     return (await feedback.removePhotoAsAdmin(c.req.param("id"))) ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
+  });
+
+  /** Nachrichten aus dem Kontaktformular, die nicht per E-Mail weitergeleitet wurden – die neueste zuerst. */
+  app.get("/api/admin/contact", async (c) => {
+    await requireAdmin(c);
+    c.header("Cache-Control", "no-store");
+    return c.json(await contacts.list());
+  });
+
+  /** Erledigt: Die Nachricht ist danach weg. */
+  app.delete("/api/admin/contact/:id", async (c) => {
+    await requireAdmin(c);
+    return (await contacts.remove(c.req.param("id"))) ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
   });
 
   app.delete("/api/admin/community/:id", async (c) => {

@@ -1,13 +1,17 @@
 import { createTransport } from "nodemailer";
 
-/** Versand von E-Mails (bisher nur der Code zum Zurücksetzen des Passworts); in Tests ein Nachbau. */
+/**
+ * Versand von E-Mails: der Code zum Zurücksetzen des Passworts und Nachrichten aus dem Kontaktformular (dann mit
+ * `replyTo`, der Adresse für die Antwort); in Tests ein Nachbau.
+ */
 export interface Mailer {
-  send(message: { to: string; subject: string; text: string }): Promise<void>;
+  send(message: { to: string; subject: string; text: string; replyTo?: string }): Promise<void>;
 }
 
 /**
  * SMTP aus server/.env (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, SMTP_SECURE). Ohne SMTP_HOST und
- * SMTP_FROM gibt es keinen Versand – dann blendet die App „Passwort vergessen?“ aus.
+ * SMTP_FROM gibt es keinen Versand – dann blendet die App „Passwort vergessen?“ aus, und Nachrichten aus dem
+ * Kontaktformular bleiben im Admin-Bereich liegen.
  */
 export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): Mailer | null {
   const host = env.SMTP_HOST?.trim();

@@ -85,6 +85,17 @@ export function limitsLine({ trustProxy, aiPerHour }: { trustProxy: TrustProxy; 
   return `${trustProxyLine(trustProxy)}; ${ai}`;
 }
 
+/**
+ * Wohin Nachrichten aus dem Kontaktformular gehen (contact/messages.ts): per E-Mail an CONTACT_EMAIL (braucht SMTP_*)
+ * oder in den Admin-Bereich der App. Die Adresse selbst steht nicht in der Startmeldung (Protokoll ohne E-Mail-Adressen).
+ */
+export function contactLine({ mail, address }: { mail: boolean; address: boolean }, container = false): string {
+  if (mail && address) return "per E-Mail an CONTACT_EMAIL, danach auf dem Server gelöscht";
+  const where = container ? "als Umgebungsvariablen" : "in server/.env";
+  if (address) return `im Admin-Bereich der App – zum Weiterleiten an CONTACT_EMAIL fehlt SMTP_* ${where}`;
+  return `im Admin-Bereich der App – per E-Mail weiterleiten: ${mail ? "CONTACT_EMAIL" : "SMTP_* und CONTACT_EMAIL"} ${where}`;
+}
+
 export function startupMessage(input: {
   port: number;
   addresses: string[];
@@ -94,6 +105,8 @@ export function startupMessage(input: {
   platform: NodeJS.Platform;
   /** Ob ein Mail-Dienst (SMTP_*) eingerichtet ist – nur dann gibt es „Passwort vergessen?“. */
   mail?: boolean;
+  /** Kontaktformular: ob CONTACT_EMAIL gesetzt ist (zusammen mit `mail`); ohne Angabe keine Zeile dazu. */
+  contact?: { address: boolean };
   /** Wo Konten und Sitzungen liegen (Db.description), z. B. „SQLite-Datei data/foodtracker.db“. */
   storage?: string;
   /** Wo die Fotos liegen (ImageStore.description), z. B. „Ordner data/photos“. */
@@ -128,6 +141,7 @@ export function startupMessage(input: {
             ? "  E-Mail:              eingerichtet – „Passwort vergessen?“ schickt einen Code."
             : `  E-Mail:              nicht eingerichtet – „Passwort vergessen?“ ist ausgeblendet (SMTP_* ${container ? "als Umgebungsvariablen" : "in server/.env"}).`,
         ]),
+    ...(input.contact ? [`  Kontaktformular:     ${contactLine({ mail: input.mail === true, address: input.contact.address }, container)}`] : []),
     ...(input.storage ? [`  Daten:               ${input.storage}`] : []),
     ...(input.photos ? [`  Fotos:               ${input.photos}`] : []),
     ...(input.corsOrigins ? [`  Browser (CORS):      ${corsLine(input.corsOrigins)}`] : []),

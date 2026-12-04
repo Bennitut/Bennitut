@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiLine, corsLine, displayUrl, lanAddresses, startupMessage, videoLine } from "../src/startInfo.js";
+import { aiLine, contactLine, corsLine, displayUrl, lanAddresses, startupMessage, videoLine } from "../src/startInfo.js";
 
 const OLLAMA = { url: "http://127.0.0.1:11434", model: "gemma4:e4b" };
 const nic = (address: string, internal = false) => ({ address, family: "IPv4" as const, internal, netmask: "255.255.255.0", mac: "00:00:00:00:00:00", cidr: null });
@@ -96,5 +96,16 @@ describe("Startmeldung des Servers", () => {
     const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
     expect(startupMessage({ ...base, video: { tools: "off", whisper: null, ...limits } })).toContain("Video-Import:        aus (VIDEO_MAX_MB=0)");
     expect(startupMessage(base)).not.toContain("Video-Import");
+  });
+
+  it("sagt, wohin Nachrichten aus dem Kontaktformular gehen – ohne die Adresse selbst", () => {
+    expect(contactLine({ mail: true, address: true })).toBe("per E-Mail an CONTACT_EMAIL, danach auf dem Server gelöscht");
+    expect(contactLine({ mail: false, address: true })).toBe("im Admin-Bereich der App – zum Weiterleiten an CONTACT_EMAIL fehlt SMTP_* in server/.env");
+    expect(contactLine({ mail: true, address: false })).toBe("im Admin-Bereich der App – per E-Mail weiterleiten: CONTACT_EMAIL in server/.env");
+    expect(contactLine({ mail: false, address: false })).toBe("im Admin-Bereich der App – per E-Mail weiterleiten: SMTP_* und CONTACT_EMAIL in server/.env");
+    expect(contactLine({ mail: false, address: false }, true)).toBe("im Admin-Bereich der App – per E-Mail weiterleiten: SMTP_* und CONTACT_EMAIL als Umgebungsvariablen");
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    expect(startupMessage({ ...base, mail: true, contact: { address: true } })).toContain("Kontaktformular:     per E-Mail an CONTACT_EMAIL");
+    expect(startupMessage(base)).not.toContain("Kontaktformular");
   });
 });

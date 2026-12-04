@@ -146,6 +146,28 @@ export const MIGRATIONS: readonly Migration[] = [
       )`,
     ],
   },
+  {
+    version: 4,
+    name: "Nachrichten aus dem Kontaktformular",
+    // Nachrichten an den Betreiber (contact/messages.ts): liegen hier, bis sie per E-Mail weitergeleitet oder im
+    // Admin-Bereich erledigt sind, höchstens CONTACT_KEEP_DAYS Tage. Mit Konto gehört die Nachricht dem Konto und geht
+    // beim Löschen des Kontos mit; ohne Konto merkt sich der Server weder Geräte-ID noch IP-Adresse.
+    up: [
+      `CREATE TABLE contact_messages (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        name TEXT NOT NULL,
+        email TEXT,
+        message TEXT NOT NULL,
+        language TEXT NOT NULL,
+        platform TEXT,
+        account_id TEXT REFERENCES users (id) ON DELETE CASCADE
+      )`,
+      "CREATE INDEX contact_messages_by_created ON contact_messages (created_at)",
+      "CREATE INDEX contact_messages_by_account ON contact_messages (account_id)",
+    ],
+  },
 ];
 
 /** Die Datenbank wurde schon von einer neueren Server-Fassung umgebaut – lieber nicht starten als Daten verderben. */

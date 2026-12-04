@@ -5,6 +5,7 @@ import { serve } from "@hono/node-server";
 import { Ai, aiConfigProblem, aiSettingsFromEnv } from "./ai/provider.js";
 import { whisperConfigProblem, whisperSettingsFromEnv } from "./ai/whisper.js";
 import { createApp } from "./app.js";
+import { ContactStore, parseContactEmail } from "./contact/messages.js";
 import { normalizeOrigins } from "./http/cors.js";
 import { parseTrustProxy } from "./http/proxy.js";
 import { defaultRequestLimits, parseAiPerHour } from "./http/rateLimit.js";
@@ -51,7 +52,9 @@ if (whisperProblem) {
 const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
 const aiPerHour = parseAiPerHour(process.env.AI_REQUESTS_PER_HOUR);
 const videoLimits = videoLimitsFromEnv();
-for (const setting of [trustProxy, aiPerHour, videoLimits]) {
+// Kontaktformular (contact/messages.ts): Weiterleitung an CONTACT_EMAIL – eine vertippte Adresse lieber gleich melden.
+const contactEmail = parseContactEmail(process.env.CONTACT_EMAIL);
+for (const setting of [trustProxy, aiPerHour, videoLimits, contactEmail]) {
   if (!setting.ok) {
     console.error(`\n${setting.problem}\n`);
     process.exit(1);
@@ -169,6 +172,14 @@ try {
   console.error(`Admin-Änderungen aus ${overridesFile} konnten nicht übernommen werden (${redact((e as Error).message)}). Die Datei bleibt liegen.`);
 }
 
+// Nachrichten aus dem Kontaktformular, die älter als CONTACT_KEEP_DAYS sind, löschen – beim Start und einmal am Tag
+// (sonst nur, wenn jemand schreibt oder der Admin-Bereich sie abruft).
+const contactStore = new ContactStore(db);
+const purgeContacts = () =>
+  contactStore.purge().catch((e: Error) => console.error(`Alte Nachrichten aus dem Kontaktformular nicht gelöscht (${redact(e.message)}).`));
+await purgeContacts();
+setInterval(purgeContacts, 24 * 60 * 60_000).unref();
+
 const ai = new Ai(aiSettings);
 const mailer = mailerFromEnv();
 const app = createApp({
@@ -183,6 +194,7 @@ const app = createApp({
   ai,
   corsOrigins,
   mailer,
+  contactEmail: contactEmail.ok ? contactEmail.email : null,
   trustProxy: trust,
   limits: defaultRequestLimits(perHour),
   video,
@@ -198,6 +210,7 @@ const server = serve({ fetch: app.fetch, port }, async () => {
       envFile: envFileLoaded ? ENV_FILE : null,
       platform: process.platform,
       mail: mailer !== null,
+      contact: { address: contactEmail.ok && contactEmail.email !== null },
       storage: db.description,
       photos: images.description,
       corsOrigins,

@@ -12,7 +12,7 @@ const SWEEP_MS = 60_000;
 /** Zu viele Anfragen: 429 mit `error` und `retryAfter` (Sekunden), dazu der Header Retry-After (app.ts, onError). */
 export class TooManyRequestsError extends Error {
   constructor(
-    readonly code: "rate_limited" | "ai_rate_limited" | "auth_rate_limited",
+    readonly code: "rate_limited" | "ai_rate_limited" | "auth_rate_limited" | "contact_rate_limited",
     readonly retryAfter: number,
   ) {
     super(code);
@@ -128,6 +128,10 @@ export interface RequestLimits {
   uploads: RateLimiter;
   /** Einträge der Tagebuch-Sicherung ohne Konto je Adresse – Geräte-IDs kann sich jede:r ausdenken. */
   diary: TokenBucket;
+  /** Nachrichten aus dem Kontaktformular je Adresse. */
+  contact: RateLimiter;
+  /** Nachrichten aus dem Kontaktformular insgesamt – gegen Spam aus vielen Adressen, der Postfach und Datenbank füllt. */
+  contactTotal: RateLimiter;
 }
 
 export function defaultRequestLimits(aiPerHour = DEFAULT_AI_REQUESTS_PER_HOUR): RequestLimits {
@@ -136,6 +140,8 @@ export function defaultRequestLimits(aiPerHour = DEFAULT_AI_REQUESTS_PER_HOUR): 
     ai: aiPerHour > 0 ? new RateLimiter(aiPerHour, 60 * 60_000) : null,
     uploads: new RateLimiter(60, 60 * 60_000),
     diary: new TokenBucket(20_000, 20_000 / 3600),
+    contact: new RateLimiter(5, 60 * 60_000),
+    contactTotal: new RateLimiter(100, 24 * 60 * 60_000),
   };
 }
 
