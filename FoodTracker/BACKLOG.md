@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 04.12.2026, 21 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 05.12.2026, 1 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -62,10 +62,13 @@ Sprache“ (der Rest von 8.3) wieder: Englisch 188 von 236 (Stand 21 Uhr). Seit 
 **Monetarisierungskonzept** (Punkt 8, `docs/MONETARISIERUNG.md`), seit 19 Uhr nimmt Claude **je Funktion das günstigste
 Modell, das taugt**, und das Serverfenster zeigt die geschätzten Kosten jeder KI-Anfrage (Punkt 9, Teil 1); seit 21 Uhr
 beantwortet der Server **gleiche KI-Anfragen 24 Stunden lang aus dem Zwischenspeicher** (Punkt 9, Teil 2; nicht die
-KI-Wünsche im Plan). **Jetzt:** oberste Aufgabe ist Teil 3 von Punkt 9 (Monatsdeckel für die Kosten), dann 10; die
-Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (weiter mit `m_lachs_sahne_nudeln`).
+KI-Wünsche im Plan). Seit 05.12., 1 Uhr gilt mit Claude ein **Monatsdeckel für die KI-Kosten** (Punkt 9, Teil 3:
+Standard 5 $ für alle zusammen und 1 $ je Konto, ohne Konto alle gemeinsam; danach meldet die App bis zum Monatsersten,
+dass das KI-Budget aufgebraucht ist) – damit ist Punkt 9 fertig. **Jetzt:** oberste Aufgabe ist Punkt 10
+(Store-Vorbereitung ohne Konten); die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (weiter mit
+`m_lachs_sahne_nudeln`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
-1–8, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
+1–9, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
 Sprache), „Impressum & Datenschutz in App und Web-Version“, Impressum Variante B, die Rezeptfotos (Antwort 2) und das
 Kontaktformular (Antwort 6).
@@ -847,16 +850,23 @@ veröffentlichen, nur vorbereiten; einschalten und mergen macht Benjamin.
   API-Kosten und gehören ins Premium), Preisideen, Wege ohne Vorabkosten. Nur ein Konzept, keine
   Zahlungsanbindung.
   - 04.12.2026: `docs/MONETARISIERUNG.md` – Premium sind die KI-Funktionen (ohne Premium 5 Anfragen im Monat mit Konto, mit Premium 300, dazu ein Kostendeckel pro Konto); Kosten je Funktion für Opus 5.5, Sonnet 5.5 und Haiku 5.5 aus den Prompts geschätzt (ein eifriges Konto kostet mit Opus rund 19,50 $ im Jahr, mit Haiku rund 0,50 $); Preisideen 2,99 € im Monat bzw. 24,99 € im Jahr; erster Verkaufsweg ohne Vorabkosten ist ein Jahresabo in der Web-Version über Paddle, dazu Ko-fi, Stripe, RevenueCat und die Stores; Steuern und SVS in Österreich laut WKO. Keine Zahlungsanbindung. Preise der Claude-API am Abend noch einmal mit der Preisseite abgeglichen, die Rechnungen im Dokument stimmen.
-- [ ] **9. KI-Kosten im Server begrenzen:** Rate-Limit pro Nutzer oder Gerät, Cache für identische
+- [x] **9. KI-Kosten im Server begrenzen:** Rate-Limit pro Nutzer oder Gerät, Cache für identische
   Anfragen, günstigstes geeignetes Modell je Funktion, Kostenschätzung pro Anfrage loggen.
   - 04.12.2026, Teil 1: Modell je Funktion und Kosten im Protokoll (`server/src/ai/models.ts`). Claude nimmt Haiku 5.5 für Übersetzen und „Text verbessern“, Sonnet 5.5 für Foto, Kassenbon, Import und KI-Wünsche (vorher Opus 5.5 für alles; ein eifriges Konto kostet so rund 9,35 $ statt 19,50 $ im Jahr), änderbar mit `CLAUDE_MODEL` bzw. `CLAUDE_MODEL_<FUNKTION>`. Das Serverfenster zeigt bei jeder Anfrage die geschätzten Kosten („rund 0,0078 $“, Preise der Claude-API vom 04.12., bei Haiku über 100.000 Tokens Eingabe der höhere Preis; nach einem serverseitigen Fallback jeder Versuch zum Preis seines Modells und welches Modell geantwortet hat), bei Ollama „kostenlos“; Startmeldung und `/api/health` nennen das Modell je Funktion. Ein vertipptes Modell meldet „KI nicht eingerichtet“ statt „internal“. Das Rate-Limit je Konto und Adresse gibt es seit 9.3 (`AI_REQUESTS_PER_HOUR`). 14 Server-Tests (455). Offen: Teil 2 Cache für gleiche Anfragen, Teil 3 Monatsdeckel für die Kosten (gesamt und je Konto bzw. Adresse) mit eigenem Fehlercode und Text in der App.
   - 04.12.2026, Teil 2: Zwischenspeicher für gleiche Anfragen (`server/src/ai/cache.ts`). Kommt genau dieselbe Anfrage noch einmal (dasselbe Foto, derselbe Beitrag, dasselbe Rezept in dieselbe Sprache), antwortet der Server 24 Stunden lang ohne neue KI-Anfrage; läuft dieselbe Anfrage gerade, wartet die zweite darauf (Doppeltipp, Wiederholung nach einem Verbindungsabbruch – bei Ollama spart das 20–90 s Grafikkarte). Prüfsumme (SHA-256) über Anbieter, Modell, Funktion, Anweisungen, Text und alle Bilder; nur im Arbeitsspeicher, höchstens 500 Antworten, Abgelaufenes fällt auch ohne neue Anfrage weg, Fehler werden nicht gespeichert, jede Anfrage bekommt ihre eigene Kopie. Nicht für KI-Wünsche im Plan (ein neuer Plan soll neue Vorschläge bringen). `AI_CACHE_HOURS` (0 = aus) und `AI_CACHE_ENTRIES`; Startmeldung „KI-Zwischenspeicher“, im Serverfenster „aus dem Zwischenspeicher … kostenlos“. Treffer zählen weiter zu `AI_REQUESTS_PER_HOUR` (die Grenze schützt auch den Server). Datenschutzerklärung B3 um einen Absatz ergänzt (App und `docs/recht/datenschutz.md`; was an wen geht, ändert sich nicht, deshalb keine neue Einwilligung). 16 Server-Tests (471). Offen: Teil 3 Monatsdeckel für die Kosten (gesamt und je Konto bzw. Adresse) mit eigenem Fehlercode und Text in der App.
+  - 05.12.2026, Teil 3: Monatsdeckel für die Kosten bei Claude (`server/src/ai/budget.ts`, Migration 5 mit Tabelle `ai_spend`) – damit ist Punkt 9 fertig. Der Server zählt je Kalendermonat (UTC) die geschätzten Kosten jeder Anfrage an Claude in der Datenbank (übersteht also auch das Einschlafen bei Render): für alle zusammen (`AI_BUDGET_USD_PER_MONTH`, Standard 5 $) und je Konto (`AI_BUDGET_USD_PER_ACCOUNT`, Standard 1 $; ein eifriges Konto braucht mit Sonnet rund 0,78 $), `0` = kein Deckel. Vorläufige Entscheidung statt „je Adresse“: Alle Anfragen ohne Konto teilen sich einen Deckel wie ein Konto – so speichert der Server keine IP-Adressen für einen Monat (die Datenschutzerklärung verspricht höchstens eine Stunde), Adressen wechseln ohnehin, und Konten bleiben nutzbar, wenn ohne Konto viel gefragt wird; das stündliche Limit je Adresse bleibt. Ist ein Deckel erreicht, antwortet der Server bis zum Monatsersten mit `429 ai_budget_exceeded` samt `scope` (total, account, anonymous), `resetAt` und `Retry-After`; Import und Video-Import brechen vorher ab, bevor ein Beitrag geladen oder ein Video hochgeladen wird. Die App zeigt dazu in fünf Sprachen, ab welchem Tag es wieder geht (ohne Konto mit dem Hinweis auf „Anmelden oder registrieren“). Antworten aus dem Zwischenspeicher und Ollama zählen nicht; abgelehnte oder abgebrochene Antworten von Claude zählen mit (die Tokens kosten), ein Modell ohne bekannten Preis zum teuersten bekannten. Serverfenster „– diesen Monat 0,5 $ von 5 $“, Startmeldung „KI-Monatsdeckel“ (nur mit Claude). Die Zählung je Konto und ohne Konto löscht der Server nach dem Ende des Folgemonats (beim Start und täglich), mit dem Konto sofort; sie steht im Export des Kontos. Datenschutzerklärung B3 um einen Absatz nur für Claude ergänzt (App und `docs/recht/datenschutz.md`; berechtigtes Interesse, keine neue Einwilligung). 40 Server-Tests (511), 4 App-Tests (297), Web-Rauchtest mit dem Hinweis, Ende-zu-Ende-Test grün. Kontingente (Zahl der Anfragen je Monat für Premium) kommen erst mit Premium.
 - [ ] **10. Store-Vorbereitung ohne Konten:** `eas.json` mit den Profilen development, preview und
   production sowie Store-Texte DE/EN unter `docs/store/`. Nichts einreichen.
 
 Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Bedienbarkeit vor neuen Funktionen.
 
 ## Ideen und Erkenntnisse
+
+- **KI-Budget im Profil und im Admin-Bereich zeigen:** Seit Punkt 9, Teil 3 kennt der Server den Stand je Konto und
+  Monat (`server/src/ai/budget.ts`). Das Profil könnte „KI diesen Monat: 0,42 $ von 1 $“ zeigen (wie im
+  Monetarisierungskonzept vorgesehen, dort mit Zahl der Anfragen), der Admin-Bereich die Summen je Monat (`months()`).
+  Braucht je einen kleinen Endpunkt und Texte in fünf Sprachen; erst sinnvoll, wenn der Server mit Claude läuft
+  (Weg b). (05.12.2026)
 
 - **KI-Zwischenspeicher übersteht keinen Neustart:** Er liegt nur im Arbeitsspeicher (Punkt 9, Teil 2). Bei Weg (b)
   schläft Render gratis nach 15 Minuten ohne Anfrage ein, danach ist er leer. Ein Zwischenspeicher in der Datenbank
