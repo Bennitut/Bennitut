@@ -69,8 +69,9 @@ dass das KI-Budget aufgebraucht ist) – damit ist Punkt 9 fertig. Seit 05.12., 
 Store-Texte Deutsch und Englisch in `docs/store/` mit Test der Grenzen; Kosten, Hürden und Ablauf in
 `docs/store/README.md`; nichts gebaut oder eingereicht) – damit sind alle zehn Aufgaben erledigt. Seit 05.12., 5 Uhr
 sind die **Ideen priorisiert** (Aufgaben 11–21 unten: zuerst Fehler und Bedienbarkeit, dann Datenschutz und Grenzen,
-bevor andere den Server nutzen, dann die Store-Vorbereitung). **Jetzt:** Aufgabe 11 (Rückfragen im Browser), dann der
-Reihe nach; die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
+bevor andere den Server nutzen, dann die Store-Vorbereitung); seit 6 Uhr fragt **„Löschen“ auch im Browser nach**
+(Aufgabe 11, vorher tat es dort nichts). **Jetzt:** Aufgabe 12 (kleine Fehler in der Oberfläche), dann der Reihe nach;
+die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; weiter mit Spanisch in Katalogreihenfolge ab `porridge_beeren`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
@@ -885,11 +886,12 @@ Datenschutz und Grenzen, bevor andere den Server nutzen, zuletzt die Store-Vorbe
 die sie erledigt; die werden dann dort mit ✅ abgehakt. Was nur am Gerät, mit echten Diensten oder erst mit Weg (b)
 geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
-- [ ] **11. Rückfragen im Browser:** „Löschen“ bei eigenen Rezepten und eigenen Fotos, „Ausblenden“ eines
+- [x] **11. Rückfragen im Browser:** „Löschen“ bei eigenen Rezepten und eigenen Fotos, „Ausblenden“ eines
   Katalogrezepts und die Rückfragen im Admin-Bereich tun in der Web-Version nichts, weil `Alert.alert` in
   react-native-web leer ist. Eine Funktion in `lib/`, die im Browser `window.confirm` nimmt und in der App
   `Alert.alert`, an allen vier Stellen; im Web-Rauchtest ein eigenes Rezept anlegen und löschen. Idee „Löschen geht in
   der Web-Version nicht“ (Benjamin am 24.11.: nicht vor Punkt 8 – der ist fertig).
+  - 05.12.2026: `lib/confirm.ts` (`askToConfirm`, ohne react-native) und `lib/confirmDialog.ts` (`confirmAction`): im Browser `window.confirm` mit Titel, Leerzeile und Name, in der App `Alert.alert` wie bisher („Abbrechen“ zuerst, roter Knopf, Wegtippen unter Android heißt Nein; blockiert ein Browser Rückfragen, wird nichts gelöscht). Umgestellt an allen vier Stellen: Foto löschen, eigenes Rezept löschen, „Ausblenden“ eines Katalogrezepts und die Rückfragen im Admin-Bereich (Sperren, Foto löschen, Zurücksetzen). 5 App-Tests (317), einer davon schlägt an, sobald jemand wieder `Alert.alert` direkt nimmt. Der Web-Rauchtest speichert ein Katalogrezept als eigenes und löscht es: „Abbrechen“ behält es, „OK“ löscht es auch nach dem Neuladen – gegen den alten Stand rot („zeigt im Browser keine Rückfrage“), jetzt grün. Bundles für iOS und Android bauen.
 - [ ] **12. Kleine Fehler in der Oberfläche:** Tab-Leiste auf Französisch, Italienisch und Spanisch nicht abschneiden;
   `colors.warning` für Text abdunkeln (Kontrast ab 4,5 : 1); Chips melden ihren Zustand im Browser (`aria-selected`,
   `aria-disabled`); Anzeigename im Profil ohne Server ausblenden; KI-Fehlertexte ohne „Server-Rechner“ und „README“
@@ -1321,11 +1323,13 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   Läuft die App auf Benjamins Android-Gerät trotzdem nicht, braucht es die genaue Fehlermeldung (im PR gefragt).
   Häufige Ursachen ohne Fehler im Code: Expo Go nicht aktuell, Handy in einem anderen WLAN, die Windows-Firewall
   blockiert Port 8081 (Ausweg `npx expo start --tunnel`, dann aber ohne Server-Funktionen). (24.11.2026)
-- **Löschen geht in der Web-Version nicht:** `Alert.alert` ist in react-native-web eine leere Funktion. „Löschen“ bei
+- ✅ **Löschen geht in der Web-Version nicht:** `Alert.alert` ist in react-native-web eine leere Funktion. „Löschen“ bei
   eigenen Rezepten und eigenen Fotos zeigt im Browser deshalb keine Abfrage und löscht nichts (ebenso die Abfragen im
   Admin-Bereich, der ohne Server aber nicht erreichbar ist). Vorschlag: eine kleine Funktion `confirm()` in `lib/`, die
   im Browser `window.confirm` nimmt und in der App `Alert.alert`; im Web-Rauchtest ein eigenes Rezept anlegen und
   löschen. Klein und für Tester spürbar. Benjamin am 24.11.2026: nicht dringend, nicht vor Punkt 8 vorziehen. (24.11.2026)
+  Erledigt 05.12.2026 mit Aufgabe 11: `confirmAction` (`lib/confirmDialog.ts`) fragt im Browser mit `window.confirm`, an
+  allen vier Stellen; der Web-Rauchtest löscht ein eigenes Rezept.
 - **Rechtstexte an zwei Stellen:** Die Entwürfe mit Erklärungen stehen in `docs/recht/`, die angezeigte Fassung in
   `app/src/legal/texte.ts`. Wer eines ändert, muss das andere nachziehen. Idee, falls das oft vorkommt: die App-Fassung
   beim Bauen aus den Markdown-Dateien erzeugen (Hinweise für Benjamin dort als Kommentare). (24.11.2026)
