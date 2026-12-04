@@ -52,6 +52,8 @@ FoodTracker/
 │   ├── src/legal/        Impressum und Datenschutzerklärung: angaben.ts (eigene Angaben, nur hier eintragen), texte.ts
 │   └── test/             Tests der App-Logik (Datum, Vorrat, Einkaufsliste → Vorrat, Nährwerte, Planer, Neuplanen, Übersetzungen, Rezepttexte, Rezeptlisten, Tagebuch und Historie, Abgleich mit dem Konto, Einwilligung vor der KI)
 ├── docs/         SERVER-HOSTING.md (Server im Internet), MONETARISIERUNG.md (Konzept: kostenlos und Premium, Preise, KI-Kosten)
+│   ├── store/    Store-Vorbereitung: Anleitung mit Kosten und Hürden (README.md), Texte für App Store und Google Play
+│   │             auf Deutsch und Englisch (de.md, en.md); die Bau-Profile stehen in app/eas.json
 │   └── recht/    Entwürfe für Impressum und Datenschutzerklärung (Österreich) mit Platzhaltern für die eigenen Angaben
 ├── marketing/clips/  Promo-Clips (Hochkant), Beitragstexte und das Aufnahme-Skript make-clips.cjs
 ├── reports/      Tagesberichte der Nachtschicht als PDF (make-report.cjs, Test: node --test reports/make-report.test.cjs)
@@ -386,7 +388,10 @@ fehlen – es listet sie auf. Nur zum Ausprobieren auf dem eigenen Rechner: `npm
 oben); im Browser am selben Rechner läuft der Server vermutlich nicht (Server-Fenster offen?). Der Server erlaubt
 Anfragen aus dem Browser (CORS) von `localhost`, `127.0.0.1` und Adressen im eigenen Netz, weitere über `CORS_ORIGINS`.
 
-Für App-Store-/Play-Store-Builds: `npx eas-cli@latest build --platform all`.
+Für App-Store-/Play-Store-Builds: `app/eas.json` hat die Profile development, preview (zum direkten Installieren, auf
+Android als APK) und production (für die Stores). Was es kostet, welche Konten nötig sind, die Hürden (u. a. 12
+Tester:innen für 14 Tage bei Google Play) und die Store-Texte: [`docs/store/README.md`](docs/store/README.md). Gebaut
+und eingereicht ist noch nichts.
 
 ## Tests
 
@@ -437,7 +442,9 @@ einmal von vorn; ein älterer Server ohne Kennung bekommt weiter nur Neues), ein
 des Servers nach, keine Anfragen in Schleife) und die Server-Adresse (Standard aus
 `EXPO_PUBLIC_API_URL` bzw. dem Rechner mit Expo, „off“, Eingaben prüfen und vereinheitlichen, kein http aus einer
 https-Seite und kein `http://` zu einem Rechner im Internet, eigene Geräte-ID je Server, Anmeldung nur beim Server, bei
-dem sie entstand).
+dem sie entstand) sowie die Store-Vorbereitung (Texte in `docs/store/` innerhalb der Grenzen von App Store und Google
+Play, ohne Werbewörter, Emojis und fremde Marken in Name und Kurzbeschreibung; `eas.json` mit den drei Profilen, ohne
+Geheimnisse und E-Mail-Adressen).
 Die Server-Tests (`server/test/`, Vitest) prüfen unter anderem die Speicherschicht mit SQLite und mit Postgres (pg-mem,
 eine nachgebaute Postgres-Datenbank im Speicher – kein Datenbank-Server nötig: Migrationen, Konten und Sitzungen,
 gleichzeitige Versuche mit dem Code, Umzug aus `users.json`), Community-Rezepte, Favoriten, Fotos, Sterne, Meldungen und
