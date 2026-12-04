@@ -180,7 +180,7 @@ describe("Katalog-Medien", () => {
     }
     // Stand 24.11.2026: 193 deutsche Videos; die übrigen Sprachen kommen nach und nach dazu (siehe BACKLOG.md).
     expect(Object.keys(RECIPE_VIDEOS.de).length).toBeGreaterThanOrEqual(190);
-    // Stand 04.12.2026: 149 englische Videos – Untergrenze, damit beim Eintragen neuer Etappen keins verloren geht.
-    expect(Object.keys(RECIPE_VIDEOS.en).length).toBeGreaterThanOrEqual(149);
+    // Stand 04.12.2026: 168 englische Videos – Untergrenze, damit beim Eintragen neuer Etappen keins verloren geht.
+    expect(Object.keys(RECIPE_VIDEOS.en).length).toBeGreaterThanOrEqual(168);
   });
 });
