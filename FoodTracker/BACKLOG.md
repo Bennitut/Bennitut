@@ -72,7 +72,8 @@ sind die **Ideen priorisiert** (Aufgaben 11–21 unten: zuerst Fehler und Bedien
 bevor andere den Server nutzen, dann die Store-Vorbereitung); seit 6 Uhr fragt **„Löschen“ auch im Browser nach**
 (Aufgabe 11, vorher tat es dort nichts). **Jetzt:** Aufgabe 12 (kleine Fehler in der Oberfläche), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
-231 von 236, die übrigen fünf ohne passendes Video; weiter mit Spanisch in Katalogreihenfolge ab `porridge_beeren`).
+231 von 236, die übrigen fünf ohne passendes Video; Spanisch 35 von 236, weiter in Katalogreihenfolge ab
+`gnocchi_spinat`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -583,7 +584,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 1** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 35** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -626,6 +627,15 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 1*
   Frühstück mit Tamagoyaki (Lachs nicht im Titel), Kofta bil Tahini (im Ofen in Tahinisauce, ohne Bulgur),
   Shawarma-Bowl mit Reis statt Teller, Fisch mit Chermoula (Kabeljau und Kartoffeln nicht im Titel), Enchiladas mit
   schwarzen Bohnen. Neue Untergrenze im Server-Test: 231. Weiter mit Spanisch ab `porridge_beeren`.
+- 05.12.2026 (6 Uhr): es +34 (Porridge mit Beeren bis Pesto-Nudeln), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort (spanische Originaltitel). Ohne passendes Video: Süßkartoffel-Hash (Treffer zeigen
+  Tortilla, Kuchen und Püree aus Süßkartoffeln), Burrito-Bowl und Halloumi-Gemüse-Pfanne (nur englische bzw. deutsche
+  Treffer); nicht gesucht, weil es schon auf Englisch keins gab: Quark mit Beeren und Walnüssen, Brötchen mit
+  Hüttenkäse und Gurke. Übergangen: ein Kichererbsen-Curry, das oEmbed mit 403 ablehnt, und bei vegetarischen Rezepten
+  Treffer mit Chorizo, Jamón oder Hähnchen. Nahe Varianten: Joghurt mit Hafer und Apfel als „postres individuales“,
+  Bircher-Müsli in veganer Fassung, Bratkartoffeln als „patatas a lo pobre“ mit Eiern, Lachs mit Rahmspinat (ohne
+  Reis), Quinoa-Buddha-Bowl mit Kichererbsen (Süßkartoffel nicht im Titel), Pesto-Pasta mit Kirschtomaten (Mozzarella
+  nicht im Titel). Neue Untergrenze im Server-Test: 35 spanische Videos. Weiter mit `gnocchi_spinat`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
