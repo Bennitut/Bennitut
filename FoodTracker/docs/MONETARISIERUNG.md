@@ -79,6 +79,10 @@ Was daraus folgt:
 
 - Ohne Monatskontingent ist die Rechnung bei Anthropic nach oben offen. Das Rate-Limit (`AI_REQUESTS_PER_HOUR`,
   Standard 40) bremst nur pro Stunde und pro Konto bzw. Adresse.
+- Gleiche Anfragen kosten seit 04.12.2026 nur einmal: Der Server hält Antworten 24 Stunden im Arbeitsspeicher
+  (`server/src/ai/cache.ts`, `AI_CACHE_HOURS`). Das hilft bei Übersetzungen beliebter Rezepte, bei Wiederholungen nach
+  einem Verbindungsabbruch und wenn mehrere denselben Beitrag importieren. Fotos sind fast nie gleich, an den
+  Rechnungen oben ändert das deshalb wenig; KI-Wünsche im Plan sind ausgenommen.
 - Wo Haiku 5.5 reicht, kostet eine Anfrage ein Vierzigstel von Opus 5.5. Ob Haiku Fotos, Kassenbons und
   Texteinblendungen gut genug liest, ist ungeprüft; ausprobieren lässt es sich mit `CLAUDE_MODEL_PHOTO=claude-haiku-5-5`
   usw. (braucht API-Guthaben).
