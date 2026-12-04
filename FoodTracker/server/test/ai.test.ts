@@ -60,6 +60,7 @@ describe("KI-Einstellungen aus der Umgebung", () => {
       hasAnthropicKey: false,
       claudeModels: DEFAULT_CLAUDE_MODELS,
       ollama: { url: "http://127.0.0.1:11434", model: "gemma4:e4b", numCtx: 16384, timeoutMs: 240_000 },
+      cache: { ttlMs: 24 * 60 * 60_000, maxEntries: 500 },
     });
   });
 
@@ -77,6 +78,7 @@ describe("KI-Einstellungen aus der Umgebung", () => {
       hasAnthropicKey: true,
       claudeModels: DEFAULT_CLAUDE_MODELS,
       ollama: { url: "http://192.168.1.5:11434", model: "qwen3-vl:8b", numCtx: 8192, timeoutMs: 90_000 },
+      cache: { ttlMs: 24 * 60 * 60_000, maxEntries: 500 },
     });
   });
 

@@ -216,6 +216,7 @@ const server = serve({ fetch: app.fetch, port }, async () => {
       corsOrigins,
       container: runtime.container,
       limits: { trustProxy: trust, aiPerHour: perHour },
+      ...(ai.settings.cache ? { aiCache: ai.settings.cache } : {}),
       video: { tools: videoCheck, whisper, maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds },
     }),
   );

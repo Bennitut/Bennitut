@@ -35,6 +35,16 @@ describe("Startmeldung des Servers", () => {
     expect(startupMessage(base)).not.toContain("Fotos:");
   });
 
+  it("nennt, wie lange gleiche KI-Anfragen aus dem Zwischenspeicher kommen (AI_CACHE_HOURS)", () => {
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    const line = (aiCache: { ttlMs: number; maxEntries: number }) => startupMessage({ ...base, aiCache }).split("\n").find((l) => l.includes("KI-Zwischenspeicher:"));
+    expect(line({ ttlMs: 24 * 3_600_000, maxEntries: 500 })).toMatch(/KI-Zwischenspeicher: gleiche Anfragen 24 Stunden lang .*höchstens 500 Antworten/);
+    expect(line({ ttlMs: 1 * 3_600_000, maxEntries: 500 })).toContain(" 1 Stunde lang");
+    expect(line({ ttlMs: 90 * 60_000, maxEntries: 50 })).toContain(" 1,5 Stunden lang");
+    expect(line({ ttlMs: 0, maxEntries: 500 })).toContain("KI-Zwischenspeicher: aus (AI_CACHE_HOURS=0)");
+    expect(startupMessage(base)).not.toContain("Zwischenspeicher");
+  });
+
   it("nennt, welche Websites den Server aus dem Browser nutzen dürfen", () => {
     const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
     expect(startupMessage({ ...base, corsOrigins: ["https://bennitut.github.io"] })).toContain(

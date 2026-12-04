@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { displayUrl } from "../urls.js";
 import { redact } from "../log.js";
+import { AiCache, CACHED_TASKS, aiCacheSettingsFromEnv, aiRequestKey, type AiCacheSettings } from "./cache.js";
 import { claudeGenerate } from "./claude.js";
 import { AI_TASK_LABELS, DEFAULT_CLAUDE_MODELS, claudeModelsFromEnv, describeClaudeModels, estimateClaudeCost, formatUsd, type AiTask } from "./models.js";
 import { ollamaConfigProblem, ollamaGenerate, probeOllama, type FetchLike, type OllamaSettings } from "./ollama.js";
@@ -19,6 +20,8 @@ export interface AiSettings {
   /** Claude-Modell je Funktion (ai/models.ts); ohne Angabe DEFAULT_CLAUDE_MODELS. */
   claudeModels?: Record<AiTask, string>;
   ollama: OllamaSettings;
+  /** Zwischenspeicher für gleiche Anfragen (ai/cache.ts); ohne Angabe oder mit ttlMs 0 keiner. */
+  cache?: AiCacheSettings;
 }
 
 export const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
@@ -46,6 +49,7 @@ export function aiSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): AiSetti
       timeoutMs: positiveInt(env.OLLAMA_TIMEOUT_SECONDS, 240) * 1000,
       apiKey: env.OLLAMA_API_KEY?.trim() || undefined,
     },
+    cache: aiCacheSettingsFromEnv(env),
   };
 }
 
@@ -75,11 +79,18 @@ export interface AiStatus {
 type ClaudeGenerate = <T extends z.ZodType>(req: AiRequest<T>, model: string) => Promise<AiResult<z.infer<T>>>;
 
 export class Ai {
+  /** Antworten auf gleiche Anfragen (ai/cache.ts); null = aus. */
+  private readonly cache: AiCache | null;
+  /** Anfragen, die gerade an der KI laufen, nach Prüfsumme – eine gleiche Anfrage wartet darauf statt neu zu fragen. */
+  private readonly running = new Map<string, Promise<unknown>>();
+
   constructor(
     readonly settings: AiSettings,
     private readonly fetchFn: FetchLike = (input, init) => fetch(input, init),
     private readonly claude: ClaudeGenerate = claudeGenerate,
-  ) {}
+  ) {
+    this.cache = settings.cache && settings.cache.ttlMs > 0 ? new AiCache(settings.cache) : null;
+  }
 
   /** Claude-Modell je Funktion. */
   private get claudeModels(): Record<AiTask, string> {
@@ -115,13 +126,40 @@ export class Ai {
 
   /**
    * Strukturierte Antwort von der gerade nutzbaren KI – bei Claude mit dem Modell der Funktion. Protokolliert Dauer,
-   * Tokens und die geschätzten Kosten im Serverfenster (Ollama ist kostenlos).
+   * Tokens und die geschätzten Kosten im Serverfenster (Ollama ist kostenlos). Gleiche Anfragen beantwortet der
+   * Zwischenspeicher (ai/cache.ts, nur für CACHED_TASKS); läuft dieselbe Anfrage gerade, wartet sie darauf.
    */
   async generate<T extends z.ZodType>(req: AiRequest<T>): Promise<z.infer<T>> {
     const { provider } = await this.require();
     const model = provider === "claude" ? this.claudeModels[req.task] : this.settings.ollama.model;
-    const started = Date.now();
     const label = `KI ${provider === "claude" ? "Claude" : "Ollama"} (${model}), ${AI_TASK_LABELS[req.task]}`;
+    const cache = CACHED_TASKS.has(req.task) ? this.cache : null;
+    if (!cache) return this.ask(provider, model, req, label);
+    const key = aiRequestKey(provider, model, req);
+    const cached = cache.get(key);
+    if (cached !== undefined) {
+      console.log(`${label}: aus dem Zwischenspeicher – keine neue Anfrage an die KI, kostenlos`);
+      return cached as z.infer<T>;
+    }
+    let running = this.running.get(key);
+    if (running) {
+      console.log(`${label}: dieselbe Anfrage läuft schon – wartet auf deren Antwort statt neu zu fragen`);
+    } else {
+      running = this.ask(provider, model, req, label)
+        .then((data) => {
+          cache.set(key, data);
+          return data;
+        })
+        .finally(() => this.running.delete(key));
+      this.running.set(key, running);
+    }
+    // Jede wartende Anfrage bekommt ihre eigene Kopie.
+    return structuredClone(await running) as z.infer<T>;
+  }
+
+  /** Eine Anfrage an die KI, mit Dauer, Tokens und Kosten im Serverfenster. */
+  private async ask<T extends z.ZodType>(provider: AiProviderName, model: string, req: AiRequest<T>, label: string): Promise<z.infer<T>> {
+    const started = Date.now();
     const seconds = () => ((Date.now() - started) / 1000).toFixed(1);
     try {
       const { data, usage } = provider === "claude" ? await this.claude(req, model) : await ollamaGenerate(this.settings.ollama, req, this.fetchFn);

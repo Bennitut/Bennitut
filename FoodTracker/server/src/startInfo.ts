@@ -1,4 +1,5 @@
 import { networkInterfaces } from "node:os";
+import type { AiCacheSettings } from "./ai/cache.js";
 import type { AiStatus } from "./ai/provider.js";
 import type { WhisperSettings } from "./ai/whisper.js";
 import { trustProxyLine, type TrustProxy } from "./http/proxy.js";
@@ -85,6 +86,14 @@ export function limitsLine({ trustProxy, aiPerHour }: { trustProxy: TrustProxy; 
   return `${trustProxyLine(trustProxy)}; ${ai}`;
 }
 
+/** Wie lange gleiche KI-Anfragen ohne neue Anfrage an die KI beantwortet werden (ai/cache.ts, AI_CACHE_HOURS). */
+export function aiCacheLine({ ttlMs, maxEntries }: AiCacheSettings): string {
+  if (ttlMs <= 0) return "aus (AI_CACHE_HOURS=0)";
+  const hours = ttlMs / 3_600_000;
+  const duration = `${hours.toLocaleString("de-AT", { maximumFractionDigits: 2 })} ${hours === 1 ? "Stunde" : "Stunden"}`;
+  return `gleiche Anfragen ${duration} lang ohne neue Anfrage an die KI (höchstens ${maxEntries} Antworten, nur im Arbeitsspeicher)`;
+}
+
 /**
  * Wohin Nachrichten aus dem Kontaktformular gehen (contact/messages.ts): per E-Mail an CONTACT_EMAIL (braucht SMTP_*)
  * oder in den Admin-Bereich der App. Die Adresse selbst steht nicht in der Startmeldung (Protokoll ohne E-Mail-Adressen).
@@ -117,6 +126,8 @@ export function startupMessage(input: {
   container?: boolean;
   /** TRUST_PROXY und AI_REQUESTS_PER_HOUR (http/proxy.ts, http/rateLimit.ts); ohne Angabe keine Zeile dazu. */
   limits?: { trustProxy: TrustProxy; aiPerHour: number };
+  /** Zwischenspeicher für gleiche KI-Anfragen (ai/cache.ts); ohne Angabe keine Zeile dazu. */
+  aiCache?: AiCacheSettings;
   /** Rezept-Import aus hochgeladenen Videos (ffmpeg, Whisper); ohne Angabe keine Zeile dazu. */
   video?: VideoStartInfo;
 }): string {
@@ -146,6 +157,7 @@ export function startupMessage(input: {
     ...(input.photos ? [`  Fotos:               ${input.photos}`] : []),
     ...(input.corsOrigins ? [`  Browser (CORS):      ${corsLine(input.corsOrigins)}`] : []),
     ...(input.limits ? [`  Rate-Limit:          ${limitsLine(input.limits)}`] : []),
+    ...(input.aiCache ? [`  KI-Zwischenspeicher: ${aiCacheLine(input.aiCache)}`] : []),
     `  Einstellungen:       ${input.envFile ?? (container ? "Umgebungsvariablen (alle erklärt in .env.example)" : "keine server/.env (Vorlage: server/.env.example)")}`,
   ];
   if (container) return lines.join("\n");
