@@ -122,7 +122,7 @@ const RECIPE_RULES =
 
 export function analyzeMealPhoto(ai: Ai, photo: FetchedImage, language: string): Promise<MealAnalysis> {
   return ai.generate({
-    task: "Foto-Erkennung",
+    task: "photo",
     schema: MealAnalysisSchema,
     system:
       "Du bist Ernährungsberater:in. Schätze aus einem Foto, welche Lebensmittel in welcher Menge " +
@@ -135,7 +135,7 @@ export function analyzeMealPhoto(ai: Ai, photo: FetchedImage, language: string):
 
 export function analyzeReceipt(ai: Ai, photo: FetchedImage, language: string): Promise<ReceiptAnalysis> {
   return ai.generate({
-    task: "Kassenbon",
+    task: "receipt",
     schema: ReceiptAnalysisSchema,
     system:
       "Du liest Kassenbons von Supermärkten und Lieferdiensten, besonders aus Deutschland, Österreich " +
@@ -150,7 +150,7 @@ export function analyzeReceipt(ai: Ai, photo: FetchedImage, language: string): P
 /** Lässt die KI zusätzliche Rezepte aus den Katalog-Zutaten vorschlagen (KI-Wünsche im Plan). */
 export async function generateRecipes(ai: Ai, preferences: string, count: number, language: string): Promise<Recipe[]> {
   const result = await ai.generate({
-    task: "KI-Wünsche im Plan",
+    task: "plan",
     schema: z.object({ recipes: z.array(RecipeDraftSchema) }),
     system:
       "Du entwickelst alltagstaugliche, ausgewogene Rezepte. Bevorzuge Rezepte, die Zutaten mit " +
@@ -188,7 +188,7 @@ export async function importRecipe(
   const images = [...(input.post?.thumbnail ? [input.post.thumbnail] : []), ...input.frames].slice(0, 12);
   const transcript = input.transcript?.trim().slice(0, MAX_TRANSCRIPT_CHARS) || null;
   const result = await ai.generate({
-    task: "Rezept-Import",
+    task: "import",
     schema: ImportSchema,
     system:
       "Du liest Kochvideos von Instagram, TikTok und YouTube aus. Rekonstruiere das Rezept aus Beschreibung, " +
@@ -243,7 +243,7 @@ export function improveRecipe(
   },
 ): Promise<ImprovedRecipe> {
   return ai.generate({
-    task: "Rezepttext verbessern",
+    task: "improve",
     schema: ImprovedRecipeSchema,
     system:
       "Du bist Rezeptredakteur:in. Überarbeite das Rezept so, dass Name, Schritte und sonstige Zutaten " +
@@ -264,7 +264,7 @@ export function improveRecipe(
 
 export function translateRecipe(ai: Ai, text: RecipeText, targetLanguage: string): Promise<RecipeText> {
   return ai.generate({
-    task: "Übersetzen",
+    task: "translate",
     schema: RecipeTextSchema,
     system:
       `Übersetze Rezepte natürlich und kulinarisch korrekt auf ${languageName(targetLanguage)}. ` +

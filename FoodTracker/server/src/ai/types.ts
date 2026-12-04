@@ -1,10 +1,11 @@
 import type { z } from "zod";
 import type { FetchedImage } from "../social/fetchPost.js";
+import type { AiTask } from "./models.js";
 
 /** Eine KI-Anfrage mit strukturierter Antwort – gleich für Claude und Ollama (siehe provider.ts). */
 export interface AiRequest<T extends z.ZodType> {
-  /** Kurzname fürs Protokoll im Serverfenster, z. B. „Rezept-Import“. */
-  task: string;
+  /** Welche Funktion fragt: bestimmt das Claude-Modell und den Namen im Serverfenster (ai/models.ts). */
+  task: AiTask;
   /** Form der Antwort: Beide Anbieter bekommen daraus ein JSON-Schema, die Antwort wird damit geprüft. */
   schema: T;
   system: string;
@@ -13,10 +14,14 @@ export interface AiRequest<T extends z.ZodType> {
   images?: FetchedImage[];
 }
 
-/** Verbrauch einer Anfrage fürs Protokoll. */
+/** Verbrauch einer Anfrage fürs Protokoll und die Kostenschätzung (ai/models.ts). */
 export interface AiUsage {
   inputTokens?: number;
   outputTokens?: number;
+  /** Claude: das Modell, das geantwortet hat – nach einem serverseitigen Fallback ein anderes als angefragt. */
+  model?: string;
+  /** Claude: jeder Versuch mit Modell und Tokens (usage.iterations der API), z. B. ein abgelehnter und der Fallback. */
+  attempts?: { model: string; inputTokens: number; outputTokens: number }[];
 }
 
 export interface AiResult<T> {

@@ -1,7 +1,8 @@
 import type { z } from "zod";
 import { displayUrl } from "../urls.js";
 import { redact } from "../log.js";
-import { CLAUDE_MODEL, claudeGenerate } from "./claude.js";
+import { claudeGenerate } from "./claude.js";
+import { AI_TASK_LABELS, DEFAULT_CLAUDE_MODELS, claudeModelsFromEnv, describeClaudeModels, estimateClaudeCost, formatUsd, type AiTask } from "./models.js";
 import { ollamaConfigProblem, ollamaGenerate, probeOllama, type FetchLike, type OllamaSettings } from "./ollama.js";
 import { AiError, type AiRequest, type AiResult } from "./types.js";
 
@@ -15,6 +16,8 @@ export interface AiSettings {
   /** Fest gewählter Anbieter; undefined = automatisch. */
   provider?: AiProviderName;
   hasAnthropicKey: boolean;
+  /** Claude-Modell je Funktion (ai/models.ts); ohne Angabe DEFAULT_CLAUDE_MODELS. */
+  claudeModels?: Record<AiTask, string>;
   ollama: OllamaSettings;
 }
 
@@ -35,6 +38,7 @@ export function aiSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): AiSetti
   return {
     provider: provider === "claude" || provider === "ollama" ? provider : undefined,
     hasAnthropicKey: Boolean(env.ANTHROPIC_API_KEY?.trim()),
+    claudeModels: claudeModelsFromEnv(env),
     ollama: {
       url: (env.OLLAMA_URL?.trim() || DEFAULT_OLLAMA_URL).replace(/\/+$/, ""),
       model: env.OLLAMA_MODEL?.trim() || DEFAULT_OLLAMA_MODEL,
@@ -68,7 +72,7 @@ export interface AiStatus {
   reason?: "unauthorized";
 }
 
-type ClaudeGenerate = <T extends z.ZodType>(req: AiRequest<T>) => Promise<AiResult<z.infer<T>>>;
+type ClaudeGenerate = <T extends z.ZodType>(req: AiRequest<T>, model: string) => Promise<AiResult<z.infer<T>>>;
 
 export class Ai {
   constructor(
@@ -77,11 +81,19 @@ export class Ai {
     private readonly claude: ClaudeGenerate = claudeGenerate,
   ) {}
 
-  /** Welche KI gerade nutzbar ist. Fragt Ollama jedes Mal kurz an – wer es später startet, muss nichts neu starten. */
+  /** Claude-Modell je Funktion. */
+  private get claudeModels(): Record<AiTask, string> {
+    return this.settings.claudeModels ?? DEFAULT_CLAUDE_MODELS;
+  }
+
+  /**
+   * Welche KI gerade nutzbar ist. Fragt Ollama jedes Mal kurz an – wer es später startet, muss nichts neu starten.
+   * Bei Claude steht in `model`, welches Modell welche Funktionen übernimmt (describeClaudeModels).
+   */
   async status(): Promise<AiStatus> {
     const { provider, hasAnthropicKey, ollama } = this.settings;
     if (provider === "claude" || (!provider && hasAnthropicKey)) {
-      return { provider: "claude", model: CLAUDE_MODEL, state: hasAnthropicKey ? "ready" : "not_configured" };
+      return { provider: "claude", model: describeClaudeModels(this.claudeModels), state: hasAnthropicKey ? "ready" : "not_configured" };
     }
     const state = await probeOllama(ollama, this.fetchFn);
     // Ein abgelehnter Schlüssel heißt: Da ist eine Weiterleitung eingerichtet, sie passt nur nicht – nicht „keine KI“.
@@ -101,19 +113,35 @@ export class Ai {
     throw new AiError("not_configured");
   }
 
-  /** Strukturierte Antwort von der gerade nutzbaren KI; protokolliert Dauer und Tokens im Serverfenster. */
+  /**
+   * Strukturierte Antwort von der gerade nutzbaren KI – bei Claude mit dem Modell der Funktion. Protokolliert Dauer,
+   * Tokens und die geschätzten Kosten im Serverfenster (Ollama ist kostenlos).
+   */
   async generate<T extends z.ZodType>(req: AiRequest<T>): Promise<z.infer<T>> {
-    const { provider, model } = await this.require();
+    const { provider } = await this.require();
+    const model = provider === "claude" ? this.claudeModels[req.task] : this.settings.ollama.model;
     const started = Date.now();
-    const label = `KI ${provider === "claude" ? "Claude" : "Ollama"} (${model}), ${req.task}`;
+    const label = `KI ${provider === "claude" ? "Claude" : "Ollama"} (${model}), ${AI_TASK_LABELS[req.task]}`;
     const seconds = () => ((Date.now() - started) / 1000).toFixed(1);
     try {
-      const { data, usage } = provider === "claude" ? await this.claude(req) : await ollamaGenerate(this.settings.ollama, req, this.fetchFn);
-      console.log(`${label}: ${seconds()} s, ${usage.inputTokens ?? "?"} Tokens rein, ${usage.outputTokens ?? "?"} raus`);
+      const { data, usage } = provider === "claude" ? await this.claude(req, model) : await ollamaGenerate(this.settings.ollama, req, this.fetchFn);
+      const tokens = `${usage.inputTokens ?? "?"} Tokens rein, ${usage.outputTokens ?? "?"} raus`;
+      console.log(`${label}: ${seconds()} s, ${tokens}, ${provider === "claude" ? claudeCost(usage, model) : "kostenlos"}`);
       return data;
     } catch (err) {
       console.warn(`${label}: fehlgeschlagen nach ${seconds()} s – ${redact(err instanceof Error ? err.message : String(err))}`);
       throw err;
     }
   }
+}
+
+/**
+ * „rund 0,0078 $“ – oder warum es keine Schätzung gibt; nach einem serverseitigen Fallback dazu, welches Modell
+ * geantwortet hat (dieselbe Fassung mit Datum dahinter ist kein Fallback).
+ */
+function claudeCost(usage: AiResult<unknown>["usage"], model: string): string {
+  const cost = estimateClaudeCost(usage, model);
+  const text = cost === null ? "Kosten unbekannt (Preis des Modells fehlt in ai/models.ts)" : `rund ${formatUsd(cost)}`;
+  const answered = usage.model;
+  return answered && answered !== model && !answered.startsWith(`${model}-`) ? `${text} – geantwortet hat ${answered} (Fallback)` : text;
 }

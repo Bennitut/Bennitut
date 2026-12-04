@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { AI_CONSENT_HEADER, AI_CONSENT_VERSION, hasAiConsent } from "../src/ai/consent.js";
+import { DEFAULT_CLAUDE_MODELS, claudeModelsFromEnv } from "../src/ai/models.js";
 import { jsonSchemaFor, sameModel, type FetchLike } from "../src/ai/ollama.js";
 import { Ai, aiConfigProblem, aiSettingsFromEnv, type AiSettings } from "../src/ai/provider.js";
 import { analyzeMealPhoto, translateRecipe } from "../src/ai/tasks.js";
@@ -11,6 +12,8 @@ import { createApp } from "../src/app.js";
 
 const OLLAMA = { url: "http://ollama.test:11434", model: "gemma4:e4b", numCtx: 16384, timeoutMs: 5000 };
 const settings = (over: Partial<AiSettings> = {}): AiSettings => ({ hasAnthropicKey: false, ollama: OLLAMA, ...over });
+/** Ein Claude-Modell für alle Funktionen (CLAUDE_MODEL). */
+const ALL_OPUS = claudeModelsFromEnv({ CLAUDE_MODEL: "claude-opus-5-5" });
 
 interface Call {
   url: string;
@@ -55,6 +58,7 @@ describe("KI-Einstellungen aus der Umgebung", () => {
     expect(aiSettingsFromEnv({})).toEqual({
       provider: undefined,
       hasAnthropicKey: false,
+      claudeModels: DEFAULT_CLAUDE_MODELS,
       ollama: { url: "http://127.0.0.1:11434", model: "gemma4:e4b", numCtx: 16384, timeoutMs: 240_000 },
     });
   });
@@ -68,7 +72,12 @@ describe("KI-Einstellungen aus der Umgebung", () => {
       OLLAMA_NUM_CTX: "8192",
       OLLAMA_TIMEOUT_SECONDS: "90",
     });
-    expect(s).toEqual({ provider: "ollama", hasAnthropicKey: true, ollama: { url: "http://192.168.1.5:11434", model: "qwen3-vl:8b", numCtx: 8192, timeoutMs: 90_000 } });
+    expect(s).toEqual({
+      provider: "ollama",
+      hasAnthropicKey: true,
+      claudeModels: DEFAULT_CLAUDE_MODELS,
+      ollama: { url: "http://192.168.1.5:11434", model: "qwen3-vl:8b", numCtx: 8192, timeoutMs: 90_000 },
+    });
   });
 
   it("ignoriert unbekannte Anbieter und unsinnige Zahlen", () => {
@@ -117,7 +126,7 @@ describe("KI-Einstellungen aus der Umgebung", () => {
 describe("Welche KI aktiv ist", () => {
   it("nimmt Claude, wenn ein Schlüssel gesetzt ist, ohne Ollama zu fragen", async () => {
     const ollama = fakeOllama();
-    expect(await new Ai(settings({ hasAnthropicKey: true }), ollama.fetchFn).status()).toEqual({ provider: "claude", model: "claude-opus-5-5", state: "ready" });
+    expect(await new Ai(settings({ hasAnthropicKey: true, claudeModels: ALL_OPUS }), ollama.fetchFn).status()).toEqual({ provider: "claude", model: "claude-opus-5-5", state: "ready" });
     expect(ollama.calls).toHaveLength(0);
   });
 
@@ -143,7 +152,7 @@ describe("Welche KI aktiv ist", () => {
     const offline = fakeOllama({ models: null }).fetchFn;
     expect(await new Ai(settings({ provider: "ollama", hasAnthropicKey: true }), offline).status()).toEqual({ provider: "ollama", model: "gemma4:e4b", state: "unreachable" });
     await expect(new Ai(settings({ provider: "ollama" }), offline).require()).rejects.toMatchObject({ code: "unavailable" });
-    expect(await new Ai(settings({ provider: "claude" }), offline).status()).toEqual({ provider: "claude", model: "claude-opus-5-5", state: "not_configured" });
+    expect(await new Ai(settings({ provider: "claude", claudeModels: ALL_OPUS }), offline).status()).toEqual({ provider: "claude", model: "claude-opus-5-5", state: "not_configured" });
   });
 
   it("schickt Anfragen an Claude, wenn Claude aktiv ist", async () => {

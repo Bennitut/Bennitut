@@ -178,7 +178,7 @@ describe("Server im Internet mit KI über die Weiterleitung", () => {
     const { app } = relay(ollama.fetchFn);
     const ai = new Ai(settings(KEY), tunnel(app));
     expect(await ai.status()).toEqual({ provider: "ollama", model: "gemma4:e4b", state: "ready" });
-    const data = await ai.generate({ task: "Test", system: "Antworte als JSON.", text: "Suppe?", schema: z.object({ name: z.string() }) });
+    const data = await ai.generate({ task: "translate", system: "Antworte als JSON.", text: "Suppe?", schema: z.object({ name: z.string() }) });
     expect(data).toEqual({ name: "Linsensuppe" });
     expect(ollama.calls.map((c) => c.url)).toEqual([`${TARGET}/api/tags`, `${TARGET}/api/tags`, `${TARGET}/api/chat`]);
   });
