@@ -58,12 +58,12 @@ photos:recipes`; keine Anfrage mehr an Wikimedia oder Flickr, Datenschutzerklär
 es das **Kontaktformular** (Antwort 6: 👤 Profil → ✉️ Kontakt; mit Server an `POST /api/contact` und von dort per E-Mail an
 `CONTACT_EMAIL` oder in den Admin-Bereich, ohne Server über die E-Mail-App) – damit ist Vorrang 2 fertig. Die Frage nach
 der Telefonnummer im Impressum steht unter „Offene Fragen“. Seit 04.12., 15 Uhr läuft die Daueraufgabe „Videos je
-Sprache“ (der Rest von 8.3) wieder: Englisch 168 von 236 (Stand 19 Uhr). Seit 04.12., 17 Uhr gibt es das
+Sprache“ (der Rest von 8.3) wieder: Englisch 188 von 236 (Stand 21 Uhr). Seit 04.12., 17 Uhr gibt es das
 **Monetarisierungskonzept** (Punkt 8, `docs/MONETARISIERUNG.md`), seit 19 Uhr nimmt Claude **je Funktion das günstigste
 Modell, das taugt**, und das Serverfenster zeigt die geschätzten Kosten jeder KI-Anfrage (Punkt 9, Teil 1); seit 21 Uhr
 beantwortet der Server **gleiche KI-Anfragen 24 Stunden lang aus dem Zwischenspeicher** (Punkt 9, Teil 2; nicht die
 KI-Wünsche im Plan). **Jetzt:** oberste Aufgabe ist Teil 3 von Punkt 9 (Monatsdeckel für die Kosten), dann 10; die
-Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (weiter mit `vg_auberginen_joghurt`).
+Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (weiter mit `m_lachs_sahne_nudeln`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–8, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -574,7 +574,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 168** · **es: 1** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 188** · **es: 1** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -594,6 +594,14 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 168** · **es: 1*
   Varianten: Rahmspinat mit Spiegelei ohne Kartoffeln, Bulgur mit Halloumi und Kichererbsen, Zucchini-Schiffchen mit
   Spinat und Feta (ohne Reis), Zwiebelkuchen von einem veganen Kanal (ohne Speck). Kleinere Etappe als sonst, damit der
   Lauf im Nutzungslimit bleibt. Neue Untergrenze im Server-Test: 168. Weiter mit `vg_auberginen_joghurt`.
+- 04.12.2026 (21 Uhr): en +20 (Gebratene Aubergine mit Joghurt bis Spaghetti Carbonara), alle per oEmbed geprüft
+  (englischer Originaltitel). Zwei Treffer der Websuche hatten übersetzte Titel – das Original eines
+  Frikassee-Videos ist deutsch, das einer Carbonara spanisch –, beide nicht genommen; ebenso Kanäle, die auf Hindi
+  sprechen, und einer mit derbem Namen. Nahe Varianten: Aubergine mit Kichererbsen (Joghurt nicht im Titel), Eier-Curry
+  ohne Reis, Enchiladas mit Pintobohnen, Spinat und Käse, Putenschnitzel mit Zitronen-Kapern-Soße und grünen Bohnen
+  (ohne Bratkartoffeln), Hackbraten mit Soße statt glasierten Karotten, Lachs-Kartoffel-Gratin (Spinat nicht im
+  Titel), Paprikahendl ohne Nockerln, Szegediner als Schweinefleisch-Sauerkraut-Gulasch. 20 statt 40, damit der Lauf
+  im Nutzungslimit bleibt. Neue Untergrenze im Server-Test: 188. Weiter mit `m_lachs_sahne_nudeln`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
