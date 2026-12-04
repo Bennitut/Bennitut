@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 04.12.2026, 13 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 04.12.2026, 15 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -57,8 +57,9 @@ Projekt** (Vorrang 2, Antwort 2: verkleinert in `app/assets/recipes/`, zusammen 
 photos:recipes`; keine Anfrage mehr an Wikimedia oder Flickr, Datenschutzerklärung angepasst). Seit 04.12., 13 Uhr gibt
 es das **Kontaktformular** (Antwort 6: 👤 Profil → ✉️ Kontakt; mit Server an `POST /api/contact` und von dort per E-Mail an
 `CONTACT_EMAIL` oder in den Admin-Bereich, ohne Server über die E-Mail-App) – damit ist Vorrang 2 fertig. Die Frage nach
-der Telefonnummer im Impressum steht unter „Offene Fragen“. Als Nächstes die Daueraufgabe „Videos je Sprache“ (der Rest
-von 8.3), dann die Punkte 8–10.
+der Telefonnummer im Impressum steht unter „Offene Fragen“. Seit 04.12., 15 Uhr läuft die Daueraufgabe „Videos je
+Sprache“ (der Rest von 8.3) wieder: Englisch 149 von 236. **Ab dem nächsten Lauf:** oberste Aufgabe ist Punkt 8
+(`docs/MONETARISIERUNG.md`), dann 9 und 10; die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf.
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–7, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -569,7 +570,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 108** · **es: 1** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 149** · **es: 1** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -578,6 +579,11 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 108** · **es: 1*
   Bergkäsebrot mit Apfel (Treffer zeigen gegrillte Cheddar-Sandwiches). Nahe Varianten genommen, wo das Gericht im
   Kern dasselbe ist: Kartoffeln mit Quark und Leinöl (statt Ofenkartoffeln mit Kräuterquark), Rösti mit Lauch und
   Gruyère, Frikadellen ohne Rotkohl, ungarische gefüllte Paprika, Burrito statt Wrap. Weiter mit `griechischer_salat`.
+- 04.12.2026: en +41 (Griechischer Bauernsalat bis Quarkkeulchen), alle per oEmbed geprüft (englischer Originaltitel);
+  bei vegetarischen und veganen Rezepten Treffer mit Wurst, Speck oder Sardellen übergangen. Ohne
+  passendes Video: Topfenpalatschinken (Treffer nur auf Deutsch). Nahe Varianten: Kohlrouladen ohne Angabe der Füllung,
+  gefüllte Auberginen mit Kichererbsen (ohne Bulgur), Kürbis-Tofu-Curry ohne „rot“ im Titel, Geschnetzeltes mit
+  Pilzrahm ohne Rösti. Neue Untergrenze im Server-Test: 149 englische Videos. Weiter mit `vg_ricotta_toast`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
