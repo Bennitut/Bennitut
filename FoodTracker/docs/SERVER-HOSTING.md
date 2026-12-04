@@ -91,7 +91,9 @@ Windows-Firewall muss dafür nichts geöffnet werden.
      Header kann jede:r mitschicken). Fehlt die Zeile, sagt es das Server-Fenster bei der ersten Anfrage über den Tunnel.
      (Bis 27.11. stand hier `TRUST_PROXY=1` – geht mit Cloudflare auch, `cloudflare` ist genauer.)
    - `CORS_ORIGINS`: damit die Web-Version auf GitHub Pages den Server aus dem Browser nutzen darf.
-   - Optional „Passwort vergessen?“: `SMTP_*` mit einem Gmail-App-Passwort (Anleitung in `server/.env.example`).
+   - Optional „Passwort vergessen?“: `SMTP_*` mit einem Gmail-App-Passwort (Anleitung in `server/.env.example`). Mit
+     `CONTACT_EMAIL=<deine Adresse>` leitet der Server dann auch Nachrichten aus dem Kontaktformular per E-Mail weiter;
+     ohne liegen sie in der App unter 👤 Profil → Admin-Bereich → Nachrichten.
 
    Danach den Server neu starten.
 
@@ -211,6 +213,7 @@ Neon laut FAQ nichts.
    | `ADMIN_EMAILS` | deine Adresse |
    | KI | siehe Schritt 3 |
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | optional, für „Passwort vergessen?“ – nur über Port 2525 (siehe Grenzen) |
+   | `CONTACT_EMAIL` | optional, deine Adresse: Nachrichten aus dem Kontaktformular kommen per E-Mail (braucht `SMTP_*`); ohne liegen sie im Admin-Bereich der App |
 
    Nicht eintragen: `PORT` (setzt Render selbst), `NODE_ENV` und `CORS_ORIGINS` (setzt das Docker-Image: Betrieb ohne
    Dev-Login, Web-Version auf GitHub Pages erlaubt; für eigene Domains siehe README, „Server im Internet (Docker)“).
@@ -241,7 +244,8 @@ Neon laut FAQ nichts.
 - **Mail:** Render gratis sperrt die Ports 25, 465 und 587, über die Gmail & Co. Mails annehmen – „Passwort
   vergessen?“ mit Gmail geht dort nicht. Ausweg: ein Mail-Dienst, der auch Port 2525 annimmt, z. B. Brevo (gratis bis
   300 Mails am Tag, ohne Kreditkarte; laut Brevo den Absender bzw. die Domain bestätigen und den SMTP-Versand
-  eventuell beim Support freischalten lassen), mit `SMTP_PORT=2525`. Von der Nachtschicht nicht ausprobiert.
+  eventuell beim Support freischalten lassen), mit `SMTP_PORT=2525`. Von der Nachtschicht nicht ausprobiert. Ohne
+  Mail-Dienst landen Nachrichten aus dem Kontaktformular im Admin-Bereich der App statt im Postfach.
 - **Datentransfer:** Render rechnet ihn auf ein monatliches Kontingent an; ohne Zahlungsmethode pausieren die
   Gratis-Dienste, wenn es aufgebraucht ist, statt dass Kosten entstehen.
 - Die **Gratis-Datenbank von Render** selbst läuft nach 30 Tagen ab – deshalb Neon.

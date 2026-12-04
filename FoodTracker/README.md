@@ -27,6 +27,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Lieferdienst** | Die Einkaufsliste wird mit einem Tipp bestellt. Gelieferte Ware landet automatisch im Vorrat. |
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
+| **Kontakt** | Unter 👤 Profil → ✉️ Kontakt (auch unter „Impressum & Datenschutz“): Thema, Nachricht, freiwillig Name und Antwortadresse. Mit Server per E-Mail an den Betreiber bzw. in den Admin-Bereich („Nachrichten“), ohne Server über die eigene E-Mail-App. Einzelheiten unter „Kontaktformular“. |
 | **Impressum & Datenschutz** | Unter 👤 Profil, in der Web-Version zusätzlich oben auf jeder Seite („Impressum“): Impressum (Angaben nach § 5 E-Commerce-Gesetz und Offenlegung nach § 25 Mediengesetz) und Datenschutzerklärung (Österreich, auf Deutsch). Die eigenen Angaben stehen an einer Stelle (`app/src/legal/angaben.ts`); solange eine fehlt, zeigt die App „Entwurf“, und die Web-Version für GitHub Pages wird nicht gebaut. |
 
 Kreislauf: **Plan → Einkaufsliste → Abhaken oder Bestellung → Vorrat → Kochen/Essen → Tagebuch.**
@@ -570,6 +571,29 @@ und `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (z. B. in `app/.env`).
 
 Konten, Sitzungen, Codes zum Zurücksetzen, die Sicherung der Ernährungshistorie und die Admin-Änderungen an
 Katalogrezepten liegen in der Datenbank (nächster Abschnitt).
+
+## Kontaktformular
+
+Unter 👤 Profil → ✉️ Kontakt (und unter „Impressum & Datenschutz“) schreibt man dem Betreiber: Thema (Frage,
+Rückmeldung, Fehler, Datenschutz, Sonstiges), Nachricht (10–5000 Zeichen), freiwillig Name und E-Mail-Adresse für die
+Antwort (angemeldet mit der Adresse des Kontos vorausgefüllt). Die App prüft die Eingaben wie der Server.
+
+- **Mit Server** (`/api/health` meldet `contact: true`) geht die Nachricht an `POST /api/contact`. Mit Mail-Dienst
+  (`SMTP_*`) und `CONTACT_EMAIL` in `server/.env` leitet der Server sie per E-Mail weiter – „Antworten“ im Mailprogramm
+  geht an die Adresse der Absender:in (Reply-To), im Betreff steht nichts aus der Eingabe – und löscht sie danach.
+  Sonst, oder wenn die Mail scheitert, liegt sie im Admin-Bereich unter „Nachrichten“ (`GET /api/admin/contact`) mit
+  „✉️ Antworten“ und „✓ Erledigt“ (löscht sie). Die Startmeldung des Servers sagt, welcher Weg gilt.
+- **Grenzen:** 5 Nachrichten je Adresse und Stunde, 100 am Tag insgesamt (`429 contact_rate_limited`), höchstens 1000
+  auf dem Server (`503 contact_full`), nach 180 Tagen gelöscht. Ohne Konto speichert der Server dazu weder Geräte-ID
+  noch IP-Adresse; mit Konto gehört die Nachricht dem Konto („Meine Daten exportieren“ enthält sie, „Konto löschen“
+  löscht sie mit). Ins Protokoll kommt bei einer gescheiterten Mail nur der Fehlercode.
+- **Ohne Server**, bei einem älteren Server oder wenn das Senden scheitert, öffnet „✉️ Mit der E-Mail-App senden“ eine
+  fertige E-Mail (Betreff, Text, Name) an die Adresse aus dem Impressum.
+- **Impressum:** Mit `zweiterKontakt: "Kontaktformular"` in `app/src/legal/angaben.ts` steht dort statt der
+  Telefonnummer „Kontaktformular: in FoodTracker unter ✉️ Kontakt“ (Link). Das Formular braucht einen Server: Ohne
+  Server-Adresse fehlt dann der zweite Kontaktweg – die App zeigt „Entwurf“, `npm run web:pages` bricht ab. Für die
+  Web-Version auf GitHub Pages heißt das: erst mit fester Server-Adresse (`FOODTRACKER_API_URL`, Weg b aus
+  `docs/SERVER-HOSTING.md`).
 
 ## Datenbank
 
