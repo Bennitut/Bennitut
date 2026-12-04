@@ -207,6 +207,20 @@ const AI_CACHE_TEXT =
   "Anfrage – etwa du selbst nach einem Verbindungsabbruch oder jemand anderes, der dasselbe Rezept in dieselbe Sprache " +
   "übersetzt –, antwortet der Server damit, ohne die KI erneut zu fragen. Wünsche im Plan sind davon ausgenommen.";
 
+/**
+ * B3, nur mit Claude: Monatsdeckel für die Kosten (Backlog-Punkt 9, Teil 3; server/src/ai/budget.ts). Gezählt in der
+ * Datenbank je Kalendermonat; je Konto und ohne Konto (zusammen) bis zum Ende des Folgemonats, mit dem Konto sofort
+ * gelöscht; die Summe für alle zusammen bleibt (betrifft niemanden persönlich). Ollama kostet nichts und zählt nicht.
+ */
+const AI_BUDGET_TEXT =
+  "Damit die Kosten bei Anthropic begrenzt bleiben, gibt es einen Monatsdeckel: Der Server zählt je Kalendermonat, wie " +
+  "viele Anfragen an Claude gingen und was sie ungefähr gekostet haben – für alle zusammen und je Konto. Anfragen ohne " +
+  "Konto zählt er gemeinsam, ohne Geräte-Kennung oder IP-Adresse. Ist eine Obergrenze erreicht, gehen die KI-Funktionen " +
+  "erst im nächsten Monat wieder. Die Zählung je Konto (und die gemeinsame ohne Konto) löscht der Server nach dem Ende " +
+  "des Folgemonats, mit deinem Konto sofort; die Zählung deines Kontos steht auch in „Meine Daten exportieren“. " +
+  "Rechtsgrundlage: mein berechtigtes Interesse, die Kosten dieses kostenlosen Angebots zu begrenzen (Art. 6 Abs. 1 " +
+  "lit. f DSGVO).";
+
 /** B3: an wen die KI-Funktionen Daten schicken (Einleitung vor der Liste und Absätze danach). */
 function aiRecipient(b: Betrieb): { intro: string; after: string[] } {
   if (b.ki === "claude") {
@@ -500,6 +514,7 @@ function partB(b: Betrieb): LegalSection[] {
               "- Monatsplan mit Wünschen: nur der Text, den du ins Wunschfeld schreibst, und die Sprache",
               ...ai.after,
               AI_CACHE_TEXT,
+              ...(b.ki === "claude" ? [AI_BUDGET_TEXT] : []),
               "Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Schreibst du Gesundheitsangaben in ein " +
                 "Wunschfeld oder zeigt ein Foto solche, gilt zusätzlich Art. 9 Abs. 2 lit. a DSGVO (ausdrückliche " +
                 "Einwilligung). FoodTracker fragt vor der ersten Nutzung einer KI-Funktion danach und schickt ohne deine " +

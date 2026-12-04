@@ -307,6 +307,20 @@ antwortet der Server damit, ohne die KI erneut zu fragen. Wünsche im Plan sind 
 > Backlog-Punkt 9, Teil 2). Wer `AI_CACHE_HOURS` ändert, passt die 24 Stunden hier und in `app/src/legal/texte.ts` an;
 > mit `AI_CACHE_HOURS=0` fällt der Absatz weg.
 
+**Nur bei Claude:** Damit die Kosten bei Anthropic begrenzt bleiben, gibt es einen Monatsdeckel: Der Server zählt je
+Kalendermonat, wie viele Anfragen an Claude gingen und was sie ungefähr gekostet haben – für alle zusammen und je
+Konto. Anfragen ohne Konto zählt er gemeinsam, ohne Geräte-Kennung oder IP-Adresse. Ist eine Obergrenze erreicht, gehen
+die KI-Funktionen erst im nächsten Monat wieder. Die Zählung je Konto (und die gemeinsame ohne Konto) löscht der Server
+nach dem Ende des Folgemonats, mit deinem Konto sofort; die Zählung deines Kontos steht auch in „Meine Daten
+exportieren“. Rechtsgrundlage: mein berechtigtes Interesse, die Kosten dieses kostenlosen Angebots zu begrenzen
+(Art. 6 Abs. 1 lit. f DSGVO).
+
+> **Für Benjamin, vor dem Veröffentlichen löschen:** Monatsdeckel seit 05.12.2026 (`server/src/ai/budget.ts`,
+> Backlog-Punkt 9, Teil 3; `AI_BUDGET_USD_PER_MONTH`, `AI_BUDGET_USD_PER_ACCOUNT`). In der Datenbank (Tabelle `ai_spend`)
+> steht je Monat ein Betrag mit der Zahl der Anfragen: für alle zusammen (bleibt, betrifft niemanden persönlich), für
+> alle ohne Konto zusammen und je Konto (gelöscht nach dem Ende des Folgemonats bzw. mit dem Konto). Was an wen geht,
+> ändert sich nicht – deshalb keine neue Einwilligung. Mit Ollama zählt nichts, der Absatz fällt weg.
+
 > Anthropic nennt in Datenschutzerklärung und Auftragsverarbeitungsvertrag für die USA nur Standardvertragsklauseln,
 > kein EU-U.S. Data Privacy Framework (auf dessen Liste steht Anthropic laut einem Blogbeitrag vom 18.11.2026 nicht –
 > von der Nachtschicht nicht selbst nachgesehen). Die Commercial Terms sagen außerdem: „Services under these Terms are

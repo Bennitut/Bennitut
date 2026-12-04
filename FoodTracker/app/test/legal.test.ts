@@ -346,6 +346,24 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
     assert.ok(section({ weg: "a", ki: "claude" }, "B3. KI-Funktionen").includes("Anthropic Ireland, Limited"), "Claude auch bei Weg a");
   });
 
+  it("Claude: B3 erklärt den Monatsdeckel – Zählung je Konto, ohne Konto zusammen, Löschung und Rechtsgrundlage; bei Ollama nicht", () => {
+    const b3 = section({ weg: "b", ki: "claude" }, "B3. KI-Funktionen");
+    for (const expected of [
+      "Monatsdeckel",
+      "je Konto",
+      "ohne Geräte-Kennung oder IP-Adresse",
+      "nach dem Ende des Folgemonats",
+      "mit deinem Konto sofort",
+      "„Meine Daten exportieren“",
+      "Art. 6 Abs. 1 lit. f DSGVO",
+    ]) {
+      assert.ok(b3.includes(expected), `fehlt: ${expected}`);
+    }
+    for (const ki of ["ollama", "ollama-laptop"] as const) {
+      assert.ok(!section({ weg: "b", ki }, "B3. KI-Funktionen").includes("Monatsdeckel"), `kein Monatsdeckel bei ${ki}`);
+    }
+  });
+
   it("KI vom Laptop: Render erreicht den Laptop über Cloudflare – ohne deine IP-Adresse, nur bei Weg b", () => {
     const relay: Betrieb = { weg: "b", ki: "ollama-laptop" };
     const b1 = section(relay, "B1. Server");
