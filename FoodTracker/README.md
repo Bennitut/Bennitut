@@ -123,7 +123,10 @@ Zeile, ob der Server erreichbar ist und mit welcher KI (Claude, lokal, ohne KI).
 **KI wählen** (in `server\.env`, danach den Server neu starten): Ohne Angabe nimmt der Server Claude, wenn
 `ANTHROPIC_API_KEY` gesetzt ist (kostet API-Guthaben bei Anthropic), sonst Ollama, sobald es läuft – auch wenn Ollama
 erst nach dem Server gestartet wird. Fest wählen mit `AI_PROVIDER=claude` oder `AI_PROVIDER=ollama`; anderes Modell
-mit `OLLAMA_MODEL` (Alternative mit Bildverständnis: `qwen3-vl:8b`). Lokal dauert eine Antwort oft 20–90 Sekunden, die
+mit `OLLAMA_MODEL` (Alternative mit Bildverständnis: `qwen3-vl:8b`). Claude nimmt je Funktion das günstigste Modell, das
+taugt – Haiku 5.5 für Übersetzen und „Text verbessern“, Sonnet 5.5 für Foto, Kassenbon, Import und KI-Wünsche; ändern
+mit `CLAUDE_MODEL` bzw. `CLAUDE_MODEL_<FUNKTION>`. Bei jeder KI-Anfrage zeigt das Server-Fenster Modell, Dauer, Tokens
+und die geschätzten Kosten („rund 0,0078 $“, bei Ollama „kostenlos“). Lokal dauert eine Antwort oft 20–90 Sekunden, die
 erste länger (das Modell wird geladen). Ohne KI melden Foto, Kassenbon, Import, Übersetzen und KI-Wünsche „Auf dem
 Server ist keine KI eingerichtet“ – alles andere geht auch so. Alle Variablen erklärt `server/.env.example`. Vor der
 ersten KI-Funktion fragt die App einmal um Erlaubnis (widerrufbar im Profil unter „KI-Funktionen“); KI-Anfragen ohne

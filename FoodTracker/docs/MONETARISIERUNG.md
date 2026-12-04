@@ -12,9 +12,11 @@ und Sozialversicherung ist das keine Beratung, dafür ist das Gründerservice de
 - **Premium sind die KI-Funktionen.** Foto-Erkennung, Kassenbon, Rezept-Import per KI, KI-Wünsche im Plan, Übersetzen
   und „Text mit KI verbessern“ kosten mit der Claude-API bei jeder Anfrage Geld. Alles andere läuft auf dem Gerät oder
   im Gratis-Rahmen von Render und Neon.
-- **Vorher das Modell je Funktion wählen und ein Monatskontingent einbauen (Backlog-Punkt 9).** Der Server fragt heute
-  für alles Claude Opus 5.5. Ein eifriges Konto kostet damit rund 19,50 $ im Jahr, mehr als ein Jahresabo für 24,99 €
-  nach Umsatzsteuer und Store-Gebühr einbringt (rund 17,70 €). Mit Haiku 5.5 wären es rund 0,50 $.
+- **Vorher das Modell je Funktion wählen und ein Monatskontingent einbauen (Backlog-Punkt 9).** Bis 04.12.2026 fragte
+  der Server für alles Claude Opus 5.5; ein eifriges Konto kostete damit rund 19,50 $ im Jahr, mehr als ein Jahresabo für
+  24,99 € nach Umsatzsteuer und Store-Gebühr einbringt (rund 17,70 €). Seit 04.12. nimmt er je Funktion das günstigste
+  Modell, das taugt (Haiku 5.5 für Texte, Sonnet 5.5 für Bilder und Rezepte): rund 9,35 $ im Jahr. Nur mit Haiku 5.5
+  wären es rund 0,50 $. Das Monatskontingent fehlt noch.
 - **Erster Verkaufsweg ohne Vorabkosten: Jahresabo in der Web-Version über Paddle.** Keine Grundgebühr, 5 % + 50 ¢ pro
   Zahlung, Paddle regelt die Umsatzsteuer. In die Stores erst, wenn die Einnahmen Apples 99 $ im Jahr decken.
 - **Vor dem ersten Euro klären:** ob der Dienstvertrag die Nebentätigkeit erlaubt, Gewerbe und Sozialversicherung beim
@@ -35,21 +37,23 @@ Vorschlag für die Kontingente:
   umgehen ließe. Mit 1.000 aktiven Gratis-Konten und je 5 Fotos kostet das rund 2 $ im Monat mit Haiku 5.5 und rund
   80 $ mit Opus 5.5.
 - **Premium 300 KI-Anfragen im Monat**, davon höchstens 20 Video-Importe. Das eifrige Profil unten braucht 76.
-- **Zusätzlich im Server ein Kostendeckel pro Konto und Monat**, berechnet aus den Tokens, die der Server schon heute
-  bei jeder Anfrage protokolliert (`server/src/ai/provider.ts`). Er greift, wenn sich die Anfragen teurer verteilen als
+- **Zusätzlich im Server ein Kostendeckel pro Konto und Monat**, berechnet aus Tokens und geschätzten Kosten, die der
+  Server schon heute bei jeder Anfrage protokolliert (`server/src/ai/provider.ts`, Preise in `server/src/ai/models.ts`). Er greift, wenn sich die Anfragen teurer verteilen als
   angenommen, etwa nur Video-Importe.
 - Bei Weg (a) und bei „KI vom Laptop“ kosten Anfragen kein Geld. Dort teilen die Kontingente nur die Rechenzeit der
   Grafikkarte auf, die lokal 20 bis 90 Sekunden pro Anfrage braucht.
 
 ## Kosten pro KI-Anfrage
 
-Preise der Claude-API pro Million Tokens (Eingabe / Ausgabe): **Opus 5.5** 4 $ / 20 $ (heute im Server, `CLAUDE_MODEL`
-in `server/src/ai/claude.ts`), **Sonnet 5.5** 2 $ / 10 $, **Haiku 5.5** 0,10 $ / 0,50 $ (bis 100.000 Tokens Eingabe).
+Preise der Claude-API pro Million Tokens (Eingabe / Ausgabe): **Opus 5.5** 4 $ / 20 $ (bis 04.12.2026 für alles im
+Server), **Sonnet 5.5** 2 $ / 10 $, **Haiku 5.5** 0,10 $ / 0,50 $ (bis 100.000 Tokens Eingabe). Seit 04.12. nimmt der
+Server Haiku 5.5 für Übersetzen und „Text verbessern“ und Sonnet 5.5 für alles andere (`server/src/ai/models.ts`, änderbar
+mit `CLAUDE_MODEL` bzw. `CLAUDE_MODEL_<FUNKTION>`).
 Die Token-Mengen sind geschätzt, und zwar aus den Anweisungen in `server/src/ai/tasks.ts`: Allein der Zutatenkatalog
 mit 125 Zutaten hat rund 4.400 Zeichen und geht bei Kassenbon, Import und KI-Wünschen mit. Bilder sind nach der
 Faustregel der Claude-Doku (Breite × Höhe / 750) gerechnet, mit Fotos aus der App in 800 px Breite und Standbildern aus
 Videos mit höchstens 1.280 px. Laut Anthropic zählen die Modelle ab Version 4.7 für denselben Text rund 30 % mehr Tokens;
-das ist eingerechnet. Die echten Werte stehen bei jeder Anfrage im Serverfenster („… Tokens rein, … raus“).
+das ist eingerechnet. Die echten Werte stehen bei jeder Anfrage im Serverfenster („… Tokens rein, … raus, rund … $“).
 
 | Funktion | Eingabe (Tokens) | Ausgabe (Tokens) | Opus 5.5 | Sonnet 5.5 | Haiku 5.5 |
 |---|---:|---:|---:|---:|---:|
@@ -66,6 +70,9 @@ Pro Konto und Monat:
 |---|---:|---:|---:|---:|
 | Gelegentlich: 8 Fotos, 2 Link-Importe, 1 KI-Wunsch, 2 × Übersetzen | 13 | 0,29 $ | 0,15 $ | 0,01 $ |
 | Eifrig: 60 Fotos, 4 Kassenbons, 4 Link- und 2 Video-Importe, 2 KI-Wünsche, 4 × Übersetzen | 76 | 1,62 $ | 0,81 $ | 0,04 $ |
+
+Mit der Aufteilung seit 04.12. (Übersetzen mit Haiku 5.5, der Rest mit Sonnet 5.5) kostet das gelegentliche Profil rund
+0,13 $ im Monat, das eifrige rund 0,78 $ (9,35 $ im Jahr).
 | Ohne Kontingent im schlimmsten Fall: 40 Fotos pro Stunde rund um die Uhr (heutiges Rate-Limit) | 28.800 | rund 450 $ | rund 225 $ | rund 11 $ |
 
 Was daraus folgt:
@@ -73,7 +80,8 @@ Was daraus folgt:
 - Ohne Monatskontingent ist die Rechnung bei Anthropic nach oben offen. Das Rate-Limit (`AI_REQUESTS_PER_HOUR`,
   Standard 40) bremst nur pro Stunde und pro Konto bzw. Adresse.
 - Wo Haiku 5.5 reicht, kostet eine Anfrage ein Vierzigstel von Opus 5.5. Ob Haiku Fotos, Kassenbons und
-  Texteinblendungen gut genug liest, ist ungeprüft; Backlog-Punkt 9 vergleicht die Modelle je Funktion.
+  Texteinblendungen gut genug liest, ist ungeprüft; ausprobieren lässt es sich mit `CLAUDE_MODEL_PHOTO=claude-haiku-5-5`
+  usw. (braucht API-Guthaben).
 
 ## Preisideen
 
@@ -167,8 +175,8 @@ Gründerservice der WKO.
 
 ## Reihenfolge
 
-1. **Jetzt Backlog-Punkt 9:** Modell je Funktion, Kontingente und Kostendeckel, Kosten pro Anfrage im Protokoll. Das
-   braucht jeder der Wege oben.
+1. **Jetzt Backlog-Punkt 9:** Modell je Funktion und Kosten pro Anfrage im Protokoll (seit 04.12.), dann Cache für
+   gleiche Anfragen, Kontingente und Kostendeckel. Das braucht jeder der Wege oben.
 2. **Tester:innen gewinnen** und messen, wie viele KI-Anfragen ein aktives Konto im Monat stellt.
 3. **Mit Weg (b) und der Claude-API: Premium in der Web-Version** (Paddle, Jahresabo). Vorher Gewerbe und SVS klären
    und die Datenschutzerklärung ergänzen.
@@ -177,8 +185,8 @@ Gründerservice der WKO.
 
 ## Offene Punkte
 
-- Wie gut Haiku 5.5 und Sonnet 5.5 bei Fotos, Kassenbons und Importen sind (Backlog-Punkt 9, mit echten Fotos
-  vergleichen).
+- Wie gut Haiku 5.5 und Sonnet 5.5 bei Fotos, Kassenbons und Importen sind – mit echten Fotos vergleichen, sobald es
+  API-Guthaben gibt (`CLAUDE_MODEL_<FUNKTION>`).
 - Das Repository ist öffentlich und hat keine Lizenzdatei. Damit gilt das Urheberrecht: Andere dürfen den Code lesen,
   aber nicht ohne Erlaubnis weiterverwenden. Premium verkauft den Betrieb (Server, KI, Abgleich), deshalb hängt das
   Konzept nicht an der Lizenzfrage.
