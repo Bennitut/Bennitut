@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 05.12.2026, 1 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 05.12.2026, 3 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -64,11 +64,15 @@ Modell, das taugt**, und das Serverfenster zeigt die geschätzten Kosten jeder K
 beantwortet der Server **gleiche KI-Anfragen 24 Stunden lang aus dem Zwischenspeicher** (Punkt 9, Teil 2; nicht die
 KI-Wünsche im Plan). Seit 05.12., 1 Uhr gilt mit Claude ein **Monatsdeckel für die KI-Kosten** (Punkt 9, Teil 3:
 Standard 5 $ für alle zusammen und 1 $ je Konto, ohne Konto alle gemeinsam; danach meldet die App bis zum Monatsersten,
-dass das KI-Budget aufgebraucht ist) – damit ist Punkt 9 fertig. **Jetzt:** oberste Aufgabe ist Punkt 10
-(Store-Vorbereitung ohne Konten); die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch 206 von
-236, weiter mit `w_japanisches_fruehstueck`).
+dass das KI-Budget aufgebraucht ist) – damit ist Punkt 9 fertig. Seit 05.12., 3 Uhr ist **Punkt 10 fertig**
+(Store-Vorbereitung ohne Konten: `app/eas.json` mit development, preview und production, geprüft mit EAS CLI 27.11.0;
+Store-Texte Deutsch und Englisch in `docs/store/` mit Test der Grenzen; Kosten, Hürden und Ablauf in
+`docs/store/README.md`; nichts gebaut oder eingereicht) – damit sind alle zehn Aufgaben erledigt. **Jetzt:** oberste
+Aufgabe ist, die Punkte unter „Ideen und Erkenntnisse“ zu priorisieren (Stabilität und Bedienbarkeit vor neuen
+Funktionen) und die wichtigsten als Aufgaben ab 11 einzutragen; die Videos laufen wie in 8.3 vorgesehen danach mit,
+etwa 40 je Lauf (Englisch 206 von 236, weiter mit `w_japanisches_fruehstueck`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
-1–9, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
+1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
 Sprache), „Impressum & Datenschutz in App und Web-Version“, Impressum Variante B, die Rezeptfotos (Antwort 2) und das
 Kontaktformular (Antwort 6).
@@ -862,12 +866,45 @@ veröffentlichen, nur vorbereiten; einschalten und mergen macht Benjamin.
   - 04.12.2026, Teil 1: Modell je Funktion und Kosten im Protokoll (`server/src/ai/models.ts`). Claude nimmt Haiku 5.5 für Übersetzen und „Text verbessern“, Sonnet 5.5 für Foto, Kassenbon, Import und KI-Wünsche (vorher Opus 5.5 für alles; ein eifriges Konto kostet so rund 9,35 $ statt 19,50 $ im Jahr), änderbar mit `CLAUDE_MODEL` bzw. `CLAUDE_MODEL_<FUNKTION>`. Das Serverfenster zeigt bei jeder Anfrage die geschätzten Kosten („rund 0,0078 $“, Preise der Claude-API vom 04.12., bei Haiku über 100.000 Tokens Eingabe der höhere Preis; nach einem serverseitigen Fallback jeder Versuch zum Preis seines Modells und welches Modell geantwortet hat), bei Ollama „kostenlos“; Startmeldung und `/api/health` nennen das Modell je Funktion. Ein vertipptes Modell meldet „KI nicht eingerichtet“ statt „internal“. Das Rate-Limit je Konto und Adresse gibt es seit 9.3 (`AI_REQUESTS_PER_HOUR`). 14 Server-Tests (455). Offen: Teil 2 Cache für gleiche Anfragen, Teil 3 Monatsdeckel für die Kosten (gesamt und je Konto bzw. Adresse) mit eigenem Fehlercode und Text in der App.
   - 04.12.2026, Teil 2: Zwischenspeicher für gleiche Anfragen (`server/src/ai/cache.ts`). Kommt genau dieselbe Anfrage noch einmal (dasselbe Foto, derselbe Beitrag, dasselbe Rezept in dieselbe Sprache), antwortet der Server 24 Stunden lang ohne neue KI-Anfrage; läuft dieselbe Anfrage gerade, wartet die zweite darauf (Doppeltipp, Wiederholung nach einem Verbindungsabbruch – bei Ollama spart das 20–90 s Grafikkarte). Prüfsumme (SHA-256) über Anbieter, Modell, Funktion, Anweisungen, Text und alle Bilder; nur im Arbeitsspeicher, höchstens 500 Antworten, Abgelaufenes fällt auch ohne neue Anfrage weg, Fehler werden nicht gespeichert, jede Anfrage bekommt ihre eigene Kopie. Nicht für KI-Wünsche im Plan (ein neuer Plan soll neue Vorschläge bringen). `AI_CACHE_HOURS` (0 = aus) und `AI_CACHE_ENTRIES`; Startmeldung „KI-Zwischenspeicher“, im Serverfenster „aus dem Zwischenspeicher … kostenlos“. Treffer zählen weiter zu `AI_REQUESTS_PER_HOUR` (die Grenze schützt auch den Server). Datenschutzerklärung B3 um einen Absatz ergänzt (App und `docs/recht/datenschutz.md`; was an wen geht, ändert sich nicht, deshalb keine neue Einwilligung). 16 Server-Tests (471). Offen: Teil 3 Monatsdeckel für die Kosten (gesamt und je Konto bzw. Adresse) mit eigenem Fehlercode und Text in der App.
   - 05.12.2026, Teil 3: Monatsdeckel für die Kosten bei Claude (`server/src/ai/budget.ts`, Migration 5 mit Tabelle `ai_spend`) – damit ist Punkt 9 fertig. Der Server zählt je Kalendermonat (UTC) die geschätzten Kosten jeder Anfrage an Claude in der Datenbank (übersteht also auch das Einschlafen bei Render): für alle zusammen (`AI_BUDGET_USD_PER_MONTH`, Standard 5 $) und je Konto (`AI_BUDGET_USD_PER_ACCOUNT`, Standard 1 $; ein eifriges Konto braucht mit Sonnet rund 0,78 $), `0` = kein Deckel. Vorläufige Entscheidung statt „je Adresse“: Alle Anfragen ohne Konto teilen sich einen Deckel wie ein Konto – so speichert der Server keine IP-Adressen für einen Monat (die Datenschutzerklärung verspricht höchstens eine Stunde), Adressen wechseln ohnehin, und Konten bleiben nutzbar, wenn ohne Konto viel gefragt wird; das stündliche Limit je Adresse bleibt. Ist ein Deckel erreicht, antwortet der Server bis zum Monatsersten mit `429 ai_budget_exceeded` samt `scope` (total, account, anonymous), `resetAt` und `Retry-After`; Import und Video-Import brechen vorher ab, bevor ein Beitrag geladen oder ein Video hochgeladen wird. Die App zeigt dazu in fünf Sprachen, ab welchem Tag es wieder geht (ohne Konto mit dem Hinweis auf „Anmelden oder registrieren“). Antworten aus dem Zwischenspeicher und Ollama zählen nicht; abgelehnte oder abgebrochene Antworten von Claude zählen mit (die Tokens kosten), ein Modell ohne bekannten Preis zum teuersten bekannten. Serverfenster „– diesen Monat 0,5 $ von 5 $“, Startmeldung „KI-Monatsdeckel“ (nur mit Claude). Die Zählung je Konto und ohne Konto löscht der Server nach dem Ende des Folgemonats (beim Start und täglich), mit dem Konto sofort; sie steht im Export des Kontos. Datenschutzerklärung B3 um einen Absatz nur für Claude ergänzt (App und `docs/recht/datenschutz.md`; berechtigtes Interesse, keine neue Einwilligung). 40 Server-Tests (511), 4 App-Tests (297), Web-Rauchtest mit dem Hinweis, Ende-zu-Ende-Test grün. Kontingente (Zahl der Anfragen je Monat für Premium) kommen erst mit Premium.
-- [ ] **10. Store-Vorbereitung ohne Konten:** `eas.json` mit den Profilen development, preview und
+- [x] **10. Store-Vorbereitung ohne Konten:** `eas.json` mit den Profilen development, preview und
   production sowie Store-Texte DE/EN unter `docs/store/`. Nichts einreichen.
+  - 05.12.2026: `app/eas.json` nach der Vorlage von `eas build:configure` (EAS CLI 27.11.0): development (Development Build, intern), preview (intern – auf Android eine APK zum direkten Installieren), production (Stores; Build-Nummer zählt EAS mit `appVersionSource: remote` und `autoIncrement`), je Profil die gleichnamige EAS-Umgebung, `submit.production` leer (Apple-ID beim Einreichen eingeben, nicht ins öffentliche Repository). Mit `npx eas-cli@27.11.0 config --eas-json-only` ohne Anmeldung geprüft: alle drei Profile für Android und iOS gültig, Gegenprobe mit Tippfehler rot. Bewusst kein `@expo/eas-json` als Testpaket: Es zieht über `bunyan` `dtrace-provider` nach, das bei `npm install` unter Windows ohne Build-Tools mit node-gyp-Fehlern lärmt. `app.json`: `ios.config.usesNonExemptEncryption: false` (die App verschlüsselt nichts selbst; App Store Connect fragt dann nicht bei jedem Build). Store-Texte in `docs/store/de.md` und `en.md` (Name, Untertitel, Werbetext, Schlüsselwörter, Kurzbeschreibung, Beschreibung, dazu ein Zusatz für die Server-Funktionen) beschreiben nur, was ohne Server geht – sonst droht die Ablehnung nach Apple 2.1(a). Store-Name „FoodTracker: Essen ohne Reste“ bzw. „FoodTracker: Zero-Waste Meals“, weil es viele ähnliche Namen gibt (Home-Bildschirm weiter „FoodTracker“). `docs/store/README.md`: Profile, Kosten (Apple 99 USD im Jahr, Google einmalig 25 USD, EAS gratis mit 15+15 Builds im Monat), Hürden (Google: 12 Tester:innen 14 Tage am Stück; Händlerstatus mit öffentlicher Anschrift und Telefonnummer, bei Google ab 1. März 2027 weltweit; „Bald verfügbar“; Nutzerinhalte nach Apple 1.2; Datenschutz-Angaben; Screenshots) und der Ablauf mit `eas init`, `build`, `submit`, mit Quellen. 15 App-Tests (312): Grenzen je Feld (Schlüsselwörter in Bytes), Überschriften nennen dieselben Grenzen, Beschreibung mit Zusatz unter 4000, keine Werbewörter, Emojis oder fremden Marken in Name, Untertitel, Kurzbeschreibung und Schlüsselwörtern, Kurzbeschreibung nicht in der Beschreibung; `eas.json` mit den drei Profilen, preview intern und production für die Stores, ohne Geheimnisse und E-Mail-Adressen.
 
 Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Bedienbarkeit vor neuen Funktionen.
 
 ## Ideen und Erkenntnisse
+
+- **Store-Builds ohne „Bald verfügbar“:** Apple lehnt Platzhalter und unfertige Funktionen ab (Richtlinie 2.1(a)). Ohne
+  Server zeigt die App aber bei Foto-Erkennung, Import, Community, Anmeldung usw. „🚧 Bald verfügbar“. Vor dem ersten
+  Einreichen bei Apple entweder mit fester Server-Adresse bauen (`EXPO_PUBLIC_API_URL` in der EAS-Umgebung production)
+  oder diese Hinweise in Store-Builds ganz ausblenden (z. B. über eine Umgebungsvariable im Profil production; in Expo
+  Go und der Web-Version bleiben sie). (05.12.2026)
+- **Datenschutz-Angaben für die Stores vorbereiten:** App Store Connect „App-Datenschutz“, Play Console
+  „Datensicherheit“ und die Erklärung zu Gesundheits-Apps (Kategorie „Ernährung und Gewichtsmanagement“) – je eine
+  Fassung ohne Server (keine Daten erhoben, alles auf dem Gerät) und eine mit Server nach Teil B der
+  Datenschutzerklärung (Konto, E-Mail, Fotos, Tagebuch als Gesundheitsdaten, KI-Anbieter). Als Entwurf in
+  `docs/store/`, aus dem Code nachgeprüft wie bei den Rechtstexten. (05.12.2026)
+- **Store-Screenshots mit Playwright:** Wie die Promo-Clips aus der Web-Version im Handy-Format aufnehmen: iPhone mit
+  großem Display 1320 × 2868, iPad 13 Zoll 2064 × 2752 (solange `supportsTablet` an ist), für Google Play mindestens
+  zwei Handy-Screenshots plus Vorstellungsgrafik 1024 × 500; deutsche und englische Fassung, mit Beispieldaten ohne
+  persönliche Angaben. (05.12.2026)
+- **Nutzerinhalte nach Apple 1.2:** Laufen Community und öffentliche Fotos im Store-Build, verlangt Apple einen Filter
+  gegen anstößige Inhalte, Melden mit zeitnaher Reaktion, Sperren missbräuchlicher Nutzer:innen und Kontakt. Es gibt
+  „Problem melden“, Sperren im Admin-Bereich und das Kontaktformular, aber keinen Filter für Texte und Fotos und kein
+  Ausblenden anderer Nutzer:innen durch Nutzer:innen selbst. Erst nötig, wenn die Community im Store-Build läuft.
+  (05.12.2026)
+- **Development Build und `start-test.cmd`:** Sobald jemand `eas build --profile development` nutzt, installiert EAS
+  `expo-dev-client`. Danach startet `npx expo start` im Modus für Development Builds, und der QR-Code öffnet nicht mehr
+  Expo Go. Dann in `start-test.cmd` `npx expo start --go` nehmen (Batch-Regel beachten: alles nach `git pull` im
+  Klammerblock) oder `expo-dev-client` erst gar nicht ins Repository nehmen. (05.12.2026)
+- **npm audit in `app/`:** `cross-spawn` 7.0.6 (kritisch, nur Windows: Befehle bzw. Argumente beim Starten von
+  Batch-Dateien) über ESLint und `@expo/cli`, dazu `minimatch` in `@expo/fingerprint` (mittel). Betrifft Werkzeuge auf dem
+  Laptop, nicht die App selbst; behoben in `cross-spawn` 7.1.x, veröffentlicht am 29.11.2026 vom bisherigen Maintainer.
+  Ab etwa 13.12. (zwei Wochen alt) mit `npm audit fix` bzw. dem nächsten Expo-Update anheben und alle Checks laufen
+  lassen; der Server meldet nichts. (05.12.2026)
+- **Englische App-Texte mischen Schreibweisen:** `src/i18n/en.ts` hat „favourite“ und „favorite“, „catalogue“ und
+  „catalog“ nebeneinander. Die Store-Texte nehmen amerikanisches Englisch (Eintrag „English (U.S.)“); die App bei
+  Gelegenheit auf eine Schreibweise bringen. (05.12.2026)
 
 - **KI-Budget im Profil und im Admin-Bereich zeigen:** Seit Punkt 9, Teil 3 kennt der Server den Stand je Konto und
   Monat (`server/src/ai/budget.ts`). Das Profil könnte „KI diesen Monat: 0,42 $ von 1 $“ zeigen (wie im
