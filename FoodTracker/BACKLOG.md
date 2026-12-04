@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 04.12.2026, 19 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 04.12.2026, 21 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -60,9 +60,10 @@ es das **Kontaktformular** (Antwort 6: 👤 Profil → ✉️ Kontakt; mit Serve
 der Telefonnummer im Impressum steht unter „Offene Fragen“. Seit 04.12., 15 Uhr läuft die Daueraufgabe „Videos je
 Sprache“ (der Rest von 8.3) wieder: Englisch 168 von 236 (Stand 19 Uhr). Seit 04.12., 17 Uhr gibt es das
 **Monetarisierungskonzept** (Punkt 8, `docs/MONETARISIERUNG.md`), seit 19 Uhr nimmt Claude **je Funktion das günstigste
-Modell, das taugt**, und das Serverfenster zeigt die geschätzten Kosten jeder KI-Anfrage (Punkt 9, Teil 1). **Jetzt:**
-oberste Aufgabe ist der Rest von Punkt 9 (Teil 2 Cache für gleiche Anfragen, Teil 3 Monatsdeckel), dann 10; die Videos
-laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (weiter mit `vg_auberginen_joghurt`).
+Modell, das taugt**, und das Serverfenster zeigt die geschätzten Kosten jeder KI-Anfrage (Punkt 9, Teil 1); seit 21 Uhr
+beantwortet der Server **gleiche KI-Anfragen 24 Stunden lang aus dem Zwischenspeicher** (Punkt 9, Teil 2; nicht die
+KI-Wünsche im Plan). **Jetzt:** oberste Aufgabe ist Teil 3 von Punkt 9 (Monatsdeckel für die Kosten), dann 10; die
+Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (weiter mit `vg_auberginen_joghurt`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–8, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -841,6 +842,7 @@ veröffentlichen, nur vorbereiten; einschalten und mergen macht Benjamin.
 - [ ] **9. KI-Kosten im Server begrenzen:** Rate-Limit pro Nutzer oder Gerät, Cache für identische
   Anfragen, günstigstes geeignetes Modell je Funktion, Kostenschätzung pro Anfrage loggen.
   - 04.12.2026, Teil 1: Modell je Funktion und Kosten im Protokoll (`server/src/ai/models.ts`). Claude nimmt Haiku 5.5 für Übersetzen und „Text verbessern“, Sonnet 5.5 für Foto, Kassenbon, Import und KI-Wünsche (vorher Opus 5.5 für alles; ein eifriges Konto kostet so rund 9,35 $ statt 19,50 $ im Jahr), änderbar mit `CLAUDE_MODEL` bzw. `CLAUDE_MODEL_<FUNKTION>`. Das Serverfenster zeigt bei jeder Anfrage die geschätzten Kosten („rund 0,0078 $“, Preise der Claude-API vom 04.12., bei Haiku über 100.000 Tokens Eingabe der höhere Preis; nach einem serverseitigen Fallback jeder Versuch zum Preis seines Modells und welches Modell geantwortet hat), bei Ollama „kostenlos“; Startmeldung und `/api/health` nennen das Modell je Funktion. Ein vertipptes Modell meldet „KI nicht eingerichtet“ statt „internal“. Das Rate-Limit je Konto und Adresse gibt es seit 9.3 (`AI_REQUESTS_PER_HOUR`). 14 Server-Tests (455). Offen: Teil 2 Cache für gleiche Anfragen, Teil 3 Monatsdeckel für die Kosten (gesamt und je Konto bzw. Adresse) mit eigenem Fehlercode und Text in der App.
+  - 04.12.2026, Teil 2: Zwischenspeicher für gleiche Anfragen (`server/src/ai/cache.ts`). Kommt genau dieselbe Anfrage noch einmal (dasselbe Foto, derselbe Beitrag, dasselbe Rezept in dieselbe Sprache), antwortet der Server 24 Stunden lang ohne neue KI-Anfrage; läuft dieselbe Anfrage gerade, wartet die zweite darauf (Doppeltipp, Wiederholung nach einem Verbindungsabbruch – bei Ollama spart das 20–90 s Grafikkarte). Prüfsumme (SHA-256) über Anbieter, Modell, Funktion, Anweisungen, Text und alle Bilder; nur im Arbeitsspeicher, höchstens 500 Antworten, Abgelaufenes fällt auch ohne neue Anfrage weg, Fehler werden nicht gespeichert, jede Anfrage bekommt ihre eigene Kopie. Nicht für KI-Wünsche im Plan (ein neuer Plan soll neue Vorschläge bringen). `AI_CACHE_HOURS` (0 = aus) und `AI_CACHE_ENTRIES`; Startmeldung „KI-Zwischenspeicher“, im Serverfenster „aus dem Zwischenspeicher … kostenlos“. Treffer zählen weiter zu `AI_REQUESTS_PER_HOUR` (die Grenze schützt auch den Server). Datenschutzerklärung B3 um einen Absatz ergänzt (App und `docs/recht/datenschutz.md`; was an wen geht, ändert sich nicht, deshalb keine neue Einwilligung). 16 Server-Tests (471). Offen: Teil 3 Monatsdeckel für die Kosten (gesamt und je Konto bzw. Adresse) mit eigenem Fehlercode und Text in der App.
 - [ ] **10. Store-Vorbereitung ohne Konten:** `eas.json` mit den Profilen development, preview und
   production sowie Store-Texte DE/EN unter `docs/store/`. Nichts einreichen.
 
@@ -848,6 +850,15 @@ Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Be
 
 ## Ideen und Erkenntnisse
 
+- **KI-Zwischenspeicher übersteht keinen Neustart:** Er liegt nur im Arbeitsspeicher (Punkt 9, Teil 2). Bei Weg (b)
+  schläft Render gratis nach 15 Minuten ohne Anfrage ein, danach ist er leer. Ein Zwischenspeicher in der Datenbank
+  überstünde das, sollte dann aber nur Übersetzungen von Katalog- und Community-Rezepten halten (nichts Persönliches)
+  und bräuchte einen eigenen Satz in B3 der Datenschutzerklärung – erst, wenn Weg (b) kommt und Claude Geld kostet.
+  (04.12.2026)
+- **KI-Wünsche im Plan mit Ollama:** Ollama antwortet mit Temperatur 0 und bringt bei gleichen Wünschen deshalb meist
+  dieselben Rezepte – ein neuer Plan mit denselben Wünschen zeigt dann dieselben KI-Rezepte (mit Claude kommen neue).
+  Den Zwischenspeicher hat der Plan deshalb bewusst nicht. Idee: die bisherigen KI-Rezepte mitschicken („andere als
+  diese“) oder eine Zufallszahl als `seed` an Ollama geben. (04.12.2026)
 - **Haiku 5.5 gegen Sonnet 5.5 mit echten Fotos vergleichen:** Seit Punkt 9, Teil 1 nimmt Claude für Foto, Kassenbon,
   Import und KI-Wünsche Sonnet 5.5, weil ungeprüft ist, ob Haiku 5.5 Fotos, Kassenbons und Texteinblendungen gut genug
   liest – Haiku kostet ein Zwanzigstel. Vergleichen lässt es sich nur mit API-Guthaben
