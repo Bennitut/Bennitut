@@ -296,6 +296,17 @@ speichert der Server nicht.
 **Nur bei KI vom Laptop:** Cloudflare leitet diese Anfragen samt Inhalt weiter (B1); an einen KI-Anbieter gehen die
 Daten nicht. Fotos für die Erkennung speichert der Server nicht.
 
+Damit dieselbe Anfrage nicht zweimal an die KI geht, hält der Server die Antwort der KI auf ein Foto, einen Kassenbon,
+einen Rezept-Import, eine Übersetzung oder „Text mit KI verbessern“ bis zu 24 Stunden im Arbeitsspeicher bereit, nicht
+in der Datenbank. Er legt sie nur unter einer Prüfsumme der Anfrage ab; die Anfrage selbst (etwa das Foto), Konto,
+Geräte-Kennung und IP-Adresse speichert er dazu nicht. Schickt in dieser Zeit jemand genau dieselbe Anfrage – etwa du
+selbst nach einem Verbindungsabbruch oder jemand anderes, der dasselbe Rezept in dieselbe Sprache übersetzt –,
+antwortet der Server damit, ohne die KI erneut zu fragen. Wünsche im Plan sind davon ausgenommen.
+
+> **Für Benjamin, vor dem Veröffentlichen löschen:** Zwischenspeicher seit 04.12.2026 (`server/src/ai/cache.ts`,
+> Backlog-Punkt 9, Teil 2). Wer `AI_CACHE_HOURS` ändert, passt die 24 Stunden hier und in `app/src/legal/texte.ts` an;
+> mit `AI_CACHE_HOURS=0` fällt der Absatz weg.
+
 > Anthropic nennt in Datenschutzerklärung und Auftragsverarbeitungsvertrag für die USA nur Standardvertragsklauseln,
 > kein EU-U.S. Data Privacy Framework (auf dessen Liste steht Anthropic laut einem Blogbeitrag vom 18.11.2026 nicht –
 > von der Nachtschicht nicht selbst nachgesehen). Die Commercial Terms sagen außerdem: „Services under these Terms are

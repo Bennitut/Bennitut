@@ -195,6 +195,18 @@ const VIDEO_IMPORT_TEXT =
   "Beschreibung und die Sprache, nicht das Video selbst. Video, Ton und Standbilder löscht der Server gleich nach der " +
   "Auswertung, das fertige Rezept hält er höchstens 30 Minuten zum Abholen bereit.";
 
+/**
+ * B3, Zwischenspeicher für gleiche KI-Anfragen (Backlog-Punkt 9, Teil 2; server/src/ai/cache.ts): nur im Arbeitsspeicher,
+ * unter einer Prüfsumme der Anfrage, höchstens AI_CACHE_HOURS (Standard 24) – nicht für die Wünsche im Plan.
+ */
+const AI_CACHE_TEXT =
+  "Damit dieselbe Anfrage nicht zweimal an die KI geht, hält der Server die Antwort der KI auf ein Foto, einen " +
+  "Kassenbon, einen Rezept-Import, eine Übersetzung oder „Text mit KI verbessern“ bis zu 24 Stunden im Arbeitsspeicher " +
+  "bereit, nicht in der Datenbank. Er legt sie nur unter einer Prüfsumme der Anfrage ab; die Anfrage selbst (etwa das " +
+  "Foto), Konto, Geräte-Kennung und IP-Adresse speichert er dazu nicht. Schickt in dieser Zeit jemand genau dieselbe " +
+  "Anfrage – etwa du selbst nach einem Verbindungsabbruch oder jemand anderes, der dasselbe Rezept in dieselbe Sprache " +
+  "übersetzt –, antwortet der Server damit, ohne die KI erneut zu fragen. Wünsche im Plan sind davon ausgenommen.";
+
 /** B3: an wen die KI-Funktionen Daten schicken (Einleitung vor der Liste und Absätze danach). */
 function aiRecipient(b: Betrieb): { intro: string; after: string[] } {
   if (b.ki === "claude") {
@@ -487,6 +499,7 @@ function partB(b: Betrieb): LegalSection[] {
               "- „Text mit KI verbessern“: Name, Zutaten mit Mengen, Schritte, Kochzeit und was du am Rezept bemängelst",
               "- Monatsplan mit Wünschen: nur der Text, den du ins Wunschfeld schreibst, und die Sprache",
               ...ai.after,
+              AI_CACHE_TEXT,
               "Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Schreibst du Gesundheitsangaben in ein " +
                 "Wunschfeld oder zeigt ein Foto solche, gilt zusätzlich Art. 9 Abs. 2 lit. a DSGVO (ausdrückliche " +
                 "Einwilligung). FoodTracker fragt vor der ersten Nutzung einer KI-Funktion danach und schickt ohne deine " +
