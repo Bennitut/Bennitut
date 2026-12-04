@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 05.12.2026, 3 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 05.12.2026, 5 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -67,11 +67,11 @@ Standard 5 $ für alle zusammen und 1 $ je Konto, ohne Konto alle gemeinsam; dan
 dass das KI-Budget aufgebraucht ist) – damit ist Punkt 9 fertig. Seit 05.12., 3 Uhr ist **Punkt 10 fertig**
 (Store-Vorbereitung ohne Konten: `app/eas.json` mit development, preview und production, geprüft mit EAS CLI 27.11.0;
 Store-Texte Deutsch und Englisch in `docs/store/` mit Test der Grenzen; Kosten, Hürden und Ablauf in
-`docs/store/README.md`; nichts gebaut oder eingereicht) – damit sind alle zehn Aufgaben erledigt. **Jetzt:** oberste
-Aufgabe ist, die Punkte unter „Ideen und Erkenntnisse“ zu priorisieren (Stabilität und Bedienbarkeit vor neuen
-Funktionen) und die wichtigsten als Aufgaben ab 11 einzutragen; die Videos laufen wie in 8.3 vorgesehen danach mit,
-etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig: 231 von 236, die übrigen fünf ohne passendes Video; weiter mit
-Spanisch in Katalogreihenfolge ab `porridge_beeren`).
+`docs/store/README.md`; nichts gebaut oder eingereicht) – damit sind alle zehn Aufgaben erledigt. Seit 05.12., 5 Uhr
+sind die **Ideen priorisiert** (Aufgaben 11–21 unten: zuerst Fehler und Bedienbarkeit, dann Datenschutz und Grenzen,
+bevor andere den Server nutzen, dann die Store-Vorbereitung). **Jetzt:** Aufgabe 11 (Rückfragen im Browser), dann der
+Reihe nach; die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
+231 von 236, die übrigen fünf ohne passendes Video; weiter mit Spanisch in Katalogreihenfolge ab `porridge_beeren`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -879,7 +879,64 @@ veröffentlichen, nur vorbereiten; einschalten und mergen macht Benjamin.
   production sowie Store-Texte DE/EN unter `docs/store/`. Nichts einreichen.
   - 05.12.2026: `app/eas.json` nach der Vorlage von `eas build:configure` (EAS CLI 27.11.0): development (Development Build, intern), preview (intern – auf Android eine APK zum direkten Installieren), production (Stores; Build-Nummer zählt EAS mit `appVersionSource: remote` und `autoIncrement`), je Profil die gleichnamige EAS-Umgebung, `submit.production` leer (Apple-ID beim Einreichen eingeben, nicht ins öffentliche Repository). Mit `npx eas-cli@27.11.0 config --eas-json-only` ohne Anmeldung geprüft: alle drei Profile für Android und iOS gültig, Gegenprobe mit Tippfehler rot. Bewusst kein `@expo/eas-json` als Testpaket: Es zieht über `bunyan` `dtrace-provider` nach, das bei `npm install` unter Windows ohne Build-Tools mit node-gyp-Fehlern lärmt. `app.json`: `ios.config.usesNonExemptEncryption: false` (die App verschlüsselt nichts selbst; App Store Connect fragt dann nicht bei jedem Build). Store-Texte in `docs/store/de.md` und `en.md` (Name, Untertitel, Werbetext, Schlüsselwörter, Kurzbeschreibung, Beschreibung, dazu ein Zusatz für die Server-Funktionen) beschreiben nur, was ohne Server geht – sonst droht die Ablehnung nach Apple 2.1(a). Store-Name „FoodTracker: Essen ohne Reste“ bzw. „FoodTracker: Zero-Waste Meals“, weil es viele ähnliche Namen gibt (Home-Bildschirm weiter „FoodTracker“). `docs/store/README.md`: Profile, Kosten (Apple 99 USD im Jahr, Google einmalig 25 USD, EAS gratis mit 15+15 Builds im Monat), Hürden (Google: 12 Tester:innen 14 Tage am Stück; Händlerstatus mit öffentlicher Anschrift und Telefonnummer, bei Google ab 1. März 2027 weltweit; „Bald verfügbar“; Nutzerinhalte nach Apple 1.2; Datenschutz-Angaben; Screenshots) und der Ablauf mit `eas init`, `build`, `submit`, mit Quellen. 15 App-Tests (312): Grenzen je Feld (Schlüsselwörter in Bytes), Überschriften nennen dieselben Grenzen, Beschreibung mit Zusatz unter 4000, keine Werbewörter, Emojis oder fremden Marken in Name, Untertitel, Kurzbeschreibung und Schlüsselwörtern, Kurzbeschreibung nicht in der Beschreibung; `eas.json` mit den drei Profilen, preview intern und production für die Stores, ohne Geheimnisse und E-Mail-Adressen.
 
-Danach: Punkte aus „Ideen und Erkenntnisse“ priorisieren, Stabilität und Bedienbarkeit vor neuen Funktionen.
+Am 05.12.2026 aus „Ideen und Erkenntnisse“ priorisiert (Stabilität und Bedienbarkeit vor neuen Funktionen): zuerst
+Fehler, die Benjamin und erste Tester:innen in der Web-Version und mit dem Server auf dem Laptop (Weg a) spüren, dann
+Datenschutz und Grenzen, bevor andere den Server nutzen, zuletzt die Store-Vorbereitung. Jede Aufgabe nennt die Ideen,
+die sie erledigt; die werden dann dort mit ✅ abgehakt. Was nur am Gerät, mit echten Diensten oder erst mit Weg (b)
+geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
+
+- [ ] **11. Rückfragen im Browser:** „Löschen“ bei eigenen Rezepten und eigenen Fotos, „Ausblenden“ eines
+  Katalogrezepts und die Rückfragen im Admin-Bereich tun in der Web-Version nichts, weil `Alert.alert` in
+  react-native-web leer ist. Eine Funktion in `lib/`, die im Browser `window.confirm` nimmt und in der App
+  `Alert.alert`, an allen vier Stellen; im Web-Rauchtest ein eigenes Rezept anlegen und löschen. Idee „Löschen geht in
+  der Web-Version nicht“ (Benjamin am 24.11.: nicht vor Punkt 8 – der ist fertig).
+- [ ] **12. Kleine Fehler in der Oberfläche:** Tab-Leiste auf Französisch, Italienisch und Spanisch nicht abschneiden;
+  `colors.warning` für Text abdunkeln (Kontrast ab 4,5 : 1); Chips melden ihren Zustand im Browser (`aria-selected`,
+  `aria-disabled`); Anzeigename im Profil ohne Server ausblenden; KI-Fehlertexte ohne „Server-Rechner“ und „README“
+  (Tester:innen sehen sie über den Tunnel); englische Texte einheitlich amerikanisch; die Mail mit dem Code siezt auf
+  Französisch wie die App. Fünf Sprachen, Web-Rauchtest bei 360 px. Ideen „Tab-Leiste auf Französisch abgeschnitten“,
+  „Kontrast von Orange auf Hellorange“, „Chips melden ihren Zustand im Browser nicht“, „Anzeigename im Profil ohne
+  Server ohne Wirkung“, „KI-Fehlertexte nennen den Laptop“, „Englische App-Texte mischen Schreibweisen“, „Mail mit dem
+  Code duzt auf Französisch“.
+- [ ] **13. Textfelder nach einem Abgleich:** Wünsche im Plan und Anzeigename zeigen nach einem Abgleich von einem
+  anderen Gerät den alten Text, Weitertippen schreibt ihn zurück. Kontrolliert machen bzw. mit `key` neu aufbauen, mit
+  Test. Idee „Textfelder zeigen nach einem Abgleich den alten Text“.
+- [ ] **14. Plan: Tauschen und Neu planen behalten, was war:** Tauschen in der laufenden Woche plant die schon
+  vergangenen Tage mit (dort steht danach ein anderes Gericht, auch bei Gegessenem), „Neu planen“ an einem späteren Tag
+  setzt das Gegessene von heute zurück. Vergangenes und Gegessenes wie fixiert behandeln, ohne dass danach 🔒 erscheint;
+  Tests in `lib/replan.ts`. Idee „Tauschen in der laufenden Woche plant die schon vergangenen Tage dieser Woche mit“.
+- [ ] **15. „Daten auf diesem Gerät löschen“ im Profil:** mit Rückfrage (Aufgabe 11); löscht Plan, Vorrat, Tagebuch,
+  eigene Rezepte und Einstellungen auf dem Gerät und meldet ab (sonst kämen sie mit dem Abgleich zurück; das Konto
+  bleibt, dafür gibt es „Konto löschen“). Hilft beim Testen des ersten Fragebogens in Expo Go und passt zur
+  Datenschutzerklärung. Idee „„App-Daten zurücksetzen“ im Profil fehlt“.
+- [ ] **16. Eigene Fotos aus dem gespeicherten Zustand nehmen:** Sie stehen als data-URI im übrigen Zustand; nach einigen
+  Dutzend ist localStorage (rund 5 MB) bzw. AsyncStorage unter Android (6 MB) voll, dann werden Plan und Vorrat nicht
+  mehr gespeichert. Fotos in einen eigenen Speicher (Browser IndexedDB, App Dateien mit `expo-file-system`), mit Umzug,
+  Abgleich wie bisher; Vorschaubilder importierter Rezepte dabei wie eigene Fotos auf 800 px verkleinern. In
+  Teilschritten. Ideen „Eigene Fotos füllen den Speicher“, „Vorschaubilder importierter Rezepte werden nicht
+  verkleinert“.
+- [ ] **17. Checks bei jedem Push:** GitHub-Actions-Workflow für Pushes auf `claude/nightly` und PRs mit `npm run check`
+  in `app/` und `server/` (für öffentliche Repositories kostenlos) – Benjamin sieht im PR ein grünes Häkchen; später
+  auch `web:smoke`. Idee „Checks bei jedem Push (GitHub Actions)“.
+- [ ] **18. Datenschutz, bevor andere den Server nutzen:** (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
+  im Profil abschaltbar, nach „Konto löschen“ aus; (b) Einwilligung in die KI-Funktionen auf dem Server nachweisen
+  (Fassung, Zeitpunkt, Widerruf je Konto bzw. Gerät, ohne Inhalte) und mit dem Konto verbinden; (c) im
+  Nutzerverzeichnis nur Konten, die zustimmen. Teil B der Datenschutzerklärung nachziehen. In Teilschritten. Ideen
+  „Sicherung der Historie startet ohne Nachfrage“, „Nach „Konto löschen“ geht die Historie wieder in die Sicherung pro
+  Gerät“, „Einwilligung nachweisen“, „Einwilligung gilt pro Gerät“, „Nutzerverzeichnis nur mit Zustimmung“.
+- [ ] **19. Grenzen für einen Server für andere:** Speicherplatz je Konto (z. B. 200 MB Fotos, `413 sync_full`),
+  öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung vorher auf etwa 1600 px verkleinern,
+  fremde Bildadressen in Admin-Änderungen ablehnen, „Abbrechen“ beendet auch die laufende KI-Anfrage. Ideen
+  „Speicherplatz je Konto begrenzen“, „Fotos ohne Konto“, „Fotos für die Erkennung verkleinern“, „Katalogfotos nur über
+  `recipeImages.ts` ändern“, „Abbrechen während der KI-Antwort“.
+- [ ] **20. Store-Vorbereitung, Teil 2:** Store-Builds ohne „Bald verfügbar“ (Schalter im Profil production),
+  Datenschutz-Angaben für App Store und Google Play als Entwurf in `docs/store/`, Store-Screenshots mit Playwright
+  (Deutsch und Englisch, Beispieldaten). Für das App-Symbol einen Vorschlag machen und Benjamin per Auswahlmenü fragen.
+  Ideen „Store-Builds ohne „Bald verfügbar““, „Datenschutz-Angaben für die Stores vorbereiten“, „Store-Screenshots mit
+  Playwright“, „App-Symbol ist noch das Expo-Standardsymbol“.
+- [ ] **21. npm audit in `app/` (frühestens 13.12.2026, dann vor der obersten offenen Aufgabe):** `cross-spawn` 7.1.x
+  und `minimatch` mit `npm audit fix` bzw. dem nächsten Expo-Patchstand anheben (nicht `--force`), alle Checks. Idee
+  „npm audit in `app/`“.
 
 ## Ideen und Erkenntnisse
 
