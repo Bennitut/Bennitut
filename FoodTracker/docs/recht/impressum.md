@@ -27,7 +27,9 @@ Medieninhaber und Diensteanbieter:
 
 E-Mail: [[ANGABE: E-Mail-Adresse]]  
 Telefon: [[ANGABE: Zweiter Kontaktweg – laut WKO braucht es neben der E-Mail einen zweiten, z. B. Telefon oder
-Kontaktformular]]
+Kontaktformular]]  
+(Mit `zweiterKontakt: "Kontaktformular"` in `angaben.ts` stattdessen: „Kontaktformular: in FoodTracker unter ✉️
+Kontakt“ als Link – nur mit Server, siehe `README.md`, Punkt 4.)
 
 Gegenstand: Entwicklung und kostenlose Bereitstellung der App „FoodTracker“ zum Planen von Mahlzeiten ohne Reste
 

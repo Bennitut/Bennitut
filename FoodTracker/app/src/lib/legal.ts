@@ -21,8 +21,11 @@ export type InlineSegment =
   | ({ kind: "placeholder" } & Placeholder);
 
 const PLACEHOLDER = /\[\[([^\]]*)\]\]/g;
-/** Platzhalter, Fett-Markierung oder Link mit https://, http:// oder mailto:. */
-const TOKEN = /\[\[([^\]]*)\]\]|\*\*|\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^)\s]+)\)/g;
+/**
+ * Platzhalter, Fett-Markierung oder Link mit https://, http:// oder mailto: – oder zu einer Seite der App wie
+ * „/contact“ (nur Kleinbuchstaben, Ziffern, „-“ und „/“; die App öffnet sie selbst, components/Legal.tsx).
+ */
+const TOKEN = /\[\[([^\]]*)\]\]|\*\*|\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^)\s]+|\/[a-z][a-z0-9/-]*)\)/g;
 
 /** Leer oder noch ein Platzhalter wie „[[ANGABE: …]]“. */
 export function isMissing(value: string | null | undefined): boolean {

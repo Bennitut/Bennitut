@@ -46,6 +46,14 @@ Stand: [[ANGABE: Datum]]
 E-Mail: [[ANGABE: E-Mail-Adresse]]
 
 Fragen zum Datenschutz und Anfragen zu deinen Rechten (Abschnitt 6) bitte an diese E-Mail-Adresse.
+
+Schreibst du mir – per E-Mail oder über „✉️ Kontakt“ in FoodTracker –, nutze ich deine Angaben (deine E-Mail-Adresse,
+deinen Namen, falls angegeben, und den Inhalt) nur, um deine Nachricht zu bearbeiten und zu beantworten, und lösche
+sie, sobald ich sie dafür nicht mehr brauche. Rechtsgrundlage ist mein berechtigtes Interesse, Anfragen zu beantworten
+(Art. 6 Abs. 1 lit. f DSGVO), bei Anfragen zu deinen Rechten meine rechtliche Pflicht dazu (Art. 6 Abs. 1 lit. c
+DSGVO). Ohne Server öffnet „✉️ Kontakt“ nur deine E-Mail-App mit einer fertigen E-Mail an mich; FoodTracker selbst
+schickt dabei nichts.
+
 [[PRÜFEN: Ein Datenschutzbeauftragter ist nicht bestellt. Pflicht wird er nach Art. 37 DSGVO erst, wenn die
 Kerntätigkeit in der umfangreichen Verarbeitung z. B. von Gesundheitsdaten besteht – mit Server (Teil B) neu
 prüfen.]]
@@ -239,8 +247,8 @@ E-Mail-Adresse und letzte Anmeldung.
 
 Im Profil unter „Konto verwalten“ kannst du dein Passwort ändern, alles, was der Server zu deinem Konto speichert, als
 Datei herunterladen („Meine Daten exportieren“) und dein Konto löschen – mit allem, was der Server dazu speichert
-(Sicherung des Tagebuchs, Plan, Einkaufsliste, Vorrat und Essgewohnheiten, geteilte Rezepte, Favoriten, Fotos, Sterne
-und Meldungen). Auf deinem Gerät bleibt dabei alles erhalten.
+(Sicherung des Tagebuchs, Plan, Einkaufsliste, Vorrat und Essgewohnheiten, geteilte Rezepte, Favoriten, Fotos, Sterne,
+Meldungen und Nachrichten aus dem Kontaktformular, B8). Auf deinem Gerät bleibt dabei alles erhalten.
 
 Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO). Speicherdauer: bis du dein Konto
 löschst.
@@ -401,6 +409,20 @@ Anmeldung – vor einem Server für andere klären.]]
 Rechtsgrundlage: [[ENTSCHEIDUNG: Bereitstellung des gewünschten Abgleichs (Art. 6 Abs. 1 lit. b DSGVO), für die
 Gesundheitsdaten deine ausdrückliche Einwilligung (Art. 9 Abs. 2 lit. a DSGVO), siehe oben.]] Speicherdauer: bis du dein
 Konto löschst; „Meine Daten exportieren“ enthält diese Daten (B2).
+
+### B8. Kontaktformular
+
+Mit Server schickt „✉️ Kontakt“ deine Nachricht an den Server: das Thema, die Nachricht, freiwillig deinen Namen und
+eine E-Mail-Adresse für die Antwort, dazu die Sprache der App und ob du FoodTracker auf iOS, Android oder im Browser
+nutzt; bist du angemeldet, auch dein Konto. Deine Geräte-Kennung und deine IP-Adresse speichert der Server dazu nicht –
+gegen massenhafte Nachrichten zählt er sie nur kurz im Arbeitsspeicher (B1).
+
+Ist auf dem Server ein Mail-Dienst eingerichtet, leitet er die Nachricht per E-Mail an mich weiter [[ANGABE:
+Mail-Dienst, über den der Server sendet, z. B. Gmail]] und löscht sie danach auf dem Server. Sonst liegt sie dort, bis
+ich sie im Admin-Bereich gelesen und erledigt habe, höchstens 180 Tage. Mit Konto gehört die Nachricht zu deinem Konto:
+„Meine Daten exportieren“ enthält sie, „Konto löschen“ löscht sie mit (B2).
+
+Rechtsgrundlage: wie bei E-Mails (Abschnitt 1).
 
 ---
 

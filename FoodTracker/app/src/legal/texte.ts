@@ -17,6 +17,28 @@ import { ANGABEN, BETRIEB, type Angaben, type Betrieb } from "./angaben";
 export interface LegalOptions {
   /** Ob die App einen Server nutzt (dann gilt Teil B der Datenschutzerklärung). */
   withServer: boolean;
+  /**
+   * Ob das Kontaktformular jemanden erreicht (es braucht einen Server) – zählt nur mit `zweiterKontakt:
+   * "Kontaktformular"` im Impressum. Ohne Angabe wie `withServer`.
+   */
+  contactForm?: boolean;
+}
+
+/**
+ * Wert für `zweiterKontakt` in angaben.ts: statt einer Telefonnummer das Kontaktformular in FoodTracker (Vorrang 2,
+ * Antwort 6). Es braucht einen Server – ohne fehlt im Impressum der zweite Kontaktweg (Entwurf, `npm run web:pages`
+ * bricht ab), denn die WKO verlangt neben der E-Mail einen zweiten, der rasch und unmittelbar ankommt.
+ */
+export const KONTAKTFORMULAR = "Kontaktformular";
+
+const isContactForm = (value: string) => value.trim().toLowerCase() === KONTAKTFORMULAR.toLowerCase();
+
+/** Zweite Kontaktzeile im Impressum: Telefonnummer bzw. was eingetragen ist – oder das Formular, wenn es jemanden erreicht. */
+function secondContact(a: Angaben, contactForm: boolean): string {
+  if (!isContactForm(a.zweiterKontakt)) return contactLine(a.zweiterKontakt, "Zweiter Kontaktweg, z. B. Telefonnummer");
+  return contactForm
+    ? "Kontaktformular: [in FoodTracker unter ✉️ Kontakt](/contact)"
+    : "[[ANGABE: Zweiter Kontaktweg – das Kontaktformular braucht einen Server; ohne Server z. B. die Telefonnummer]]";
 }
 
 export interface LegalDocuments {
@@ -35,7 +57,6 @@ function fields(a: Angaben) {
     /** Volle Anschrift in drei Zeilen: Straße mit Hausnummer, PLZ und Ort, Land. */
     anschrift: [`${strasse} ${hausnummer}`, `${plz} ${ort}`, "Österreich"].join("\n"),
     email: email.includes("[[") ? email : `[${email}](mailto:${email})`,
-    kontakt: contactLine(a.zweiterKontakt, "Zweiter Kontaktweg, z. B. Telefonnummer"),
     stand: orPlaceholder(a.stand, "Datum („Stand“)"),
     webAdresse: orPlaceholder(a.webAdresse, "Adresse der Web-Version, z. B. bennitut.github.io"),
   };
@@ -213,8 +234,11 @@ function aiRecipient(b: Betrieb): { intro: string; after: string[] } {
   return { intro: `Diese Funktionen schicken Daten über den Server an ${aiShort(b)}:`, after: [] };
 }
 
-/** Impressum, Variante B: Angaben nach § 5 E-Commerce-Gesetz und Offenlegung nach § 25 Mediengesetz. */
-export function impressum(a: Angaben = ANGABEN): LegalSection[] {
+/**
+ * Impressum, Variante B: Angaben nach § 5 E-Commerce-Gesetz und Offenlegung nach § 25 Mediengesetz. `contactForm`: ob
+ * das Kontaktformular jemanden erreicht (siehe KONTAKTFORMULAR).
+ */
+export function impressum(a: Angaben = ANGABEN, { contactForm = false }: { contactForm?: boolean } = {}): LegalSection[] {
   const f = fields(a);
   return [
     {
@@ -223,7 +247,7 @@ export function impressum(a: Angaben = ANGABEN): LegalSection[] {
       blocks: [
         "**Angaben gemäß § 5 E-Commerce-Gesetz und Offenlegung gemäß § 25 Mediengesetz**",
         ["Medieninhaber und Diensteanbieter:", f.name, f.anschrift].join("\n"),
-        [`E-Mail: ${f.email}`, f.kontakt].join("\n"),
+        [`E-Mail: ${f.email}`, secondContact(a, contactForm)].join("\n"),
         "Gegenstand: Entwicklung und kostenlose Bereitstellung der App „FoodTracker“ zum Planen von Mahlzeiten ohne Reste",
         PHOTO_CREDIT,
         `Stand: ${f.stand}`,
@@ -256,6 +280,12 @@ export function datenschutz({ withServer }: LegalOptions, a: Angaben = ANGABEN, 
       blocks: [
         [f.name, f.anschrift, `E-Mail: ${f.email}`].join("\n"),
         "Fragen zum Datenschutz und Anfragen zu deinen Rechten (Abschnitt 6) bitte an diese E-Mail-Adresse.",
+        "Schreibst du mir – per E-Mail oder über „✉️ Kontakt“ in FoodTracker –, nutze ich deine Angaben (deine " +
+          "E-Mail-Adresse, deinen Namen, falls angegeben, und den Inhalt) nur, um deine Nachricht zu bearbeiten und zu " +
+          "beantworten, und lösche sie, sobald ich sie dafür nicht mehr brauche. Rechtsgrundlage ist mein berechtigtes " +
+          "Interesse, Anfragen zu beantworten (Art. 6 Abs. 1 lit. f DSGVO), bei Anfragen zu deinen Rechten meine " +
+          "rechtliche Pflicht dazu (Art. 6 Abs. 1 lit. c DSGVO). Ohne Server öffnet „✉️ Kontakt“ nur deine E-Mail-App " +
+          "mit einer fertigen E-Mail an mich; FoodTracker selbst schickt dabei nichts.",
       ],
     },
     { title: "Teil A – FoodTracker heute (ohne Server)", level: 2, blocks: [] },
@@ -431,7 +461,8 @@ function partB(b: Betrieb): LegalSection[] {
         "Im Profil unter „Konto verwalten“ kannst du dein Passwort ändern, alles, was der Server zu deinem Konto " +
           "speichert, als Datei herunterladen („Meine Daten exportieren“) und dein Konto löschen – mit allem, was der " +
           "Server dazu speichert (Sicherung des Tagebuchs, Plan, Einkaufsliste, Vorrat und Essgewohnheiten, geteilte " +
-          "Rezepte, Favoriten, Fotos, Sterne und Meldungen). Auf deinem Gerät bleibt dabei alles erhalten.",
+          "Rezepte, Favoriten, Fotos, Sterne, Meldungen und Nachrichten aus dem Kontaktformular, B8). Auf deinem Gerät " +
+          "bleibt dabei alles erhalten.",
         "Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO). Speicherdauer: bis du dein " +
           "Konto löschst.",
       ],
@@ -542,12 +573,30 @@ function partB(b: Betrieb): LegalSection[] {
           "bis du dein Konto löschst; „Meine Daten exportieren“ enthält diese Daten (B2).",
       ],
     },
+    {
+      title: "B8. Kontaktformular",
+      level: 3,
+      blocks: [
+        "Mit Server schickt „✉️ Kontakt“ deine Nachricht an den Server: das Thema, die Nachricht, freiwillig deinen Namen " +
+          "und eine E-Mail-Adresse für die Antwort, dazu die Sprache der App und ob du FoodTracker auf iOS, Android oder im " +
+          "Browser nutzt; bist du angemeldet, auch dein Konto. Deine Geräte-Kennung und deine IP-Adresse speichert der " +
+          "Server dazu nicht – gegen massenhafte Nachrichten zählt er sie nur kurz im Arbeitsspeicher (B1).",
+        "Ist auf dem Server ein Mail-Dienst eingerichtet, leitet er die Nachricht per E-Mail an mich weiter [[ANGABE: " +
+          "Mail-Dienst, über den der Server sendet, z. B. Gmail]] und löscht sie danach auf dem Server. Sonst liegt sie " +
+          "dort, bis ich sie im Admin-Bereich gelesen und erledigt habe, höchstens 180 Tage. Mit Konto gehört die " +
+          "Nachricht zu deinem Konto: „Meine Daten exportieren“ enthält sie, „Konto löschen“ löscht sie mit (B2).",
+        "Rechtsgrundlage: wie bei E-Mails (Abschnitt 1).",
+      ],
+    },
   ];
 }
 
 /** Beide Texte für diese App bzw. diesen Build. */
 export function legalDocuments(options: LegalOptions, angaben: Angaben = ANGABEN, betrieb: Betrieb = BETRIEB): LegalDocuments {
-  return { impressum: impressum(angaben), datenschutz: datenschutz(options, angaben, betrieb) };
+  return {
+    impressum: impressum(angaben, { contactForm: options.contactForm ?? options.withServer }),
+    datenschutz: datenschutz(options, angaben, betrieb),
+  };
 }
 
 /** Was in den angezeigten Texten noch fehlt (leer = fertig, kein „Entwurf“). */

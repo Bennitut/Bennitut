@@ -1,4 +1,4 @@
-import { Link } from "expo-router";
+import { Link, router, type Href } from "expo-router";
 import { Linking, Text, View, type TextStyle } from "react-native";
 import { hasServer } from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -9,10 +9,14 @@ import { colors, styles } from "./ui";
 /** Dunkles Orange auf `colors.accentTint` (Kontrast 4,9 : 1), wie bei „Bald verfügbar“. */
 export const DRAFT_TEXT = "#A0561A";
 
-/** Was in den Texten dieser App noch fehlt: ohne Server (Impressum, Teil A) und zusätzlich mit Server (Teil B). */
+/**
+ * Was in den Texten dieser App noch fehlt: im Impressum und Teil A (das Kontaktformular zählt dort als zweiter
+ * Kontaktweg, wenn die App einen Server hat) und zusätzlich mit Server (Teil B).
+ */
 export function legalDraftState() {
-  const missing = missingLegalInfo({ withServer: false });
-  const serverDraft = hasServer() && missingLegalInfo({ withServer: true }).length > missing.length;
+  const server = hasServer();
+  const missing = missingLegalInfo({ withServer: false, contactForm: server });
+  const serverDraft = server && missingLegalInfo({ withServer: true }).length > missing.length;
   return { missing, serverDraft, draft: missing.length > 0 || serverDraft };
 }
 
@@ -50,7 +54,13 @@ function Inline({ text }: { text: string }) {
         }
         if (segment.kind === "link") {
           return (
-            <Text key={i} style={[linkStyle, segment.bold && { fontWeight: "700" }]} accessibilityRole="link" onPress={() => Linking.openURL(segment.url)}>
+            <Text
+              key={i}
+              style={[linkStyle, segment.bold && { fontWeight: "700" }]}
+              accessibilityRole="link"
+              // Seiten der App (z. B. /contact für das Kontaktformular) öffnet die App selbst, alles andere der Browser.
+              onPress={() => (segment.url.startsWith("/") ? router.push(segment.url as Href) : Linking.openURL(segment.url))}
+            >
               {segment.text}
             </Text>
           );

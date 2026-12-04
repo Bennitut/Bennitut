@@ -232,6 +232,49 @@ describe("Texte der App", () => {
   });
 });
 
+describe("Kontaktformular in Impressum und Datenschutzerklärung (Vorrang 2, Antwort 6)", () => {
+  const FORM: Angaben = { ...COMPLETE, zweiterKontakt: "Kontaktformular" };
+  const line = (sections: { blocks: string[] }[]) => sections[0]!.blocks.find((b) => b.startsWith("E-Mail:"))!;
+
+  it("zeigt statt der Telefonnummer einen Link zum Formular in FoodTracker – nur, wo es einen Server gibt", () => {
+    assert.equal(line(impressum(FORM, { contactForm: true })), "E-Mail: [foodtracker@example.org](mailto:foodtracker@example.org)\nKontaktformular: [in FoodTracker unter ✉️ Kontakt](/contact)");
+    assert.ok(!allText(impressum(FORM, { contactForm: true })).includes("Telefon"));
+    assert.deepEqual(missingLegalInfo({ withServer: true }, FORM).filter((p) => p.label.startsWith("Zweiter Kontaktweg")), []);
+    // Ohne Server erreicht das Formular niemanden: Dann fehlt der zweite Kontaktweg (Entwurf, die Pages-Version bricht ab).
+    const missing = missingLegalInfo({ withServer: false }, FORM).map((p) => p.label);
+    assert.ok(missing.some((l) => l.startsWith("Zweiter Kontaktweg – das Kontaktformular braucht einen Server")), JSON.stringify(missing));
+    // „contactForm“ folgt sonst dem Server, lässt sich aber getrennt setzen (Entwurf-Hinweis der App, components/Legal.tsx).
+    assert.deepEqual(missingLegalInfo({ withServer: false, contactForm: true }, FORM), []);
+    // Eine Telefonnummer bleibt eine Telefonnummer – mit und ohne Server.
+    assert.ok(line(impressum(COMPLETE, { contactForm: true })).endsWith("Telefon: +43 660 1234567"));
+  });
+
+  it("verlinkt Seiten der App wie /contact", () => {
+    assert.deepEqual(parseInline("Kontaktformular: [in FoodTracker unter ✉️ Kontakt](/contact)"), [
+      { kind: "text", text: "Kontaktformular: ", bold: false },
+      { kind: "link", text: "in FoodTracker unter ✉️ Kontakt", url: "/contact", bold: false },
+    ]);
+    // Nur einfache Pfade, keine Protokolle wie javascript: und keine Adressen mit „//“.
+    assert.equal(parseInline("[x](javascript:alert(1))").some((s) => s.kind === "link"), false);
+    assert.equal(parseInline("[x](//example.org)").some((s) => s.kind === "link"), false);
+  });
+
+  it("erklärt E-Mails und das Formular in Teil A und mit Server in B8", () => {
+    const verantwortlich = datenschutz({ withServer: false }, COMPLETE).find((s) => s.title === "1. Verantwortlich")!;
+    assert.ok(verantwortlich.blocks.some((b) => b.includes("„✉️ Kontakt“") && b.includes("Art. 6 Abs. 1 lit. f DSGVO")), JSON.stringify(verantwortlich.blocks));
+    assert.equal(datenschutz({ withServer: false }, COMPLETE).some((s) => s.title.startsWith("B8.")), false);
+    const b8 = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B8. Kontaktformular");
+    assert.ok(b8, "B8 fehlt");
+    const text = b8.blocks.join("\n");
+    for (const expected of ["Thema", "Antwort", "Geräte-Kennung", "IP-Adresse", "180 Tage", "Meine Daten exportieren", "Konto löschen", "per E-Mail"]) {
+      assert.ok(text.includes(expected), `B8 nennt nicht: ${expected}`);
+    }
+    // Der Mail-Dienst ist derselbe Platzhalter wie in B2 – kein neuer offener Punkt.
+    const labels = (withB8: boolean) => missingLegalInfo({ withServer: withB8 }, COMPLETE, { weg: "a", ki: "ollama" }).map((p) => p.label);
+    assert.equal(labels(true).filter((l) => l.startsWith("Mail-Dienst")).length, 1);
+  });
+});
+
 describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
   const sections = (betrieb: Betrieb) => datenschutz({ withServer: true }, COMPLETE, betrieb);
   const section = (betrieb: Betrieb, title: string) => {

@@ -39,8 +39,12 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    „1. Verantwortlich“ (Art. 13 DSGVO: Name und Kontaktdaten); damit ist auch die frühere Frage erledigt, ob dort der
    Wohnort genügt.
 3. **E-Mail-Adresse**, die du liest (auch für Anfragen nach der DSGVO). Tipp: eine eigene Adresse nur für FoodTracker.
-4. **Zweiter Kontaktweg** – laut WKO „mindestens zwei, z. B. E-Mail plus Telefon oder Web-Formular“. Ein Formular
-   braucht einen Server, ohne Server bleibt also die Telefonnummer (eine reine Nummer erscheint als „Telefon: …“).
+4. **Zweiter Kontaktweg** – laut WKO „mindestens zwei, z. B. E-Mail plus Telefon oder Web-Formular“. Eine reine
+   Nummer erscheint als „Telefon: …“. Seit 04.12.2026 gibt es das Kontaktformular (👤 Profil → ✉️ Kontakt): Mit
+   `zweiterKontakt: "Kontaktformular"` steht im Impressum statt der Nummer ein Link dorthin. Das Formular braucht einen
+   Server – ohne Server-Adresse fehlt dann der zweite Kontaktweg (die App zeigt „Entwurf“, `npm run web:pages` bricht
+   ab). Für die Web-Version auf GitHub Pages also erst mit fester Server-Adresse (`FOODTRACKER_API_URL`, Weg b aus
+   `docs/SERVER-HOSTING.md`); bei Weg a ändert sich die Adresse des Quick Tunnels bei jedem Start.
 5. Nur falls vorhanden (heute nicht): Gewerbe, Gewerbebehörde, Mitgliedschaft bei der Wirtschaftskammer,
    UID-Nummer, Firmenbuch – dann in `texte.ts` und `angaben.ts` ergänzen (Vorlage in `impressum.md`).
 6. Das **Datum** („Stand“) in beiden Texten.
