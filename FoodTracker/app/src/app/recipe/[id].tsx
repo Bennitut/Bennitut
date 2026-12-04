@@ -1,12 +1,13 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Image, Linking, Text, View } from "react-native";
+import { Image, Linking, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
 import { ComingSoonNote } from "../../components/ComingSoon";
 import { Button, Card, ErrorText, Muted, NutrientRow, Screen, colors, styles } from "../../components/ui";
 import { api, hasServer } from "../../lib/api";
 import { ImproveCard, PhotoGallery, RatingCard } from "../../components/RecipeFeedback";
 import { communityCache } from "../../lib/communityCache";
+import { confirmAction } from "../../lib/confirmDialog";
 import { CATALOG_VIDEO_LANGUAGES } from "../../lib/catalog";
 import { ingredientEmoji } from "../../lib/emoji";
 import { useI18n } from "../../lib/i18n";
@@ -119,20 +120,13 @@ export default function RecipeDetailScreen() {
     router.replace(`/recipe/edit?id=${encodeURIComponent(copy.id)}`);
   };
 
-  const remove = () =>
-    Alert.alert(t("recipes.deleteConfirm"), text.name, [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("common.delete"),
-        style: "destructive",
-        onPress: () => {
-          if (communityId) api.unshareRecipe(communityId).catch(() => {});
-          store.setShared(recipe.id, null);
-          store.deleteRecipe(recipe.id);
-          router.back();
-        },
-      },
-    ]);
+  const remove = async () => {
+    if (!(await confirmAction({ title: t("recipes.deleteConfirm"), message: text.name, confirm: t("common.delete"), cancel: t("common.cancel") }))) return;
+    if (communityId) api.unshareRecipe(communityId).catch(() => {});
+    store.setShared(recipe.id, null);
+    store.deleteRecipe(recipe.id);
+    router.back();
+  };
 
   return (
     <Screen>
@@ -264,21 +258,14 @@ export default function RecipeDetailScreen() {
               <Button
                 label={t("admin.hide")}
                 variant="secondary"
-                onPress={() =>
-                  Alert.alert(t("admin.hide"), text.name, [
-                    { text: t("common.cancel"), style: "cancel" },
-                    {
-                      text: "OK",
-                      style: "destructive",
-                      onPress: () =>
-                        run("share", async () => {
-                          await api.adminSaveRecipe(recipe.id, { hidden: true });
-                          await store.refreshOverrides();
-                          router.back();
-                        }),
-                    },
-                  ])
-                }
+                onPress={async () => {
+                  if (!(await confirmAction({ title: t("admin.hide"), message: text.name, confirm: "OK", cancel: t("common.cancel") }))) return;
+                  await run("share", async () => {
+                    await api.adminSaveRecipe(recipe.id, { hidden: true });
+                    await store.refreshOverrides();
+                    router.back();
+                  });
+                }}
               />
               {catalogOverrides[recipe.id] ? (
                 <Button

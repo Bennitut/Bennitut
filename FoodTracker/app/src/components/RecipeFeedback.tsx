@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Alert, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { api, hasServer, imageUrl } from "../lib/api";
+import { confirmAction } from "../lib/confirmDialog";
 import { useI18n } from "../lib/i18n";
 import { newId } from "../lib/pantry";
 import { CameraDeniedError, pickRecipePhoto } from "../lib/photos";
@@ -163,19 +164,12 @@ export function PhotoGallery({ recipe }: { recipe: Recipe }) {
     }
   };
 
-  const remove = (item: GalleryItem) =>
-    Alert.alert(t("feedback.deletePhoto"), "", [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("common.delete"),
-        style: "destructive",
-        onPress: () => {
-          if (item.own?.remoteId) api.deletePhoto(item.own.remoteId).catch(() => {});
-          setRemote((list) => list.filter((p) => p.id !== item.own?.remoteId));
-          if (item.own) removeMyPhoto(item.own.localId);
-        },
-      },
-    ]);
+  const remove = async (item: GalleryItem) => {
+    if (!(await confirmAction({ title: t("feedback.deletePhoto"), confirm: t("common.delete"), cancel: t("common.cancel") }))) return;
+    if (item.own?.remoteId) api.deletePhoto(item.own.remoteId).catch(() => {});
+    setRemote((list) => list.filter((p) => p.id !== item.own?.remoteId));
+    if (item.own) removeMyPhoto(item.own.localId);
+  };
 
   const share = async (item: GalleryItem) => {
     if (!item.own) return;

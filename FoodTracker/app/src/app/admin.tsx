@@ -1,9 +1,10 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Image, Linking, Text, TextInput, View } from "react-native";
+import { Image, Linking, Text, TextInput, View } from "react-native";
 import { Badge, Button, Card, Chip, ChipRow, ErrorText, Muted, Screen, colors, styles } from "../components/ui";
 import { providerName } from "../lib/account";
 import { api } from "../lib/api";
+import { confirmAction } from "../lib/confirmDialog";
 import { CONTACT_TOPIC_KEYS, replyMailto, type ContactMessageView } from "../lib/contact";
 import { RECIPES } from "../lib/catalog";
 import { useI18n } from "../lib/i18n";
@@ -68,11 +69,9 @@ export default function AdminScreen() {
     }
   };
 
-  const confirm = (title: string, action: () => Promise<unknown>) =>
-    Alert.alert(title, "", [
-      { text: t("common.cancel"), style: "cancel" },
-      { text: "OK", style: "destructive", onPress: () => run(action) },
-    ]);
+  const confirm = async (title: string, action: () => Promise<unknown>) => {
+    if (await confirmAction({ title, confirm: "OK", cancel: t("common.cancel") })) await run(action);
+  };
 
   if (!auth || !isAdmin) {
     return (

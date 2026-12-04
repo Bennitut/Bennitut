@@ -496,6 +496,13 @@ async function main() {
     failures.push(`Kontaktformular: ${e.message.split("\n")[0]}`);
   }
 
+  // Rückfragen im Browser (Aufgabe 11): Alert.alert ist in react-native-web leer, „Löschen“ tat dort nichts.
+  try {
+    await smokeConfirm(browser, { site, failures, expected404 });
+  } catch (e) {
+    failures.push(`Löschen mit Rückfrage: ${e.message.split("\n")[0]}`);
+  }
+
   if (foreignPhotos.size) failures.push(`Rezeptfotos: ${foreignPhotos.size} Anfrage(n) an Wikimedia oder Flickr, z. B. ${[...foreignPhotos][0]}`);
   else if (ownPhotos.size < 10) failures.push(`Rezeptfotos: nur ${ownPhotos.size} aus der Web-Version geladen`);
   else console.log(`Rezeptfotos: ${ownPhotos.size} aus der Web-Version geladen, keine Anfrage an Wikimedia oder Flickr.`);
@@ -627,6 +634,54 @@ async function smokeContact(browser, { site, failures, expected404 }) {
 }
 
 /** Kurzes Hochkant-Video als WebM (VP8 – das Chromium von Playwright kann kein H.264); null ohne ffmpeg. */
+/**
+ * Ein Katalogrezept als eigenes speichern und löschen: Die Rückfrage kommt als window.confirm mit Titel und Name;
+ * „Abbrechen“ lässt das Rezept stehen, „OK“ löscht es – auch nach dem Neuladen bleibt es weg.
+ */
+async function smokeConfirm(browser, { site, failures, expected404 }) {
+  const origin = new URL(site).origin;
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+  const page = await context.newPage();
+  page.on("pageerror", (e) => failures.push(`Löschen mit Rückfrage: ${e.message}`));
+  page.on("console", (m) => m.type() === "error" && !expected404(m) && failures.push(`Löschen mit Rückfrage: ${m.text()}`));
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const see = (text) => page.getByText(text, { exact: true }).first().waitFor({ timeout: 10_000 });
+
+  await page.goto(`${site}/recipe/porridge_beeren`, { waitUntil: "networkidle" });
+  await button("Als eigenes Rezept speichern").click();
+  await page.waitForURL((url) => url.pathname.endsWith("/recipe/edit"), { timeout: 10_000 });
+  await button("Speichern").click();
+  await page.waitForURL((url) => /\/recipe\/eigen_/.test(url.pathname), { timeout: 10_000 });
+  const own = new URL(page.url()).pathname;
+
+  // window.confirm hält die Seite an, bis jemand antwortet – deshalb im Ereignis antworten, sonst endet der Klick nie.
+  const answer = async (accept) => {
+    let question = null;
+    const reply = (dialog) => {
+      question = dialog.message();
+      return accept ? dialog.accept() : dialog.dismiss();
+    };
+    page.once("dialog", reply);
+    await button("Löschen").click();
+    page.off("dialog", reply);
+    if (question === null) throw new Error("„Löschen“ zeigt im Browser keine Rückfrage");
+    return question;
+  };
+  const question = await answer(false);
+  const name = question.split("\n\n")[1];
+  if (!question.startsWith("Rezept wirklich löschen?\n\n") || !name) throw new Error(`Rückfrage: ${JSON.stringify(question)}`);
+  await see(name);
+  await page.waitForTimeout(500);
+  if (new URL(page.url()).pathname !== own || !(await button("Löschen").count())) throw new Error("Nach „Abbrechen“ ist das Rezept nicht mehr da");
+
+  await answer(true);
+  await page.waitForTimeout(500);
+  await page.goto(origin + own, { waitUntil: "networkidle" });
+  await see("Rezept nicht gefunden.");
+  await context.close();
+  console.log(`Löschen mit Rückfrage ok: eigenes Rezept „${name}“ – „Abbrechen“ behält es, „OK“ löscht es dauerhaft.`);
+}
+
 function testVideo() {
   const file = path.join(require("node:os").tmpdir(), "foodtracker-smoke-rezept.webm");
   const result = require("node:child_process").spawnSync(
