@@ -14,7 +14,7 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 
-**Stand 04.12.2026, 15 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+**Stand 04.12.2026, 19 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
 Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
 Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
@@ -58,10 +58,11 @@ photos:recipes`; keine Anfrage mehr an Wikimedia oder Flickr, Datenschutzerklär
 es das **Kontaktformular** (Antwort 6: 👤 Profil → ✉️ Kontakt; mit Server an `POST /api/contact` und von dort per E-Mail an
 `CONTACT_EMAIL` oder in den Admin-Bereich, ohne Server über die E-Mail-App) – damit ist Vorrang 2 fertig. Die Frage nach
 der Telefonnummer im Impressum steht unter „Offene Fragen“. Seit 04.12., 15 Uhr läuft die Daueraufgabe „Videos je
-Sprache“ (der Rest von 8.3) wieder: Englisch 149 von 236. **Ab dem nächsten Lauf:** oberste Aufgabe ist Punkt 8
-(`docs/MONETARISIERUNG.md`), dann 9 und 10; die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf.
+Sprache“ (der Rest von 8.3) wieder: Englisch 149 von 236. Seit 04.12., 17 Uhr gibt es das **Monetarisierungskonzept**
+(Punkt 8, `docs/MONETARISIERUNG.md`). **Jetzt:** oberste Aufgabe ist Punkt 9 (KI-Kosten im Server begrenzen, in
+Teilschritten), dann 10; die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf.
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
-1–7, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
+1–8, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
 Sprache), „Impressum & Datenschutz in App und Web-Version“, Impressum Variante B, die Rezeptfotos (Antwort 2) und das
 Kontaktformular (Antwort 6).
@@ -825,9 +826,10 @@ veröffentlichen, nur vorbereiten; einschalten und mergen macht Benjamin.
 - [x] **7. Rechtstexte als Entwürfe:** Datenschutzerklärung und Impressum (Österreich) mit klar markierten
   Platzhaltern für Benjamins Angaben. Nichts erfinden.
   - 24.11.2026: `docs/recht/` mit `impressum.md` (Variante A: Offenlegung nach § 25 Abs. 5 MedienG, Variante B: dazu § 5 ECG), `datenschutz.md` (Teil A für heute ohne Server: Gerät, GitHub Pages, Rezeptfotos, Links; Teil B für die Server-Funktionen) und `README.md` mit Checkliste der Angaben, drei Entscheidungen und Quellen mit Stand; Platzhalter `[[ANGABE|ENTSCHEIDUNG|PRÜFEN: …]]`. Was der Server speichert und an Anthropic schickt, aus dem Code nachgeprüft. RIS und Wikimedia waren nicht abrufbar.
-- [ ] **8. `docs/MONETARISIERUNG.md`:** Vorschlag kostenlos gegenüber Premium (KI-Funktionen verursachen
+- [x] **8. `docs/MONETARISIERUNG.md`:** Vorschlag kostenlos gegenüber Premium (KI-Funktionen verursachen
   API-Kosten und gehören ins Premium), Preisideen, Wege ohne Vorabkosten. Nur ein Konzept, keine
   Zahlungsanbindung.
+  - 04.12.2026: `docs/MONETARISIERUNG.md` – Premium sind die KI-Funktionen (ohne Premium 5 Anfragen im Monat mit Konto, mit Premium 300, dazu ein Kostendeckel pro Konto); Kosten je Funktion für Opus 5.5, Sonnet 5.5 und Haiku 5.5 aus den Prompts geschätzt (ein eifriges Konto kostet mit Opus rund 19,50 $ im Jahr, mit Haiku rund 0,50 $); Preisideen 2,99 € im Monat bzw. 24,99 € im Jahr; erster Verkaufsweg ohne Vorabkosten ist ein Jahresabo in der Web-Version über Paddle, dazu Ko-fi, Stripe, RevenueCat und die Stores; Steuern und SVS in Österreich laut WKO. Keine Zahlungsanbindung. Preise der Claude-API am Abend noch einmal mit der Preisseite abgeglichen, die Rechnungen im Dokument stimmen.
 - [ ] **9. KI-Kosten im Server begrenzen:** Rate-Limit pro Nutzer oder Gerät, Cache für identische
   Anfragen, günstigstes geeignetes Modell je Funktion, Kostenschätzung pro Anfrage loggen.
 - [ ] **10. Store-Vorbereitung ohne Konten:** `eas.json` mit den Profilen development, preview und
