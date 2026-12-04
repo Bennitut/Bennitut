@@ -65,8 +65,8 @@ beantwortet der Server **gleiche KI-Anfragen 24 Stunden lang aus dem Zwischenspe
 KI-Wünsche im Plan). Seit 05.12., 1 Uhr gilt mit Claude ein **Monatsdeckel für die KI-Kosten** (Punkt 9, Teil 3:
 Standard 5 $ für alle zusammen und 1 $ je Konto, ohne Konto alle gemeinsam; danach meldet die App bis zum Monatsersten,
 dass das KI-Budget aufgebraucht ist) – damit ist Punkt 9 fertig. **Jetzt:** oberste Aufgabe ist Punkt 10
-(Store-Vorbereitung ohne Konten); die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (weiter mit
-`m_lachs_sahne_nudeln`).
+(Store-Vorbereitung ohne Konten); die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch 206 von
+236, weiter mit `w_japanisches_fruehstueck`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–9, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -577,7 +577,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 188** · **es: 1** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 206** · **es: 1** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -605,6 +605,13 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 188** · **es: 1*
   (ohne Bratkartoffeln), Hackbraten mit Soße statt glasierten Karotten, Lachs-Kartoffel-Gratin (Spinat nicht im
   Titel), Paprikahendl ohne Nockerln, Szegediner als Schweinefleisch-Sauerkraut-Gulasch. 20 statt 40, damit der Lauf
   im Nutzungslimit bleibt. Neue Untergrenze im Server-Test: 188. Weiter mit `m_lachs_sahne_nudeln`.
+- 05.12.2026: en +18 (Nudeln mit Lachs-Sahne-Soße bis Bauernfrühstück), alle per oEmbed geprüft (englischer
+  Originaltitel, Titel und Kanal unverändert aus der oEmbed-Antwort). Der erste Strammer-Max-Treffer war nicht mehr
+  abrufbar (oEmbed 404); genommen ein englischer Beitrag, der das Gericht im Titel nennt. Übergangen: ein französischer
+  Kanal (Hachis Parmentier „Recette“) und ein deutscher (Strammer Max). Nahe Varianten: Lachs-Spinat-Pasta ohne „Sahne“
+  im Titel, Bourride als provenzalischer Fischtopf, mediterraner Lachs mit Couscous aus einem Topf statt aus dem Ofen,
+  Köttbullar mit Kartoffelpüree, Thunfisch mit Frischkäse statt Quark, Ćevapčići ohne Paprikareis. Neue Untergrenze im
+  Server-Test: 206. Weiter mit `w_japanisches_fruehstueck`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
