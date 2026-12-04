@@ -70,7 +70,8 @@ Store-Texte Deutsch und Englisch in `docs/store/` mit Test der Grenzen; Kosten, 
 `docs/store/README.md`; nichts gebaut oder eingereicht) – damit sind alle zehn Aufgaben erledigt. **Jetzt:** oberste
 Aufgabe ist, die Punkte unter „Ideen und Erkenntnisse“ zu priorisieren (Stabilität und Bedienbarkeit vor neuen
 Funktionen) und die wichtigsten als Aufgaben ab 11 einzutragen; die Videos laufen wie in 8.3 vorgesehen danach mit,
-etwa 40 je Lauf (Englisch 206 von 236, weiter mit `w_japanisches_fruehstueck`).
+etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig: 231 von 236, die übrigen fünf ohne passendes Video; weiter mit
+Spanisch in Katalogreihenfolge ab `porridge_beeren`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -581,7 +582,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 206** · **es: 1** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 1** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -616,6 +617,14 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 206** · **es: 1*
   im Titel, Bourride als provenzalischer Fischtopf, mediterraner Lachs mit Couscous aus einem Topf statt aus dem Ofen,
   Köttbullar mit Kartoffelpüree, Thunfisch mit Frischkäse statt Quark, Ćevapčići ohne Paprikareis. Neue Untergrenze im
   Server-Test: 206. Weiter mit `w_japanisches_fruehstueck`.
+- 05.12.2026 (3 Uhr): en +25 (Japanisches Frühstück bis Jerk Chicken) – **Englisch damit fertig** bis auf die fünf ohne
+  passendes Video (Quark mit Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke, Bergkäsebrot mit Apfel,
+  Topfenpalatschinken, Spinatknödel). Alle per oEmbed geprüft, Titel und Kanal unverändert aus der oEmbed-Antwort.
+  Übergangen: ein Kung-Pao-Video, dessen Originaltitel indonesisch ist (die Websuche zeigte ihn übersetzt), Biryani- und
+  Shawarma-Videos von Kanälen, die erkennbar auf Urdu, Bengalisch oder Hindi sprechen. Nahe Varianten: japanisches
+  Frühstück mit Tamagoyaki (Lachs nicht im Titel), Kofta bil Tahini (im Ofen in Tahinisauce, ohne Bulgur),
+  Shawarma-Bowl mit Reis statt Teller, Fisch mit Chermoula (Kabeljau und Kartoffeln nicht im Titel), Enchiladas mit
+  schwarzen Bohnen. Neue Untergrenze im Server-Test: 231. Weiter mit Spanisch ab `porridge_beeren`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
