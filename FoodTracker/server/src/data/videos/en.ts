@@ -3,7 +3,7 @@ import type { YoutubeVideo } from "../recipeVideos.js";
 /**
  * Englischsprachige Kochvideos (English) zu den Katalogrezepten, Schlüssel ist die Rezept-ID (siehe recipeVideos.ts),
  * sortiert wie der Katalog. Kandidaten über die Websuche, Verfügbarkeit, Originaltitel und Kanal per YouTube-oEmbed
- * geprüft (zuletzt am 04.12.2026); der Titel ist englisch und zeigt dasselbe Gericht.
+ * geprüft (zuletzt am 05.12.2026); der Titel ist englisch und zeigt dasselbe Gericht.
  */
 export const VIDEOS_EN: Record<string, YoutubeVideo> = {
   porridge_beeren: { youtubeId: "eMSv4QF2NKU", title: "Red Berry Compote Porridge | Easy Porridge Recipe", channel: "Linwoods" },
@@ -187,6 +187,24 @@ export const VIDEOS_EN: Record<string, YoutubeVideo> = {
   m_haehnchen_cacciatore: { youtubeId: "scjQjsqOSQ0", title: "Chicken Cacciatore with Creamy Polenta", channel: "Good Chef Bad Chef" },
   m_haehnchen_saltimbocca: { youtubeId: "rm9q_JLXiAY", title: "Chicken Saltimbocca Recipe", channel: "OrsaraRecipes" },
   m_spaghetti_carbonara: { youtubeId: "3AAdKl1UYZs", title: "Real Spaghetti Carbonara | Antonio Carluccio", channel: "Jamie Oliver" },
+  m_lachs_sahne_nudeln: { youtubeId: "40WMDwNkS2w", title: "Salmon and Spinach Pasta", channel: "Cooktoria" },
+  m_spaghetti_thunfisch: { youtubeId: "rwsnxv6WYOU", title: "How to Make TUNA PASTA in RED SAUCE Like an Italian", channel: "Vincenzo's Plate" },
+  m_risotto_garnelen: { youtubeId: "8x9WHQUZAGE", title: "Traditional Lemon Shrimp Risotto", channel: "Your Guardian Chef" },
+  m_paella: { youtubeId: "w5X43bqTIvA", title: "🥘   Chicken & Shrimp PAELLA | With SAFFRON & BOMBA rice | Kravings", channel: "Kravings" },
+  m_cevapcici: { youtubeId: "Rs6qxNbpaMs", title: "How to Make ČEVAPČIČI | Traditional Cevapi Recipe ❤️", channel: "Slovenian Kitchen by Michelle" },
+  m_moussaka: { youtubeId: "XXxJbivD3k0", title: "How To Make Moussaka | Moussaka Recipe (Traditional Greek Moussaka)", channel: "The Mediterranean Dish" },
+  m_haehnchen_souvlaki: { youtubeId: "ou-GehuTgPM", title: "Greek Chicken Souvlaki Lemon Roasted Potatoes Tzaziki and Pita Bread complete dinner", channel: "Darling Dinners Ready" },
+  m_fischtopf_provence: { youtubeId: "XPC3uqWqI-Y", title: "How to Make a Provençal Bourride | Rick Stein Recipe", channel: "Rick Stein Restaurants" },
+  m_lachs_ofengemuese: { youtubeId: "CSD0DDsNRXg", title: "Easy One-Pot Mediterranean Salmon with Couscous | Healthy & Quick Recipe", channel: "Skyterra Wellness Retreat" },
+  m_coq_au_vin: { youtubeId: "3g96BVDAihA", title: "Coq Au Vin - Chicken In Red Wine", channel: "Geoff Cooper" },
+  m_hachis_parmentier: { youtubeId: "meQ8nyv8wp8", title: "The Classic Hachis Parmentier | French Bistro Recipe", channel: "The Gourmet Gambit" },
+  m_boeuf_stroganoff: { youtubeId: "xjJRdY-sC2U", title: "The Most Tender Beef Stroganoff With Buttered Egg Noodles l Full Tutorial", channel: "Chef CeCe's Kitchen" },
+  m_koettbullar: { youtubeId: "vC150TnHvB4", title: "Swedish meatballs with mashed potatoes and cream sauce", channel: "Counting kCal" },
+  m_lachssuppe: { youtubeId: "srll7cOBl5Y", title: "Finnish Salmon Soup (Lohikeitto)", channel: "Jernej Kitchen" },
+  m_lachs_ruehrei_brot: { youtubeId: "NsiUS5v4O4M", title: "Tom Kerridge's Quick & Easy: Smoked Salmon & Scrambled Eggs", channel: "Chef Tom Kerridge" },
+  m_strammer_max: { youtubeId: "NIu42TwVHDI", title: "Breakfast Sandwiches Around The World |\u00a0GERMANY| Strammer Max", channel: "Emma & Leon Moss" },
+  m_thunfisch_broetchen: { youtubeId: "nWRFP3M4ZFA", title: "Tuna and Cream Cheese is the Perfect Sandwich Formula", channel: "Tasty Morsel" },
+  m_bauernfruehstueck: { youtubeId: "b83urlOxdvs", title: "How to make a Filling 'Farmers Breakfast' (Bauernfrühstück) - 012", channel: "Huw Richards" },
   w_congee_haehnchen: { youtubeId: "GG0M_hTgWE8", title: "Chicken Congee", channel: "Asian Mom Cooking" },
   w_kerala_fischcurry: { youtubeId: "f7qGmEpgQkM", title: "Kerala Fish Curry with coconut Milk | Simple recipe | 25 mins", channel: "Mikes Gourmet Kitchen" },
   w_tajine_haehnchen: { youtubeId: "nzkWBCGUlmk", title: "Moroccan Lemon Chicken Tagine - Ultimate North African Stew", channel: "Pants Down Aprons On" },
