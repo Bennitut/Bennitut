@@ -83,8 +83,8 @@ Modell vorher eigens und meldet, ob es auf der Grafikkarte rechnet; die App zeig
 unten): V3.2 ffmpeg für den Video-Upload, dann Anmeldung mit Google und Dunkelmodus, danach
 Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
-231 von 236, die übrigen fünf ohne passendes Video; Spanisch 54 von 236, weiter in Katalogreihenfolge ab
-`linsen_spaetzle`).
+231 von 236, die übrigen fünf ohne passendes Video; Spanisch 69 von 236, weiter in Katalogreihenfolge ab
+`pilzrisotto`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -662,7 +662,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 54** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 69** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -724,6 +724,16 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 54
   Titel, Wiener Schnitzel ohne Kartoffelsalat, Rösti ohne Spiegelei, Rote-Bete-Salat mit Feta ohne Walnüsse im Titel,
   Pfannkuchen als argentinische „panqueques“ mit drei Marmeladen. Neue Untergrenze im Server-Test: 54. Weiter mit
   `linsen_spaetzle`.
+- 08.12.2026 (17 Uhr): es +15 (Frikadellen mit Rotkohl bis Spinat-Ricotta-Lasagne), alle per oEmbed geprüft, Titel und
+  Kanal unverändert aus der oEmbed-Antwort (spanische Originaltitel). Ohne passendes Video: Linsen mit Spätzle (nur
+  englische und deutsche Treffer), Semmelknödel mit Pilzrahm (einziger Treffer mit Untertiteln auf Englisch und
+  Spanisch, Sprache unklar, ohne Pilze), Bergkäsebrot mit Apfel (Treffer zeigen Toasts mit Brie oder Apfelkuchen).
+  Übergangen: zwei Videos, die oEmbed ablehnt (gefüllte Paprika von Bruno Oteiza in der Fassung von Cocina Abierta,
+  Panzanella aus der Toskana mit 403), eine Panzanella eines Kanals mit unklarer Sprache (MaharajaXpress Menu) und bei
+  vegetarischen Rezepten Gratins mit Thunfisch oder Hackfleisch. Nahe Varianten: Frikadellen ohne Rotkohl im Titel,
+  Krautfleckerl als „pasta y repollo“, Arme Ritter als „torrijas con frutas“, Brotsalat als Panzanella, Bohneneintopf
+  als „guiso de alubias“, Milchreis ohne Apfelmus. Im Server-Test zählt „repollo“ (Kohl) nicht mehr als „pollo“. Neue
+  Untergrenze im Server-Test: 69. Weiter mit `pilzrisotto`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
