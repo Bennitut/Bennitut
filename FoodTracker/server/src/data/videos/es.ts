@@ -3,7 +3,7 @@ import type { YoutubeVideo } from "../recipeVideos.js";
 /**
  * Spanischsprachige Kochvideos (español) zu den Katalogrezepten, Schlüssel ist die Rezept-ID (siehe recipeVideos.ts),
  * sortiert wie der Katalog. Kandidaten über die Websuche, Verfügbarkeit, Originaltitel und Kanal per YouTube-oEmbed
- * geprüft (zuletzt am 05.12.2026); der Titel ist spanisch und zeigt dasselbe Gericht.
+ * geprüft (zuletzt am 08.12.2026); der Titel ist spanisch und zeigt dasselbe Gericht.
  */
 export const VIDEOS_ES: Record<string, YoutubeVideo> = {
   porridge_beeren: { youtubeId: "wTcelONeUIQ", title: "Porridge de avena con frutos rojos - ¡Sano, fácil y delicioso!", channel: "Canal Borges" },
@@ -40,5 +40,24 @@ export const VIDEOS_ES: Record<string, YoutubeVideo> = {
   couscous_salat: { youtubeId: "RgASMyf0q84", title: "# ENSALADA# DE CUSCÚS# Y QUESO FETA #", channel: "Caña de Azucar en tu cocina Vlogs" },
   ofengemuese_feta: { youtubeId: "_QS8YWdZ4fg", title: "Verduras con feta al Horno #shorts @CastanFit", channel: "Cocina Con CastanFit" },
   pesto_nudeln: { youtubeId: "tnfrWJgvFOI", title: "RECETA PASTA AL PESTO CON TOMATES CHERRY!! FÁCIL, RÁPIDO Y SALUDABLE - COCUISINE", channel: "Cocuisine By Marta" },
+  gnocchi_spinat: { youtubeId: "N9n8qv9MRXI", title: "ÑOQUIS DE ESPINACA A LA CREMA RAPIDISIMOS! SILVANA COCINA", channel: "SilvanaCocina" },
+  polenta_pilze: { youtubeId: "pcsPwGL3UyM", title: "Polenta Cremosa con Hongos Salteados", channel: "P.A.N. Corn / P.A.N. Maize" },
+  putengeschnetzeltes: { youtubeId: "UcXbS2pvxiA", title: "Pavo en salsa de champiñones", channel: "Cocina Fácil" },
+  schweinefilet_bohnen: { youtubeId: "uBfye2Gpv9c", title: "Solomillo de Cerdo con Patatas y Verduras al Horno", channel: "Sissis Recetas" },
+  linseneintopf: { youtubeId: "GNcHs5WznjU", title: "👩‍🍳 Lentejas con Tocino Fácil y Rápido | Receta Casera 2024", channel: "Recetas Rapidas 👨‍🍳" },
+  linsensuppe: { youtubeId: "i6k6OzHzVg4", title: "Sopa De Lentejas \\Receta Vegana", channel: "Anyelin Huffman GWA" },
+  kuerbissuppe: { youtubeId: "OYMpXvgNiTo", title: "Crema de Calabaza con Leche de Coco 🎃 | Fácil, Cremosa y Deliciosa", channel: "AlimentArte" },
+  kartoffel_lauch_suppe: { youtubeId: "k3ClRuxGukc", title: "Crema de puerros y patatas", channel: "Recetas" },
+  blumenkohl_curry: { youtubeId: "GjrU4rzWxJA", title: "Como hacer Coliflor con papas (Comida de la India)", channel: "Hierbas y Especias" },
+  shakshuka: { youtubeId: "6TXVPVV7MYw", title: "Shakshuka. Huevos con salsa de tomate", channel: "Recetas de rechupete" },
+  rote_bete_salat: { youtubeId: "xmrv2d6QQ6g", title: "Cómo Hacer Ensalada de Remolacha con Queso Feta | Fácil y Deliciosa", channel: "Cocinando con Mile " },
+  tempeh_bowl: { youtubeId: "nfOs1bsBgDE", title: "WOK de TEMPEH con SALSA de CACAHUETE", channel: "Veganamente" },
+  kaiserschmarrn: { youtubeId: "3KdY4n6fd5k", title: "Haga fácilmente el Kaiserschmarrn.  Postre tradicional de Austria. (en Español)", channel: "Manuel Martinez (Cocinero Tradicional)" },
+  rindergulasch: { youtubeId: "Vt2Ql8It2IU", title: "GOULASH DE TERNERA Un plato típico de Hungría que os va a sorprender lo bueno que está", channel: "En Ca Rafa Recetas para todos" },
+  schnitzel_kartoffelsalat: { youtubeId: "_5JrzwSAwNM", title: "Cómo hacer el ESCALOPE VIENÉS perfecto. RECETA de MILANESA DE TERNERA y TRUCAZOS para hacerlo de 10", channel: "Riquísimo" },
+  roesti_spiegelei: { youtubeId: "lH5Wc5DLyA8", title: "Rösti de patata", channel: "CanalCandido" },
+  bratwurst_sauerkraut: { youtubeId: "Ha0nEWbENGk", title: "Hoy hice Comida Alemana Puré de Papas con Salchicha y Chucrut", channel: "Cocinaconmartita" },
+  kartoffelpuffer: { youtubeId: "TrLhTWk2G3E", title: "⭐ Cómo hacer TORTITAS DE PATATA alemanas o KARTOFFELPUFFER⭐", channel: "MeHueleAQuemao" },
+  pfannkuchen: { youtubeId: "QdRiFcHXFTc", title: "Panqueques con tres mermeladas caseras", channel: "Cocineros Argentinos" },
   w_camarones_diabla: { youtubeId: "VcciYKH8hAM", title: "Verdaderos Camarones A LA DIABLA | La Capital", channel: "La Capital" },
 };
