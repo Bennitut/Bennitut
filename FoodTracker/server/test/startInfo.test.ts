@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { aiLine, contactLine, corsLine, displayUrl, lanAddresses, startupMessage, videoLine } from "../src/startInfo.js";
+
+const OLLAMA = { url: "http://127.0.0.1:11434", model: "gemma4:e4b" };
+const nic = (address: string, internal = false) => ({ address, family: "IPv4" as const, internal, netmask: "255.255.255.0", mac: "00:00:00:00:00:00", cidr: null });
+
+describe("Startmeldung des Servers", () => {
+  it("findet die WLAN-Adressen, private zuerst, ohne localhost und 169.254.x.x", () => {
+    const interfaces = { lo: [nic("127.0.0.1", true)], wlan: [nic("192.168.1.23")], vpn: [nic("100.64.0.5")], kaputt: [nic("169.254.10.2")] };
+    expect(lanAddresses(interfaces as never)).toEqual(["192.168.1.23", "100.64.0.5"]);
+  });
+
+  it("nennt die aktive KI und den nächsten Schritt", () => {
+    expect(aiLine({ provider: "ollama", model: "gemma4:e4b", state: "ready" }, OLLAMA)).toContain("kostenlos");
+    expect(aiLine({ provider: "ollama", model: "gemma4:e4b", state: "model_missing" }, OLLAMA)).toContain("ollama pull gemma4:e4b");
+    expect(aiLine({ provider: "claude", model: "claude-opus-5-5", state: "ready" }, OLLAMA)).toContain("API-Guthaben");
+    expect(aiLine({ provider: null, model: null, state: "not_configured" }, OLLAMA)).toContain("winget install Ollama.Ollama");
+  });
+
+  it("zeigt unter Windows die Firewall-Regel und einen Test fürs iPhone", () => {
+    const text = startupMessage({ port: 3000, addresses: ["192.168.1.23"], ai: { provider: null, model: null, state: "not_configured" }, ollama: OLLAMA, envFile: null, platform: "win32" });
+    expect(text).toContain("http://192.168.1.23:3000");
+    expect(text).toContain("New-NetFirewallRule");
+    expect(text).toContain("-LocalPort 3000,8081");
+    expect(text).toContain("http://192.168.1.23:3000/api/health");
+    expect(startupMessage({ port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" }, ollama: OLLAMA, envFile: null, platform: "linux" })).not.toContain("Firewall");
+  });
+
+  it("nennt, wo die Daten liegen", () => {
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    const text = startupMessage({ ...base, storage: "SQLite-Datei data/foodtracker.db", photos: "Ordner data/photos" });
+    expect(text).toContain("Daten:               SQLite-Datei data/foodtracker.db");
+    expect(text).toContain("Fotos:               Ordner data/photos");
+    expect(startupMessage(base)).not.toContain("Daten:");
+    expect(startupMessage(base)).not.toContain("Fotos:");
+  });
+
+  it("nennt, wie lange gleiche KI-Anfragen aus dem Zwischenspeicher kommen (AI_CACHE_HOURS)", () => {
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    const line = (aiCache: { ttlMs: number; maxEntries: number }) => startupMessage({ ...base, aiCache }).split("\n").find((l) => l.includes("KI-Zwischenspeicher:"));
+    expect(line({ ttlMs: 24 * 3_600_000, maxEntries: 500 })).toMatch(/KI-Zwischenspeicher: gleiche Anfragen 24 Stunden lang .*höchstens 500 Antworten/);
+    expect(line({ ttlMs: 1 * 3_600_000, maxEntries: 500 })).toContain(" 1 Stunde lang");
+    expect(line({ ttlMs: 90 * 60_000, maxEntries: 50 })).toContain(" 1,5 Stunden lang");
+    expect(line({ ttlMs: 0, maxEntries: 500 })).toContain("KI-Zwischenspeicher: aus (AI_CACHE_HOURS=0)");
+    expect(startupMessage(base)).not.toContain("Zwischenspeicher");
+  });
+
+  it("nennt, welche Websites den Server aus dem Browser nutzen dürfen", () => {
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    expect(startupMessage({ ...base, corsOrigins: ["https://bennitut.github.io"] })).toContain(
+      "Browser (CORS):      localhost und eigenes Netz, dazu https://bennitut.github.io",
+    );
+    expect(corsLine([])).toContain("weitere Websites mit CORS_ORIGINS");
+    expect(corsLine(["https://bennitut.github.io", "https://www.example.org"])).toBe("localhost und eigenes Netz, dazu https://bennitut.github.io, https://www.example.org");
+    expect(startupMessage(base)).not.toContain("CORS");
+  });
+
+  it("zeigt im Container den Port statt WLAN, Firewall und Test am iPhone", () => {
+    const text = startupMessage({
+      port: 10000,
+      addresses: ["172.17.0.2"],
+      ai: { provider: null, model: null, state: "not_configured" },
+      ollama: OLLAMA,
+      envFile: null,
+      platform: "win32",
+      mail: false,
+      container: true,
+    });
+    expect(text).toContain("Im Container:        Port 10000");
+    expect(text).toContain("docker run -p 10000:10000");
+    expect(text).toContain("Einstellungen:       Umgebungsvariablen (alle erklärt in .env.example)");
+    expect(text).toContain("SMTP_* als Umgebungsvariablen");
+    expect(text).toContain("ANTHROPIC_API_KEY setzen");
+    for (const laptop of ["Im WLAN", "172.17.0.2", "localhost:10000", "Firewall", "iPhone", "winget", "server/.env"]) expect(text).not.toContain(laptop);
+  });
+
+  it("nennt im Container, wo Ollama läuft – ohne Zugangsdaten aus OLLAMA_URL", () => {
+    const remote = { url: "https://nutzer:geheim@ollama.example.org/pfad?key=geheim", model: "gemma4:e4b" };
+    const ready = aiLine({ provider: "ollama", model: "gemma4:e4b", state: "ready" }, remote, true);
+    expect(ready).toBe("KI: Ollama mit gemma4:e4b unter https://ollama.example.org – kostenlos.");
+    expect(aiLine({ provider: "ollama", model: "gemma4:e4b", state: "unreachable" }, remote, true)).not.toContain("geheim");
+    expect(aiLine({ provider: "ollama", model: "gemma4:e4b", state: "model_missing" }, remote, true)).toContain("auf dem Rechner mit Ollama ausführen");
+    expect(aiLine({ provider: "claude", model: "claude-opus-5-5", state: "not_configured" }, remote, true)).toContain("Umgebungsvariable ANTHROPIC_API_KEY");
+    expect(displayUrl("kein url")).toBe("(keine gültige Adresse)");
+    expect(displayUrl("http://127.0.0.1:11434")).toBe("http://127.0.0.1:11434");
+  });
+
+  it("nennt, ob und wie der Server hochgeladene Videos auswertet", () => {
+    const limits = { maxBytes: 90 * 1024 * 1024, maxSeconds: 600 };
+    const whisper = { url: "http://127.0.0.1:8080/inference", kind: "whisper.cpp" as const, model: "whisper-1", timeoutMs: 300_000 };
+    expect(videoLine({ tools: { ok: true, version: "8.0" }, whisper, ...limits })).toBe(
+      "an (ffmpeg 8.0), Gesprochenes mit Whisper unter http://127.0.0.1:8080; Videos bis 90 MB und 10 Minuten",
+    );
+    const noWhisper = videoLine({ tools: { ok: true, version: "8.0" }, whisper: null, ...limits });
+    expect(noWhisper).toContain("ohne Spracherkennung");
+    expect(noWhisper).toContain("WHISPER_URL");
+    // Unter Windows der nächste Schritt, im Container der Hinweis aufs Image.
+    expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden (nicht im PATH)" }, whisper: null, ...limits })).toBe(
+      "aus – ffmpeg nicht gefunden (nicht im PATH). Einmalig: winget install Gyan.FFmpeg, dann den Server neu starten.",
+    );
+    expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden (nicht im PATH)" }, whisper: null, ...limits }, true)).not.toContain("winget");
+    expect(videoLine({ tools: "off", whisper: null, ...limits })).toBe("aus (VIDEO_MAX_MB=0)");
+    // Die Adresse von Whisper ohne Zugangsdaten und Pfad.
+    expect(videoLine({ tools: { ok: true, version: "8.0" }, whisper: { ...whisper, url: "https://stt.example.org/geheim?key=abc", kind: "openai" }, ...limits })).not.toContain("geheim");
+    // In der Startmeldung als eigene Zeile, wenn angegeben.
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    expect(startupMessage({ ...base, video: { tools: "off", whisper: null, ...limits } })).toContain("Video-Import:        aus (VIDEO_MAX_MB=0)");
+    expect(startupMessage(base)).not.toContain("Video-Import");
+  });
+
+  it("sagt, wohin Nachrichten aus dem Kontaktformular gehen – ohne die Adresse selbst", () => {
+    expect(contactLine({ mail: true, address: true })).toBe("per E-Mail an CONTACT_EMAIL, danach auf dem Server gelöscht");
+    expect(contactLine({ mail: false, address: true })).toBe("im Admin-Bereich der App – zum Weiterleiten an CONTACT_EMAIL fehlt SMTP_* in server/.env");
+    expect(contactLine({ mail: true, address: false })).toBe("im Admin-Bereich der App – per E-Mail weiterleiten: CONTACT_EMAIL in server/.env");
+    expect(contactLine({ mail: false, address: false })).toBe("im Admin-Bereich der App – per E-Mail weiterleiten: SMTP_* und CONTACT_EMAIL in server/.env");
+    expect(contactLine({ mail: false, address: false }, true)).toBe("im Admin-Bereich der App – per E-Mail weiterleiten: SMTP_* und CONTACT_EMAIL als Umgebungsvariablen");
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    expect(startupMessage({ ...base, mail: true, contact: { address: true } })).toContain("Kontaktformular:     per E-Mail an CONTACT_EMAIL");
+    expect(startupMessage(base)).not.toContain("Kontaktformular");
+  });
+});

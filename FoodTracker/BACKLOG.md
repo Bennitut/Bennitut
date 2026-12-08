@@ -1,0 +1,1596 @@
+# FoodTracker – Backlog
+
+Priorisierte Aufgabenliste für die automatische „Nachtschicht“. Pro Lauf wird die oberste offene
+Aufgabe erledigt (bei großen Aufgaben ein abgeschlossener Teilschritt), abgehakt und mit Datum und
+einer Zeile Notiz versehen. Neue Bugs und Ideen landen unter „Ideen und Erkenntnisse“ und werden
+später priorisiert – Stabilität und Bedienbarkeit vor neuen Funktionen.
+
+Vor jedem Commit: `cd server && npm run check` und `cd app && npm run check` (Typecheck, Lint und `npm test`),
+bei Web-relevanten Änderungen zusätzlich `cd app && npm run web:export && npm run web:smoke`
+(Rauchtest im headless Chromium, braucht Playwright). Nach Änderungen an dieser Datei oder an `reports/`:
+`node --test reports/make-report.test.cjs` – prüft, dass der Tagesbericht alles Erledigte findet. Erledigtes
+heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen und Erkenntnisse“ enden mit „(TT.MM.JJJJ)“
+(Einzelheiten im Kopf von `reports/make-report.cjs`).
+Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
+offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
+
+**Stand 05.12.2026, 5 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
+Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
+Teilschritt in der Reihenfolge 9.1 bis 9.5. 9.1 ist seit 26.11. fertig (Konten mit E-Mail und Passwort in Server und App,
+Übernahme der Gerätedaten beim Anmelden, Einwilligung vor der ersten KI-Funktion mit Eltern-Hinweis, kein Mindestalter).
+Seit 27.11. gibt es die Speicherschicht (SQLite-Datei oder Postgres mit `DATABASE_URL`, versionierte Migrationen); dort
+liegt alles, was der Server speichert – Konten, Sitzungen, Tagebuch-Sicherung (in einer allgemeinen Tabelle für den
+Abgleich), Community-Rezepte, Favoriten, Fotos, Sterne, Meldungen und Admin-Änderungen –, die Fotos selbst als Dateien
+im Bildspeicher (`data/photos/`). Seit 27.11., 6 Uhr gleicht die App mit Konto auch **Plan mit Einkaufsliste, Vorrat und
+Essgewohnheiten** zwischen den Geräten ab (9.2 Teil 4), seit 7 Uhr auch **eigene und importierte Rezepte mit Fotos,
+Favoriten und Rezepttexte** (Teil 5; die Fotos legt der Server in den Bildspeicher des Kontos, auf dem Gerät bleiben sie
+offline sichtbar), seit 11 Uhr auch **eigene Fotos der Galerie** („Nur ich“ und öffentliche, Teil 6), seit 12 Uhr die
+**Server-Adresse** (Teil 7: unter 👤 Profil → Server änderbar, fest mit `EXPO_PUBLIC_API_URL`, Abgleich-Marken an die
+Kennung der Datenbank gebunden) – damit ist 9.2 fertig. Seit 16 Uhr gibt es das **Dockerfile** für den Server im
+Internet (9.3 Teil 1: Health-Check `/api/health/live`, Web-Version auf GitHub Pages per CORS voreingestellt, Dev-Login im
+Betrieb aus; `npm run docker:smoke`), seit 17 Uhr den **Objektspeicher für Fotos** (9.3 Teil 2: Bucket mit
+S3-Schnittstelle über `S3_*`, z. B. bei Neon, Cloudflare R2, Backblaze B2 oder Supabase; Umzug mit `npm run
+photos:copy`), seit 18 Uhr die **Anleitung `docs/SERVER-HOSTING.md`** (9.3 Teil 3: Weg (a) Laptop mit Cloudflare
+Tunnel, Weg (b) Render mit Neon, „KI vom Laptop“ über die neue Weiterleitung `npm run ollama:relay` mit Schlüssel; kein
+Dev-Login über Tunnel oder Proxy), seit 21 Uhr die **Sicherheit im Server** (9.3 Teil 4: nur über https,
+Rate-Limits für alle Anfragen, KI und Uploads, Größengrenzen je Schnittstelle, Protokolle ohne Geheimnisse,
+`TRUST_PROXY=cloudflare`; die App nimmt kein `http://` ins Internet mehr an), seit 22 Uhr **Teil B der
+Datenschutzerklärung für beide Wege** (9.3 Teil 5: `BETRIEB` in `app/src/legal/angaben.ts` wählt Weg a oder b und die
+KI, Texte zu Cloudflare, Render, Neon und Anthropic nach deren Verträgen; Einwilligung in Fassung 2 mit „KI vom
+Laptop“). Seit 03.12. gleicht die App auch mit einem **älteren Server** ab (9.3 Teil 6: der Server übergeht Arten, die er
+nicht kennt, die App lässt sie warten, ohne ständig neu zu fragen, und sagt es im Profil) – damit ist 9.3 fertig. Seit
+03.12., 21 Uhr gibt es den **Reel-Import in der App** (9.4 Teil 1: Knopf „📋 Einfügen“ – auf dem iPhone der von iOS
+ohne Rückfrage –, der Link kommt aus geteiltem Text ohne Tracking-Angaben, „Teilen“ an die installierte Web-App auf
+Android, gespeichertes Video auch im Browser; YouTube-Links nimmt die App, sobald der Server sie in `/api/health`
+nennt). Seit 22 Uhr **liest der Server Links mit öffentlichen Angaben, auch YouTube** (9.4 Teil 2: Titel, Kanal,
+Vorschaubild über oEmbed, die Beschreibung mit `YOUTUBE_API_KEY` über die offizielle API, sonst aus der öffentlichen
+Seite; ohne lesbare Beschreibung bittet die App um Caption oder Video, statt die KI raten zu lassen). Seit 04.12., 1 Uhr
+**wertet der Server hochgeladene Videos aus** (9.4 Teil 3, Server: Hintergrundauftrag mit Hochladen in eine Datei,
+Standbilder und Ton mit ffmpeg, Gesprochenes über einen Whisper-Server unter `WHISPER_URL`, dann die KI; Einwilligung
+in Fassung 3, ffmpeg im Docker-Image). Seit 3 Uhr **lädt die App das Video hoch** (9.4 Teil 3, App: Fortschritt,
+Schritte der Auswertung, „Abbrechen“, Hinweis zum Ton; Einwilligung in Fassung 3) – damit ist 9.4 fertig. Seit 7 Uhr
+ist **9.5 fertig** (alle Checks grün; `npm run web:e2e` spielt Konto, Abmelden, Browserdaten löschen, Anmelden und den
+Reel-Import mit Testvideo Ende zu Ende durch) – **damit ist Vorrang 1 fertig**. Benjamins Antwort auf die Frage nach dem
+Hosting-Weg (04.12.2026, 07:18): **erst Weg (a), Laptop mit Cloudflare Tunnel und Ollama, später Render mit Neon (b)** –
+in `BETRIEB` eingetragen (unter „Offene Fragen“). Seit 04.12., 9 Uhr kommen **alle 177 Rezeptfotos aus dem eigenen
+Projekt** (Vorrang 2, Antwort 2: verkleinert in `app/assets/recipes/`, zusammen 12 MB, `cd server && npm run
+photos:recipes`; keine Anfrage mehr an Wikimedia oder Flickr, Datenschutzerklärung angepasst). Seit 04.12., 13 Uhr gibt
+es das **Kontaktformular** (Antwort 6: 👤 Profil → ✉️ Kontakt; mit Server an `POST /api/contact` und von dort per E-Mail an
+`CONTACT_EMAIL` oder in den Admin-Bereich, ohne Server über die E-Mail-App) – damit ist Vorrang 2 fertig. Die Frage nach
+der Telefonnummer im Impressum steht unter „Offene Fragen“. Seit 04.12., 15 Uhr läuft die Daueraufgabe „Videos je
+Sprache“ (der Rest von 8.3) wieder: Englisch 188 von 236 (Stand 21 Uhr). Seit 04.12., 17 Uhr gibt es das
+**Monetarisierungskonzept** (Punkt 8, `docs/MONETARISIERUNG.md`), seit 19 Uhr nimmt Claude **je Funktion das günstigste
+Modell, das taugt**, und das Serverfenster zeigt die geschätzten Kosten jeder KI-Anfrage (Punkt 9, Teil 1); seit 21 Uhr
+beantwortet der Server **gleiche KI-Anfragen 24 Stunden lang aus dem Zwischenspeicher** (Punkt 9, Teil 2; nicht die
+KI-Wünsche im Plan). Seit 05.12., 1 Uhr gilt mit Claude ein **Monatsdeckel für die KI-Kosten** (Punkt 9, Teil 3:
+Standard 5 $ für alle zusammen und 1 $ je Konto, ohne Konto alle gemeinsam; danach meldet die App bis zum Monatsersten,
+dass das KI-Budget aufgebraucht ist) – damit ist Punkt 9 fertig. Seit 05.12., 3 Uhr ist **Punkt 10 fertig**
+(Store-Vorbereitung ohne Konten: `app/eas.json` mit development, preview und production, geprüft mit EAS CLI 27.11.0;
+Store-Texte Deutsch und Englisch in `docs/store/` mit Test der Grenzen; Kosten, Hürden und Ablauf in
+`docs/store/README.md`; nichts gebaut oder eingereicht) – damit sind alle zehn Aufgaben erledigt. Seit 05.12., 5 Uhr
+sind die **Ideen priorisiert** (Aufgaben 11–21 unten: zuerst Fehler und Bedienbarkeit, dann Datenschutz und Grenzen,
+bevor andere den Server nutzen, dann die Store-Vorbereitung); seit 6 Uhr fragt **„Löschen“ auch im Browser nach**
+(Aufgabe 11, vorher tat es dort nichts). **Jetzt:** Aufgabe 12 (kleine Fehler in der Oberfläche), dann der Reihe nach;
+die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
+231 von 236, die übrigen fünf ohne passendes Video; Spanisch 35 von 236, weiter in Katalogreihenfolge ab
+`gnocchi_spinat`).
+Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
+1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
+die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
+Sprache), „Impressum & Datenschutz in App und Web-Version“, Impressum Variante B, die Rezeptfotos (Antwort 2) und das
+Kontaktformular (Antwort 6).
+**Benjamins Antworten vom 24.11.2026 (gegen 23:30 Uhr, im Chat per Auswahlmenü):** (1) Impressum **Variante B** –
+umgestellt; seine Angaben hat Claude im Chat in `app/src/legal/angaben.ts` eingetragen (Commit 69027d1), nur noch
+prüfen. (2) Rezeptfotos **Variante (a), selbst ausliefern** (fertig seit 04.12.). (3) **Kein Mindestalter** – die App bleibt für alle offen,
+auch Konto und KI-Funktionen; keine Altersgrenze und keine Altersprüfung, aber der Hinweis zur Zustimmung eines
+Elternteils. (4) „Löschen geht in der Web-Version nicht“: nicht dringend, nicht vorziehen. (5) `start-test.cmd` holt
+den neuesten Stand selbst (erledigt). (6) **Kontaktformular** (fertig seit 04.12.). Einzelheiten: Vorrang 2.
+
+## Offene Fragen
+
+Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gilt. Kommt eine Antwort, hier
+„beantwortet TT.MM.JJJJ HH:MM: …“ ergänzen und die Reihenfolge anpassen.
+
+- **Hosting-Weg für den Server im Internet (9.5)** – gefragt 04.12.2026 06:51: Welchen Weg aus `docs/SERVER-HOSTING.md`
+  nimmst du? (1) **Erst Laptop mit Cloudflare Tunnel (a), später Render mit Neon (b)** – empfohlen: kein Konto nötig,
+  KI kostenlos über Ollama, erreichbar, solange der Laptop läuft; die Nachtschicht trägt in `BETRIEB` Weg „a“ mit KI
+  „ollama“ ein, Teil B der Datenschutzerklärung zeigt die Sätze für den Laptop; für echte Tester:innen später (b).
+  (2) **Gleich Render mit Neon (b), KI vom Laptop**: immer erreichbar (schläft nach 15 Minuten, rund eine Minute
+  Aufwachen), Konten bei Render und Neon ohne Kreditkarte, KI-Anfragen gehen kostenlos an Ollama auf dem Laptop (nur,
+  wenn er läuft); `BETRIEB` Weg „b“ mit KI „ollama-laptop“. (3) **Noch offen – erst im WLAN testen**: nichts ändert
+  sich. **Bis zur Antwort:** `BETRIEB` bleibt leer, Teil B bleibt „Entwurf“, die Nachtschicht macht mit Vorrang 2
+  weiter. – beantwortet 04.12.2026 07:18 (im Chat): „1“ – erst Laptop mit Cloudflare Tunnel (a), später Render mit
+  Neon (b). Umgesetzt: `BETRIEB` auf Weg „a“ mit KI „ollama“, `stand` 4. Dezember 2026 (`app/src/legal/angaben.ts`,
+  Test in `app/test/legal.test.ts`), `docs/recht/README.md` Entscheidung 5 abgehakt. Einrichten macht Benjamin nach
+  `docs/SERVER-HOSTING.md`, Weg (a); den Umzug auf (b) sagt er an. Reihenfolge unverändert: weiter mit Vorrang 2.
+- **Telefonnummer aus dem Impressum? (Antwort 6, Kontaktformular)** – gefragt 04.12.2026 13:10: Das Kontaktformular ist
+  fertig. Soll es im Impressum die Telefonnummer als zweiten Kontaktweg ersetzen (die WKO verlangt neben der E-Mail
+  einen zweiten, z. B. Telefon oder Web-Formular)? Das Formular erreicht dich nur über einen Server. Bei Weg (a) ändert
+  sich die Adresse des Quick Tunnels bei jedem Start; die Web-Version auf GitHub Pages bekommt deshalb keine feste
+  Server-Adresse und kann dort nur die E-Mail-App öffnen. Ohne zweiten Kontaktweg baut `npm run web:pages` die
+  Web-Version nicht (Schutz vor einem unvollständigen Impressum). (1) **Raus, sobald der Server eine feste Adresse hat
+  (Weg b)** – empfohlen: Bis dahin bleibt die Nummer; beim Umzug auf Render stellt die Nachtschicht `zweiterKontakt` in
+  `app/src/legal/angaben.ts` auf „Kontaktformular“, und du trägst `FOODTRACKER_API_URL` ein. (2) **Gleich raus:**
+  `zweiterKontakt: "Kontaktformular"` – in der App mit Server steht dann der Link zum Formular; die Web-Version auf GitHub
+  Pages geht erst mit fester Server-Adresse online. (3) **Nein, die Nummer bleibt.** **Bis zur Antwort:** Die Nummer
+  bleibt. Das weicht von der Vorgabe „ja“ aus Antwort 6 ab, weil bei Weg (a) sonst die Web-Version nicht mehr gebaut
+  würde; die Umstellung ist eine Zeile in `angaben.ts`.
+
+## Vorrang 1: Server im Internet mit Konten, dauerhafter Speicherung und Reel-Import (9, Benjamins Wunsch vom 24.11.2026, 23:22 Uhr)
+
+Benjamin will: Konten anlegen können, Daten werden dauerhaft gespeichert, und Instagram-Reels und Ähnliches lassen sich
+importieren. Geht allem anderen vor; nur ein noch offenes Expo-Update käme davor. Die Nachtschicht legt keine Konten bei
+Diensten an und veröffentlicht nichts: Sie macht den Server fertig, Benjamin richtet das Hosting einmalig nach
+`docs/SERVER-HOSTING.md` ein. Fertiges aus 8.1 und 8.2 (CORS, `.env`, KI-Stelle mit Ollama, Historien-Sicherung)
+weiterverwenden statt doppelt bauen. Pro Lauf ein abgeschlossener, grüner Teilschritt (unten von oben nach unten).
+
+**9.1 Konten**
+
+- [x] Server: Registrierung und Anmeldung mit E-Mail und Passwort (zusätzlich zu Apple, Google und Dev-Login):
+  Passwörter mit scrypt aus `node:crypto` (keine nativen Pakete), Mindestlänge 10, Sitzungs-Token mit Ablauf, Abmelden,
+  Rate-Limit für Anmeldeversuche, keine Auskunft, ob eine E-Mail schon registriert ist; Dev-Login nur mit
+  `ALLOW_DEV_LOGIN=1`. Dazu Passwort ändern, Konto löschen und „Meine Daten exportieren“ (DSGVO). Passwort-Reset per
+  E-Mail nur, wenn ein Mail-Dienst konfiguriert ist (optionale `SMTP_*`-Variablen in `.env.example`); sonst den Knopf
+  ausblenden und unter „Ideen und Erkenntnisse“ notieren. – erledigt 25.11.2026: `POST /api/auth/register` und `/login`
+  (scrypt N = 2¹⁵, r = 8, p = 3, rund 0,2 s pro Prüfung), Sitzungen 30 Tage; Rate-Limit pro IP-Adresse und pro Adresse
+  (auch für Adressen ohne Konto), gleiche Antwort und Rechenzeit für unbekannte Adressen; `POST /api/auth/password`
+  meldet andere Geräte ab; `DELETE /api/auth/me` löscht das Konto mit Tagebuch-Sicherung, geteilten Rezepten,
+  Favoriten, Fotos, Sternen und Meldungen; `GET /api/auth/export` als JSON ohne Passwort-Hash; „Passwort vergessen?“ mit
+  8-stelligem Code (30 Minuten, höchstens 5 Versuche) nur mit `SMTP_*` (nodemailer), `/api/auth/config` meldet es.
+  `ADMIN_EMAILS` macht Passwort-Konten erst mit bestätigter Adresse zum Admin; ohne Namen heißt ein Konto „Nutzer:in“
+  statt des Teils der Adresse vor dem „@“. `TRUST_PROXY=1` hinter einem Proxy. 21 Server-Tests (115).
+- [x] App: Anmelde- und Registrierungsbildschirm in allen fünf Sprachen, Anmeldung bleibt gespeichert
+  (`expo-secure-store` auf dem Handy, localStorage im Web), die App funktioniert weiter ohne Konto; im Profil Passwort
+  ändern, Konto löschen und Daten exportieren. – erledigt 26.11.2026: Anmelden und Registrieren mit E-Mail und Passwort
+  (`components/PasswordSignIn.tsx`) samt „Passwort vergessen?“ mit Code (nur mit Mail-Dienst); Adresse und Passwortlänge
+  werden vor dem Absenden wie im Server geprüft, Fehler nennen Wartezeit bzw. Mindestlänge; bei der Registrierung der
+  Hinweis zur Zustimmung eines Elternteils und ein Link zur Datenschutzerklärung. Sitzung unter eigenem Schlüssel
+  (`lib/session.ts`: Schlüsselbund bzw. Keystore über `expo-secure-store`, im Browser localStorage; Umzug aus dem übrigen
+  Zustand, der kein Token mehr enthält). Karte „Konto verwalten“ im Profil: Passwort ändern, „Meine Daten exportieren“,
+  Konto löschen mit Rückfrage direkt in der Karte (kein `Alert`, das im Browser nichts zeigt). 15 App-Tests (174);
+  `npm run web:account` spielt alles im Browser mit echtem Server durch.
+- [x] Beim ersten Anmelden die lokalen Daten des Geräts ins Konto übernehmen, ohne Duplikate. – erledigt 26.11.2026:
+  Nach jeder Anmeldung ruft die App einmal `POST /api/auth/claim-device` auf: Fotos, Sterne, geteilte Rezepte, Favoriten,
+  Meldungen und die Tagebuch-Sicherung der Geräte-ID gehören danach dem Konto, die Sicherung unter der Geräte-ID ist weg.
+  Nichts doppelt: Hat das Konto dasselbe Rezept bzw. Foto schon bewertet, favorisiert oder gemeldet, gilt seine Fassung
+  (Sterne haben keinen Zeitpunkt), eigene Fotos bleiben ohne eigene Sterne, im Tagebuch gewinnt die neuere Fassung.
+  Gespeichert wird, für welches Konto es geklappt hat (`claimedFor`, jede An- und Abmeldung setzt es zurück); im Profil
+  einmal ein Hinweis, Anmeldebildschirm und „Nicht angemeldet“ sagen es vorher (fünf Sprachen). Das Tagebuch auf dem
+  Gerät ging schon vorher beim ersten Abgleich ganz ins Konto. Plan, Vorrat, eigene Rezepte und Einstellungen liegen
+  bisher nur auf dem Gerät – sie kommen mit 9.2 (Abgleich aller Daten) nach demselben Muster ins Konto. Dabei eine
+  Sicherheitslücke geschlossen (Geräte-ID „user:<Konto-ID>“, unter „Ideen und Erkenntnisse“). 9 Server-Tests (124),
+  2 App-Tests (176), `npm run web:account` prüft die Übernahme im Browser.
+- [x] Kein Mindestalter (Vorrang 2, Antwort 3): keine Altersabfrage, aber bei der Registrierung und vor der ersten
+  Nutzung der KI-Funktionen der Hinweis, dass Kinder unter 14 und – für Gesundheitsdaten wie Allergien oder das
+  Ernährungstagebuch – Minderjährige unter 18 nur mit Zustimmung eines Elternteils einwilligen (§ 4 Abs. 4 DSG, Art. 8
+  und 9 DSGVO). Bei der Registrierung steht der Hinweis seit 26.11.2026 (fünf Sprachen, `ParentalNotice`). – erledigt
+  26.11.2026: Vor der ersten KI-Funktion (Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im
+  Plan) fragt ein Dialog um Erlaubnis: was diese Funktion an wen schickt (Claude von Anthropic oder ein Modell auf dem
+  Server), ausdrückliche Einwilligung für Gesundheitsangaben, Eltern-Hinweis, Widerruf im Profil (Karte
+  „KI-Funktionen“). „Nicht jetzt“ schickt nichts, Wünsche im Plan entfallen dann mit Hinweis. Die App verschickt
+  KI-Anfragen nur mit Einwilligung (`lib/aiConsent.ts`, `components/AiConsent.tsx`) und nennt dem Server die Fassung im
+  Header `X-AI-Consent`; ohne antwortet er mit 403 `ai_consent_required`, bevor etwas an die KI geht
+  (`server/src/ai/consent.ts`). Datenschutz B3 und „Mindestalter“ ohne Platzhalter. 3 Server-Tests (127), 6 App-Tests
+  (182), `npm run web:account` spielt Dialog, Widerruf und Server-Ablehnung im Browser durch.
+
+**9.2 Dauerhafte Speicherung**
+
+Ziel: eine Speicherschicht im Server für alle Nutzerdaten – Profil und Fragebogen, Pläne, Einkaufsliste, Vorrat,
+Tagebuch/Historie, eigene und importierte Rezepte (Fotos als Dateien bzw. in einem Objektspeicher, nicht in der
+Datenbank), dazu Konten und Sitzungen (auf kostenlosen Cloud-Diensten gehen Dateien beim Neustart verloren). Mit
+`DATABASE_URL` Postgres (für kostenlose Anbieter wie Neon oder Supabase), ohne `DATABASE_URL` eine lokale Datei unter
+`server/data/`. Versionierte Migrationen; Tests ohne echte Datenbank. In Teilschritten:
+
+- [x] Speicherschicht mit SQLite-Datei oder Postgres, Konten und Sitzungen in der Datenbank (Teil 1) – erledigt
+  27.11.2026: `server/src/storage/db.ts` – dasselbe SQL für SQLite (`node:sqlite`, in Node.js eingebaut, keine nativen
+  Pakete; `data/foodtracker.db`, `DATABASE_FILE`) und Postgres (`pg`, `DATABASE_URL`; verschlüsselt, wenn die Adresse
+  kein `sslmode` nennt; Verbindung beim Start geprüft, ohne die Adresse auszugeben). `migrations.ts` mit
+  `schema_migrations` (Migration 1: Konten, Sitzungen, Codes, `storage_meta`); eine von einer neueren Fassung umgebaute
+  Datenbank lässt den Server nicht starten. `UserStore` liegt in der Datenbank (asynchron); Codes zählen jeden Versuch
+  vor dem Vergleich (auch bei gleichzeitigen Anfragen höchstens fünf). `data/users.json` übernimmt der Server beim Start
+  einmal (gleiche Konto-IDs, gültige Anmeldungen) und löscht sie. Startmeldung „Daten: …“, sauberes Schließen beim
+  Beenden. Tests auf SQLite und auf Postgres über pg-mem (nachgebaut im Speicher). 28 Server-Tests (155),
+  `npm run web:account` mit eigener Datenbank grün.
+- [x] Tagebuch-Sicherung in die Datenbank (Teil 2): Einträge und Löschmarken als Zeilen statt einer Datei pro Konto bzw.
+  Gerät, mit einmaligem Umzug aus `data/diary/`. Gleich als allgemeine Tabelle für den Abgleich (Besitzer, Art,
+  Eintrags-ID, Revision, Zeitstempel, Inhalt oder Löschmarke), damit Plan, Vorrat und Co. sie mitnutzen. – erledigt
+  27.11.2026: Migration 2 mit `sync_records` (Besitzer, Art, Eintrags-ID, Revision, Zeitpunkt, Inhalt als JSON, NULL
+  = Löschmarke) und `sync_revisions` (Zähler pro Besitzer und Art); `storage/sync.ts` (`SyncStore`: Abgleich, Übernahme
+  ins Konto, Löschen – für jede Art nutzbar), `DiaryStore` darauf mit der Art „diary“, die Schnittstelle der App bleibt
+  gleich. Alles oder nichts pro Anfrage (vorher blieb eine an der Grenze abgelehnte Anfrage halb im Speicher), Pakete
+  fester Größe (5000 Einträge in rund 50 ms), gleichzeitige Abgleiche nacheinander (Postgres: Zeilensperre).
+  `data/diary/` übernimmt der Server beim Start einmal mit denselben Revisionen (Geräte verpassen nichts) und löscht die
+  Dateien, unlesbare bleiben liegen; „Konto löschen“ entfernt auch Löschmarken und Zähler des Kontos. 17 Server-Tests
+  (172, SQLite und pg-mem), der App-Test gegen den echten Server-Speicher läuft jetzt mit Datenbank, `npm run
+  web:account` prüft Umzug, Übernahme ins Konto, Export und Löschen im Browser.
+- [x] Community-Rezepte, Favoriten, Bewertungen, Meldungen und Admin-Änderungen in die Datenbank (Teil 3), mit Umzug aus
+  den JSON-Dateien; Fotos als Dateien (`data/photos/`) bzw. in einem Objektspeicher statt als data-URI. – erledigt
+  27.11.2026: Migration 3 mit sieben Tabellen (geteilte Rezepte, Favoriten, Fotos, Sterne für Fotos und Rezepte,
+  Meldungen, Admin-Änderungen); `CommunityStore`, `FeedbackStore` und `OverrideStore` liegen in der Datenbank, die
+  Schnittstelle der App bleibt gleich. Bildspeicher `storage/images.ts` (Ordner `data/photos/`, `PHOTOS_DIR`; Schlüssel
+  nur aus UUID und Endung, atomar geschrieben): Fotos der Galerie und eigene Fotos geteilter Rezepte als Dateien statt
+  als data-URI (vorher bis zu 700 KB pro Community-Rezept in jeder Liste), `GET /api/images/<Schlüssel>` mit langem
+  Zwischenspeicher und `nosniff`; nur JPEG, PNG und WebP, erkannt an den ersten Bytes (sonst `400 invalid_image`).
+  Die App setzt erst beim Anzeigen die Server-Adresse vor den Pfad (`lib/serverImages.ts`), damit gespeicherte Pfade
+  einen Umzug des Servers überstehen. Löschen (Foto, Rezept, Konto) löscht die Dateien mit, der Export enthält die
+  eigenen Fotos als data-URI. `community.json`, `feedback.json` und `recipe-overrides.json` übernimmt der Server beim
+  Start einmal (gleiche IDs, Fotos als Dateien) und löscht sie. 40 Server-Tests (212, SQLite und pg-mem), 5 App-Tests
+  (187); `npm run web:account` prüft den Umzug und die Fotos vom Server im Browser.
+- [x] Abgleich App ↔ Server wie in 8.2 (Eintrags-ID, Löschmarken, Zeitstempel) für Einstellungen (Profil und
+  Fragebogen), Plan mit Einkaufsliste und Vorrat (Teil 4); offline weiter nutzbar, Abgleich sobald verbunden. Wie beim
+  Tagebuch geht beim ersten Abgleich mit einem Konto alles vom Gerät hoch (Rest von 9.1 „lokale Daten ins Konto“, ohne
+  Duplikate); bei Einzelstücken wie Plan und Einstellungen gewinnt die neuere Fassung. – erledigt 27.11.2026:
+  `POST /api/sync` nur mit Konto (`server/src/sync/userData.ts`, Arten `settings`, `plan`, `pantry` in `sync_records`;
+  ohne Konto bleibt alles auf dem Gerät – Gesundheitsangaben, und eine Sicherung unter der Geräte-ID brächte nichts
+  zurück). Häkchen (gegessen, abgehakt, gebucht) als eigene Einträge mit dem Startdatum des Plans in der ID, damit zwei
+  Geräte nichts überschreiben; Häkchen abgelöster Pläne löscht der Server. Je Eintrag die neuere Fassung, bei gleichem
+  Zeitpunkt die des Servers (`serverWinsTies`); Daten von vor dem Abgleich tragen den Zeitpunkt 0, so gelten beim ersten
+  Abgleich Plan und Einstellungen des ersten Geräts. App: `lib/dataSync.ts` leitet die Einträge aus dem Zustand ab, jede
+  Änderung läuft über `update` in `store.tsx` und bekommt einen Zeitpunkt; Abgleich beim Start, nach der Anmeldung, nach
+  Änderungen, beim Öffnen des Profils und beim Zurückkehren in die App. Profil: Zeile zum Abgleich; Plan: „Schon ein
+  Konto? Anmelden“ vor dem Fragebogen. Export und „Konto löschen“ mit Plan, Vorrat und Essgewohnheiten; Datenschutz B7.
+  13 Server-Tests (226), 13 App-Tests (200), `npm run web:account` prüft zwei Browser mit einem Konto.
+- [x] Eigene und importierte Rezepte, Favoriten (samt gespeicherten Community-Rezepten), übersetzte und mit KI
+  verbesserte Texte abgleichen (Teil 5), nach demselben Muster (`lib/dataSync.ts`, neue Art im Server). Fotos eigener
+  Rezepte gehören nicht in die Datenbank: beim Abgleich in den Bildspeicher (dem Konto zugeordnet, Pfad statt data-URI,
+  vorher verkleinern), auf dem Gerät weiter offline sichtbar. Dabei „Kopie eines geteilten Rezepts behält den Pfad zum
+  Foto“ (unten) lösen. – erledigt 27.11.2026: Arten `recipes` (je Rezept `{ recipe, sharedAs? }`, bis 100 KB ohne Foto,
+  höchstens 3000), `favorites` (je Favorit, bei Community-Rezepten mit der Kopie, ohne Fotos vom Gerät) und `texts`
+  (`t:`/`o:<Sprache>:<Rezept>`) in `POST /api/sync`. Fotos: Die App schickt eine data-URI einmal (bis rund 1,5 MB),
+  der Server legt sie beim Speichern in den Bildspeicher (neue Schnittstelle `prepare` in `SyncStore`) und schickt die
+  gespeicherte Fassung mit dem Pfad zurück; die App behält ihr Foto und merkt sich den Pfad (`image.server`), den sie
+  danach statt des Fotos schickt – ändert ein anderes Gerät nur den Namen, bleibt das Foto, ersetzt es das Foto, gilt
+  dessen. Jeder Eintrag hat seine eigene Datei (Kopien bekommen eine; damit ist die Kopie eines geteilten Rezepts
+  gelöst), Fotos im Netz bleiben verlinkt, Unlesbares fällt auf dem Server weg; ersetzte Fotos, gelöschte Rezepte und
+  „Konto löschen“ löschen die Dateien, scheitert das Speichern, auch die neuen. Beim ersten Abgleich mit einem Konto
+  gehen die Fotos selbst (der Server kennt den Pfad vielleicht nicht), ohne doppelte Dateien. Große Fotos verteilt die
+  App auf mehrere Anfragen (bis 4 MB je Art). Export mit Rezepten (Fotos als data-URI), Favoriten und Texten; Bilder
+  mit `Cache-Control: private`; Datenschutz B7. „Vorher verkleinern“: Fotos verkleinert die App schon beim Aufnehmen
+  (800 px), Vorschaubilder von Importen siehe „Ideen und Erkenntnisse“. 8 Server-Tests (234), 10 App-Tests (210),
+  `npm run web:account` mit einer Kopie samt eigenem Foto und einem Favoriten in einem frischen Browser.
+- [x] Eigene Fotos der Galerie (`myPhotos`) abgleichen (Teil 6): private („Nur ich“) mit dem Foto im Bildspeicher wie
+  bei eigenen Rezepten (`prepare`, eigene Datei je Eintrag, offline sichtbar mit `server`), öffentliche nur als Eintrag
+  mit `remoteId` (das Foto liegt schon in der Galerie) – dann kann man ein eigenes öffentliches Foto auch auf einem
+  anderen Gerät löschen. Im Rezept und in `imageFor` ein eigenes Foto ohne Datei auf dem Gerät über die Galerie bzw. den
+  Pfad zeigen. – erledigt 27.11.2026: Art `photos` in `POST /api/sync` (je Foto `{ recipeId, createdAt, public,
+  remoteId?, uri? }`, höchstens 2000). Private wie Fotos eigener Rezepte (gemeinsame Stelle `storeImage`: data-URI
+  einmal, dann Pfad, eigene Datei je Eintrag, Kopie bei fremdem Pfad). Von öffentlichen schickt die App nur `remoteId`;
+  der Server schlägt das Foto vor der Transaktion in der Galerie nach (`FeedbackStore.galleryPhotos`) und trägt deren
+  Pfad ein, wenn es dort zum selben Rezept gehört – eigene Datei keine, die der Galerie löscht er nie (gehört ihr).
+  „Öffentlich machen“ löscht die private Datei. App: `lib/dataSync.ts` (`photoRecord` nur aus einfachen Werten, damit
+  große Fotos nicht als JSON verglichen werden; `readPhoto`/`mergePhoto` wie bei Rezepten: auf dem aufnehmenden Gerät
+  bleibt die data-URI, daneben `server`; ohne Bild vom Server erscheint ein neues Foto nicht). `imageFor` und die
+  Galerie zeigen Pfade über `imageUrl` (ohne Server ein Platzhalter bzw. das nächste Bild); „Öffentlich machen“ nur, wo
+  das Foto liegt (Ideen). Export mit `myPhotos` (private als data-URI), „Konto löschen“ samt Dateien, Datenschutz B7,
+  Abgleich-Zeile im Profil nennt die Fotos (fünf Sprachen). 7 Server-Tests (241, SQLite und pg-mem), 5 App-Tests
+  (215, gegen den echten Abgleich), `npm run web:account` mit einem „Nur ich“-Foto im frischen Browser.
+- [x] Server-Adresse (Teil 7): `EXPO_PUBLIC_API_URL` beim Start bzw. Bauen, dazu im Profil änderbar; ohne Angabe wie
+  bisher der Laptop im WLAN. Dabei die Abgleich-Marken an die Datenbank binden (unter „Ideen und Erkenntnisse“: „Neuer Server,
+  alte Abgleich-Marken“). – erledigt 27.11.2026: Server: zufällige Kennung der Datenbank (`storage/identity.ts`, in
+  `storage_meta`), `/api/diary/sync` und `/api/sync` nennen sie; nennt die App eine andere, übernimmt der Server nichts
+  und sagt `reset`. App: Marken mit Kennung (`db`), bei `reset` alles von vorn (eigene Fotos als Bild), Marken einer
+  älteren Fassung einmal von vorn, ein älterer Server ohne Kennung bekommt weiter nur Neues. Dazu bei gleichem Zeitpunkt
+  die Fassung mit dem Foto selbst, wenn die gespeicherte keins hat (`incomingWinsTie`, Rezepte und private Fotos der
+  Galerie) – sonst verlöre ein Umzug Fotos, wenn zuerst ein Gerät abgleicht, das sie nur als Pfad kennt. Adresse
+  (`lib/serverAddress.ts`): im Profil eingetragen → `EXPO_PUBLIC_API_URL` (auch `app/.env.local`, `off` = ohne Server) →
+  der Rechner mit Expo → in der exportierten Web-Version keiner; Pages-Workflow mit der Repository-Variable
+  `FOODTRACKER_API_URL`. Neuer Bildschirm 👤 Profil → 🖥️ Server (fünf Sprachen): Adresse prüfen (`GET /api/health` ohne
+  Geräte-ID und ohne Anmeldung) und verwenden, „Trotzdem verwenden“, „Zurück zur Standard-Adresse“; ohne `http://`
+  http im eigenen Netz, sonst https; aus einer https-Seite kein Server ohne https. Beim Wechsel abmelden (auch beim
+  bisherigen Server; Anmeldungen gelten nur für den Server, bei dem sie entstanden), eigene Geräte-ID je Adresse
+  (kryptografisch zufällig, `lib/deviceId.ts`), Anfragen erst, wenn Adresse und Geräte-ID geladen sind. Datenschutz
+  (Abschnitt 2 und B1). 7 Server-Tests (248), 17 App-Tests (232); `npm run web:account` mit zweitem Test-Server:
+  Wechsel, Umzug auf eine leere Datenbank, zurück.
+
+**9.3 Bereit fürs Internet (vorbereiten, nicht deployen)**
+
+- [x] Dockerfile und Health-Check für den Server; `CORS_ORIGINS` für die Web-Version (`https://bennitut.github.io`)
+  und eigene Domains. – erledigt 27.11.2026: `server/Dockerfile` mit Node.js 26 (LTS): TypeScript mit `npm run build`
+  nach `dist/` übersetzt, im Image nur `dist/`, die Pakete für den Betrieb und `package.json`; läuft als `node`,
+  beschreiben darf er nur `/app/data` (Volume für SQLite und Fotos); `.dockerignore` lässt nur `package*.json`,
+  `tsconfig*.json` und `src/` hinein (nie `.env` oder `data/`). Health-Check: neues Lebenszeichen `GET
+  /api/health/live` ohne Datenbank und KI (eine kostenlose Datenbank wie Neon darf schlafen, Ollama hinter einem Tunnel
+  bekommt keine Anfragen), `HEALTHCHECK` alle 30 s über `dist/healthcheck.js`. Im Image `NODE_ENV=production` – dann
+  wirkt `ALLOW_DEV_LOGIN` nicht (`src/runtime.ts`, die Startmeldung sagt es) – und `CORS_ORIGINS=https://bennitut.github.io`;
+  eigene Domains: die Variable setzen und die Pages-Adresse mit aufzählen. Startmeldung im Container mit Port statt
+  WLAN, ohne Firewall und Test am iPhone; neue Zeile „Browser (CORS)“ (auch auf dem Laptop), Ollama-Adresse ohne
+  Zugangsdaten. Ohne Docker: `npm run build`, `npm run start:prod`. README „Server im Internet (Docker)“. 13
+  Server-Tests (261); `npm run docker:smoke` baut das Image und prüft es als Container (healthy, nicht root, CORS,
+  Dev-Login aus, ein Konto bleibt nach dem Ersetzen des Containers angemeldet, rasches Ende auf SIGTERM) – grün.
+- [x] Fotos auf Cloud-Diensten ohne dauerhafte Dateien (z. B. Render gratis): eine zweite Fassung von `ImageStore`
+  (`storage/images.ts`) für einen Objektspeicher mit S3-Schnittstelle – aktuelle Gratis-Angebote per Websuche prüfen
+  (wo eine Kreditkarte verlangt wird, ehrlich sagen); ohne neue native Pakete, Tests ohne echten Dienst. In
+  `SERVER-HOSTING.md`: beim Umzug des Servers den Ordner `data/photos/` mitnehmen bzw. in den Objektspeicher kopieren.
+  – erledigt 27.11.2026: `storage/objectStorage.ts` (`ObjectImageStore`) mit `S3_ENDPOINT`, `S3_BUCKET`,
+  `S3_ACCESS_KEY_ID` und `S3_SECRET_ACCESS_KEY`, dazu `S3_REGION` (bei R2, Backblaze, Neon und AWS aus der Adresse) und
+  `S3_PREFIX`. Ohne AWS-SDK und ohne neue Pakete: Signatur nach AWS Signature Version 4 selbst gerechnet
+  (`storage/sigv4.ts`, geprüft mit den vier Beispielen der AWS-Doku), Adressen im Pfad-Stil (Neon und Supabase können
+  nur den), bis zu zwei Wiederholungen bei Netzfehlern und HTTP 429/5xx. Beim Start eine Probe speichern, lesen und
+  löschen und ein fehlendes Foto lesen (403 statt 404 heißt: Schlüssel ohne Recht zum Auflisten); scheitert das,
+  startet der Server nicht und nennt die vermutlich falsche Variable, die Startmeldung zeigt Bucket und Adresse ohne
+  Schlüssel. Der Ordner prüft beim Start, ob er beschreibbar ist. Neu `ImageStore.list()` und `npm run photos:copy --
+  in-objektspeicher` bzw. `in-ordner` (kopiert nur Fehlendes, löscht nichts) – damit ist der Umzug der Fotos gelöst,
+  die Anleitung dazu kommt in `SERVER-HOSTING.md`. Gratis-Angebote mit „Kreditkarte ja/nein“ im README („Fotos im
+  Objektspeicher“): Neon 5 GB, Cloudflare R2 10 GB (Zahlungsmethode nötig), Backblaze B2 10 GB, Supabase 1 GB.
+  Datenschutz B1 mit Platzhalter für den Ort der Fotos. 21 Server-Tests (282) gegen einen nachgebauten Objektspeicher
+  über HTTP, der jede Signatur nachrechnet; zusätzlich gegen moto (Nachbau von S3 in Python, prüft Signaturen wie AWS)
+  und als Docker-Container geprüft, `npm run docker:smoke` grün.
+- [x] `docs/SERVER-HOSTING.md` auf Deutsch, Schritt für Schritt, zwei kostenlose Wege mit ehrlichen Grenzen:
+  (a) Laptop plus Cloudflare Tunnel (KI kostenlos über Ollama auf der GPU, aber nur erreichbar, solange der Laptop
+  läuft); (b) kostenloser Cloud-Dienst mit kostenloser Postgres-Datenbank (aktuelle Gratis-Angebote per Websuche prüfen,
+  z. B. Render plus Neon; Schlafmodus, Speicher- und Rechenlimits, wo eine Kreditkarte verlangt wird). Ehrlich: Ohne GPU
+  braucht die KI dort die Claude-API (kostet API-Geld) oder eine Weiterleitung an Ollama auf dem Laptop (`OLLAMA_URL` auf
+  die Tunnel-Adresse, mit geheimem Schlüssel) – als Option vorsehen. Klar abgrenzen, was Benjamin selbst tun muss.
+  – erledigt 27.11.2026: Anleitung mit Vergleichstabelle, Schritten mit 👤 für das, was nur Benjamin tun kann, und
+  ehrlichen Grenzen (Stand laut den Seiten der Dienste): Quick Tunnel ohne Konto, aber neue Adresse bei jedem Start,
+  höchstens 200 Anfragen gleichzeitig, Cloudflare bricht nach 125 s ohne Antwort ab (524); feste Adresse mit eigener
+  Domain (kostet) oder Tailscale Funnel (gratis, Beta, ungeprüft). Render gratis ohne Zahlungsmethode: Schlaf nach
+  15 min (rund 1 min Aufwachen), 750 h im Monat, 512 MB, Dateien flüchtig, Mail-Ports 25/465/587 gesperrt (Ausweg Port
+  2525, z. B. Brevo); Neon gratis ohne Kreditkarte: 1 GB, 100 CU-Stunden, 5 GB Datentransfer zusammen mit den Fotos,
+  Schlaf nach 5 min. Dazu Umzug (ehrlich: Konten neu registrieren), Sichern (auch `pg_dump` und `photos:copy`), Kennung
+  nach einer älteren Sicherung löschen, Prüfliste und Kosten. „KI vom Laptop“: `npm run ollama:relay`
+  (`server/src/ai/relay.ts`, nur 127.0.0.1:11435, nur `GET /api/tags`, `GET /api/version`, `POST /api/chat`, Schlüssel
+  als Bearer-Token mit 256 Bit, beim ersten Start in `server/.env`), beim Server `OLLAMA_API_KEY` – nur über https bzw.
+  im eigenen Netz, sonst startet er nicht; abgelehnter Schlüssel in Startmeldung und `/api/health`. Dev-Login gibt es
+  über Tunnel oder Proxy nie (Header wie `CF-Connecting-IP`, `X-Forwarded-For`), auch mit `ALLOW_DEV_LOGIN=1`.
+  17 Server-Tests (299); Weiterleitung und Server mit richtigem und falschem Schlüssel von Hand gegen ein nachgebautes
+  Ollama geprüft.
+- [x] Sicherheit im Server: nur über HTTPS, Rate-Limits, Größenbegrenzung für Uploads, keine Geheimnisse im Repo, Logs
+  ohne Passwörter, Tokens oder E-Mail-Adressen (`OLLAMA_URL` ist seit 27.11. erledigt: Schlüssel im Header, Adressen in
+  Meldungen ohne Pfad) und `TRUST_PROXY` ohne fälschbares `CF-Connecting-IP` (dabei prüfen, welche Header Render und
+  Tailscale Funnel setzen). – erledigt 27.11.2026: **https** (`http/security.ts`): Meldet ein Proxy „http“
+  (`X-Forwarded-Proto`, `Forwarded`, `CF-Visitor`) bei einer öffentlichen Adresse oder über Cloudflare, leitet der
+  Server GET/HEAD mit 308 um, sonst 403 `https_required`; über https HSTS (ein Jahr); im eigenen Netz ohne Proxy wie
+  bisher. Die App nimmt unter Profil → Server kein `http://` ins Internet an (neuer Fehler `https`; Namen ohne Punkt,
+  `.local`, `.lan`, `.fritz.box` und private IPv6 zählen als eigenes Netz). **Header** jeder Antwort (nosniff,
+  no-referrer, `X-Frame-Options: DENY`, CSP `default-src 'none'`). **Rate-Limits** (`http/rateLimit.ts`): alle
+  Anfragen je Adresse als Token-Eimer (600, dann 2/s; nicht `/api/health/live`), KI und Plan je Adresse und Konto
+  (`AI_REQUESTS_PER_HOUR`, Standard 40), Fotos/geteilte Rezepte/Meldungen 60 pro Stunde, Tagebuch-Sicherung ohne Konto
+  20 000 Einträge pro Stunde; IPv6 je /64; Zähler höchstens Zeitfenster plus eine Minute im Speicher. **Größengrenzen**
+  je Schnittstelle (32 MB Abgleich … 512 KB sonst, 413 `payload_too_large` statt bisher 500). **Protokolle**
+  (`log.ts`): unerwartete Fehler geschwärzt und nur mit dem Muster der Route, kaputtes JSON als 400 ohne Protokoll
+  (`JSON.parse` zitiert sonst z. B. das Passwort). **`TRUST_PROXY`** (`http/proxy.ts`): `cloudflare` = nur
+  `CF-Connecting-IP`, Zahl n = n-ter Eintrag von hinten in `X-Forwarded-For`, Unbekanntes startet nicht; einmal ein
+  Hinweis ohne Adressen, wenn der Wert nicht zum Weg passt. Render läuft laut Berichten von Nutzer:innen hinter
+  Cloudflare (`X-Forwarded-For` hängt dort nur an) → `cloudflare`; welche Header Tailscale Funnel setzt, dokumentiert
+  Tailscale nicht (vermutlich `1`, ungeprüft). **Repository**: `.gitignore` mit `.env.*` und Datenbanken,
+  `test/repoSecrets.test.ts` prüft alle eingecheckten Dateien. Datenschutz B1 um die Zähler ergänzt. 29 Server-Tests
+  (328), 1 App-Test (233), Web-Rauchtest und `npm run web:account` grün, übersetzter Server von Hand geprüft.
+- [x] Datenschutz-Entwurf um Konten, Speicherung, Hosting-Anbieter und Reel-Import ergänzen – dazu B1 und B3 für die
+  Wege aus `SERVER-HOSTING.md` (Cloudflare als Tunnel bei Weg a und bei „KI vom Laptop“; KI dann auf dem Laptop des
+  Betreibers statt „auf dem Server“, womöglich „Fassung der Einwilligung erhöhen“). B2 („Konto“) in
+  `app/src/legal/texte.ts` und `docs/recht/datenschutz.md` ist seit 26.11.2026 auf dem Stand (E-Mail und Passwort mit
+  scrypt-Prüfwert, Code per Mail-Dienst, Sitzung im Schlüsselbund bzw. in localStorage, Übernahme der Gerätedaten beim
+  Anmelden, Export und Löschen im Profil), B1 nennt seit 27.11.2026 die Zähler gegen Missbrauch. – erledigt
+  27.11.2026: Neu in `app/src/legal/angaben.ts` `BETRIEB` (keine persönlichen Angaben): `weg` „a“ (Laptop mit
+  Cloudflare Tunnel) oder „b“ (Render mit Neon), `ki` „claude“, „ollama“, „ollama-laptop“ (KI vom Laptop, nur Weg b)
+  oder „keine“; leer = `[[ENTSCHEIDUNG]]`, Teil B bleibt Entwurf. Danach richten sich „Kurz gesagt“ mit Server
+  (Sicherung, Abgleich, Einwilligung, Betrieb – der alte Prüfpunkt dazu ist weg), B1 und B3 in `texte.ts`;
+  `docs/recht/datenschutz.md` zeigt beide Wege und alle KI-Varianten, ein Test hält die Absätze gleich. Angaben laut
+  den Seiten der Dienste (abgerufen am 27.11.2026, Quellen in `docs/recht/README.md`): Cloudflare (DPA Fassung 6.4,
+  Data Privacy Framework und Standardvertragsklauseln; https endet bei Cloudflare), Render (DPA Teil der
+  Nutzungsbedingungen, Verarbeitung „hauptsächlich in den USA“, zertifiziert seit 06.01.2025), Neon (inzwischen
+  Verträge der Databricks, Inc.), Anthropic (im EWR die Anthropic Ireland, Limited; DPA Teil der Commercial Terms,
+  Standardvertragsklauseln, kein Training) – damit ist der Prüfpunkt zu Anthropic erledigt. Neue `[[PRÜFEN]]`: Vertrag
+  mit Cloudflare (nur mit Konto, ein Quick Tunnel ist laut Cloudflare nur zum Testen), Vertrag und
+  Unterauftragsverarbeiter bei Neon bzw. Databricks, Protokolle bei Render. Einwilligung in **Fassung 2** (App und
+  Server): Der Dialog nennt „KI vom Laptop“ als dritte Möglichkeit (fünf Sprachen), die App fragt einmal neu. Der
+  Reel-Import kommt mit 9.4 in B3 (dort schon vorgesehen). 10 App-Tests (243), `npm run web:account` mit Fassung 2 grün.
+
+- [x] Abgleich über verschiedene Fassungen von App und Server (unter „Ideen und Erkenntnisse“: „Neuere App, älterer
+  Server“ – dort steht, dass es vor dem Server im Internet erledigt sein soll): Der Server übergeht unbekannte Arten,
+  die App merkt sich je Sitzung, welche Arten der Server kennt, und wartet bei den anderen. – erledigt 03.12.2026:
+  Server: `kinds` in `UserDataSyncBody` ohne `.strict()` – unbekannte Arten fallen weg, die Antwort nennt nur die
+  bekannten. App: `syncData` liefert `{ apply, unknown }` – Arten ohne Antwort und solche, wegen derer ein Server bis
+  03.12.2026 mit 400 ablehnte (`unrecognized_keys` bei „kinds“, `unknownKindsIn`; dann dieselben Einträge ohne sie noch
+  einmal), behalten Marke und wartende Änderungen; Option `skip`. `store.tsx` merkt sie für die Sitzung
+  (`serverLacks`) und lässt sie bei `pendingChanges`, `syncedWith` und `lastSynced` aus – kein Abgleich in Schleife;
+  neu gefragt beim Start, im Profil, beim Zurückkehren in die App und mit anderem Server. Eine Antwort ohne `kinds`
+  (Seite eines Proxys) zählt als Fehler. Profil: „Zuletzt abgeglichen … – außer <Arten>: Das kennt dieser Server noch
+  nicht …“ (fünf Sprachen); README „Neuere App, älterer Server“. 1 Server-Test (329), 3 App-Tests (246), `npm run
+  web:account` stellt den älteren Server mit `page.route` nach (Favorit kommt an, Foto wartet, keine Anfragen in
+  Schleife, nach dem Update kommt das Foto) – damit ist 9.3 fertig.
+
+**9.4 Import von Instagram-Reels, TikTok und YouTube Shorts**
+
+- [x] App: Link einfügen (in Expo Go zusätzlich einen kopierten Link aus der Zwischenablage anbieten; ein echtes
+  Teilen-Ziel braucht einen eigenen Build → „Ideen und Erkenntnisse“) und alternativ das Video selbst hochladen
+  (gespeichertes Reel oder Bildschirmaufnahme aus der Mediathek). – erledigt 03.12.2026: `expo-clipboard` (in Expo Go
+  enthalten): neben dem Feld „📋 Einfügen“, auf dem iPhone ab iOS 16 der Einfügen-Knopf von iOS (ohne die Frage „…
+  möchte einfügen“); liegt ein Link in der Zwischenablage, sagt die App es (`hasUrlAsync`, löst die Frage nicht aus –
+  auch beim Zurückkehren aus Instagram). `lib/socialLink.ts`: Link in geteiltem Text finden (auch ohne „https://“ und
+  mit Satzzeichen), Plattform nach Host (Instagram, TikTok, YouTube; keine Täuschung durch ähnliche Namen), Tracking weg
+  (`igsh`, `_t`, `sender_device` …, bei YouTube alles außer `v`), Prüfung vor dem Absenden mit Hinweis (erkannt, kein
+  Link, Website, „liest dein Server noch nicht“). Die App schickt nur Links, die der Server in `GET /api/health` unter
+  `import.platforms` nennt – ältere Server ohne Angabe: Instagram und TikTok; damit ist YouTube in der App fertig, sobald
+  Teil 2 es im Server nennt. **Teilen an die Web-App:** `share_target` im Manifest (GET auf `/recipe/import` mit `url`,
+  `text`, `title`, mit Unterpfad bei Pages) – installiert auf Android erscheint FoodTracker im „Teilen“-Menü, der Link
+  landet im Feld. **Video:** gespeichertes Reel oder Bildschirmaufnahme jetzt auch im Browser (`lib/videoFrames.ts`:
+  `<video>` und `<canvas>`, höchstens 1280 Pixel, JPEG 0,7); im Browser liefert expo-image-picker die Dauer in Sekunden
+  (`lib/videoImport.ts`). Gewähltes Video mit Name und Dauer, „Entfernen“; auf dem iPhone fragt die App vorher nach der
+  Mediathek (laut Expo-Doku nötig fürs Originalvideo); unlesbare Videos mit Hinweis (im Browser auf HEVC). Das ganze Video mit Ton hochladen kommt mit Teil 3 (braucht den Server). Hinweistexte in dunklerem Orange
+  (`colors.warningText`, Kontrast 4,9 : 1). Fünf Sprachen. 13 App-Tests (259); der Web-Rauchtest spielt den Import mit
+  nachgestelltem Server durch (Teilen, Zwischenablage, YouTube je Server, 6 Einzelbilder aus einem WebM, Einwilligung,
+  Anfrage mit bereinigtem Link, Speichern).
+- [x] Server bei einem Link: nur öffentlich zugängliche Angaben ohne Anmeldung (oEmbed, Open-Graph-Titel und
+  -Beschreibung, bei YouTube die öffentliche Seite). Keine Anmeldung bei Instagram oder TikTok, keine Umgehung von
+  Sperren, kein Herunterladen der Videos mit Werkzeugen wie yt-dlp. Reicht die Beschreibung nicht, bittet die App, das
+  Video hochzuladen oder die Caption einzufügen. Dazu `import: { platforms: ["instagram", "tiktok", "youtube"] }` in
+  `GET /api/health` (die App nimmt YouTube-Links erst dann, Teil 1) und die Texte `errors.social_unsupported_url` und
+  `recipes.importRecipe` („📲 Aus Instagram/TikTok“) um YouTube ergänzen. – erledigt 03.12.2026:
+  `server/src/social/fetchPost.ts` liest YouTube (Videos, Shorts, `youtu.be`; nur Links zu einem einzelnen Video):
+  Titel, Kanal und Vorschaubild über oEmbed (ohne Schlüssel), die Beschreibung mit `YOUTUBE_API_KEY` über die offizielle
+  YouTube Data API (`videos.list`, 1 von 10.000 Einheiten am Tag, ohne Kosten), sonst aus `videoDetails` der
+  öffentlichen Seite – nur für genau dieses Video, ohne Cookies; Cookie-Abfrage (EU) und das Gerüst, das YouTube Servern
+  seit Ende 2025 teils schickt, umgeht der Server nicht. Link im Rezept ohne Tracking (`watch?v=…` bzw. `shorts/…`),
+  `source.platform: "youtube"`. Instagram: Die Anmeldeseite (Weiterleitung, `og:url` eines anderen Beitrags) zählt
+  nicht mehr als Beitrag; Open Graph liest jetzt auch `og:title` und `name=`, Apostrophe in `content="…"` schnitten
+  Captions vorher ab. Seiten höchstens 4 MB (gestreamt, der Anfang reicht). Ohne lesbare Beschreibung (auch nur
+  Hashtags und Links), eigenen Text und Einzelbilder fragt der Server die KI nicht, sondern antwortet `422
+  social_caption_missing` mit Plattform und Titel; die App nennt den Titel und bittet um Caption oder Video. Findet die
+  KI kein Rezept und ging nur der Link mit, fragt die App, ob es nur im Video steht (`lib/socialLink.ts`,
+  `importProblem`); die KI soll kein Rezept mehr aus einem Titel allein erfinden. Die Einwilligung nennt jetzt auch den
+  Titel (ohne neue Fassung: dieselben öffentlichen Angaben, derselbe Empfänger). Fünf Sprachen; README,
+  `.env.example`, `docs/SERVER-HOSTING.md` („Rezept-Import aus YouTube“: Schlüssel anlegen), Datenschutz B3. 19
+  Server-Tests (348), 2 App-Tests (261); der Web-Rauchtest spielt beide Hinweise durch.
+- [x] Server bei einem hochgeladenen Video (Teil 3, Server): mit ffmpeg Ton und einige Standbilder; Transkription über
+  eine austauschbare Stelle (Whisper lokal, z. B. über transformers.js auf der CPU, oder ein Whisper-Server unter
+  `WHISPER_URL`; Wahl im PR begründen); eingeblendeten Text über das Bildmodell der KI-Stelle; daraus mit demselben
+  Zod-Schema ein Rezept. Ohne KI `ai_not_configured`. Als Hintergrundauftrag mit Statusabfrage. – erledigt 04.12.2026:
+  `POST /api/recipes/import/video` (Sprache, Beschreibung, Link, Größe und Dauer – zu Großes und zu Langes gleich
+  abgelehnt) legt einen Auftrag an, `PUT …/<id>` schreibt das Video Stück für Stück in eine Datei (`VIDEO_MAX_MB`,
+  Standard 90 MB unter den 100 MB von Cloudflare; die allgemeine Grenze von 512 KB, die Anfragen ohne Content-Length im
+  Speicher puffert, gilt hier nicht), `GET …/<id>` meldet Schritt (probe, frames, audio, transcribe, recipe),
+  Fortschritt, Platz in der Warteschlange und am Ende Rezept, Autor:in, `transcript` und Zahl der Standbilder bzw. den
+  Fehlercode, `DELETE` bricht ab (`video/jobs.ts`). Nacheinander ausgewertet (`video/pipeline.ts`): Dauer prüfen
+  (`VIDEO_MAX_MINUTES`, Standard 10), 6/8/10 Standbilder je nach Länge (höchstens 1280 Pixel), Ton als WAV 16 kHz
+  mono an Whisper, dann Standbilder, Gesprochenes (höchstens 8000 Zeichen), Beschreibung und – mit Link – die
+  öffentlichen Angaben zum Beitrag an `importRecipe` (gleiches Schema). **Whisper:** whisper.cpp (`whisper-server`,
+  Sprache „auto“) oder OpenAI-kompatibel (`ai/whisper.ts`) – kein transformers.js im Server (native Pakete, Modell von
+  Hugging Face, zu viel Arbeitsspeicher für Render gratis; whisper.cpp läuft auf der Grafikkarte des Laptops); fällt
+  Whisper aus, kommt das Rezept aus Bildern und Beschreibung. **Sicherheit:** nur MP4/MOV/3GP und WebM/Matroska,
+  erkannt an den ersten Bytes, ffmpeg mit festem Format (`-f`), `-protocol_whitelist file`, `-max_pixels` und
+  Zeitlimits, ohne Shell – eine als Video getarnte HLS-Playlist liest keine Dateien des Servers (Test). Je Gerät bzw.
+  Konto zwei offene Aufträge, insgesamt fünf, ein Auftrag zählt als KI-Anfrage; „fertig“ erst, wenn Video, Ton und
+  Standbilder gelöscht sind, Ergebnisse 30 Minuten, nicht hochgeladene Aufträge 15 Minuten, Reste eines Absturzes
+  räumt der Server beim Start weg. Einwilligung: `VIDEO_IMPORT_CONSENT_VERSION = 3` nur für diesen Weg (`X-AI-Consent:
+  3`), die übrigen KI-Funktionen bleiben bei 2, bis die App fragt. `/api/health` nennt `import.video` (`maxBytes`,
+  `maxSeconds`, `transcription`), die Startmeldung eine Zeile „Video-Import“ (mit `winget install Gyan.FFmpeg`, falls
+  ffmpeg fehlt). Dockerfile mit ffmpeg (Debian, rund 460 MB mehr); `npm run docker:smoke` prüft ffmpeg, ffprobe und
+  `/api/health` im Container – grün. `.env.example`, README („Video-Import mit Ton“, whisper.cpp unter Windows),
+  `SERVER-HOSTING.md`. 53 Server-Tests (401; ffmpeg-Tests laufen nur, wo ffmpeg installiert ist), von Hand mit echtem
+  Server, nachgebautem Ollama und Whisper geprüft (MP4 mit Content-Length, WebM ohne, 413 angekündigt und gestreamt).
+- [x] App: hochgeladenes Video (Teil 3, App). Meldet der Server `import.video` in `/api/health`, lädt die App das
+  gewählte Video selbst hoch (mit Ton) statt der Einzelbilder; älteren Servern schickt sie weiter Einzelbilder
+  (`lib/videoFrames.ts`). Ablauf: `POST /api/recipes/import/video` (mit `size` aus `asset.fileSize` und `durationMs`,
+  zu Großes gleich mit Hinweis), dann `PUT` mit Fortschritt beim Hochladen (im Browser `XMLHttpRequest` mit
+  `upload.onprogress`, die Datei als `asset.file`; auf dem Handy `asset.uri` – Upload mit Fortschritt laut Doku zur
+  Expo-Version von `expo-file-system` prüfen), danach alle paar Sekunden `GET` mit Text je Schritt (Bilder, Ton,
+  Spracherkennung, KI) und „Abbrechen“ (`DELETE`); `404` heißt: Server neu gestartet, noch einmal versuchen. Hinweis zu
+  `transcript` („ohne Ton ausgewertet“). Einwilligung Fassung 3: `AI_CONSENT_VERSION` in `app/src/lib/aiConsent.ts`
+  auf 3 (dann auch im Server angleichen), Dialogtext und B3 nennen Ton und Standbilder, Spracherkennung (Whisper auf dem
+  Server bzw. Laptop des Betreibers) und das Löschen gleich nach der Auswertung (fünf Sprachen). Fehlercodes
+  `video_*` in den Texten. Web-Rauchtest mit nachgestelltem Server. – erledigt 04.12.2026: `lib/videoJob.ts` (ohne
+  native Module): `videoImportSupport` liest `import.video`, `videoPlan` entscheidet „hochladen“ oder – älterer Server,
+  zu groß, zu lang (mit Hinweis) – Einzelbilder wie bisher; `runVideoJob` legt an, lädt hoch, fragt alle 2 Sekunden
+  nach (bis zu 3 WLAN-Aussetzer hintereinander), meldet jeden Schritt; Abbrechen, Verlassen des Bildschirms und Fehler
+  beim Hochladen löschen den Auftrag (`DELETE`), `404` heißt `video_job_lost` („neu gestartet, bitte noch einmal“), 413
+  heißt `video_too_large`. `lib/videoUpload.ts`: auf dem Handy `File.createUploadTask` aus `expo-file-system` (in Expo
+  Go, `PUT` mit dem Video als Inhalt, Fortschritt, im Vordergrund), im Browser `XMLHttpRequest` mit
+  `upload.onprogress` und `asset.file`. Import-Bildschirm: Zeile „✓ Name · 0:42 · 48 MB · Bilder und Ton werden auf dem
+  Server ausgewertet“, Text je Schritt mit Balken, „Abbrechen“, danach der Hinweis zum Ton (`transcript`). Einwilligung
+  **Fassung 3** in der App (Dialog nennt Video mit Ton, Standbilder, Whisper und das Löschen); der Server verlangt sie
+  weiter nur für den Video-Import – ältere Apps mit Fassung 2 behalten die übrigen KI-Funktionen (Test). Datenschutz B3
+  und `docs/recht/datenschutz.md` mit eigenem Absatz zum Video. Fehlertexte `video_*` und `errors.cancelled`, Grenzen in
+  MB und Minuten (`errorParams`), fünf Sprachen. 17 App-Tests (278); der Web-Rauchtest lädt ein WebM an einen echten
+  kleinen Server hoch (Playwright sieht beim Abfangen keine Dateien) und prüft Einwilligung 3, Größe, Dauer, Typ,
+  Schritte, Hinweis zum Ton, Abbrechen und zu große Videos.
+- [x] Quelle und Link im importierten Rezept speichern; das hochgeladene Video nach der Auswertung löschen. Tests mit
+  kurzen, selbst erzeugten Testvideos (ffmpeg `testsrc`, Stille oder Sprachsynthese) und nachgebauten KI-Antworten.
+  – erledigt 04.12.2026: Mit Link im Auftrag kommen Quelle (`source.url`, `source.platform`) und Link zum Beitrag ins
+  Rezept, auch wenn sich der Beitrag selbst nicht lesen lässt (Link ohne Tracking); die App speichert sie wie beim
+  Import aus einem Link. Video, Ton und Standbilder sind gelöscht, bevor der Auftrag „fertig“ meldet (Test prüft den
+  leeren Ordner, auch nach Fehlern und Abbruch). Tests mit selbst erzeugten Videos (Testbild mit Sinuston, ohne Ton,
+  WebM, abgeschnitten, getarnte Playlist) und nachgebautem Ollama und Whisper.
+
+**9.5 Prüfen und berichten**
+
+- [x] Alle Checks, dazu ein End-to-End-Test im Browser mit laufendem Server: registrieren, Daten anlegen, abmelden,
+  Browserdaten löschen, neu anmelden, Daten sind wieder da; Reel-Import mit einem Testvideo. Im PR „In 5 Minuten
+  testen“ um Konto und Reel-Import ergänzen und Benjamin per Auswahlmenü fragen, welchen Hosting-Weg aus
+  `SERVER-HOSTING.md` er nehmen will (a oder b). – erledigt 04.12.2026: `npm run web:e2e` (`app/scripts/web-e2e.cjs`,
+  Port 3919, rund 30 s plus Bauen): Konto anlegen; Fragebogen und Monatsplan, eine Mahlzeit „Gegessen“ (Tagebuch), zwei
+  Zeilen abgehakt und gebucht, ein Favorit; warten, bis alles beim Server ist; abmelden, Browserdaten löschen (in
+  Chromium `Storage.clearDataForOrigin`, alles der Seite), neu anmelden über den Hinweis im leeren Plan – derselbe Plan
+  mit 90 Mahlzeiten, Tagebuch, Häkchen, gebuchte Zeilen, Vorrat und Favorit sind wieder da. Dann der Reel-Import mit
+  einem selbst erzeugten Testvideo (8 s WebM mit Ton): Die App lädt es hoch, der Server arbeitet mit echtem ffmpeg,
+  Whisper und Ollama sind nachgebaut (geprüft: WAV und „auto“ an Whisper, 6 JPEG-Standbilder, Gesprochenes ohne
+  `[MUSIC]` und die Beschreibung an die KI, ohne Streaming und Denken, mit JSON-Schema), danach kein Ordner des Videos
+  mehr auf dem Server, das Rezept im Konto; nach erneutem Löschen und Anmelden ist es wieder da. Ohne Link zu
+  Instagram, damit der Test keine echte Plattform anfragt (Link und Quelle prüfen Server-Tests und Web-Rauchtest).
+  Gegenprobe: Gibt der Server das Gesprochene nicht an die KI bzw. übernimmt die App den Vorrat beim Abgleich nicht,
+  schlägt der Test fehl. `npm run lint` prüft jetzt auch `scripts/` und `app.config.js` (`expo lint` nahm ohne Pfade
+  nur `src/`; ein fehlendes `require("node:buffer")` fiel so nicht auf). Alle Checks grün: Server 401, App 278,
+  Web-Export und Rauchtest, Pages-Build und Rauchtest unter `/Bennitut/`, `web:account`, `web:e2e`, Bundles für iOS und
+  Android, expo-doctor 20/20, `docker:smoke` (Basis-Image vom Spiegel, Docker Hub antwortete 429). Die Frage nach dem
+  Hosting-Weg steht oben unter „Offene Fragen“ (ein Auswahlmenü gab es in diesem Lauf nicht), „In 5 Minuten testen“
+  im PR beschreibt Konto und Reel-Import – damit ist Vorrang 1 fertig.
+
+**Danach, sobald der Server steht (Server-Themen)**
+
+- [x] Kontaktformular in App und Web-Version (Vorrang 2, Antwort 6): Nachricht an den Server, von dort per E-Mail weiter
+  oder zum Abholen abgelegt. Ist es fertig, Benjamin per Auswahlmenü fragen, ob die Telefonnummer aus dem Impressum soll
+  (Vorgabe: ja). – erledigt 04.12.2026: Server: `POST /api/contact` (Thema, Nachricht mit 10–5000 Zeichen, freiwillig Name
+  und Antwortadresse, Sprache, Gerät; mit und ohne Konto, ohne Konto weder Geräte-ID noch IP-Adresse gespeichert),
+  Migration 4 `contact_messages`. Mit `SMTP_*` und `CONTACT_EMAIL` im Hintergrund per E-Mail weiter (Reply-To =
+  Antwortadresse, im Betreff nichts aus der Eingabe), danach gelöscht; sonst bzw. wenn die Mail scheitert, im
+  Admin-Bereich (`GET /api/admin/contact`, „✓ Erledigt“ löscht). Höchstens 180 Tage (beim Start, täglich und bei jedem
+  Zugriff aufgeräumt), höchstens 1000 Nachrichten (`503 contact_full`), 5 je Adresse und Stunde, 100 am Tag
+  (`429 contact_rate_limited`); Konto löschen löscht mit (Fremdschlüssel), der Export enthält sie; `/api/health` meldet
+  `contact: true`, die Startmeldung den Weg ohne die Adresse. App: 👤 Profil → ✉️ Kontakt (auch unter „Impressum &
+  Datenschutz“), Prüfen wie der Server, angemeldet mit der Adresse des Kontos vorausgefüllt; ohne Server, mit älterem
+  Server oder nach einem Fehler „✉️ Mit der E-Mail-App senden“ (mailto mit Betreff, Text und Name an die Adresse aus dem
+  Impressum). Admin-Bereich: Reiter „Nachrichten“ mit „✉️ Antworten“ und „✓ Erledigt“. Fünf Sprachen. Rechtstexte:
+  Absatz zu E-Mails in Abschnitt 1, B8 „Kontaktformular“; `zweiterKontakt: "Kontaktformular"` zeigt im Impressum einen
+  Link zum Formular – nur mit Server, sonst fehlt der zweite Kontaktweg. Die Frage nach der Telefonnummer steht unter
+  „Offene Fragen“ (Auswahlmenü gab es in diesem Lauf nicht; bis zur Antwort bleibt die Nummer). 22 Server-Tests (441),
+  8 App-Tests (293), der Web-Rauchtest spielt das Formular ohne und mit nachgestelltem Server durch.
+
+## Vorrang 2: Benjamins Antworten vom 24.11.2026, gegen 23:30 Uhr (10, im Chat per Auswahlmenü)
+
+Nach Vorrang 1 in dieser Reihenfolge; Antwort 3 (kein Mindestalter) und 6 (Kontaktformular) gelten schon beim Bau von
+Vorrang 1.
+
+- [x] 1. Impressum **Variante B**: Die Texte sind umgestellt (24.11.2026), Benjamins Angaben stehen in
+  `app/src/legal/angaben.ts` (Commit 69027d1, Rechtstexte-Tests grün). Nur noch prüfen: App und Web-Version zeigen kein
+  „Entwurf“ mehr, `npm run web:pages` läuft durch; verbleibende `[[PRÜFEN]]`-Stellen im PR auflisten. Die Angaben
+  nirgends sonst wiederholen. – erledigt 25.11.2026: `npm run web:pages` baut ohne `--entwurf`, der Rauchtest unter
+  `/Bennitut/` findet Impressum und Datenschutzerklärung vollständig; „Entwurf“ steht nur noch bei Teil B (nur mit
+  Server sichtbar, bis es den Server für andere gibt). Die elf `[[PRÜFEN]]`-Stellen stehen im PR.
+- [x] 2. Rezeptfotos **Variante (a), selbst ausliefern** – eigener Abschnitt „Vorrang: Rezeptfotos selbst ausliefern“
+  unten, fertig am 04.12.2026 (alle 177 Fotos aus dem eigenen Projekt).
+- [x] 3. **Kein Mindestalter** (Benjamins Entscheidung, nachdem er die Folgen kannte): Die App bleibt für alle offen,
+  auch Konto und KI-Funktionen. Keine Altersgrenze und keine Altersprüfung, aber der Hinweis, dass Kinder unter 14 und –
+  für Gesundheitsdaten wie Allergien oder das Ernährungstagebuch – Minderjährige unter 18 nur mit Zustimmung eines
+  Elternteils einwilligen (§ 4 Abs. 4 DSG, Art. 8 und 9 DSGVO). Die Platzhalter zum Mindestalter in `docs/recht/` und
+  `app/src/legal/texte.ts` entsprechend ersetzen; Teil B der Datenschutzerklärung, Registrierung (9.1) und die
+  Einwilligung vor den KI-Funktionen folgen dem. – erledigt 26.11.2026: Abschnitt „Mindestalter“ der
+  Datenschutzerklärung (nur mit Server) sagt „kein Mindestalter“ samt Eltern-Hinweis, B3 beschreibt die Einwilligung vor
+  der ersten KI-Funktion und den Widerruf im Profil; `docs/recht/README.md` Entscheidung 3 abgehakt. Der Hinweis steht
+  bei der Registrierung und im Dialog vor der ersten KI-Funktion (9.1).
+- [x] 4. „Löschen geht in der Web-Version nicht“: nicht dringend, nicht vorziehen – bleibt unter „Ideen und
+  Erkenntnisse“.
+- [x] 5. `start-test.cmd` holt den neuesten Stand selbst (Commits ac6a7b2 und 870bdc5 von Claude aus dem Chat) – erledigt
+  24.11.2026, unter „Ideen und Erkenntnisse“.
+- [x] 6. **Kontaktformular**, damit die Telefonnummer später wieder aus dem Impressum kann – steht bei den Server-Themen
+  in Vorrang 1 („Danach“). – erledigt 04.12.2026: Formular in App und Web-Version, Nachrichten per E-Mail oder im
+  Admin-Bereich (Einzelheiten bei Vorrang 1, „Danach“); die Frage nach der Telefonnummer unter „Offene Fragen“.
+
+## Daueraufgabe: Tagesbericht als PDF (Benjamins Wunsch vom 23.11.2026)
+
+Jeden Tag einmal, nach der obersten Aufgabe des Laufs (vorher direkt nach dem Setup): Fehlt
+`reports/<Vortag>.pdf` (Datum des Vortags in Japan-Zeit, `JJJJ-MM-TT`) oder wurde sie noch am Vortag selbst
+committet (vorläufiger Stand), und gab es am Vortag Commits auf `claude/nightly`, dann
+`node FoodTracker/reports/make-report.cjs <Vortag>` ausführen, die PDF committen und pushen, im PR unter
+„Tagesberichte“ verlinken und Benjamin mit SendUserFile schicken (in der Benachrichtigung kurz erwähnen).
+
+## Daueraufgabe: Videos je Sprache (8.3, Teil 3, Benjamins Wunsch vom 24.11.2026)
+
+Pro Lauf nach der obersten Aufgabe etwa 40 Rezepte: je Katalogrezept und Sprache ein passendes, öffentlich verfügbares
+YouTube-Video, zuerst en, dann es, fr, it, dazu de, wo es fehlt. Kandidaten über die Websuche (`allowed_domains`
+youtube.com); Verfügbarkeit, Originaltitel und Kanal per YouTube-oEmbed prüfen – die Websuche zeigt oft automatisch
+übersetzte Titel, maßgeblich ist der Titel laut oEmbed. Titel in der Zielsprache und dasselbe Gericht; bei vegetarischen
+und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf Sprachen, auch „con carne“). Kanäle, die
+erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
+wie der Katalog. Lieber kein Video als ein ungeprüftes.
+
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 35** · **fr: 0** · **it: 1**
+
+- 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
+  Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
+  `kartoffel_lauch_suppe`.
+- 24.11.2026 (abends): en +39 (Kartoffel-Lauch-Suppe bis Quesadillas), alle per oEmbed geprüft. Ohne passendes Video:
+  Bergkäsebrot mit Apfel (Treffer zeigen gegrillte Cheddar-Sandwiches). Nahe Varianten genommen, wo das Gericht im
+  Kern dasselbe ist: Kartoffeln mit Quark und Leinöl (statt Ofenkartoffeln mit Kräuterquark), Rösti mit Lauch und
+  Gruyère, Frikadellen ohne Rotkohl, ungarische gefüllte Paprika, Burrito statt Wrap. Weiter mit `griechischer_salat`.
+- 04.12.2026: en +41 (Griechischer Bauernsalat bis Quarkkeulchen), alle per oEmbed geprüft (englischer Originaltitel);
+  bei vegetarischen und veganen Rezepten Treffer mit Wurst, Speck oder Sardellen übergangen. Ohne
+  passendes Video: Topfenpalatschinken (Treffer nur auf Deutsch). Nahe Varianten: Kohlrouladen ohne Angabe der Füllung,
+  gefüllte Auberginen mit Kichererbsen (ohne Bulgur), Kürbis-Tofu-Curry ohne „rot“ im Titel, Geschnetzeltes mit
+  Pilzrahm ohne Rösti. Neue Untergrenze im Server-Test: 149 englische Videos. Weiter mit `vg_ricotta_toast`.
+- 04.12.2026 (abends): en +19 (Ricotta-Toast bis Gefüllte Zucchini), alle per oEmbed geprüft (englischer
+  Originaltitel). Ohne passendes Video: Spinatknödel (Treffer nur auf Deutsch und Italienisch). Übergangen: ein
+  Schupfnudeln-Video, dessen Originaltitel Speck nennt – die Websuche zeigte einen übersetzten Titel ohne Speck. Nahe
+  Varianten: Rahmspinat mit Spiegelei ohne Kartoffeln, Bulgur mit Halloumi und Kichererbsen, Zucchini-Schiffchen mit
+  Spinat und Feta (ohne Reis), Zwiebelkuchen von einem veganen Kanal (ohne Speck). Kleinere Etappe als sonst, damit der
+  Lauf im Nutzungslimit bleibt. Neue Untergrenze im Server-Test: 168. Weiter mit `vg_auberginen_joghurt`.
+- 04.12.2026 (21 Uhr): en +20 (Gebratene Aubergine mit Joghurt bis Spaghetti Carbonara), alle per oEmbed geprüft
+  (englischer Originaltitel). Zwei Treffer der Websuche hatten übersetzte Titel – das Original eines
+  Frikassee-Videos ist deutsch, das einer Carbonara spanisch –, beide nicht genommen; ebenso Kanäle, die auf Hindi
+  sprechen, und einer mit derbem Namen. Nahe Varianten: Aubergine mit Kichererbsen (Joghurt nicht im Titel), Eier-Curry
+  ohne Reis, Enchiladas mit Pintobohnen, Spinat und Käse, Putenschnitzel mit Zitronen-Kapern-Soße und grünen Bohnen
+  (ohne Bratkartoffeln), Hackbraten mit Soße statt glasierten Karotten, Lachs-Kartoffel-Gratin (Spinat nicht im
+  Titel), Paprikahendl ohne Nockerln, Szegediner als Schweinefleisch-Sauerkraut-Gulasch. 20 statt 40, damit der Lauf
+  im Nutzungslimit bleibt. Neue Untergrenze im Server-Test: 188. Weiter mit `m_lachs_sahne_nudeln`.
+- 05.12.2026: en +18 (Nudeln mit Lachs-Sahne-Soße bis Bauernfrühstück), alle per oEmbed geprüft (englischer
+  Originaltitel, Titel und Kanal unverändert aus der oEmbed-Antwort). Der erste Strammer-Max-Treffer war nicht mehr
+  abrufbar (oEmbed 404); genommen ein englischer Beitrag, der das Gericht im Titel nennt. Übergangen: ein französischer
+  Kanal (Hachis Parmentier „Recette“) und ein deutscher (Strammer Max). Nahe Varianten: Lachs-Spinat-Pasta ohne „Sahne“
+  im Titel, Bourride als provenzalischer Fischtopf, mediterraner Lachs mit Couscous aus einem Topf statt aus dem Ofen,
+  Köttbullar mit Kartoffelpüree, Thunfisch mit Frischkäse statt Quark, Ćevapčići ohne Paprikareis. Neue Untergrenze im
+  Server-Test: 206. Weiter mit `w_japanisches_fruehstueck`.
+- 05.12.2026 (3 Uhr): en +25 (Japanisches Frühstück bis Jerk Chicken) – **Englisch damit fertig** bis auf die fünf ohne
+  passendes Video (Quark mit Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke, Bergkäsebrot mit Apfel,
+  Topfenpalatschinken, Spinatknödel). Alle per oEmbed geprüft, Titel und Kanal unverändert aus der oEmbed-Antwort.
+  Übergangen: ein Kung-Pao-Video, dessen Originaltitel indonesisch ist (die Websuche zeigte ihn übersetzt), Biryani- und
+  Shawarma-Videos von Kanälen, die erkennbar auf Urdu, Bengalisch oder Hindi sprechen. Nahe Varianten: japanisches
+  Frühstück mit Tamagoyaki (Lachs nicht im Titel), Kofta bil Tahini (im Ofen in Tahinisauce, ohne Bulgur),
+  Shawarma-Bowl mit Reis statt Teller, Fisch mit Chermoula (Kabeljau und Kartoffeln nicht im Titel), Enchiladas mit
+  schwarzen Bohnen. Neue Untergrenze im Server-Test: 231. Weiter mit Spanisch ab `porridge_beeren`.
+- 05.12.2026 (6 Uhr): es +34 (Porridge mit Beeren bis Pesto-Nudeln), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort (spanische Originaltitel). Ohne passendes Video: Süßkartoffel-Hash (Treffer zeigen
+  Tortilla, Kuchen und Püree aus Süßkartoffeln), Burrito-Bowl und Halloumi-Gemüse-Pfanne (nur englische bzw. deutsche
+  Treffer); nicht gesucht, weil es schon auf Englisch keins gab: Quark mit Beeren und Walnüssen, Brötchen mit
+  Hüttenkäse und Gurke. Übergangen: ein Kichererbsen-Curry, das oEmbed mit 403 ablehnt, und bei vegetarischen Rezepten
+  Treffer mit Chorizo, Jamón oder Hähnchen. Nahe Varianten: Joghurt mit Hafer und Apfel als „postres individuales“,
+  Bircher-Müsli in veganer Fassung, Bratkartoffeln als „patatas a lo pobre“ mit Eiern, Lachs mit Rahmspinat (ohne
+  Reis), Quinoa-Buddha-Bowl mit Kichererbsen (Süßkartoffel nicht im Titel), Pesto-Pasta mit Kirschtomaten (Mozzarella
+  nicht im Titel). Neue Untergrenze im Server-Test: 35 spanische Videos. Weiter mit `gnocchi_spinat`.
+
+## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
+
+04.12.2026: Alle 177 Katalogfotos liegen verkleinert in `app/assets/recipes/<rezept-id>.jpg` (höchstens 800 px breit,
+JPEG, zusammen 12,0 MB; Flickr in der Größe „c“, Wikimedia als Vorschaubild in der Standardbreite 960 px – andere Breiten
+lehnt Wikimedia inzwischen mit HTTP 400 ab, neue Vorschaubilder drosselt es mit HTTP 429). `cd server && npm run
+photos:recipes` (`server/scripts/recipe-photos.ts`) holt nur Fehlendes bzw. in `recipeImages.ts` Geändertes, löscht Fotos
+von Rezepten ohne Foto, wartet bei HTTP 429 und nimmt keine Weiterleitungen (Platzhalter, Fehlerseiten); dazu
+`quellen.json` (Original-Adresse und Größe je Rezept) und `app/src/lib/recipePhotoFiles.ts`. Flickr war aus der Cloud
+erreichbar – kein Workflow und kein Skript für den Laptop nötig, also auch keine Frage an Benjamin. Beim Anzeigen tritt
+die eigene Datei an die Stelle der Adresse (`app/src/lib/recipePhotos.ts`, auch in Kopien und in der Vorschau im
+Editor); gespeichert, abgeglichen und geteilt wird weiter die Adresse des Originals, Bildnachweis und Link bleiben. Der
+Web-Rauchtest zählt: 43 Fotos aus der Web-Version, keine Anfrage an Wikimedia oder Flickr (Gegenprobe ohne eigene
+Dateien: 43 Anfragen, Test rot), ebenso unter `/Bennitut/`; die Bundles für iOS und Android enthalten alle 177.
+Datenschutzerklärung (Abschnitt 4 „Rezeptfotos“, „Kurz gesagt“), Bildnachweis („verkleinert“) und `docs/recht/`
+angepasst. 18 Server- und 6 App-Tests (419 bzw. 285).
+
+Die frei lizenzierten Fotos aus `server/src/data/recipeImages.ts` einmalig herunterladen, verkleinern (etwa 800 px
+breit, JPEG oder WebP; Gesamtgröße messen, Ziel höchstens etwa 15 MB) und aus dem eigenen Projekt ausliefern, so dass
+App und Web-Version keine Anfragen mehr an Wikimedia oder Flickr schicken. Benjamin lädt dafür nichts selbst hoch.
+Bildnachweise (Urheber:in, Lizenz, Quelle) bleiben sichtbar. Löst nebenbei „Fotos verschwinden an der Quelle“ (unten).
+Stand 24.11.2026: 177 Fotos, davon 44 von Wikimedia Commons (`upload.wikimedia.org`, aus der Cloud ladbar, drosselt
+schnelle Abfragen mit HTTP 429) und 133 von Flickr (`live.staticflickr.com`, aus der Cloud gesperrt). Die Vorlagen sind
+heute höchstens 500 px (Wikimedia-Vorschaubilder) bzw. 640 px (Flickr-Größe „z“) groß – für etwa 800 px größere
+Fassungen der Quelle nehmen (Flickr „c“ = 800 px, Wikimedia-Vorschaubild in einer Standardbreite).
+
+- [x] Skript zum Herunterladen und Verkleinern (nur fehlende Fotos, Pausen gegen HTTP 429), Ablage im Projekt, z. B.
+  `app/assets/recipes/<rezept-id>.jpg`; Gesamtgröße messen. (04.12.2026: `npm run photos:recipes`, 12,0 MB.)
+- [x] Flickr-Fotos: zuerst ein GitHub-Actions-Workflow, der sie herunterlädt, verkleinert und in `claude/nightly`
+  committet (nur dieser Branch); geht das nicht, ein Skript für Benjamins Laptop zum Doppelklicken – dann Benjamin wie
+  in Abschnitt 5a der Anweisungen fragen. Fotos, die sich noch nicht herunterladen ließen, bleiben bis dahin wie bisher.
+  (04.12.2026: nicht nötig – Flickr war aus der Cloud erreichbar, alle 133 in Größe „c“ geholt.)
+- [x] App und Web-Version zeigen die eigenen Dateien (in Expo Go und im Web-Export prüfen, dass keine Anfrage mehr an
+  Wikimedia oder Flickr geht – der Web-Rauchtest kann das zählen); Bildnachweis unter dem Foto und Link zur Quelle
+  bleiben. (04.12.2026: Web-Rauchtest zählt die Anfragen; in Expo Go ohne Gerät nicht prüfbar, die Bundles für iOS und
+  Android enthalten die Fotos.)
+- [x] Danach Abschnitt 4 der Datenschutzerklärung (Rezeptfotos) und „Kurz gesagt“ in `app/src/legal/texte.ts` und
+  `docs/recht/datenschutz.md` anpassen bzw. streichen, Bildnachweis im Impressum und `docs/recht/README.md` nachziehen.
+  (04.12.2026: Abschnitt 4 gekürzt statt gestrichen, damit die Nummern der übrigen Abschnitte bleiben.)
+
+## ✅ Vorrang: Impressum Variante B (10.1, Benjamins Entscheidung vom 24.11.2026) – erledigt 24.11.2026
+
+24.11.2026: Impressum mit den Angaben nach § 5 E-Commerce-Gesetz und der Offenlegung nach § 25 Mediengesetz
+(„Medieninhaber und Diensteanbieter“, volle Anschrift mit „Österreich“, E-Mail, zweiter Kontaktweg, Gegenstand,
+Bildnachweis); `angaben.ts` mit den Feldern Straße, Hausnummer mit Stiege und Tür, PLZ, Ort und zweiter Kontaktweg
+(eine reine Telefonnummer erscheint als „Telefon: …“, `contactLine` in `lib/legal.ts`). Die Datenschutzerklärung nennt
+unter „1. Verantwortlich“ dieselbe volle Anschrift – damit ist die Frage, ob dort der Wohnort genügt, erledigt.
+Mindestalter-Platzhalter „noch offen“. `docs/recht/` auf Variante B (Variante A nur noch zum Vergleich). 3 neue Tests
+(159). Benjamins Name ist eingetragen; Anschrift, E-Mail, zweiter Kontaktweg und „Stand“ fehlen noch (Claude fragt im
+Chat), bis dahin „Entwurf“ und kein Pages-Build. Nachtrag: Claude hat die übrigen Angaben am 24.11. im Chat eingetragen
+(Commit 69027d1); was noch zu prüfen ist, steht in Vorrang 2.
+
+## ✅ Vorrang: Expo SDK 58 für Expo Go auf iPhone und Android (Benjamins Wunsch vom 24.11.2026) – erledigt 24.11.2026
+
+24.11.2026: Expo SDK 58 mit React Native 0.88.1 und React 19.3 (`npx expo install expo@^58.0.0`, dann `--fix`); am Code
+war nichts anzupassen, nur `package-lock.json` neu erzeugt und `tsconfig.json` so, wie SDK 58 sie schreibt. Geprüft:
+expo-doctor 20/20, `npx expo install --check`, `npm run check` (112 App-, 56 Server-Tests), Web-Export und Rauchtest,
+`expo export` für iOS und Android, das Manifest von `npx expo start` (`exposdk:58.0.0`) und die Entwicklungs-Bundles,
+die Expo Go für iOS und Android lädt. Android ohne Gerät nicht abschließend prüfbar (unter „Ideen und Erkenntnisse“).
+03.12.2026: expo-doctor meldete sechs Pakete mit neueren Fassungen innerhalb von SDK 58 (u. a. `expo` 58.1.1,
+`expo-router` 58.0.34) – mit `npx expo install --fix` angehoben, danach expo-doctor 20/20, `npm ci` sauber, alle Checks,
+Web-Export und Rauchtest, Konto-Test im Browser und `expo export` für iOS und Android grün.
+
+Expo Go aus dem App Store bzw. Play Store unterstützt nur SDK 58 („Project is incompatible with this version of Expo
+Go“), auf iOS lässt sich keine ältere Version installieren. Nach dem Upgrade-Leitfaden heben, Breaking Changes prüfen,
+alle Checks plus Bundles für beide Plattformen; im PR „In 5 Minuten testen“ mit Expo Go für SDK 58 und den
+Windows-Voraussetzungen (Git und Node.js LTS per winget, `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`).
+
+## ✅ Vorrang: Server zum Testen auf dem Laptop, ohne XAMPP (8.1, Benjamins Wunsch vom 24.11.2026) – erledigt 24.11.2026
+
+24.11.2026: CORS für den eigenen Rechner und private Netze (auch auf Fehlerantworten), `server/.env` mit Vorlage
+`.env.example`, Ollama als kostenlose KI neben Claude (alle KI-Funktionen über `server/src/ai/provider.ts`, Prompts in
+`ai/tasks.ts`), 503 `ai_not_configured` plus drei weitere `ai_*`-Codes mit Texten in fünf Sprachen, `/api/health` mit
+KI-Zustand, Server-Zeile im Profil, `start-test.cmd`, Startmeldung mit WLAN-Adresse, KI und Firewall-Regel, README.
+30 neue Server-Tests (86), 2 App-Tests (114); im Browser mit `npx expo start --web` und laufendem Server geprüft: Der
+Import meldet ohne KI „Auf dem Server ist keine KI eingerichtet …“ statt „Keine Verbindung zum Server.“ Mit echtem
+Ollama nicht prüfbar (unter „Ideen und Erkenntnisse“).
+
+Im Browser (`npx expo start`, Taste `w`) zeigt der Rezept-Import „Keine Verbindung zum Server.“ Kein XAMPP: Es bringt
+Apache, PHP und MySQL mit und kann den Node-Server nicht ausführen; der Server läuft direkt mit Node.js auf dem Laptop
+(gleicher Rechner, Port 3000). Ziel: Ein Doppelklick startet alles; Import, Foto- und Bon-Erkennung, Übersetzen und
+KI-Wünsche funktionieren, ohne dass Benjamin Geld ausgibt. Den Server im Internet für echte Tester gibt es seit dem
+24.11.2026 (23:22 Uhr) als eigenen Vorrang 1 (oben).
+
+- [x] CORS mit `hono/cors`: `http://localhost`, `127.0.0.1` und private Netze (10.x, 172.16–31.x, 192.168.x) mit
+  beliebigem Port, weitere Ursprünge über `CORS_ORIGINS` (kommagetrennt); nicht pauschal jede Website. Mit Tests.
+- [x] `server/.env` lesen, falls vorhanden; eingechecktes `server/.env.example` ohne Geheimnisse erklärt alle Variablen
+  (`ALLOW_DEV_LOGIN=1` nur zum Testen); `.env` und `server/data/` stehen in `.gitignore`.
+- [x] Kostenlose KI: Anbieter Ollama neben Claude. `AI_PROVIDER` (`claude` oder `ollama`); ohne Angabe Claude, wenn
+  `ANTHROPIC_API_KEY` gesetzt ist, sonst Ollama, wenn es unter `OLLAMA_URL` (Standard `http://127.0.0.1:11434`)
+  antwortet. Modell `gemma4:e4b` (versteht Bilder, `OLLAMA_MODEL`; im README `qwen3-vl:8b` als Alternative).
+  `/api/chat` ohne Streaming, Temperatur 0, Bilder als Base64, `format` = JSON-Schema aus dem Zod-Schema, Denken aus;
+  Antwort mit demselben Zod-Schema prüfen, Fehler auf die `AnalysisError`-Codes abbilden, großzügiges Zeitlimit (auch in
+  der App). Alle KI-Funktionen über diese eine Stelle; Tests mit nachgebautem `fetch`, ohne echtes Ollama.
+- [x] Ohne KI: KI-Endpunkte antworten mit 503 `ai_not_configured`, die App zeigt einen verständlichen Text in allen
+  fünf Sprachen; `/api/health` meldet, welche KI aktiv ist.
+- [x] `FoodTracker/start-test.cmd` zum Doppelklicken: bei Bedarf `npm install` in `server` und `app`, Server im eigenen
+  Fenster, danach `npx expo start`. Beim Serverstart: Adresse im WLAN, aktive KI bzw. ob Ollama erreichbar ist,
+  Hinweis auf die Firewall-Regel für Port 3000 (fürs iPhone).
+- [x] Profil: eine Zeile zum Server – verbunden mit Claude, mit lokaler KI, ohne KI oder nicht erreichbar.
+- [x] README und PR („In 5 Minuten testen“): `winget install Ollama.Ollama`, `ollama pull gemma4:e4b`, `git pull`,
+  `FoodTracker\start-test.cmd` doppelklicken, im Browser Taste `w`, am iPhone den QR-Code, Firewall-Regel als
+  Administrator; Instagram gibt die Beschreibung ohne Anmeldung oft nicht heraus → Caption ins Feld „Beschreibung“.
+- [x] Prüfen: Server-Tests; im Browser mit `npx expo start --web` und laufendem Server scheitert der Import nicht mehr
+  an der Verbindung (ohne KI kommt die neue Meldung); dazu der bisherige Web-Rauchtest.
+
+## ✅ Vorrang: Ernährungshistorie automatisch und dauerhaft speichern (8.2, Benjamins Wunsch vom 24.11.2026) – erledigt 24.11.2026
+
+24.11.2026: Tagebuch unter eigenen Schlüsseln (`foodtracker/diary/v1` plus ein Teil pro Jahr in Kurzform) mit
+Migration, Löschmarken und Hinweis bei Speicherfehlern; Sicherung über `POST /api/diary/sync` (`server/data/diary/`,
+pro Konto bzw. Geräte-ID, neuere Fassung gewinnt), Profil mit „1 Jahr“/„Alles“, Wochen- bzw. Monatsbalken, allen Tagen
+zum Blättern und Karte „Sicherung“ (CSV, JSON, Import ohne Duplikate; neu `expo-sharing` und `expo-document-picker`).
+20 App-Tests (134), 7 Server-Tests (93), Web-Rauchtest erweitert; im Browser mit laufendem Server geprüft: Gerät 1
+sichert ins Konto, ein zweites Gerät mit demselben Konto bekommt die Historie zurück, ohne Konto pro Gerät. Teilen und
+Dateiauswahl in Expo Go ohne Gerät nicht prüfbar (unter „Ideen und Erkenntnisse“).
+
+Heute liegt das Tagebuch mit allem anderen unter einem Schlüssel in AsyncStorage bzw. localStorage, Speicherfehler
+werden verschluckt, und das Profil zeigt nur 7 oder 30 Tage.
+
+- [x] Nichts löscht Tagebucheinträge automatisch (keine Migration, kein neuer Plan, kein neuer Fragebogen); ein Test
+  sichert das ab.
+- [x] Tagebuch unter einem eigenen Schlüssel (mit Migration), damit es auch gespeichert wird, wenn der übrige Zustand mit
+  Fotos und importierten Rezepten zu groß wird (localStorage meist etwa 5 MB, AsyncStorage unter Android 6 MB).
+  Scheitert das Speichern, einen Hinweis zeigen.
+- [x] Automatische Sicherung auf dem Server, sobald einer erreichbar ist: neue, geänderte und gelöschte Einträge im
+  Hintergrund hochladen und beim Start abgleichen (über die Eintrags-ID; Gelöschtes als Löschmarke). Ablage unter
+  `server/data/`, pro Konto, sonst pro Geräte-ID. Mit Konto (zum Testen Dev-Login) kommt die Historie auf einem neuen
+  Gerät oder nach dem Löschen der Browserdaten zurück; im Profil in einem Satz erklären. Ohne Server alles lokal.
+- [x] Im Profil „Historie exportieren“ (CSV und JSON) und „Importieren“ (JSON, ohne Duplikate).
+- [x] Ansicht: neben 7 und 30 Tagen „1 Jahr“ und „Alles“; bei langen Zeiträumen Balken pro Woche bzw. Monat, Durchschnitt
+  über die erfassten Tage und eine Liste zum Blättern durch alle vergangenen Tage.
+- [x] Logik ohne native Module in `app/src/lib` mit Tests, Server-Endpunkte mit Tests, Texte in allen fünf Sprachen; die
+  Sicherung in Teil B des Datenschutz-Entwurfs ergänzen.
+
+## ✅ Vorrang: Verlinkte Videos in der gewählten Sprache (8.3, Benjamins Wunsch vom 24.11.2026) – erledigt 24.11.2026
+
+24.11.2026: Eine Datei je Sprache (`server/src/data/videos/`), Feld `RecipeVideo.language`, alle 224 Videos per oEmbed
+nachgeprüft – 16 Titel standen in automatischer deutscher Übersetzung, jetzt überall der Originaltitel; aufgeteilt in
+193 de, 28 en, 1 it, 1 es, Keema Matar entfernt (Kanal auf Urdu). App: nur Videos der gewählten Sprache, sonst „🔎 Video
+suchen · YouTube“ mit Rezeptname und Suchwort in dieser Sprache (`lib/videos.ts`, 9 Tests); Kopien und Editor behalten
+die Katalogvideos. Server-Test für Videotitel in fünf Sprachen; Web-Rauchtest prüft Deutsch und Englisch. Teil 3 läuft
+als Daueraufgabe weiter (oben), erste Etappe: 41 englische Videos.
+
+Heute hat jedes Katalogrezept ein YouTube-Video (`server/src/data/recipeVideos.ts`), fast alle auf Deutsch.
+
+1. Videos je Sprache (de, en, fr, it, es); `RecipeVideo` bekommt das Feld `language`, die vorhandenen Videos ihrer
+   Sprache zuordnen.
+2. Im Rezept nur Videos in der gewählten Sprache (de-AT und de-CH zählen als de). Gibt es dort keins, öffnet derselbe
+   Knopf eine YouTube-Suche in dieser Sprache (Rezeptname in der Sprache plus `searchSuffix`). Die Suchlinks unter „Mehr
+   Videos“, Originalbeiträge importierter Rezepte und selbst eingetragene Links bleiben. Logik in `app/src/lib` mit Tests.
+3. Danach Daueraufgabe in Etappen – steht jetzt als eigener Abschnitt „Daueraufgabe: Videos je Sprache“ oben.
+
+## ✅ Vorrang: Impressum & Datenschutz in App und Web-Version (Nachtschicht, 24.11.2026) – erledigt 24.11.2026
+
+24.11.2026: Bildschirm „Impressum & Datenschutz“ (`/legal`) mit Impressum Variante A und Datenschutzerklärung Teil A
+(Teil B und Mindestalter nur mit Server); in der App unter 👤 Profil, in der Web-Version zusätzlich „Impressum“ oben
+rechts auf jeder Seite. Angaben nur in `app/src/legal/angaben.ts`, Texte in `app/src/legal/texte.ts`; solange etwas
+fehlt, „📝 Entwurf“ mit Liste, und `npm run web:pages` bricht ab (zum Ausprobieren `-- --entwurf`). Platzhalter-Logik in
+`lib/legal.ts` mit 13 Tests (156), Web-Rauchtest öffnet die Seite (auch auf Englisch), fünf Sprachen.
+
+Nach den Vorrang-Abschnitten 8.1–8.3 und vor Punkt 8 erledigen. Grund: Nach dem Mergen geht die Web-Version auf GitHub Pages online, und laut USP braucht
+„jegliche Website“ die Offenlegung nach § 25 Mediengesetz (Strafe bis 20.000 Euro). Die Entwürfe liegen in
+`docs/recht/` (Erklärungen und Quellen in `docs/recht/README.md`).
+
+- Neuer Bildschirm „Impressum & Datenschutz“: in der App unter Profil, in der Web-Version zusätzlich von jeder Seite
+  aus erreichbar (WKO: „ständig leicht und unmittelbar auffindbar“), z. B. ein kleiner Link unten auf „Heute“.
+- Benjamins Angaben (Name, Wohnort bzw. Anschrift, E-Mail …) an genau einer Stelle im Code, damit er sie in einer
+  Datei einträgt; Texte aus `docs/recht/` übernehmen (Impressum Variante A, bis Benjamin entscheidet). Teil B der
+  Datenschutzerklärung erst mit Server zeigen. Texte auf Deutsch, in den anderen Sprachen ein Satz dazu.
+- Solange Angaben fehlen: in der App ein deutlicher Hinweis „Entwurf“, und `npm run web:pages` (damit auch der
+  Pages-Workflow) bricht mit einer verständlichen Meldung ab – so geht keine Web-Version ohne Offenlegung online.
+- Erkennung der Platzhalter in `app/src/lib` mit Tests; der Web-Rauchtest öffnet den neuen Bildschirm.
+
+## ✅ Vorrang: Abgehaktes in den Vorrat (Benjamins Entscheidung vom 24.11.2026, Variante b) – erledigt 24.11.2026
+
+24.11.2026: Knopf „🧺 Abgehaktes in den Vorrat (n)“ unter der Einkaufsliste; gebuchte Zeilen tragen „🧺 im Vorrat“.
+Logik in `app/src/lib/shopping.ts` (8 Tests), Store-Aktionen `bookCheckedShopping` und `receiveOrder`, Bestellungen
+merken sich Plan und Woche (`forWeek`). Web-Rauchtest bucht zwei Zeilen; mit lokalem Server und Demo-Lieferdienst
+geprüft: jede Zeile genau einmal im Vorrat.
+
+Direkt nach den Rezeptfotos umsetzen. Unter der Einkaufsliste ein Knopf „Abgehaktes in den Vorrat“: bucht alle
+abgehakten Zeilen der Woche als Packungen × Packungsgröße in den Vorrat (mit Einkaufsdatum, damit die Haltbarkeit
+stimmt). Nichts doppelt buchen: Was schon gebucht ist, merken; ein zweiter Tipp bucht nur neu Abgehaktes, und wird
+später doch eine Bestellung für diese Woche geliefert, kommen die schon gebuchten Zeilen nicht noch einmal in den Vorrat.
+Logik ohne native Module in `app/src/lib` mit Tests in `app/test/`, Texte in allen fünf Sprachen, im Browser prüfen.
+
+## ✅ Vorrang: GitHub Pages vorbereiten (Benjamin richtet Pages ein, 23.11.2026) – erledigt 24.11.2026
+
+24.11.2026: `.github/workflows/foodtracker-pages.yml` (Unterpfad aus `actions/configure-pages`), `app.config.js` setzt
+`experiments.baseUrl` nur mit `WEB_BASE_PATH`, `npm run web:pages` baut nach `app/dist-pages/` samt angepasstem
+Manifest und `404.html`; Rauchtest unter `/Bennitut/` wie auf GitHub Pages grün; Link in `clips.md` eingetragen.
+Einschalten und mergen macht Benjamin (Anleitung im Kopf der Workflow-Datei und im PR).
+
+Vor Punkt 5 erledigen – die Web-Version soll unter `https://bennitut.github.io/Bennitut/` laufen. Selbst nichts
+veröffentlichen, nur vorbereiten; einschalten und mergen macht Benjamin.
+
+- `.github/workflows/foodtracker-pages.yml` im Wurzelordner des Repos: bei Push auf `feature/food-tracker-app`
+  (Pfade `FoodTracker/app/**` und `FoodTracker/server/src/**`) und per Hand (`workflow_dispatch`). Node 22,
+  `npm ci` und Web-Export in `FoodTracker/app` mit Basis-Pfad `/Bennitut`, in `index.html` und `manifest.json` die
+  absoluten Pfade (`/manifest.json`, `/icons/…`, `start_url`, `scope`) auf `/Bennitut/…` umschreiben, `404.html`
+  als Kopie von `index.html` (Direktlinks), dann `actions/upload-pages-artifact` und `actions/deploy-pages`
+  (Rechte `pages: write`, `id-token: write`, Umgebung `github-pages`).
+- Den Basis-Pfad nur für diesen Build setzen (z. B. `app.config.js`, das `experiments.baseUrl` aus einer
+  Umgebungsvariable liest), damit `npx expo start` lokal unverändert bleibt. Lokal mit Export und Rauchtest unter
+  `/Bennitut/` prüfen.
+- In `marketing/clips/clips.md` den Platzhalter durch `https://bennitut.github.io/Bennitut/` ersetzen und im PR
+  erklären: nach dem Mergen unter Settings → Pages bei „Source“ „GitHub Actions“ wählen; lehnt GitHub die
+  Bereitstellung wegen der Umgebung `github-pages` ab, dort unter Settings → Environments `feature/food-tracker-app`
+  als erlaubten Branch eintragen.
+
+## Aufgaben
+
+- [x] **1. Gesundheitscheck und `npm run check`** in `app/` und `server/` (Typecheck, Server-Tests, Lint der App).
+  - 23.11.2026: alles grün (Server-Typecheck, 55 Tests, App-Typecheck); ESLint eingerichtet, 2 Fehler und 5 Warnungen behoben, Expo-Pakete auf SDK-57-Stand, Sicherheitsupdates für hono im Server.
+- [x] **2. Web-Version:** `npx expo export --platform web` muss durchlaufen (Stand 23.11.2026: scheitert,
+  weil `react-native-web` fehlt). Funktionen, die im Browser nicht gehen (Kamera, Dateisystem,
+  Video-Thumbnails, Apple-Login), sauber abfangen oder ausblenden. Ziel: Die App läuft ohne Server als
+  statische Web-App.
+  - 23.11.2026: Export läuft (`npm run web:export`, Single-Page-App in `app/dist/`); Fragebogen → Monatsplan → Einkauf → Vorrat klappt im Browser ohne Server, der Plan bleibt nach dem Neuladen erhalten; ohne Server keine Anfragen an `localhost`; Video-Einzelbilder nur in der App; Tab-Beschriftung nicht mehr abgeschnitten; neuer Browser-Rauchtest `npm run web:smoke`.
+- [x] **3. Promo-Clips, um erste Tester zu gewinnen:** Sobald die Web-Version läuft, mit Playwright
+  (headless Chromium) Bildschirmaufnahmen der wichtigsten Abläufe im Handy-Format aufnehmen, etwa
+  Fragebogen → Monatsplan → Einkaufsliste → Vorrat. Daraus mit ffmpeg 2 bis 3 Hochkant-Clips schneiden
+  (1080×1920, 15 bis 30 Sekunden, H.264, deutsche Texteinblendungen, ohne Musik), jeder unter 5 MB, unter
+  `marketing/clips/`. Dazu `marketing/clips/clips.md` mit Vorschlägen für Beitragstexte (TikTok,
+  Instagram, YouTube Shorts) und einer Anleitung, wo Interessierte die Web-Version testen können. Keine
+  fremden Inhalte, Musik oder Logos ohne Lizenz.
+  - 23.11.2026: drei Clips (20/16/18 s, je unter 1 MB) mit `make-clips.cjs` (Playwright-Screencast + ffmpeg, reproduzierbar), `clips.md` mit Beitragstexten und Tester-Anleitung (Link noch Platzhalter, bis das Hosting entschieden ist), `bildnachweise.md` für die Rezeptfotos.
+- [x] **4. PWA:** Web-Manifest, Name, Icons, Theme-Farbe und ein Hinweis „Zum Home-Bildschirm hinzufügen“.
+  - 23.11.2026: `public/manifest.json`, eigenes Symbol (Schüssel mit Blättern, `assets/icon-web.svg`) in allen Größen, Theme-Farbe, `lang="de"`; Chromium meldet die Web-App als installierbar. Hinweis „Als App nutzen“ unter „Heute“, sobald es einen Plan gibt (iPhone: Teilen → Zum Home-Bildschirm, Chrome/Android mit „Installieren“-Knopf), „Später“ blendet ihn dauerhaft aus.
+- [x] **5. Offline-Modus als Standard:** Ohne Server-URL die Server-Funktionen (Foto- und Bon-Erkennung,
+  Import, Übersetzen, Community, Bestellungen) freundlich als „bald verfügbar“ kennzeichnen statt Fehler
+  zu zeigen.
+  - 23.11.2026, Teil 1: `HAS_SERVER` in `lib/api.ts` und Karte `components/ComingSoon.tsx` („🚧 Bald verfügbar“, fünf Sprachen); Erfassen (Foto/Kassenbon) und Rezept-Import nutzen sie. Offen: Übersetzen, Community (Entdecken, Teilen), Bestellungen, KI-Wünsche im Plan, Anmeldung, Fotos/Bewertungen und „Text mit KI verbessern“.
+  - 24.11.2026, Teil 2: Bestellungen und Community – „Liefern lassen“ (vorher rot „Keine Verbindung zum Server.“), „Aus der Community“ unter „Entdecken“ (vorher „… konnten nicht geladen werden.“) und „In der Community teilen“ bei eigenen Rezepten zeigen ohne Server den Hinweis `ComingSoonNote` (Abzeichen „🚧 Bald verfügbar“ und ein Satz, was bis dahin geht) und fragen den Server nicht mehr an; Web-Rauchtest prüft beides. Offen: Anmeldung (Profil, Anmelden, Nutzerverzeichnis), Übersetzen, KI-Wünsche im Plan, Fotos/Bewertungen, „Text mit KI verbessern“ und „Problem melden“.
+  - 24.11.2026, Teil 3: Rest erledigt, damit ist Punkt 5 fertig. Rezept: Sterne ohne Server ausgeblendet, statt „Text mit KI verbessern“ und „Problem melden“ ein gesammelter Hinweis mit dem Tipp „Favorit“; „🌐 Übersetzen“ (Französisch, Italienisch, Spanisch) als Hinweis; eigene Fotos bleiben privat (Hinweis statt „Öffentlich/Nur ich“, kein „Öffentlich machen“). Plan: Feld für KI-Wünsche ausgeblendet, keine Anfrage. Profil, `/login` und Nutzerverzeichnis: „Bald verfügbar“. Web-Rauchtest prüft alles (Übersetzen auf Französisch), neuer Test für den Favorit-Hinweis (112 Tests); Clips 1 und 3 neu aufgenommen (ohne Wunschfeld und Sterne).
+- [x] **6. Tests für die App-Logik** in `app/src/lib` (Planer, Vorrat, Nährwerte, Datumslogik) mit einem
+  leichtgewichtigen Test-Runner ohne native Module.
+  - 24.11.2026: `npm test` in `app/` (Node-Test-Runner + `tsx`, Teil von `npm run check`, rund 4 s): 79 Tests für Datum (fünf Zeitzonen, Zeitumstellung), Vorrat, Nährwerte/Kalorienbedarf, Planer wie in der App ohne Server (mit den Einkaufslisten ist jedes Gericht kochbar) und Übersetzungen. Zwei Fehler im Vorrat gefunden und behoben: leere Posten nach dem Runden und eine um einen Tag zu lange Haltbarkeit nach der Umstellung auf Sommerzeit.
+- [x] **7. Rechtstexte als Entwürfe:** Datenschutzerklärung und Impressum (Österreich) mit klar markierten
+  Platzhaltern für Benjamins Angaben. Nichts erfinden.
+  - 24.11.2026: `docs/recht/` mit `impressum.md` (Variante A: Offenlegung nach § 25 Abs. 5 MedienG, Variante B: dazu § 5 ECG), `datenschutz.md` (Teil A für heute ohne Server: Gerät, GitHub Pages, Rezeptfotos, Links; Teil B für die Server-Funktionen) und `README.md` mit Checkliste der Angaben, drei Entscheidungen und Quellen mit Stand; Platzhalter `[[ANGABE|ENTSCHEIDUNG|PRÜFEN: …]]`. Was der Server speichert und an Anthropic schickt, aus dem Code nachgeprüft. RIS und Wikimedia waren nicht abrufbar.
+- [x] **8. `docs/MONETARISIERUNG.md`:** Vorschlag kostenlos gegenüber Premium (KI-Funktionen verursachen
+  API-Kosten und gehören ins Premium), Preisideen, Wege ohne Vorabkosten. Nur ein Konzept, keine
+  Zahlungsanbindung.
+  - 04.12.2026: `docs/MONETARISIERUNG.md` – Premium sind die KI-Funktionen (ohne Premium 5 Anfragen im Monat mit Konto, mit Premium 300, dazu ein Kostendeckel pro Konto); Kosten je Funktion für Opus 5.5, Sonnet 5.5 und Haiku 5.5 aus den Prompts geschätzt (ein eifriges Konto kostet mit Opus rund 19,50 $ im Jahr, mit Haiku rund 0,50 $); Preisideen 2,99 € im Monat bzw. 24,99 € im Jahr; erster Verkaufsweg ohne Vorabkosten ist ein Jahresabo in der Web-Version über Paddle, dazu Ko-fi, Stripe, RevenueCat und die Stores; Steuern und SVS in Österreich laut WKO. Keine Zahlungsanbindung. Preise der Claude-API am Abend noch einmal mit der Preisseite abgeglichen, die Rechnungen im Dokument stimmen.
+- [x] **9. KI-Kosten im Server begrenzen:** Rate-Limit pro Nutzer oder Gerät, Cache für identische
+  Anfragen, günstigstes geeignetes Modell je Funktion, Kostenschätzung pro Anfrage loggen.
+  - 04.12.2026, Teil 1: Modell je Funktion und Kosten im Protokoll (`server/src/ai/models.ts`). Claude nimmt Haiku 5.5 für Übersetzen und „Text verbessern“, Sonnet 5.5 für Foto, Kassenbon, Import und KI-Wünsche (vorher Opus 5.5 für alles; ein eifriges Konto kostet so rund 9,35 $ statt 19,50 $ im Jahr), änderbar mit `CLAUDE_MODEL` bzw. `CLAUDE_MODEL_<FUNKTION>`. Das Serverfenster zeigt bei jeder Anfrage die geschätzten Kosten („rund 0,0078 $“, Preise der Claude-API vom 04.12., bei Haiku über 100.000 Tokens Eingabe der höhere Preis; nach einem serverseitigen Fallback jeder Versuch zum Preis seines Modells und welches Modell geantwortet hat), bei Ollama „kostenlos“; Startmeldung und `/api/health` nennen das Modell je Funktion. Ein vertipptes Modell meldet „KI nicht eingerichtet“ statt „internal“. Das Rate-Limit je Konto und Adresse gibt es seit 9.3 (`AI_REQUESTS_PER_HOUR`). 14 Server-Tests (455). Offen: Teil 2 Cache für gleiche Anfragen, Teil 3 Monatsdeckel für die Kosten (gesamt und je Konto bzw. Adresse) mit eigenem Fehlercode und Text in der App.
+  - 04.12.2026, Teil 2: Zwischenspeicher für gleiche Anfragen (`server/src/ai/cache.ts`). Kommt genau dieselbe Anfrage noch einmal (dasselbe Foto, derselbe Beitrag, dasselbe Rezept in dieselbe Sprache), antwortet der Server 24 Stunden lang ohne neue KI-Anfrage; läuft dieselbe Anfrage gerade, wartet die zweite darauf (Doppeltipp, Wiederholung nach einem Verbindungsabbruch – bei Ollama spart das 20–90 s Grafikkarte). Prüfsumme (SHA-256) über Anbieter, Modell, Funktion, Anweisungen, Text und alle Bilder; nur im Arbeitsspeicher, höchstens 500 Antworten, Abgelaufenes fällt auch ohne neue Anfrage weg, Fehler werden nicht gespeichert, jede Anfrage bekommt ihre eigene Kopie. Nicht für KI-Wünsche im Plan (ein neuer Plan soll neue Vorschläge bringen). `AI_CACHE_HOURS` (0 = aus) und `AI_CACHE_ENTRIES`; Startmeldung „KI-Zwischenspeicher“, im Serverfenster „aus dem Zwischenspeicher … kostenlos“. Treffer zählen weiter zu `AI_REQUESTS_PER_HOUR` (die Grenze schützt auch den Server). Datenschutzerklärung B3 um einen Absatz ergänzt (App und `docs/recht/datenschutz.md`; was an wen geht, ändert sich nicht, deshalb keine neue Einwilligung). 16 Server-Tests (471). Offen: Teil 3 Monatsdeckel für die Kosten (gesamt und je Konto bzw. Adresse) mit eigenem Fehlercode und Text in der App.
+  - 05.12.2026, Teil 3: Monatsdeckel für die Kosten bei Claude (`server/src/ai/budget.ts`, Migration 5 mit Tabelle `ai_spend`) – damit ist Punkt 9 fertig. Der Server zählt je Kalendermonat (UTC) die geschätzten Kosten jeder Anfrage an Claude in der Datenbank (übersteht also auch das Einschlafen bei Render): für alle zusammen (`AI_BUDGET_USD_PER_MONTH`, Standard 5 $) und je Konto (`AI_BUDGET_USD_PER_ACCOUNT`, Standard 1 $; ein eifriges Konto braucht mit Sonnet rund 0,78 $), `0` = kein Deckel. Vorläufige Entscheidung statt „je Adresse“: Alle Anfragen ohne Konto teilen sich einen Deckel wie ein Konto – so speichert der Server keine IP-Adressen für einen Monat (die Datenschutzerklärung verspricht höchstens eine Stunde), Adressen wechseln ohnehin, und Konten bleiben nutzbar, wenn ohne Konto viel gefragt wird; das stündliche Limit je Adresse bleibt. Ist ein Deckel erreicht, antwortet der Server bis zum Monatsersten mit `429 ai_budget_exceeded` samt `scope` (total, account, anonymous), `resetAt` und `Retry-After`; Import und Video-Import brechen vorher ab, bevor ein Beitrag geladen oder ein Video hochgeladen wird. Die App zeigt dazu in fünf Sprachen, ab welchem Tag es wieder geht (ohne Konto mit dem Hinweis auf „Anmelden oder registrieren“). Antworten aus dem Zwischenspeicher und Ollama zählen nicht; abgelehnte oder abgebrochene Antworten von Claude zählen mit (die Tokens kosten), ein Modell ohne bekannten Preis zum teuersten bekannten. Serverfenster „– diesen Monat 0,5 $ von 5 $“, Startmeldung „KI-Monatsdeckel“ (nur mit Claude). Die Zählung je Konto und ohne Konto löscht der Server nach dem Ende des Folgemonats (beim Start und täglich), mit dem Konto sofort; sie steht im Export des Kontos. Datenschutzerklärung B3 um einen Absatz nur für Claude ergänzt (App und `docs/recht/datenschutz.md`; berechtigtes Interesse, keine neue Einwilligung). 40 Server-Tests (511), 4 App-Tests (297), Web-Rauchtest mit dem Hinweis, Ende-zu-Ende-Test grün. Kontingente (Zahl der Anfragen je Monat für Premium) kommen erst mit Premium.
+- [x] **10. Store-Vorbereitung ohne Konten:** `eas.json` mit den Profilen development, preview und
+  production sowie Store-Texte DE/EN unter `docs/store/`. Nichts einreichen.
+  - 05.12.2026: `app/eas.json` nach der Vorlage von `eas build:configure` (EAS CLI 27.11.0): development (Development Build, intern), preview (intern – auf Android eine APK zum direkten Installieren), production (Stores; Build-Nummer zählt EAS mit `appVersionSource: remote` und `autoIncrement`), je Profil die gleichnamige EAS-Umgebung, `submit.production` leer (Apple-ID beim Einreichen eingeben, nicht ins öffentliche Repository). Mit `npx eas-cli@27.11.0 config --eas-json-only` ohne Anmeldung geprüft: alle drei Profile für Android und iOS gültig, Gegenprobe mit Tippfehler rot. Bewusst kein `@expo/eas-json` als Testpaket: Es zieht über `bunyan` `dtrace-provider` nach, das bei `npm install` unter Windows ohne Build-Tools mit node-gyp-Fehlern lärmt. `app.json`: `ios.config.usesNonExemptEncryption: false` (die App verschlüsselt nichts selbst; App Store Connect fragt dann nicht bei jedem Build). Store-Texte in `docs/store/de.md` und `en.md` (Name, Untertitel, Werbetext, Schlüsselwörter, Kurzbeschreibung, Beschreibung, dazu ein Zusatz für die Server-Funktionen) beschreiben nur, was ohne Server geht – sonst droht die Ablehnung nach Apple 2.1(a). Store-Name „FoodTracker: Essen ohne Reste“ bzw. „FoodTracker: Zero-Waste Meals“, weil es viele ähnliche Namen gibt (Home-Bildschirm weiter „FoodTracker“). `docs/store/README.md`: Profile, Kosten (Apple 99 USD im Jahr, Google einmalig 25 USD, EAS gratis mit 15+15 Builds im Monat), Hürden (Google: 12 Tester:innen 14 Tage am Stück; Händlerstatus mit öffentlicher Anschrift und Telefonnummer, bei Google ab 1. März 2027 weltweit; „Bald verfügbar“; Nutzerinhalte nach Apple 1.2; Datenschutz-Angaben; Screenshots) und der Ablauf mit `eas init`, `build`, `submit`, mit Quellen. 15 App-Tests (312): Grenzen je Feld (Schlüsselwörter in Bytes), Überschriften nennen dieselben Grenzen, Beschreibung mit Zusatz unter 4000, keine Werbewörter, Emojis oder fremden Marken in Name, Untertitel, Kurzbeschreibung und Schlüsselwörtern, Kurzbeschreibung nicht in der Beschreibung; `eas.json` mit den drei Profilen, preview intern und production für die Stores, ohne Geheimnisse und E-Mail-Adressen.
+
+Am 05.12.2026 aus „Ideen und Erkenntnisse“ priorisiert (Stabilität und Bedienbarkeit vor neuen Funktionen): zuerst
+Fehler, die Benjamin und erste Tester:innen in der Web-Version und mit dem Server auf dem Laptop (Weg a) spüren, dann
+Datenschutz und Grenzen, bevor andere den Server nutzen, zuletzt die Store-Vorbereitung. Jede Aufgabe nennt die Ideen,
+die sie erledigt; die werden dann dort mit ✅ abgehakt. Was nur am Gerät, mit echten Diensten oder erst mit Weg (b)
+geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
+
+- [x] **11. Rückfragen im Browser:** „Löschen“ bei eigenen Rezepten und eigenen Fotos, „Ausblenden“ eines
+  Katalogrezepts und die Rückfragen im Admin-Bereich tun in der Web-Version nichts, weil `Alert.alert` in
+  react-native-web leer ist. Eine Funktion in `lib/`, die im Browser `window.confirm` nimmt und in der App
+  `Alert.alert`, an allen vier Stellen; im Web-Rauchtest ein eigenes Rezept anlegen und löschen. Idee „Löschen geht in
+  der Web-Version nicht“ (Benjamin am 24.11.: nicht vor Punkt 8 – der ist fertig).
+  - 05.12.2026: `lib/confirm.ts` (`askToConfirm`, ohne react-native) und `lib/confirmDialog.ts` (`confirmAction`): im Browser `window.confirm` mit Titel, Leerzeile und Name, in der App `Alert.alert` wie bisher („Abbrechen“ zuerst, roter Knopf, Wegtippen unter Android heißt Nein; blockiert ein Browser Rückfragen, wird nichts gelöscht). Umgestellt an allen vier Stellen: Foto löschen, eigenes Rezept löschen, „Ausblenden“ eines Katalogrezepts und die Rückfragen im Admin-Bereich (Sperren, Foto löschen, Zurücksetzen). 5 App-Tests (317), einer davon schlägt an, sobald jemand wieder `Alert.alert` direkt nimmt. Der Web-Rauchtest speichert ein Katalogrezept als eigenes und löscht es: „Abbrechen“ behält es, „OK“ löscht es auch nach dem Neuladen – gegen den alten Stand rot („zeigt im Browser keine Rückfrage“), jetzt grün. Bundles für iOS und Android bauen.
+- [ ] **12. Kleine Fehler in der Oberfläche:** Tab-Leiste auf Französisch, Italienisch und Spanisch nicht abschneiden;
+  `colors.warning` für Text abdunkeln (Kontrast ab 4,5 : 1); Chips melden ihren Zustand im Browser (`aria-selected`,
+  `aria-disabled`); Anzeigename im Profil ohne Server ausblenden; KI-Fehlertexte ohne „Server-Rechner“ und „README“
+  (Tester:innen sehen sie über den Tunnel); englische Texte einheitlich amerikanisch; die Mail mit dem Code siezt auf
+  Französisch wie die App. Fünf Sprachen, Web-Rauchtest bei 360 px. Ideen „Tab-Leiste auf Französisch abgeschnitten“,
+  „Kontrast von Orange auf Hellorange“, „Chips melden ihren Zustand im Browser nicht“, „Anzeigename im Profil ohne
+  Server ohne Wirkung“, „KI-Fehlertexte nennen den Laptop“, „Englische App-Texte mischen Schreibweisen“, „Mail mit dem
+  Code duzt auf Französisch“.
+- [ ] **13. Textfelder nach einem Abgleich:** Wünsche im Plan und Anzeigename zeigen nach einem Abgleich von einem
+  anderen Gerät den alten Text, Weitertippen schreibt ihn zurück. Kontrolliert machen bzw. mit `key` neu aufbauen, mit
+  Test. Idee „Textfelder zeigen nach einem Abgleich den alten Text“.
+- [ ] **14. Plan: Tauschen und Neu planen behalten, was war:** Tauschen in der laufenden Woche plant die schon
+  vergangenen Tage mit (dort steht danach ein anderes Gericht, auch bei Gegessenem), „Neu planen“ an einem späteren Tag
+  setzt das Gegessene von heute zurück. Vergangenes und Gegessenes wie fixiert behandeln, ohne dass danach 🔒 erscheint;
+  Tests in `lib/replan.ts`. Idee „Tauschen in der laufenden Woche plant die schon vergangenen Tage dieser Woche mit“.
+- [ ] **15. „Daten auf diesem Gerät löschen“ im Profil:** mit Rückfrage (Aufgabe 11); löscht Plan, Vorrat, Tagebuch,
+  eigene Rezepte und Einstellungen auf dem Gerät und meldet ab (sonst kämen sie mit dem Abgleich zurück; das Konto
+  bleibt, dafür gibt es „Konto löschen“). Hilft beim Testen des ersten Fragebogens in Expo Go und passt zur
+  Datenschutzerklärung. Idee „„App-Daten zurücksetzen“ im Profil fehlt“.
+- [ ] **16. Eigene Fotos aus dem gespeicherten Zustand nehmen:** Sie stehen als data-URI im übrigen Zustand; nach einigen
+  Dutzend ist localStorage (rund 5 MB) bzw. AsyncStorage unter Android (6 MB) voll, dann werden Plan und Vorrat nicht
+  mehr gespeichert. Fotos in einen eigenen Speicher (Browser IndexedDB, App Dateien mit `expo-file-system`), mit Umzug,
+  Abgleich wie bisher; Vorschaubilder importierter Rezepte dabei wie eigene Fotos auf 800 px verkleinern. In
+  Teilschritten. Ideen „Eigene Fotos füllen den Speicher“, „Vorschaubilder importierter Rezepte werden nicht
+  verkleinert“.
+- [ ] **17. Checks bei jedem Push:** GitHub-Actions-Workflow für Pushes auf `claude/nightly` und PRs mit `npm run check`
+  in `app/` und `server/` (für öffentliche Repositories kostenlos) – Benjamin sieht im PR ein grünes Häkchen; später
+  auch `web:smoke`. Idee „Checks bei jedem Push (GitHub Actions)“.
+- [ ] **18. Datenschutz, bevor andere den Server nutzen:** (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
+  im Profil abschaltbar, nach „Konto löschen“ aus; (b) Einwilligung in die KI-Funktionen auf dem Server nachweisen
+  (Fassung, Zeitpunkt, Widerruf je Konto bzw. Gerät, ohne Inhalte) und mit dem Konto verbinden; (c) im
+  Nutzerverzeichnis nur Konten, die zustimmen. Teil B der Datenschutzerklärung nachziehen. In Teilschritten. Ideen
+  „Sicherung der Historie startet ohne Nachfrage“, „Nach „Konto löschen“ geht die Historie wieder in die Sicherung pro
+  Gerät“, „Einwilligung nachweisen“, „Einwilligung gilt pro Gerät“, „Nutzerverzeichnis nur mit Zustimmung“.
+- [ ] **19. Grenzen für einen Server für andere:** Speicherplatz je Konto (z. B. 200 MB Fotos, `413 sync_full`),
+  öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung vorher auf etwa 1600 px verkleinern,
+  fremde Bildadressen in Admin-Änderungen ablehnen, „Abbrechen“ beendet auch die laufende KI-Anfrage. Ideen
+  „Speicherplatz je Konto begrenzen“, „Fotos ohne Konto“, „Fotos für die Erkennung verkleinern“, „Katalogfotos nur über
+  `recipeImages.ts` ändern“, „Abbrechen während der KI-Antwort“.
+- [ ] **20. Store-Vorbereitung, Teil 2:** Store-Builds ohne „Bald verfügbar“ (Schalter im Profil production),
+  Datenschutz-Angaben für App Store und Google Play als Entwurf in `docs/store/`, Store-Screenshots mit Playwright
+  (Deutsch und Englisch, Beispieldaten). Für das App-Symbol einen Vorschlag machen und Benjamin per Auswahlmenü fragen.
+  Ideen „Store-Builds ohne „Bald verfügbar““, „Datenschutz-Angaben für die Stores vorbereiten“, „Store-Screenshots mit
+  Playwright“, „App-Symbol ist noch das Expo-Standardsymbol“.
+- [ ] **21. npm audit in `app/` (frühestens 13.12.2026, dann vor der obersten offenen Aufgabe):** `cross-spawn` 7.1.x
+  und `minimatch` mit `npm audit fix` bzw. dem nächsten Expo-Patchstand anheben (nicht `--force`), alle Checks. Idee
+  „npm audit in `app/`“.
+
+## Ideen und Erkenntnisse
+
+- **Store-Builds ohne „Bald verfügbar“:** Apple lehnt Platzhalter und unfertige Funktionen ab (Richtlinie 2.1(a)). Ohne
+  Server zeigt die App aber bei Foto-Erkennung, Import, Community, Anmeldung usw. „🚧 Bald verfügbar“. Vor dem ersten
+  Einreichen bei Apple entweder mit fester Server-Adresse bauen (`EXPO_PUBLIC_API_URL` in der EAS-Umgebung production)
+  oder diese Hinweise in Store-Builds ganz ausblenden (z. B. über eine Umgebungsvariable im Profil production; in Expo
+  Go und der Web-Version bleiben sie). (05.12.2026)
+- **Datenschutz-Angaben für die Stores vorbereiten:** App Store Connect „App-Datenschutz“, Play Console
+  „Datensicherheit“ und die Erklärung zu Gesundheits-Apps (Kategorie „Ernährung und Gewichtsmanagement“) – je eine
+  Fassung ohne Server (keine Daten erhoben, alles auf dem Gerät) und eine mit Server nach Teil B der
+  Datenschutzerklärung (Konto, E-Mail, Fotos, Tagebuch als Gesundheitsdaten, KI-Anbieter). Als Entwurf in
+  `docs/store/`, aus dem Code nachgeprüft wie bei den Rechtstexten. (05.12.2026)
+- **Store-Screenshots mit Playwright:** Wie die Promo-Clips aus der Web-Version im Handy-Format aufnehmen: iPhone mit
+  großem Display 1320 × 2868, iPad 13 Zoll 2064 × 2752 (solange `supportsTablet` an ist), für Google Play mindestens
+  zwei Handy-Screenshots plus Vorstellungsgrafik 1024 × 500; deutsche und englische Fassung, mit Beispieldaten ohne
+  persönliche Angaben. (05.12.2026)
+- **Nutzerinhalte nach Apple 1.2:** Laufen Community und öffentliche Fotos im Store-Build, verlangt Apple einen Filter
+  gegen anstößige Inhalte, Melden mit zeitnaher Reaktion, Sperren missbräuchlicher Nutzer:innen und Kontakt. Es gibt
+  „Problem melden“, Sperren im Admin-Bereich und das Kontaktformular, aber keinen Filter für Texte und Fotos und kein
+  Ausblenden anderer Nutzer:innen durch Nutzer:innen selbst. Erst nötig, wenn die Community im Store-Build läuft.
+  (05.12.2026)
+- **Development Build und `start-test.cmd`:** Sobald jemand `eas build --profile development` nutzt, installiert EAS
+  `expo-dev-client`. Danach startet `npx expo start` im Modus für Development Builds, und der QR-Code öffnet nicht mehr
+  Expo Go. Dann in `start-test.cmd` `npx expo start --go` nehmen (Batch-Regel beachten: alles nach `git pull` im
+  Klammerblock) oder `expo-dev-client` erst gar nicht ins Repository nehmen. (05.12.2026)
+- **npm audit in `app/`:** `cross-spawn` 7.0.6 (kritisch, nur Windows: Befehle bzw. Argumente beim Starten von
+  Batch-Dateien) über ESLint und `@expo/cli`, dazu `minimatch` in `@expo/fingerprint` (mittel). Betrifft Werkzeuge auf dem
+  Laptop, nicht die App selbst; behoben in `cross-spawn` 7.1.x, veröffentlicht am 29.11.2026 vom bisherigen Maintainer.
+  Ab etwa 13.12. (zwei Wochen alt) mit `npm audit fix` bzw. dem nächsten Expo-Update anheben und alle Checks laufen
+  lassen; der Server meldet nichts. (05.12.2026)
+- **Englische App-Texte mischen Schreibweisen:** `src/i18n/en.ts` hat „favourite“ und „favorite“, „catalogue“ und
+  „catalog“ nebeneinander. Die Store-Texte nehmen amerikanisches Englisch (Eintrag „English (U.S.)“); die App bei
+  Gelegenheit auf eine Schreibweise bringen. (05.12.2026)
+
+- **KI-Budget im Profil und im Admin-Bereich zeigen:** Seit Punkt 9, Teil 3 kennt der Server den Stand je Konto und
+  Monat (`server/src/ai/budget.ts`). Das Profil könnte „KI diesen Monat: 0,42 $ von 1 $“ zeigen (wie im
+  Monetarisierungskonzept vorgesehen, dort mit Zahl der Anfragen), der Admin-Bereich die Summen je Monat (`months()`).
+  Braucht je einen kleinen Endpunkt und Texte in fünf Sprachen; erst sinnvoll, wenn der Server mit Claude läuft
+  (Weg b). (05.12.2026)
+
+- **KI-Zwischenspeicher übersteht keinen Neustart:** Er liegt nur im Arbeitsspeicher (Punkt 9, Teil 2). Bei Weg (b)
+  schläft Render gratis nach 15 Minuten ohne Anfrage ein, danach ist er leer. Ein Zwischenspeicher in der Datenbank
+  überstünde das, sollte dann aber nur Übersetzungen von Katalog- und Community-Rezepten halten (nichts Persönliches)
+  und bräuchte einen eigenen Satz in B3 der Datenschutzerklärung – erst, wenn Weg (b) kommt und Claude Geld kostet.
+  (04.12.2026)
+- **KI-Wünsche im Plan mit Ollama:** Ollama antwortet mit Temperatur 0 und bringt bei gleichen Wünschen deshalb meist
+  dieselben Rezepte – ein neuer Plan mit denselben Wünschen zeigt dann dieselben KI-Rezepte (mit Claude kommen neue).
+  Den Zwischenspeicher hat der Plan deshalb bewusst nicht. Idee: die bisherigen KI-Rezepte mitschicken („andere als
+  diese“) oder eine Zufallszahl als `seed` an Ollama geben. (04.12.2026)
+- **Haiku 5.5 gegen Sonnet 5.5 mit echten Fotos vergleichen:** Seit Punkt 9, Teil 1 nimmt Claude für Foto, Kassenbon,
+  Import und KI-Wünsche Sonnet 5.5, weil ungeprüft ist, ob Haiku 5.5 Fotos, Kassenbons und Texteinblendungen gut genug
+  liest – Haiku kostet ein Zwanzigstel. Vergleichen lässt es sich nur mit API-Guthaben
+  (`CLAUDE_MODEL_PHOTO=claude-haiku-5-5` usw.), also erst, wenn Benjamin die Claude-API nutzen will; bis dahin bleibt
+  Sonnet. (04.12.2026)
+- **Kontaktformular in der Web-Version auf GitHub Pages:** Es erreicht den Server nur mit fester Adresse
+  (`FOODTRACKER_API_URL`). Bei Weg (a) mit Quick Tunnel öffnet es dort nur die E-Mail-App; erst mit Weg (b) oder einem
+  festen Tunnel mit eigener Domain gehen Nachrichten aus der Web-Version an den Server. Bei Weg (b) kommt hinzu: Render
+  gratis sperrt die SMTP-Ports von Gmail, ohne Mail-Dienst mit Port 2525 (z. B. Brevo) landen die Nachrichten im
+  Admin-Bereich statt im Postfach. (04.12.2026)
+- **Antworten aus dem Admin-Bereich:** „✉️ Antworten“ öffnet heute die eigene E-Mail-App mit Betreff. Mit Mail-Dienst
+  auf dem Server ginge auch eine Antwort direkt aus der App (mit Absender `SMTP_FROM`) – erst, wenn es Tester:innen
+  gibt und Benjamin das möchte. (04.12.2026)
+
+- **Katalogfotos nur über `recipeImages.ts` ändern:** Admins können über `PUT /api/admin/recipes/:id` auch `media` eines
+  Katalogrezepts ändern (die Admin-Ansicht der App bietet das nicht an). Ein so gesetztes Foto mit fremder Adresse lädt
+  die App wieder von dort – der Anbieter erführe die IP-Adresse, und Abschnitt 4 der Datenschutzerklärung stimmte nicht
+  mehr. Neue Katalogfotos deshalb in `server/src/data/recipeImages.ts` eintragen und `cd server && npm run
+  photos:recipes` laufen lassen; bei Gelegenheit fremde Bildadressen in Admin-Änderungen ablehnen. (04.12.2026)
+- **Checks bei jedem Push (GitHub Actions):** Ein Workflow, der bei Pushes auf `claude/nightly` und bei PRs `npm run
+  check` in `app/` und `server/` laufen lässt (für öffentliche Repositories kostenlos) – Benjamin sähe im PR ein grünes
+  Häkchen statt nur der Tabelle, und ein Fehler fiele auch auf, wenn ein Lauf die Checks übersieht. Später ebenso
+  `web:smoke` und `web:e2e` (brauchen Playwright und ffmpeg auf dem Runner). (04.12.2026)
+- **Ende-zu-Ende mit echtem Ollama und Whisper:** `npm run web:e2e` baut KI und Spracherkennung nach. Auf dem Laptop
+  einmal von Hand mit echtem Ollama (`gemma4:e4b`) und whisper.cpp ein echtes Kochvideo importieren – erst das zeigt, ob
+  Modell und Schema zusammen gute Rezepte liefern. Benjamin im PR darum bitten. (04.12.2026)
+
+- **YouTube-Beschreibung ohne Schlüssel unzuverlässig:** Ohne `YOUTUBE_API_KEY` liest der Server die Beschreibung aus
+  der öffentlichen Seite. Laut einem Bericht aus dem Discourse-Forum (November 2025) bekommen Server von YouTube teils
+  nur ein Gerüst der Seite mit allgemeinem Text, aus EU-Rechenzentren kommt oft erst die Cookie-Abfrage. Der Server
+  nimmt dann keine Beschreibung (kein Raten aus allgemeinem Text) – die App bittet um die Caption. Den Aufbau echter
+  Seiten (YouTube, Instagram) konnte die Nachtschicht nicht prüfen: Die Cloud-Sitzung erreicht diese Seiten nicht, die
+  Tests bauen sie nach. Benjamin bitte einmal mit dem Server auf dem Laptop einen YouTube-Link mit Rezept in der
+  Beschreibung importieren; für Weg (b) einen kostenlosen Schlüssel anlegen (`docs/SERVER-HOSTING.md`). (03.12.2026)
+- **Nutzungsbedingungen von YouTube:** Sie erlauben automatisierten Zugriff auf die Website nur eingeschränkt; der
+  offizielle Weg ist die YouTube Data API (`YOUTUBE_API_KEY`). Mit Schlüssel lädt der Server die Seite gar nicht erst.
+  Vor dem Start für andere den Schlüssel einrichten und die API-Bedingungen (Developer Policies) lesen – z. B. zur
+  Anzeige von Inhalten und zum Speichern von Daten aus der API. (03.12.2026)
+
+- **Teilen-Ziel in der App:** Damit FoodTracker im „Teilen“-Menü von Instagram und TikTok erscheint, braucht die App
+  eine Share Extension (iOS) bzw. einen Intent-Filter (Android) – in Expo Go nicht möglich, erst mit einem eigenen
+  Build (z. B. Config-Plugin wie `expo-share-intent`; Doku zur Expo-Version lesen). Der Import-Bildschirm nimmt den Link
+  schon als Parameter (`/recipe/import?url=…&text=…`), wie beim Teilen an die installierte Web-App auf Android (Web Share
+  Target, seit 03.12.). Safari auf dem iPhone kennt kein Web Share Target – dort bleibt „Link kopieren“ und „📋
+  Einfügen“. (03.12.2026)
+- **Videos vom iPhone im Browser:** iPhone-Videos sind oft HEVC (H.265); Chrome unter Windows spielt das nur mit
+  Hardware-Unterstützung, sonst meldet der Import „Dieses Video kann der Browser nicht abspielen“. Mit dem Hochladen
+  des Videos (9.4 Teil 3) wertet der Server mit ffmpeg aus – dann spielt das keine Rolle mehr. (03.12.2026)
+- **expo-image-picker im Browser:** gibt die Videodauer in Sekunden statt Millisekunden zurück (reicht
+  `HTMLVideoElement.duration` durch); die App rechnet um (`lib/videoImport.ts`, `pickedDurationMs`). Bei einem
+  Expo-Update prüfen, ob das behoben ist, sonst würde die App die Dauer tausendfach nehmen – der Test in
+  `videoImport.test.ts` hält nur die Umrechnung fest. (03.12.2026)
+- **Video-Auswahl auf dem iPhone prüfen:** Laut Expo-Doku braucht iOS für Videos mit den Standard-Einstellungen
+  (`allowsEditing: false`, Passthrough) die Berechtigung für die Mediathek, sonst fragt es erst nach der Auswahl. Die
+  App fragt seit 03.12. vorher (`requestMediaLibraryPermissionsAsync`, nur iOS). Ungeprüft am Gerät: Benjamin bitte
+  einmal in Expo Go ein Reel aus der Mediathek wählen – erscheint „✓ … 6 Bilder aus dem Video“? (03.12.2026)
+- **Video-Import unter Windows ungeprüft:** ffmpeg über `winget install Gyan.FFmpeg` und whisper.cpp unter Windows hat
+  die Nachtschicht nicht ausprobiert (nur Linux, Tests und Docker). Prüfen, sobald die App das Video hochlädt: Zeigt die
+  Startmeldung „Video-Import: an (ffmpeg …)“? Findet der Server ffmpeg auch, wenn `start-test.cmd` per Doppelklick
+  startet (PATH nach winget)? Sonst `FFMPEG_PATH` in `server\.env`. Welche Windows-Dateien whisper.cpp unter „Releases“
+  gerade anbietet, ließ sich aus der Cloud nicht sicher lesen. (04.12.2026)
+- **Spracherkennung für den Server im Internet:** Bei Weg (b) gibt es keine Grafikkarte für Whisper. Die Weiterleitung
+  (`npm run ollama:relay`) leitet bisher nur Ollama weiter; ein zweites Ziel für whisper.cpp auf dem Laptop (z. B.
+  `POST /inference` an Port 8080, mit demselben Schlüssel) brächte das Gesprochene auch dorthin. (04.12.2026)
+- **Ollama mit Ton:** Gemma 4 versteht laut Google auch Ton; Ollama konnte das im Frühjahr 2026 noch nicht zuverlässig
+  (Hinweise auf eigene Patches). Kann Ollama Ton annehmen, ginge die Spracherkennung ohne eigenen Whisper-Server – dann
+  als dritte Art in `ai/whisper.ts`. (04.12.2026)
+- **Standbilder an Szenenwechseln:** Der Server nimmt Standbilder in gleichen Abständen. Texteinblendungen mit Zutaten
+  stehen oft nur kurz im Bild; ffmpeg kann Szenenwechsel finden (`select='gt(scene,0.3)'`) – Bilder dort plus einige
+  gleichmäßig verteilte träfen sie öfter. Erst mit echten Reels vergleichen. (04.12.2026)
+- **Video-Upload am Handy ungeprüft:** `File.createUploadTask` (expo-file-system 58.0.16) lädt in Expo Go hoch – am
+  iPhone und unter Android nicht ausprobiert, nur Typen, Bundles und der Browser. Benjamin bitte einmal ein Reel wählen
+  und „Rezept erstellen“: Laufen die Prozent hoch, kommt danach „Standbilder aus dem Video …“? Falls das Hochladen am
+  iPhone scheitert, die Meldung schicken. Die App nutzt die Sitzung im Vordergrund (berechenbarer im WLAN); wechselt man
+  während des Hochladens die App, kann es abbrechen – mit `sessionType: "background"` liefe es weiter, das erst am
+  Gerät vergleichen. (04.12.2026)
+- **Video-Import im Hintergrund weiterlaufen lassen:** Verlässt man den Import-Bildschirm, bricht die App den Auftrag ab
+  (sonst fragte niemand mehr nach, das Ergebnis verfiele nach 30 Minuten). Schöner wäre: weiter auswerten, das Rezept
+  später als Hinweis anbieten (Auftrags-ID im Speicher, beim nächsten Start nachfragen). (04.12.2026)
+- **Abbrechen während der KI-Antwort:** „Abbrechen“ beendet ffmpeg und Whisper sofort, eine laufende Anfrage an die KI
+  aber nicht (`Ai.generate` kennt kein AbortSignal) – das Ergebnis wird nur verworfen. Bei Claude kostet die Anfrage
+  trotzdem. (04.12.2026)
+
+- **Speicherplatz je Konto begrenzen:** Ein Konto darf heute bis zu 3000 eigene Rezepte mit Foto (je bis rund 1,5 MB)
+  und 2000 „Nur ich“-Fotos speichern – mehrere GB; Konten sind kostenlos (10 pro Stunde und Adresse). Bei Neon gratis
+  (5 GB Fotos, 1 GB Datenbank) könnte so jemand den Speicher füllen. Vor dem Start für andere eine Grenze in Bytes je
+  Konto (z. B. 200 MB Fotos) im Bildspeicher mitzählen und mit `413 sync_full` melden. (27.11.2026)
+- **Fotos ohne Konto:** Fotos für die Galerie gehen auch ohne Konto (5 je Gerät und Rezept, Geräte-IDs frei erfindbar);
+  seit 9.3 bremst nur noch die Grenze von 60 Uploads pro Stunde und Adresse. Für einen Server für andere überlegen,
+  öffentliche Fotos und geteilte Rezepte nur mit Konto anzunehmen (Moderation und Löschen hängen dann an einem Konto).
+  (27.11.2026)
+- **KI-Kosten für alle zusammen:** `AI_REQUESTS_PER_HOUR` bremst je Adresse und Konto. Eine Obergrenze für alle zusammen
+  (z. B. pro Tag, `AI_REQUESTS_PER_DAY`) gegen eine überraschende Rechnung mit der Claude-API, dazu Kosten je Anfrage im
+  Protokoll – gehört zu Punkt 9 („KI-Kosten im Server begrenzen“). (27.11.2026)
+- **Rate-Limits nur im Speicher:** Zählt jede Instanz für sich und beginnt nach einem Neustart von vorn – bei Render
+  gratis (eine Instanz, Neustart nach dem Schlafen) reicht das. Mit mehreren Instanzen die Zähler in die Datenbank
+  legen. (27.11.2026)
+- **Fotos für die Erkennung verkleinern:** „Mahlzeit fotografieren“ und „Kassenbon“ schicken das Foto mit Qualität 0,5,
+  aber in voller Größe (bis rund 5 MB als Base64; Claude nimmt höchstens 5 MB je Bild und rechnet ohnehin auf etwa
+  1600 px herunter). Vorher auf etwa 1600 px verkleinern (`expo-image-manipulator`, wie bei eigenen Fotos) – schneller,
+  billiger, weniger Daten. (27.11.2026)
+
+- **Datenbank vom Laptop zu Postgres umziehen:** Die Fotos zieht `npm run photos:copy` um, die Datenbank nichts. Wer vom
+  Laptop (SQLite) zu einem Server mit Neon wechselt, beginnt mit einer leeren Datenbank: Konten müssen neu registriert
+  werden (danach laden die Geräte Tagebuch, Plan, Rezepte und Fotos von selbst hoch, „Kennung der Datenbank“), Community,
+  Galerie und Sterne bleiben auf dem Laptop. Steht seit 27.11. so in `SERVER-HOSTING.md` („Wechsel und Umzug“); falls
+  Benjamin umziehen will, ohne neu zu registrieren: ein `npm run db:copy` (SQLite → Postgres mit denselben Tabellen und
+  der Kennung). (27.11.2026)
+- **KI-Aufträge ohne Tunnel:** Bei „KI vom Laptop“ (`SERVER-HOSTING.md`) ändert der Quick Tunnel bei jedem Start seine
+  Adresse (dann `OLLAMA_URL` bei Render neu eintragen), und Cloudflare bricht nach 125 Sekunden ohne Antwort ab. Robuster:
+  Der Laptop holt sich KI-Aufträge selbst beim Server ab (ausgehende Verbindung mit Schlüssel, wie ein Arbeiter) und
+  schickt das Ergebnis zurück – keine Adresse, kein Tunnel, keine Zeitgrenze. Passt zu den Hintergrundaufträgen mit
+  Statusabfrage, die der Video-Import (9.4) ohnehin braucht. (27.11.2026)
+- **„Passwort vergessen?“ auf Render gratis:** Render sperrt dort die Mail-Ports 25, 465 und 587, Gmail geht nicht.
+  `SERVER-HOSTING.md` nennt Port 2525 (z. B. Brevo) – ungeprüft, und der Server verlangt dort STARTTLS (`requireTLS`).
+  Sicherer Ausweg: Versand über die HTTP-Schnittstelle eines Mail-Dienstes als zweite Art von `Mailer`. (27.11.2026)
+- **KI-Fehlertexte nennen den Laptop:** „Läuft Ollama auf dem Server-Rechner?“ (`errors.ai_unavailable`) und „Anleitung
+  im README“ (`errors.ai_not_configured`) passen für Tester:innen eines Servers im Internet nicht. Vor 9.5 allgemeiner
+  formulieren (fünf Sprachen), z. B. „Die KI ist gerade nicht erreichbar. Bitte später noch einmal versuchen.“
+  (27.11.2026)
+- **Wege aus `SERVER-HOSTING.md` mit echten Diensten ungeprüft:** Weiterleitung, Schlüssel und Dev-Login-Sperre sind mit
+  Tests und einem nachgebauten Ollama geprüft; Cloudflare Tunnel, Tailscale Funnel, Render und Neon selbst erst, wenn
+  Benjamin dort einrichtet (9.5). Dabei prüfen: Sieht das Rate-Limit hinter Render und Tailscale Funnel die echten
+  Adressen (`TRUST_PROXY=cloudflare` bzw. `1` – steht kein „Hinweis: … TRUST_PROXY“ im Log, passt es)? Leiten Render
+  und der Quick Tunnel http selbst auf https um (sonst macht es der Server)? Kommt der Host-Header beim Quick Tunnel
+  als `….trycloudflare.com` an (sonst lehnt der Server http mit 403 ab, statt umzuleiten)? Kommt `X-Forwarded-Proto`
+  über den Tunnel als `https` an (laut Cloudflare-Doku die Art der Besucher:innen, laut einem Bericht in cloudflared-Issue
+  1245 auch über einen Tunnel; käme `http`, lehnte der Server alles außer Abfragen mit `https_required` ab)? Kommen KI-Antworten über den
+  Tunnel unter 125 Sekunden? Stimmen die Namen der Felder bei Render und Neon noch? (27.11.2026)
+- **Objektspeicher mit echtem Anbieter ungeprüft:** Geprüft gegen den Nachbau in den Tests, gegen moto (prüft Signaturen
+  wie AWS) und im Container – mit Neon, R2, Backblaze oder Supabase selbst erst, wenn Benjamin dort einen Bucket anlegt
+  (9.5). Weicht ein Anbieter ab, zeigt es die Probe beim Start mit seinem Fehlercode. (27.11.2026)
+- **Fotos laufen über den Server:** Jedes Foto, das die App anzeigt, holt der Server einmal aus dem Bucket (danach
+  speichern App und Browser es lange zwischen). Bei Neon zählt das zum gemeinsamen Datentransfer von 5 GB im Monat. Wird
+  es eng: R2 (Abruf kostenlos) oder vorab signierte Adressen direkt zum Bucket – dann aber mit Ablaufzeit statt festem
+  Pfad, auch für „Nur ich“-Fotos. (27.11.2026)
+
+- ✅ **`CF-Connecting-IP` mit `TRUST_PROXY=1`:** `clientIp` (`http/rateLimit.ts`) traut zuerst diesem Header. Steht kein
+  Cloudflare vor dem Server (Cloudflare Tunnel setzt ihn selbst), kann jede:r ihn mitschicken und so das Rate-Limit pro
+  IP-Adresse umgehen; das pro E-Mail-Adresse bleibt. Für 9.3 „Sicherheit“: z. B. `TRUST_PROXY=cloudflare` (nur dieser
+  Header) getrennt von `TRUST_PROXY=1` (nur der letzte Eintrag in `X-Forwarded-For`). (27.11.2026) Erledigt 27.11.2026
+  mit 9.3 Teil 4: genau so (`http/proxy.ts`), dazu eine Zahl n für mehrere Proxys; `SERVER-HOSTING.md` nennt jetzt
+  `TRUST_PROXY=cloudflare` für Weg (a) und Render.
+- ✅ **`OLLAMA_URL` in Warnungen:** Scheitert eine Anfrage an Ollama, schreibt der Server „Ollama unter <OLLAMA_URL> nicht
+  erreichbar“ ins Protokoll (`ai/ollama.ts`, `ai/provider.ts`). Steht in der Adresse ein Schlüssel (Weiterleitung an
+  Ollama auf dem Laptop, 9.3), landete er im Protokoll des Hosters. Die Startmeldung kürzt die Adresse schon
+  (`displayUrl` in `startInfo.ts`); in 9.3 „Sicherheit“ auch dort. (27.11.2026) Erledigt 27.11.2026 mit 9.3 Teil 3: Der
+  Schlüssel steht in `OLLAMA_API_KEY` und geht im Header mit; eine `OLLAMA_URL` mit Zugangsdaten lässt den Server nicht
+  starten (fetch schickte sie ohnehin nicht), alle Meldungen zeigen die Adresse ohne Pfad und Parameter (`src/urls.ts`).
+- **ffmpeg im Docker-Image (für 9.4):** Der Import hochgeladener Videos braucht ffmpeg – dann im Dockerfile
+  `apt-get install --no-install-recommends ffmpeg` (das Image wird deutlich größer) und `npm run docker:smoke` um einen
+  Import mit Testvideo ergänzen. (27.11.2026)
+- **Docker in der Cloud-Sitzung:** Der Docker-Dienst läuft nicht von selbst (`nohup dockerd &` startet ihn). npm braucht
+  im Build den Proxy samt dessen Zertifikat: einmal ein lokales `node:26-slim` bauen, das das Zertifikat mitbringt
+  (`FROM node:26-slim`, Zertifikat kopieren, `NODE_EXTRA_CA_CERTS`), dann
+  `DOCKER_BUILD_FLAGS="--network host --build-arg HTTPS_PROXY=$HTTPS_PROXY" npm run docker:smoke`. Das Dockerfile
+  bleibt dafür unverändert. (27.11.2026) Nachtrag 04.12.2026: Docker Hub antwortet
+  aus der Cloud-Sitzung oft mit 429 (zu viele Abrufe) – dann das Basis-Image vom Spiegel holen (`docker pull
+  mirror.gcr.io/library/node:26-slim`, daraus das lokale `node:26-slim` mit Zertifikat bauen). `apt-get` im Build
+  erreicht `deb.debian.org` direkt.
+- **Anmeldung gilt je Server-Adresse:** Wer zwischen zwei Adressen desselben Servers wechselt (Laptop im WLAN und über
+  Cloudflare Tunnel), wird abgemeldet und meldet sich neu an; ohne Konto gilt unter der eingetragenen Adresse eine
+  eigene Geräte-ID (die Sicherung des Tagebuchs liegt dann zweimal auf dem Server). Bewusst so: Ein Server kann nicht
+  beweisen, dass er derselbe ist (die Kennung der Datenbank kann jeder abfragen), und Token bzw. Geräte-ID sollen nie an
+  einen fremden gehen. Falls es stört: Sitzungen je Adresse merken, statt abzumelden. Mit einem Quick Tunnel (neue
+  Adresse bei jedem Start, `SERVER-HOSTING.md`) heißt das: nach jedem Neustart des Tunnels neu anmelden. (27.11.2026)
+- ✅ **Was nur der alte Server kennt:** Nach einem Wechsel des Servers zeigen geteilte Rezepte (Community-ID), öffentliche
+  Fotos der Galerie und Sterne noch auf den alten; mit Konto kommen eigene Rezepte und Fotos beim Abgleich mit,
+  Community, Galerie und Sterne nicht (die liegen in den Tabellen des alten Servers). Beim Umzug deshalb Datenbank und
+  `data/photos/` mitnehmen – für `SERVER-HOSTING.md` (9.3). (27.11.2026) Erledigt 27.11.2026: steht so in
+  `SERVER-HOSTING.md` unter „Wechsel und Umzug“.
+- ✅ **Ältere Sicherung einspielen:** Behält die Kennung der Datenbank, die Revisionen gehen aber zurück – Geräten, die
+  schon weiter waren, fehlte dann ein Teil. Deshalb nach dem Einspielen die Kennung löschen (`DELETE FROM storage_meta
+  WHERE key = 'database_id'`, steht im README unter „Datenbank“); in `SERVER-HOSTING.md` aufnehmen (9.3). (27.11.2026)
+  Erledigt 27.11.2026: in `SERVER-HOSTING.md` unter „Sichern“.
+- **„Bald verfügbar“ kennt die Server-Adresse nicht:** In der Web-Version ohne Server sagen die Hinweise „kommt bald“,
+  obwohl man jetzt unter 👤 Profil → Server einen eintragen kann. Für Tester passt das (sie bekommen eine Web-Version mit
+  fester Adresse); falls nötig, im Hinweis auf Profil → Server verweisen. (27.11.2026)
+- **Server-Seite in Expo Go ungeprüft:** Tastatur für Adressen, „Prüfen und verwenden“ und der Wechsel sind im Browser
+  geprüft (`npm run web:account` mit zweitem Test-Server), die Bundles für iOS und Android bauen – auf iPhone und Android
+  selbst nicht. Benjamin im PR gebeten. (27.11.2026)
+- **Pages-Version mit Server:** Setzt Benjamin die Repository-Variable `FOODTRACKER_API_URL`, baut der Pages-Workflow
+  mit Server – dann verlangt `npm run web:pages` auch Teil B der Datenschutzerklärung ohne Platzhalter und bricht sonst
+  ab (gewollt). Vorher Teil B ausfüllen und `CORS_ORIGINS=https://bennitut.github.io` am Server setzen (9.3).
+  (27.11.2026)
+- ✅ **Neuere App, älterer Server:** Kennt der Server eine Art des Abgleichs nicht (z. B. `photos` mit einem noch laufenden
+  älteren Server-Fenster), lehnt er die ganze Anfrage mit 400 ab (`UserDataSyncBody` ist `strict`) – dann gleicht gar
+  nichts ab, die App versucht es jede Minute. Nur den Server nachsichtig zu machen, reicht nicht: Die App zählt eine Art
+  ohne Antwort als „nicht abgeglichen“ und finge sofort wieder an (`syncedWith` bliebe falsch). Vor dem Server im
+  Internet (9.3) beides zusammen: Server übergeht unbekannte Arten, die App merkt sich je Sitzung, welche Arten der
+  Server kennt, und wartet bei den anderen. Bis dahin: Server-Fenster schließen, bevor `start-test.cmd` neu startet.
+  (27.11.2026) Erledigt 03.12.2026 mit 9.3 Teil 6: genau so, dazu kommt die App auch mit den Servern bis 03.12.2026 zurecht,
+  die mit 400 ablehnen (sie liest die unbekannten Arten aus der Ablehnung); Hinweis im Profil, was auf dem Gerät bleibt.
+- **Abgelehnter Inhalt einer Art bremst alle:** Lehnt der Server Einträge einer Art ab, die er kennt (400, z. B. wenn eine
+  neuere App ein Feld anders füllt, als ein älterer Server prüft), scheitert weiter die ganze Anfrage, und die App
+  versucht es jede Minute. Für dieselbe Fassung verhindert das `acceptable()` in `lib/dataSync.ts` (schickt nur, was der
+  Server annimmt). Falls es bei gemischten Fassungen vorkommt: wie bei unbekannten Arten die betroffene Art aus dem Pfad
+  der Ablehnung (`kinds.<Art>.…`) lesen, nur sie warten lassen und im Profil nennen. (03.12.2026)
+- **Privates Foto der Galerie nur am aufnehmenden Gerät öffentlich machen:** Auf anderen Geräten des Kontos liegt nur der
+  Pfad, `POST /api/recipes/:id/photos` will eine data-URI – deshalb fehlt dort „Öffentlich machen“. Lösung: Der Server
+  nimmt auch den Pfad eines eigenen Fotos (Eintrag `photos` des Kontos mit diesem Schlüssel) und legt eine Kopie in die
+  Galerie. (27.11.2026)
+- **Admin löscht ein öffentliches Foto:** Der Eintrag `photos` des Kontos zeigt dann noch auf die gelöschte Datei – auf
+  den anderen Geräten bleibt ein leeres Bild (auf dem aufnehmenden das Foto), bis man es dort löscht. Beim Löschen durch
+  einen Admin auch die Einträge der Konten anpassen oder in der App fehlende Galerie-Fotos ausblenden. (27.11.2026)
+- ✅ **Test der Meldungen manchmal rot:** „übernimmt beim Anmelden Fotos, Sterne und Meldungen des Geräts“ schlug
+  zufällig fehl – zwei Meldungen in derselben Millisekunde hatten denselben Zeitpunkt, dann entschied die zufällige ID.
+  (27.11.2026) Erledigt 27.11.2026: `server/src/storage/clock.ts` vergibt streng steigende Zeitpunkte für neue Zeilen.
+- ✅ **Häkchen der Einkaufsliste im Browser ohne Zustand:** react-native-web 0.21 übergeht `accessibilityState`; die
+  Zeilen hatten kein `aria-checked`, Screenreader sagten nie „angehakt“. (27.11.2026) Erledigt 27.11.2026 mit
+  `aria-checked` bzw. `aria-expanded` in `shopping.tsx`.
+- **Vorschaubilder importierter Rezepte werden nicht verkleinert:** Eigene Fotos verkleinert die App beim Aufnehmen
+  auf 800 px (rund 100 KB), das Vorschaubild eines Imports kommt vom Server, wie es ist (bis rund 450 KB, `ai/tasks.ts`),
+  und geht so auch in den Abgleich. Beim Speichern des Imports wie ein Foto verkleinern (`expo-image-manipulator`, schon
+  in der App) – spart Speicher auf dem Gerät und im Bildspeicher. GIF-Vorschaubilder nimmt der Bildspeicher nicht an
+  (sie bleiben nur auf dem Gerät). (27.11.2026)
+- ✅ **Server-Umzug auf eine leere Datenbank und Fotos eigener Rezepte:** Gleicht nach einem Umzug ohne Datenbank (oder
+  mit „Neuer Server, alte Abgleich-Marken“ gelöst) zuerst ein Gerät ab, das ein Rezept nur mit Pfad kennt, speichert
+  der neue Server es ohne Foto (der Pfad zeigt ins Leere); das Gerät mit dem Foto hat dieselbe Fassung und schickt es
+  nicht noch einmal. Beim Umzug Datenbank und `data/photos/` mitnehmen (steht für `SERVER-HOSTING.md` an); sonst
+  könnte der Server bei gleichem Zeitpunkt eine Fassung mit Foto der ohne vorziehen. (27.11.2026) Erledigt 27.11.2026 mit
+  9.2 Teil 7: Bei gleichem Zeitpunkt nimmt der Server die Fassung mit dem Foto selbst, wenn die gespeicherte keins hat
+  (`incomingWinsTie` in `storage/sync.ts`, für eigene Rezepte und private Fotos der Galerie, nie gegen eine
+  Löschmarke); ein App-Test spielt den Umzug mit dem Gerät nur mit Pfad zuerst durch.
+- **Bilddateien werden in der Transaktion geschrieben:** Beim Abgleich eigener Rezepte legt `prepare` das Foto
+  innerhalb der Transaktion in den Bildspeicher (bei SQLite warten andere Schreibende so lange). Mit dem Ordner
+  `data/photos/` sind das Millisekunden; mit einem Objektspeicher (9.3, Anfrage übers Netz) die Fotos vorher außerhalb
+  der Transaktion hochladen und nur noch den Schlüssel eintragen. (27.11.2026)
+- **Fotos eigener Rezepte sind über ihren Pfad ohne Anmeldung abrufbar:** wie die Galerie – der Schlüssel ist eine
+  zufällige UUID, den Pfad bekommt nur das Konto (Datenschutz B7 sagt es so). Strenger wäre, private Fotos nur mit
+  Sitzungstoken auszuliefern (in der App `Image` mit `headers`, im Browser über `fetch` und eine Blob-Adresse). (27.11.2026)
+- **Chips melden ihren Zustand im Browser nicht:** `Chip` in `components/ui.tsx` nutzt `accessibilityState={{ selected,
+  disabled }}` – im Browser wirkungslos (siehe oben). Auf `aria-selected`/`aria-disabled` umstellen und danach alle
+  Rauchtests laufen lassen (Playwright behandelt `aria-disabled` als „nicht anklickbar“). (27.11.2026)
+- **Vorrat auf zwei Geräten ohne Verbindung:** Je Vorratsposten gilt die zuletzt geänderte Menge. Kocht man auf zwei
+  Geräten offline aus demselben Posten, fehlt danach ein Abzug (bzw. ein Nachzählen geht verloren). Für eine Person mit
+  einem Handy selten; falls nötig, Abzüge als Buchungen (je Buchung ein Eintrag) statt des Stands abgleichen. (27.11.2026)
+- **Sprache und Region gelten mit Konto auf allen Geräten:** Sie stehen in den Einstellungen und werden mit abgeglichen
+  (stellt man am iPhone zum Testen Englisch ein, ist auch der Laptop danach englisch). Falls Benjamin das pro Gerät will:
+  `language` und `region` in `recordsOf` weglassen und beim Übernehmen behalten. (27.11.2026)
+- **Textfelder zeigen nach einem Abgleich den alten Text:** Wünsche im Plan und Anzeigename im Profil sind
+  unkontrollierte Felder (`defaultValue`); kommt ein neuer Wert von einem anderen Gerät, steht im offenen Feld bis zum
+  nächsten Öffnen der alte – tippt man dann weiter, gilt wieder der alte Text plus Eingabe. Kontrolliert machen oder mit
+  `key` neu aufbauen, wenn der Wert von außen kommt. (27.11.2026)
+- **Bestellungen werden nicht abgeglichen:** `orders` (Demo-Lieferdienst) bleiben auf dem Gerät; was eine Bestellung in
+  den Vorrat bucht, gleicht der Vorrat ab, und „in den Vorrat gebucht“ verhindert doppeltes Buchen auch auf anderen
+  Geräten. Mit einem echten Lieferdienst neu ansehen. (27.11.2026)
+- **Löschmarken des Vorrats wachsen:** Jeder aufgebrauchte Vorratsposten bleibt als Löschmarke (auf dem Server und im
+  Abgleich-Stand der App, je etwa 40 Byte) – im Jahr einige Hundert. Bei Bedarf Löschmarken nach einigen Monaten
+  aufräumen (Server: nur, wenn kein Gerät mehr so weit zurückliegt). Häkchen alter Pläne räumen Server und App schon
+  auf. (27.11.2026)
+
+- ✅ **Web-Version hosten:** entschieden 23.11.2026, erledigt 24.11.2026: GitHub Pages unter
+  `https://bennitut.github.io/Bennitut/` mit Unterpfad, Manifest-Pfaden, `404.html` und dem Tester-Link in `clips.md`
+  vorbereitet. (23.11.2026)
+- ✅ **Abgehakte Einkäufe landen nicht im Vorrat:** Nur gelieferte Bestellungen und Kassenbons (beides braucht den
+  Server) buchten in den Vorrat. Erledigt 24.11.2026 mit dem Knopf „Abgehaktes in den Vorrat“ (Vorrang oben). In der Web-Version bleibt der Vorrat deshalb leer, solange man nicht alles von Hand
+  einträgt, und „Gegessen“ zieht nichts ab – der Kreislauf Einkauf → Vorrat → Kochen bricht ab. Der Test „Einkaufen
+  und Kochen“ zeigt, dass die Mengen aufgehen, wenn man Packungen × Packungsgröße bucht. Benjamin hat am 24.11.2026
+  Variante (b) gewählt (Knopf unter der Einkaufsliste) – steht jetzt als Vorrang oben. (24.11.2026)
+- ✅ **Neuplanen und Fixieren testbar machen:** erledigt 24.11.2026 – `prepareReplan()` in `lib/replan.ts`
+  (Startdatum, behaltene Wochen, fixierte Gerichte), 7 Tests plus einer mit dem echten Planer. Dabei zwei Fehler
+  behoben: Tauschen in der ersten Woche an einem späteren Tag ließ den Plan heute beginnen (Rezept landete Tage zu
+  spät, Fixierungen, Gegessenes und Abgehaktes gingen verloren); „Neu planen“ an einem späteren Tag ließ fixierte
+  Gerichte fallen. (24.11.2026)
+- ✅ **Rezepttexte je Sprache testbar machen:** erledigt 24.11.2026 – `localizeRecipe`, `needsTranslation` und die
+  bisher im Store eingebaute Logik für gespeicherte Übersetzungen und verbesserte Texte (`withStoredTexts`) stehen in
+  `lib/recipeText.ts` (ohne Store und native Module); 8 Tests, u. a. Fallback auf Englisch, wann „Übersetzen“
+  erscheint, verbesserter Text vor der Übersetzung und alle Katalogrezepte in fünf Sprachen. Kein Fehler gefunden.
+  (24.11.2026)
+- ✅ **Fotos mit Fleisch oder Fisch bei vegetarischen und veganen Rezepten:** erledigt 24.11.2026 – beim Prüfen des
+  Rezept-Details zeigten die Ofenkartoffeln mit Kräuterquark ein Ribeye-Steak. Die Titel aller 107 Fotos vegetarischer
+  und veganer Rezepte an der Quelle geprüft; neun nennen Fleisch oder Fisch und sind entfernt (Burrito-Bowl, Gebratener
+  Reis mit Ei, Ofenkartoffeln, Kürbisrisotto, Quesadillas, Reis-Congee, Rotes Kürbis-Curry, Calzone, Palak mit
+  Halloumi). Jetzt haben 184 von 236 Rezepten ein Foto; der Server-Test verlangt mindestens 180. (24.11.2026)
+- ✅ **Fotos, die vielleicht nicht passen:** Bei der Linsen-Bolognese, den vegetarischen Enchiladas, Mapo Tofu und Nasi
+  Goreng mit Tempeh nannte der Titel kein Fleisch, die Gerichte enthalten es aber oft. Erledigt 24.11.2026: Benjamin hat
+  sie angesehen und entfernen lassen. Ersetzt nur, wo die Quelle ausdrücklich die vegetarische Variante nennt und weder
+  Fleisch noch Fisch (alle Wikimedia Commons): Mapo Tofu („Vegan mapo tofu“), Enchiladas („Corn and bean enchiladas“),
+  Linsen-Bolognese („Nudeln mit Tomatensauce, roten Linsen“, Kategorie „Vegan food“). Nasi Goreng bleibt beim
+  Platzhalter (einziger Fund „Vegetarian Nasi Goreng“ mit Spiegelei, das Rezept ist vegan). Zusätzlich Schlagwörter und
+  Beschreibungen aller 98 Fotos vegetarischer und veganer Rezepte geprüft: entfernt Kartoffel-Lauch-Suppe („bacon“),
+  Kartoffel-Spinat-Frittata („ham“), Erbsensuppe (mit Schinkenknochen gekocht) und Kürbis-Kokos-Suppe (mit Fischsauce);
+  Pancakes und Tofu-Gemüse-Pfanne gibt es bei Flickr nicht mehr. Acht Videos ersetzt (Titel nannten u. a. Huhn,
+  Garnelen, Hackfleisch; dazu Erbsensuppe „nach Bundeswehr Art“ und „authentisches“ Mapo Tofu), ein Server-Test prüft
+  die Titel. Jetzt 177 Fotos (Test: mindestens 175). Pescetarische Rezepte auf Fleisch gegengeprüft: unauffällig.
+  (24.11.2026)
+- ✅ **Promo-Clips und das entfernte Kürbisrisotto-Foto:** erledigt 24.11.2026 – Bild für Bild geprüft: Das Foto ist in
+  keinem Clip zu sehen, neu aufnehmen war nicht nötig. Vom Plan zeigen die Clips nur Montag und das Frühstück am Dienstag
+  (Rösti, Krautfleckerl, Mujaddara, Çılbır), dazu das Rösti-Rezept, „Heute“ und die Einkaufsliste (ohne Rezeptfotos).
+  Geladen wurde es nur, weil die Plan-Ansicht die Fotos der ganzen Woche lädt; deshalb steht es bis zum nächsten
+  Aufnehmen noch in `bildnachweise.md` (dort lieber zu viele als zu wenige). Auch das Foto von Nasi Goreng mit Tempeh
+  (siehe oben) ist in keinem Clip zu sehen. (24.11.2026)
+- ✅ **„Entdecken“ lädt alle Katalogfotos auf einmal:** erledigt 24.11.2026 – „Entdecken“ und der Tausch-Dialog im Plan
+  (ohne Einschränkungen fast 190 passende Rezepte) zeigen zuerst 30 Rezepte und „Mehr anzeigen (30 von 236)“ für je 30
+  weitere; die Suche läuft weiter über den ganzen Katalog. Logik in `lib/recipeLists.ts` mit 6 Tests, der Web-Rauchtest
+  prüft beide Listen (vorher lud „Entdecken“ 176 Fotos auf einmal, jetzt 20). Eine virtualisierte Liste (FlatList) hätte
+  geheißen, den ganzen Bildschirm umzubauen. Langfristig helfen selbst ausgelieferte Fotos (siehe Datenschutz).
+  (24.11.2026)
+- ✅ **Kein Platzhalter für Rezepte ohne Foto im Plan, unter „Heute“ und im Tausch-Dialog:** Dort stand gar kein Bild,
+  der Name rückte nach links und die Zeilen standen versetzt (z. B. Mujaddara). Erledigt 24.11.2026: neue Komponente
+  `components/RecipeThumb.tsx` (🍽️ auf grauem Grund, 64 × 36) an allen vier Stellen, auch in „Entdecken“; im Browser mit
+  einem vegetarischen Plan geprüft. Die Promo-Clips neu aufzunehmen steht als eigener Punkt unten. (24.11.2026)
+- ✅ **Promo-Clips 1 und 3 neu aufnehmen:** Dort stand Mujaddara noch ohne Platzhalter (Zeile versetzt). (24.11.2026)
+  Erledigt 24.11.2026: alle drei Clips neu aufgenommen und Bild für Bild geprüft (Mujaddara mit Platzhalter, keines der
+  entfernten Fotos). Clip 2 zeigt jetzt auch „Gekauft? Ein Tipp – ab in den Vorrat“ (Knopf, Vorrat mit Haltbarkeit,
+  „🧺 im Vorrat“ in der Liste) und ist 23 s lang; „Liefern lassen“ zeigt dabei „Bald verfügbar“. `bildnachweise.md`
+  ohne Frittata, Kürbisrisotto und Nasi Goreng, `clips.md` mit neuen Texten zu Clip 2.
+- ✅ **`start-test.cmd` holt den neuesten Stand selbst:** erledigt 24.11.2026 (Commit ac6a7b2 von Claude aus dem
+  Chat, Benjamins Wunsch): `git pull --ff-only` in einem Klammerblock, danach startet die Datei frisch mit
+  `--ohne-pull`; scheitert der Pull an lokalen Änderungen (npm und Expo ändern auf Benjamins Laptop `package.json`,
+  `package-lock.json` und `tsconfig.json`), legt sie diese mit `git stash` beiseite und versucht es noch einmal (Commit
+  870bdc5). Nicht zurückbauen und den Schalter `--ohne-pull` genau so schreiben – Benjamins
+  Desktop-Verknüpfung erkennt daran, dass die Datei schon selbst aktualisiert. Wer Batch-Dateien ändert: `git pull` kann
+  die laufende Datei ersetzen, deshalb gehört alles, was danach noch laufen muss, in den Klammerblock. Zum Testen reicht
+  jetzt ein Doppelklick auf `start-test.cmd` (oder eine Verknüpfung darauf), kein `git pull` von Hand. (24.11.2026)
+- **Ollama mit echtem Modell nicht geprüft:** In der Cloud-Sitzung läuft kein Ollama mit `gemma4:e4b` (9,4 GB, braucht
+  eine Grafikkarte). Anfrage und Antwort folgen der Ollama-Doku (`/api/chat`, `format` als JSON-Schema, `think: false`)
+  und sind mit nachgebautem `fetch` und einem nachgebauten Ollama-Server getestet. Offen: wie gut `gemma4:e4b` die
+  Schemas trifft (vor allem den Kassenbon mit dem ganzen Zutatenkatalog) und wie lange es auf 8 GB Grafikspeicher
+  braucht. Bei „Die KI-Antwort konnte nicht gelesen werden“ steht die Ursache im Server-Fenster; Benjamin um die Zeile
+  bitten. Ideen, falls es hakt: `OLLAMA_NUM_CTX` senken, `qwen3-vl:8b` probieren, Katalog im Prompt kürzen. (24.11.2026)
+- **Server im Internet für echte Tester:** Seit Benjamins Wunsch vom 24.11.2026 (23:22 Uhr) Vorrang 1 (oben), mit
+  Konten, dauerhafter Speicherung und Reel-Import. Was damals notiert wurde und dort mitzudenken ist: HTTPS, dauerhafter
+  Speicher (auf kostenlosen Cloud-Diensten gehen Dateien unter `server/data/` beim Neustart verloren), `CORS_ORIGINS` mit
+  der Pages-Adresse, `EXPO_PUBLIC_API_URL` beim Bauen der Web-Version, `ALLOW_DEV_LOGIN` aus. KI über Claude (kostet)
+  oder eine Weiterleitung an Ollama auf dem Laptop – dazu Punkt 9 (Kosten begrenzen), die Einwilligung und Teil B der
+  Datenschutzerklärung. (24.11.2026)
+- **Android in Expo Go ohne Gerät nicht prüfbar:** Manifest und Entwicklungs-Bundle für Android entstehen mit SDK 58
+  fehlerfrei; Android-spezifisch im Code sind nur der Schatten (`elevation`) und die Google-Client-ID, die
+  Android-Einstellungen in `app.json` (Symbole, `predictiveBackGestureEnabled`, Paketname) wirken in Expo Go nicht.
+  Läuft die App auf Benjamins Android-Gerät trotzdem nicht, braucht es die genaue Fehlermeldung (im PR gefragt).
+  Häufige Ursachen ohne Fehler im Code: Expo Go nicht aktuell, Handy in einem anderen WLAN, die Windows-Firewall
+  blockiert Port 8081 (Ausweg `npx expo start --tunnel`, dann aber ohne Server-Funktionen). (24.11.2026)
+- ✅ **Löschen geht in der Web-Version nicht:** `Alert.alert` ist in react-native-web eine leere Funktion. „Löschen“ bei
+  eigenen Rezepten und eigenen Fotos zeigt im Browser deshalb keine Abfrage und löscht nichts (ebenso die Abfragen im
+  Admin-Bereich, der ohne Server aber nicht erreichbar ist). Vorschlag: eine kleine Funktion `confirm()` in `lib/`, die
+  im Browser `window.confirm` nimmt und in der App `Alert.alert`; im Web-Rauchtest ein eigenes Rezept anlegen und
+  löschen. Klein und für Tester spürbar. Benjamin am 24.11.2026: nicht dringend, nicht vor Punkt 8 vorziehen. (24.11.2026)
+  Erledigt 05.12.2026 mit Aufgabe 11: `confirmAction` (`lib/confirmDialog.ts`) fragt im Browser mit `window.confirm`, an
+  allen vier Stellen; der Web-Rauchtest löscht ein eigenes Rezept.
+- **Rechtstexte an zwei Stellen:** Die Entwürfe mit Erklärungen stehen in `docs/recht/`, die angezeigte Fassung in
+  `app/src/legal/texte.ts`. Wer eines ändert, muss das andere nachziehen. Idee, falls das oft vorkommt: die App-Fassung
+  beim Bauen aus den Markdown-Dateien erzeugen (Hinweise für Benjamin dort als Kommentare). (24.11.2026)
+- ✅ **Datenschutzerklärung, „1. Verantwortlich“:** Dort stand wie im Impressum (Variante A) nur der Wohnort; Art. 13
+  DSGVO verlangt Name und „Kontaktdaten“ – ob der Ort neben der E-Mail-Adresse genügt, war offen. (24.11.2026) Erledigt
+  24.11.2026 mit Impressum Variante B: Dort steht jetzt dieselbe volle Anschrift wie im Impressum.
+- **Pages-Workflow nach dem Mergen rot, bis das Impressum ausgefüllt ist:** gewollt – `npm run web:pages` bricht ab und
+  listet die fehlenden Angaben im Protokoll; GitHub schickt dann eine Mail „workflow failed“. Nach dem Eintragen läuft
+  er beim nächsten Push von selbst (oder „Re-run jobs“). (24.11.2026)
+- **Anzeigename im Profil ohne Server ohne Wirkung:** Unter „Über dich“ steht „Wird angezeigt, wenn du Rezepte in der
+  Community teilst.“ – der Name wird nur fürs Teilen und für öffentliche Fotos genutzt, beides gibt es ohne Server
+  nicht. Ohne Server ausblenden oder den Hinweis anpassen. (24.11.2026)
+- **„Bald verfügbar“ gibt es nur ohne Server-Adresse:** In Expo Go und mit `npx expo start` + Taste `w` kennt die App
+  immer eine (der Rechner, Port 3000) und meldet ohne laufenden Server weiter „Keine Verbindung zum Server.“ – gewollt,
+  beim Entwickeln soll ein fehlender Server auffallen. Den Offline-Modus der Web-Version sieht man lokal mit
+  `npm run web:export` und `npx expo serve` (liefert `dist/` aus; Direktlinks wie `/plan` geben dort 404, also bei `/`
+  anfangen). Ein Schalter wie `EXPO_PUBLIC_API_URL=off` für Expo Go wäre machbar, falls Benjamin das braucht. (24.11.2026)
+- **Tab-Leiste auf Französisch abgeschnitten:** Bei 360 px Breite stehen dort „Aujour…“ und „Provisi…“ (Heute, Vorrat);
+  auf Deutsch passt alles. Kürzere Beschriftungen oder etwas kleinere Schrift prüfen, auch auf Italienisch und Spanisch.
+  (24.11.2026)
+- **Kontrast von Orange auf Hellorange:** `colors.warning` (#D9822B) hat auf `colors.accentTint` nur 2,6 : 1 und auf
+  Weiß 2,9 : 1 (empfohlen ab 4,5 : 1), z. B. „⚠️ bald verbrauchen“ unter „Könnte schlecht werden“ und die
+  Resthaltbarkeit im Vorrat. Der neue Hinweis „Bald verfügbar“ nimmt deshalb #A0561A (4,9 : 1). Bei Gelegenheit
+  `colors.warning` für Text abdunkeln. (24.11.2026)
+- ✅ **Fotos verschwinden an der Quelle:** Zwei Flickr-Fotos gab es am 24.11.2026 nicht mehr (Pancakes, Tofu-Gemüse-Pfanne,
+  jetzt Platzhalter). Dann zeigt die App ein leeres Bild, und der Link unter dem Foto führt ins Leere. Ab und zu prüfen
+  (z. B. monatlich) oder die Fotos langfristig selbst ausliefern (siehe Datenschutz). Die Fotos der übrigen Rezepte
+  gibt es noch (vier Wikimedia-Abfragen wurden gedrosselt). (24.11.2026) Erledigt 04.12.2026: Die App zeigt eigene
+  Fassungen aus `app/assets/recipes/`; verschwindet ein Foto an der Quelle, bleibt es sichtbar, nur der Link unter dem
+  Foto führt dann ins Leere.
+- **Fotos und Videos aus der Cloud prüfen:** Openverse lieferte am 24.11.2026 keine Treffer (selbst für „tofu“),
+  Wikimedia drosselt schnelle Abfragen (HTTP 429, ein paar Sekunden Pause hilft), Flickr-Bilder selbst sind gesperrt,
+  Flickr-Seiten mit Titel, Beschreibung und Schlagwörtern aber lesbar. YouTube-Titel kommen über oEmbed; fünf Videos
+  antworten dort mit 401 (Einbetten abgeschaltet, Vorschaubild vorhanden – der Link funktioniert). (24.11.2026)
+  Nachtrag 04.12.: Flickr-Bilder waren aus der Cloud erreichbar (alle 133 in Größe „c“); Wikimedia liefert
+  Vorschaubilder nur noch in festen Breiten (https://w.wiki/GHai, z. B. 500 und 960 px, sonst HTTP 400) und drosselt
+  neu erzeugte mit HTTP 429 – nach ein paar Sekunden kommt dasselbe Bild aus dem Zwischenspeicher.
+- ✅ **Server ohne CORS:** Der Server schickte keine CORS-Header; im Browser mit `npx expo start` (Taste `w`, Port 8081)
+  scheiterten Anfragen an Port 3000 deshalb mit „Keine Verbindung zum Server.“ (Expo Go war nicht betroffen). (24.11.2026)
+  Erledigt 24.11.2026 mit Vorrang 8.1: `hono/cors` für localhost, 127.0.0.1 und private Netze, weitere über
+  `CORS_ORIGINS`.
+- **Web-Export mit `EXPO_PUBLIC_API_URL`:** Metro übernimmt die Variable nur mit `npx expo export --clear`; ohne
+  `--clear` kam am 24.11.2026 der zwischengespeicherte Stand ohne Server heraus (und umgekehrt). Der Pages-Workflow
+  baut in einer frischen Umgebung und ist nicht betroffen. (24.11.2026)
+- **Video bei der Calzone zeigt Cannelloni:** `vg_calzone_spinat` verlinkt „Schnelles Cannelloni mit
+  Spinat-Ricotta-Füllung“ – vegetarisch, aber ein anderes Gericht. Bei Gelegenheit ein Calzone-Video suchen. (24.11.2026)
+- **Weitere deutsche Videos zeigen ein anderes Gericht:** beim Aufteilen nach Sprachen aufgefallen –
+  `m_putenschnitzel_natur` (Kartoffelpfanne mit Bohnen, ohne Pute), `v_raeuchertofu_broetchen` (Keto-Avocado-Brötchen),
+  `w_rind_madras` (veganes Madras-Curry statt Rind), `m_lachs_ruehrei_brot` (Krabbenrührei statt Lachs). Bei der
+  Daueraufgabe „Videos je Sprache“ (Teil „de, wo es fehlt“) zusammen mit der Calzone ersetzen. (24.11.2026)
+- **Postgres nur mit pg-mem getestet:** Die Tests laufen auf SQLite und auf pg-mem (Postgres nachgebaut im Speicher).
+  pg-mem rollt Transaktionen nicht zurück (das prüfen die SQLite-Tests) und versteht `CREATE TABLE IF NOT EXISTS` für
+  schon vorhandene Tabellen nicht (umgangen). Vor dem Start mit Neon einmal gegen ein echtes Postgres prüfen (9.3 bzw.
+  9.5): Tabellen anlegen, registrieren, anmelden, Server neu starten, noch angemeldet. Seit 9.2 Teil 2 dazu das
+  Tagebuch: zwei Geräte gleichzeitig abgleichen lassen – gleichzeitige Abgleiche desselben Kontos sollen nacheinander
+  laufen (Zeilensperre in `sync_revisions`; pg-mem kennt keine Sperren). Seit 9.2 Teil 3 dazu: ein Rezept teilen,
+  favorisieren, ein Foto hochladen und bewerten, Konto löschen (Fremdschlüssel von Favoriten und Sternen; `COUNT` und
+  `SUM` kommen bei Postgres als Text und werden mit `Number()` gelesen). (27.11.2026)
+- **Fotogrenze bei Postgres nicht ganz streng:** Höchstens 40 Fotos pro Rezept und 5 pro Gerät bzw. Konto und Rezept –
+  bei SQLite genau, bei Postgres können zwei gleichzeitige Uploads die Grenze um eins überschreiten (Zählen und Eintragen
+  in einer Transaktion, aber ohne Sperre). Harmlos; bei Bedarf mit einer Sperre je Rezept lösen. (27.11.2026)
+- **Admin-Änderungen merken sich nur den Namen:** „Zuletzt geändert von“ an Katalogrezepten ist der Anzeigename des
+  Admins. Löscht ein Admin sein Konto, wird jeder Eintrag mit diesem Namen zu „Gelöschtes Konto“ – auch der eines
+  anderen Admins mit gleichem Namen. Besser zusätzlich die Konto-ID speichern (neue Migration). (27.11.2026)
+- ✅ **Kopie eines geteilten Rezepts behält den Pfad zum Foto:** Wer ein Community-Rezept als eigene Kopie speichert,
+  bekommt das Foto als Pfad im Bildspeicher des Servers (nicht als Datei auf dem Gerät). Ohne Server zeigt die Kopie
+  den Platzhalter; nach einem Umzug ohne den Ordner `data/photos/` oder wenn die Autorin das Rezept zurückzieht, bleibt
+  das Bild leer (teilt man die Kopie selbst, bekommt sie eine eigene Bilddatei). Mit dem Abgleich eigener Rezepte (9.2)
+  lösen: Fotos eigener Rezepte ebenfalls in den Bildspeicher, dem Konto zugeordnet. (27.11.2026) Erledigt 27.11.2026 mit
+  9.2 Teil 5: Mit Konto bekommt die Kopie beim Abgleich eine eigene Datei im Bildspeicher des Kontos, die bleibt, wenn
+  das Original verschwindet. Ohne Konto bleibt es beim Pfad des Originals (ohne Server Platzhalter).
+- ✅ **Neuer Server, alte Abgleich-Marken:** Die App merkt sich beim Tagebuch (seit 9.2 Teil 4 auch bei Plan, Vorrat und
+  Einstellungen, `lib/dataSync.ts`) nur Besitzer und Revision, nicht, welcher Server bzw. welche Datenbank. Zieht der Server auf eine neue, leere Datenbank um (z. B. vom Laptop zu Render mit Neon)
+  oder bekommt die App eine andere Server-Adresse, schicken Geräte, die schon abgeglichen hatten, nur noch ihre neuen
+  Änderungen – die neue Datenbank hätte nur einen Teil der Historie, und ein neues Gerät bekäme nicht alles (auf den
+  Geräten selbst bleibt alles). Lösung mit 9.2 „Server-Adresse“: Der Server nennt beim Abgleich eine zufällige Kennung
+  seiner Datenbank (einmal in `storage_meta` angelegt), die App merkt sie sich mit der Marke und gleicht bei einer anderen
+  Kennung von vorn ab (alles hoch, alles zurück). Der Umzug aus `data/diary/` behält die Revisionen und ist davon nicht
+  betroffen. (27.11.2026) Erledigt 27.11.2026 mit 9.2 Teil 7: Kennung in `storage_meta`, die App schickt sie mit, bei
+  einer anderen sagt der Server `reset` (ohne etwas zu übernehmen) und die App gleicht von vorn ab.
+- **`node:sqlite` gilt in Node 22 als experimentell:** `npm start` blendet die Warnung „SQLite is an experimental
+  feature“ aus (`--disable-warning=ExperimentalWarning`), die Tests zeigen sie. Die genutzte Schnittstelle
+  (`DatabaseSync`, `prepare`, `exec`) gibt es unverändert seit Node 22.13; ändert eine künftige Node-Version etwas,
+  schlagen die Tests an. Benjamin hat Node 26. (27.11.2026)
+- **Letzter Admin bei Postgres:** Entmachten sich zwei Admins gleichzeitig gegenseitig, kann das bei Postgres beides
+  klappen (Standard-Isolation READ COMMITTED); bei SQLite laufen Transaktionen nacheinander. Unwahrscheinlich, bei Bedarf
+  mit `SELECT … FOR UPDATE` lösen. (27.11.2026)
+- **Nach „Konto löschen“ geht die Historie wieder in die Sicherung pro Gerät:** Ohne Konto sichert die App das Tagebuch
+  automatisch unter der Geräte-ID (so gewünscht, 8.2). Wer sein Konto löscht, damit seine Daten vom Server verschwinden,
+  hat die Historie danach also wieder dort, nur unter der Geräte-ID. Zusammen mit „Sicherung der Historie startet ohne
+  Nachfrage“ lösen: Sicherung abschaltbar machen und beim Löschen mit ausschalten. (26.11.2026)
+- ✅ **Geräte-ID ließ sich als fremdes Konto ausgeben:** Der Server nahm als `X-Device-Id` jede Zeichenkette mit 8 bis
+  100 Zeichen. Ohne Anmeldung handelt er unter der Geräte-ID, mit Anmeldung unter „user:<Konto-ID>“ – und die Konto-IDs
+  stehen im Nutzerverzeichnis. Mit `X-Device-Id: user:<ID>` konnte man so ohne Passwort die Fotos und geteilten Rezepte
+  eines fremden Kontos löschen und in seinem Namen bewerten (mit der neuen Übernahme hätte man sie sogar ins eigene Konto
+  holen können). Beim Bau der Übernahme aufgefallen. (26.11.2026) Erledigt 26.11.2026: Geräte-IDs nur noch aus
+  Buchstaben, Ziffern, „-“ und „_“ (wie die App sie erzeugt), ein Server-Test prüft die Lücke.
+- **Geteilte Geräte:** Wer sich auf einem Gerät anmeldet, bekommt, was das Gerät ohne Konto auf dem Server hatte – auch
+  wenn das jemand anderes war (Familien-Tablet). Das Tagebuch auf dem Gerät ging schon bisher beim ersten Abgleich ins
+  angemeldete Konto. Bei einer Ernährungs-App auf dem eigenen Handy selten; falls nötig, vor der Übernahme fragen („Was
+  dieses Gerät ohne Konto gespeichert hat, in dein Konto übernehmen?“). (26.11.2026)
+- ✅ **Geräte-ID nicht kryptografisch zufällig:** `newId()` (Zeitstempel plus sechs Zeichen aus `Math.random`, zweimal) ist
+  schwer zu erraten, aber nicht kryptografisch zufällig. Wer eine fremde Geräte-ID kennt, kann deren Daten verwalten und
+  seit der Übernahme auch ins eigene Konto holen; der Server schickt Geräte-IDs nie an andere. Für neue Installationen
+  `randomUUID()` aus `expo-crypto` nehmen (schon eine Abhängigkeit; vorher die Doku für SDK 58 lesen). (26.11.2026)
+  Erledigt 27.11.2026 mit 9.2 Teil 7: neue Installationen und die Geräte-IDs je Server-Adresse kommen aus
+  `getRandomBytes` von expo-crypto (`lib/deviceId.ts`; im Browser `crypto.getRandomValues`, das es anders als
+  `randomUUID` auch ohne https gibt). Bestehende Installationen behalten ihre ID.
+- **Anmeldung in Expo Go auf dem Gerät ungeprüft:** `expo-secure-store` ist in Expo Go enthalten, die Bundles für iOS
+  und Android bauen, und im Browser ist alles getestet – auf iPhone und Android aber nicht. Benjamin im PR gebeten:
+  anmelden, Expo Go ganz schließen, wieder öffnen → noch angemeldet. (26.11.2026)
+- **„Passwort vergessen?“ mit echter Mail ungeprüft:** Der Konto-Test im Browser geht bis zum falschen Code (die Mail
+  geht dort ins Leere), den richtigen Code prüfen die Server-Tests. Mit einem Gmail-App-Passwort in `server/.env` einmal
+  von Hand ausprobieren. (26.11.2026)
+- **Mail mit dem Code duzt auf Französisch:** Die App siezt auf Französisch („vous“), die Mail zum Zurücksetzen duzt
+  („ton mot de passe“, `server/src/mail/mailer.ts`). Bei Gelegenheit angleichen. (26.11.2026)
+- **Admin-Änderungen frieren die Videos eines Rezepts ein:** `applyOverrides` ersetzt `media` als Ganzes. Speichert ein
+  Admin ein Katalogrezept, erscheinen später ergänzte Videos in anderen Sprachen bei diesem Rezept nicht. Erst mit Server
+  und Admin-Konten relevant; Lösung: im Patch nur geänderte Medien speichern oder Katalogvideos beim Anwenden ergänzen.
+  (24.11.2026)
+- **Suche im Tausch-Dialog:** Ohne Einschränkungen passen fast 190 Rezepte; trotz „Mehr anzeigen“ ist das viel Blättern.
+  Ein Suchfeld wie in „Entdecken“ wäre eine neue Funktion – erst nach dem Mergen. (24.11.2026)
+- **Tauschen in der laufenden Woche plant die schon vergangenen Tage dieser Woche mit:** Dort kann danach ein
+  anderes Gericht stehen, auch bei schon als gegessen markierten (der Haken hängt am Platz, nicht am Rezept). „Neu
+  planen“ an einem späteren Tag beginnt einen neuen Monat und setzt Gegessenes zurück, auch das von heute. Idee:
+  Vergangenes und Gegessenes beim Neuplanen wie fixiert behandeln. Achtung: Der Planer setzt bei fixierten Gerichten
+  `locked: true` (zeigt 🔒), das müsste danach wieder weg. (24.11.2026)
+- **Tests der App (`app/test/`):** TypeScript 6 bindet `@types/*` nicht mehr automatisch ein; die Tests haben deshalb
+  eine eigene `test/tsconfig.json` mit Node-Typen, der App-Code bleibt ohne (damit nichts aus Node hineinrutscht).
+  Zeitzonen stellen die Tests über `process.env.TZ` um (unter Windows noch nicht ausprobiert). Klappt das nicht,
+  laufen sie in der Zeitzone des Rechners, und nur der Test für `today()`/`nowTime()` wird übersprungen. Statt der
+  noch experimentellen Mock-Uhr von Node nehmen `today()` und `nowTime()` optional einen Zeitpunkt. (24.11.2026)
+- **GitHub Pages antwortet auf Direktlinks mit Status 404** (`404.html` enthält die App, im Browser funktioniert
+  alles). Suchmaschinen indexieren Unterseiten deshalb nicht – für eine Testversion egal; für den echten Start
+  einen Webspace mit SPA-Weiterleitung nehmen (Netlify, Cloudflare Pages o. Ä.). (24.11.2026)
+- **Pages-Workflow ohne Rauchtest:** Der Workflow baut und veröffentlicht, ohne vorher `web:smoke` laufen zu lassen
+  (Playwright und Chromium kosten pro Lauf etwa 1–2 Minuten). Die Nachtschicht prüft vor jedem Commit; falls trotzdem
+  einmal eine kaputte Version online geht, den Rauchtest als Schritt vor dem Hochladen ergänzen. (24.11.2026)
+- **„Run workflow“ für den Pages-Workflow** zeigt GitHub nur an, wenn die Workflow-Datei auch auf dem
+  Standard-Branch `master` liegt. Nicht nötig: Jeder Push auf `feature/food-tracker-app`, der die App ändert,
+  startet den Workflow. (24.11.2026)
+- ✅ **Tagesbericht: auch Vorrang und erledigte Ideen zeigen:** erledigt 24.11.2026 – „Was heute passiert ist“
+  zeigt jetzt auch erledigte Vorrang-Abschnitte und ✅-Punkte aus „Ideen und Erkenntnisse“ (beide zählen bei
+  „Aufgaben erledigt“ mit) und listet die an dem Tag neu notierten Punkte. `node --test reports/make-report.test.cjs`
+  prüft das Lesen und das Format dieser Datei. Keine fast leere letzte Seite mehr (PR-Link steht jetzt oben).
+  (24.11.2026)
+- ✅ **Datenschutz (für Punkt 7):** Die Web-Version und die App laden Rezeptfotos direkt von `upload.wikimedia.org` und
+  `live.staticflickr.com` – dabei sehen diese Dienste die IP-Adresse. In der Datenschutzerklärung erwähnen oder die
+  Fotos später selbst ausliefern. (23.11.2026) Erledigt 24.11.2026: in `docs/recht/datenschutz.md`, Abschnitt 4,
+  beschrieben; „Rezeptfotos selbst ausliefern“ steht als eigener Punkt unten, Benjamin entscheidet (im PR gefragt).
+- ✅ **Rezeptfotos selbst ausliefern:** Löst zwei Probleme auf einmal: Wikimedia und Flickr erfahren keine IP-Adressen
+  mehr (Abschnitt 4 der Datenschutzerklärung entfällt), und Fotos verschwinden nicht mehr an der Quelle (siehe unten).
+  Laut `recipeImages.ts` erlauben alle 177 Fotos kommerzielle Nutzung (79 × CC BY 2.0, 2 × CC BY 3.0, 94 × CC BY-SA
+  2.0–4.0, 2 × CC0/gemeinfrei); Urheber:in und Lizenz müssen sichtbar bleiben. Vorher die Größe messen – für die
+  Web-Version unkritisch, in der App wird das Paket größer. Benjamin hat am 24.11.2026 Variante (a) gewählt – steht
+  jetzt als Vorrang oben. (24.11.2026) Erledigt 04.12.2026: alle 177 Fotos aus `app/assets/recipes/` (12 MB; App-Paket
+  und Web-Export entsprechend größer, im Browser lädt jede Seite nur die gezeigten Fotos).
+- ✅ **Konto löschen fehlt:** App und Server können ein Konto anlegen und abmelden, aber nicht löschen. Vor dem Start der
+  Anmeldung nötig – Recht auf Löschung (Art. 17 DSGVO); auch Apple verlangt für Apps mit Konten eine Löschfunktion in
+  der App (vor dem Einreichen in den App-Review-Richtlinien nachlesen). (24.11.2026) Erledigt 26.11.2026: im Server seit
+  25.11., in der App unter 👤 Profil → „Konto verwalten“ → „Konto löschen“ (Konten mit Passwort bestätigen es mit dem
+  Passwort).
+- ✅ **Einwilligung vor KI-Funktionen:** Mit Server gehen Fotos, Rezepttexte und Wünsche an Anthropic; Wünsche und Fotos
+  können Gesundheitsangaben enthalten (Art. 9 DSGVO: ausdrückliche Einwilligung). Vor der ersten Nutzung einmal fragen,
+  im Profil widerrufbar machen (in Österreich willigen Kinder ab 14 selbst ein, bei Gesundheitsdaten laut herrschender
+  Meinung auch dann nur mit den Eltern). Mindestalter: **keins** (Benjamins Entscheidung vom 24.11.2026, 23:30 Uhr).
+  (24.11.2026) Erledigt 26.11.2026: Dialog vor der ersten KI-Funktion mit Eltern-Hinweis, Widerruf im Profil, ohne
+  Einwilligung keine KI-Anfrage (App und Server, Header `X-AI-Consent`), Datenschutz B3 und „Mindestalter“ ergänzt
+  (Vorrang 1, 9.1).
+- **Claude-API für andere und Minderjährige:** Laufen die KI-Funktionen später mit der Claude-API für andere, gelten
+  Anthropics Vorgaben für Produkte, die Minderjährige nutzen können
+  (https://support.claude.com/en/articles/9307344) – die App hat kein Mindestalter (Vorrang 2, Antwort 3). Vor dem Start
+  des Servers für andere prüfen. (25.11.2026)
+- **Einwilligung nachweisen:** Art. 7 Abs. 1 DSGVO verlangt, dass der Verantwortliche eine Einwilligung nachweisen kann.
+  Heute liegt sie nur auf dem Gerät (Fassung und Zeitpunkt); der Server sieht sie bei jeder KI-Anfrage im Header
+  `X-AI-Consent`, speichert sie aber nicht. Mit der Speicherschicht aus 9.2 je Konto bzw. Geräte-ID Fassung, Zeitpunkt
+  und Widerruf speichern (ohne Inhalte der Anfragen). (26.11.2026)
+- **Einwilligung gilt pro Gerät:** Wer sich auf einem fremden Gerät anmeldet, auf dem schon jemand den KI-Funktionen
+  zugestimmt hat, wird nicht noch einmal gefragt (wie bei „Geteilte Geräte“). Mit 9.2 könnte die Einwilligung zum Konto
+  wandern: beim Anmelden die des Kontos übernehmen bzw. fragen. (26.11.2026)
+- **Fassung der Einwilligung erhöhen:** Ändert sich, was an wen geht (z. B. ein neuer KI-Anbieter, der Reel-Import aus
+  9.4 mit Ton und Standbildern), `AI_CONSENT_VERSION` in `app/src/lib/aiConsent.ts` und `server/src/ai/consent.ts`
+  gemeinsam erhöhen und die Texte im Dialog (`aiConsent.*`, fünf Sprachen) und in B3 anpassen – dann fragt die App neu.
+  Eine ältere App bekommt vom Server dann 403 mit „Bitte FoodTracker neu laden bzw. aktualisieren“. Am 27.11.2026 auf 2
+  erhöht („KI vom Laptop“ als dritte Möglichkeit im Dialog); der Reel-Import (9.4) erhöht auf 3. (26.11.2026)
+- **Datenschutzerklärung passt zum Server?** `BETRIEB.ki` in `app/src/legal/angaben.ts` bestimmt, welche KI die
+  Datenschutzerklärung nennt; welche der Server wirklich nutzt, meldet `/api/health`. Weichen beide ab (z. B. „claude“
+  eingetragen, der Server läuft mit Ollama), könnte die App im Bildschirm „Impressum & Datenschutz“ einen Hinweis für den
+  Betreiber zeigen. (27.11.2026)
+- **„Passwort vergessen?“ braucht einen Mail-Dienst:** Ohne `SMTP_HOST` und `SMTP_FROM` in `server/.env` gibt es keinen
+  Code per E-Mail, die App blendet den Knopf dann aus (seit dem App-Teil von 9.1). Wer dann sein Passwort vergisst,
+  kommt nicht mehr ins Konto – ein Admin kann kein Passwort setzen. Kostenlos geht es z. B. mit Gmail und einem
+  App-Passwort (Anleitung in `.env.example`); für viele Nutzer:innen später ein Mail-Dienst mit Gratis-Kontingent.
+  (25.11.2026)
+- **E-Mail-Adresse bei der Registrierung bestätigen:** Ohne Bestätigungs-Mail lässt sich bei der Registrierung nicht
+  ganz verbergen, ob eine Adresse schon ein Konto hat (eine vergebene mit fremdem Passwort ergibt einen Fehler statt
+  eines Kontos) – das Rate-Limit pro IP-Adresse bremst systematisches Ausprobieren. Mit Mail-Dienst: immer „Bitte
+  bestätige deine Adresse“ antworten und erst nach dem Code anlegen; damit wäre auch `ADMIN_EMAILS` ohne den Umweg
+  über „Passwort vergessen?“ sicher. (25.11.2026)
+- **scrypt auf sehr kleinen Servern:** Eine Passwort-Prüfung kostet hier rund 0,2 s und 32 MiB; auf einem Gratis-Server
+  mit 0,1 CPU eher 1–2 s. Falls das stört, die Kosten in `auth/password.ts` senken (alte Hashes werden beim nächsten
+  Anmelden automatisch neu berechnet, `needsRehash`). (25.11.2026)
+- **Sicherung der Historie startet ohne Nachfrage:** Sobald ein Server erreichbar ist, geht das Tagebuch dorthin (so
+  gewünscht). Für Benjamins Laptop unkritisch; vor einem Server für andere zusammen mit der Einwilligung für die
+  KI-Funktionen fragen und im Profil abschaltbar machen – Ernährungsdaten können Gesundheitsdaten sein (Art. 9 DSGVO,
+  im Datenschutz-Entwurf B6 als `[[PRÜFEN]]`). (24.11.2026) Seit 27.11.2026 gilt dasselbe für den Abgleich von
+  Essgewohnheiten (Unverträglichkeiten, Körperdaten), Plan und Vorrat mit dem Konto (B7) – beides zusammen lösen.
+- **Eigene Fotos füllen den Speicher:** Eigene Rezeptfotos stehen als data-URI (je etwa 60–120 KB) im übrigen Zustand;
+  im Browser (localStorage, meist etwa 5 MB pro Adresse) ist nach einigen Dutzend Fotos Schluss. Seit 8.2 erscheint
+  dann ein Hinweis, und das Tagebuch ist nicht betroffen, aber Plan und Vorrat werden nicht mehr gespeichert. Lösung:
+  Fotos als Dateien (`expo-file-system`) bzw. im Browser in IndexedDB statt im Zustand. (24.11.2026)
+- **Teilen und Dateiauswahl in Expo Go ungeprüft:** „Als Tabelle (CSV)“, „Als Sicherung (JSON)“ und „Sicherung
+  importieren“ nutzen in der App `expo-sharing` und `expo-document-picker` (beide in Expo Go); im Browser im Rauchtest
+  geprüft, auf iPhone und Android ohne Gerät nicht. Benjamin im PR gebeten, es auszuprobieren. (24.11.2026)
+- **Tagebuch nur heute bearbeitbar:** Einträge lassen sich nur unter „Heute“ löschen, vergangene Tage im Profil weder
+  löschen noch ändern; nachtragen geht nur am selben Tag. Der Abgleich kann Änderungen schon (`updatedAt`) – eine
+  Bearbeitung im Profil wäre eine neue Funktion. (24.11.2026)
+- **Nutzerverzeichnis nur mit Zustimmung:** Heute steht jedes nicht gesperrte Konto mit Namen im Verzeichnis, das alle
+  Angemeldeten sehen. Datensparsamer: nur wer zustimmt oder etwas teilt. Vor dem Start der Anmeldung entscheiden.
+  (24.11.2026)
+- **RIS und Wikimedia aus der Cloud nicht lesbar:** WebFetch meldet beim RIS (Gesetzestexte) „ROBOTS_UNREACHABLE“ und
+  bei Wikimedia-Seiten „url_not_found“ – nicht auf anderem Weg holen. Für Rechtsfragen reichen meist die Erläuterungen
+  von WKO und USP (beide lesbar). (24.11.2026)
+- **Promo-Clips aktuell halten:** Ändert sich die Oberfläche deutlich, die Clips mit `node make-clips.cjs` neu
+  aufnehmen (etwa drei Minuten). Die Texteinblendungen versprechen bewusst nur, was ohne Server geht. (23.11.2026)
+- **App-Symbol ist noch das Expo-Standardsymbol** (`assets/icon.png`, Android-Symbole, Splash): Für die Stores
+  braucht es ein eigenes. Vorschlag: das neue Web-Symbol (`assets/icon-web.svg`, Schüssel mit Blättern) auch dafür
+  verwenden – Benjamin entscheidet über das Aussehen. (23.11.2026)
+- **Web: Video-Import** ist im Browser ausgeblendet (keine Video-Thumbnails, kein Dateisystem). Machbar wäre
+  es mit `<video>` + Canvas; lohnt erst, wenn es einen Server gibt. Achtung: `expo-image-picker` liefert die
+  Videolänge im Browser in Sekunden, in der App in Millisekunden. (23.11.2026)
+- ✅ **Doppeltes Emoji im Nutzerverzeichnis:** Die Karte zeigte „👥 👥 Nutzerverzeichnis“, weil der Text
+  `account.directory` schon das Emoji enthält und die Karte zusätzlich `icon="👥"` bekommt (`app/src/app/users.tsx`).
+  (23.11.2026) Erledigt 24.11.2026: Karte und Kopfzeile nutzen `account.directoryTitle` ohne Emoji (wie `admin.title`
+  neben `account.adminArea`); dieselbe Ursache hatte „🏆 ⭐ Am besten bewertet“ unter Rezepte. Ein Test in
+  `test/i18n.test.ts` prüft jetzt alle `<Card title={t(…)} icon=…>`: Der Titel darf in keiner Sprache mit einem
+  Emoji beginnen. Texte mit Emoji für Knöpfe bekommen einen eigenen Schlüssel.
+- **`expo lint` prüft keine `.cjs`-Dateien** (z. B. `app/scripts/web-smoke.cjs`); die einmal von Hand mit
+  `npx eslint scripts/web-smoke.cjs` prüfen, wenn sie geändert werden. (23.11.2026)
+- **Lint ist streng:** `npm run lint` bricht schon bei Warnungen ab (`--max-warnings 0`), damit sich keine
+  Warnungen ansammeln. Bewusst gewollte Ausnahmen mit `// eslint-disable-next-line <regel>` und einer
+  Begründung markieren. (23.11.2026)
+- **expo-doctor:** läuft inzwischen auch in der Cloud-Sitzung (`npx --yes expo-doctor`): 21 von 21 Checks
+  bestanden, `npx expo install --check` ist grün. (23.11.2026) Expo veröffentlicht oft Patchstände; am 24.11.
+  fehlten schon vier (u. a. expo-router 57.0.32) → `npx expo install --fix`, danach wieder 21 von 21. (24.11.2026)
+- **npm audit (App):** 12 Meldungen (8 mittel, 4 hoch), alle in Abhängigkeiten von Expo und ESLint
+  (u. a. `query-string`/`decode-uri-component` in expo-router, `minimatch`, `zod`). Nicht mit
+  `npm audit fix --force` beheben, sondern über neue Expo-Patchstände (`npx expo install --check`).
+  Der Server meldet nach dem Update 0 Schwachstellen. (23.11.2026)
+- **„App-Daten zurücksetzen“ im Profil fehlt:** Den ersten Fragebogen (mit automatischem Plan) kann man
+  in Expo Go nur testen, wenn man Expo Go neu installiert. Ein Knopf mit Sicherheitsabfrage hilft beim
+  Testen und passt zur Datenschutzerklärung (Daten selbst löschen). (23.11.2026)
+- **ESLint 9** gilt laut npm als nicht mehr unterstützt; erst auf ESLint 10 wechseln, wenn
+  `eslint-config-expo` es offiziell unterstützt. (23.11.2026)

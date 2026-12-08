@@ -6,6 +6,9 @@ node_modules/
 # Expo
 .expo/
 dist/
+dist-pages/
+dist-account/
+dist-e2e/
 web-build/
 expo-env.d.ts
 

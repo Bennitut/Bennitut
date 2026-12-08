@@ -1,16 +1,20 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Image, Text, TextInput, View } from "react-native";
+import { Image, Linking, Text, TextInput, View } from "react-native";
 import { Badge, Button, Card, Chip, ChipRow, ErrorText, Muted, Screen, colors, styles } from "../components/ui";
+import { providerName } from "../lib/account";
 import { api } from "../lib/api";
+import { confirmAction } from "../lib/confirmDialog";
+import { CONTACT_TOPIC_KEYS, replyMailto, type ContactMessageView } from "../lib/contact";
 import { RECIPES } from "../lib/catalog";
 import { useI18n } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import type { AdminUser, FlagReason, FlagSummary, RecipePhoto } from "../lib/types";
 
-type Tab = "users" | "flags" | "photos" | "recipes";
+type Tab = "users" | "flags" | "photos" | "recipes" | "messages";
 
-const PROVIDER_NAMES = { apple: "Apple", google: "Google", dev: "Test" } as const;
+/** Gerät der Absender:in (Namen, nicht übersetzt). */
+const PLATFORM_NAMES = { ios: "iOS", android: "Android", web: "Web" } as const;
 
 const REASON_KEYS: Record<FlagReason, "feedback.reasonText" | "feedback.reasonAmounts" | "feedback.reasonImage" | "feedback.reasonOther"> = {
   text: "feedback.reasonText",
@@ -28,6 +32,7 @@ export default function AdminScreen() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [flags, setFlags] = useState<FlagSummary[]>([]);
   const [photos, setPhotos] = useState<RecipePhoto[]>([]);
+  const [messages, setMessages] = useState<ContactMessageView[]>([]);
   const [error, setError] = useState<string | null>(null);
   const date = (iso: string) => new Date(iso).toLocaleDateString(i18n.language);
   const recipeName = (id: string) => {
@@ -43,6 +48,7 @@ export default function AdminScreen() {
       if (tab === "flags") setFlags(await api.flags());
       if (tab === "photos") setPhotos(await api.adminPhotos());
       if (tab === "recipes") await refreshOverrides();
+      if (tab === "messages") setMessages(await api.adminContactMessages());
     } catch (e) {
       setError(i18n.error(e));
     }
@@ -63,11 +69,9 @@ export default function AdminScreen() {
     }
   };
 
-  const confirm = (title: string, action: () => Promise<unknown>) =>
-    Alert.alert(title, "", [
-      { text: t("common.cancel"), style: "cancel" },
-      { text: "OK", style: "destructive", onPress: () => run(action) },
-    ]);
+  const confirm = async (title: string, action: () => Promise<unknown>) => {
+    if (await confirmAction({ title, confirm: "OK", cancel: t("common.cancel") })) await run(action);
+  };
 
   if (!auth || !isAdmin) {
     return (
@@ -84,7 +88,7 @@ export default function AdminScreen() {
   return (
     <Screen>
       <ChipRow>
-        {(["users", "flags", "photos", "recipes"] as const).map((key) => (
+        {(["users", "flags", "photos", "recipes", "messages"] as const).map((key) => (
           <Chip key={key} label={t(`admin.${key}`)} selected={tab === key} onPress={() => setTab(key)} />
         ))}
       </ChipRow>
@@ -104,7 +108,7 @@ export default function AdminScreen() {
                 />
               </View>
               <Muted>
-                {user.email ?? "—"} · {t("account.via", { provider: PROVIDER_NAMES[user.provider] })}
+                {user.email ?? "—"} · {t("account.via", { provider: providerName(user.provider, t("account.providerEmail")) })}
               </Muted>
               <Muted>
                 {t("account.joined", { date: date(user.createdAt) })} · {t("admin.lastLogin", { date: date(user.lastLoginAt) })}
@@ -183,6 +187,43 @@ export default function AdminScreen() {
               <Button label={t("admin.deletePhoto")} variant="secondary" onPress={() => confirm(t("admin.deletePhoto"), () => api.adminDeletePhoto(photo.id))} />
             </Card>
           ))
+        )
+      ) : null}
+
+      {tab === "messages" ? (
+        messages.length === 0 ? (
+          <Card>
+            <Muted>{t("admin.noMessages")}</Muted>
+          </Card>
+        ) : (
+          messages.map((m) => {
+            const topic = t(CONTACT_TOPIC_KEYS[m.topic]);
+            const details = [m.name || t("admin.anonymousSender"), date(m.createdAt), m.platform ? PLATFORM_NAMES[m.platform] : null, m.language];
+            return (
+              <Card key={m.id} title={topic} icon="✉️">
+                <Muted>{details.filter(Boolean).join(" · ")}</Muted>
+                {m.account ? <Muted>{t("admin.withAccount", { name: m.account.email ? `${m.account.name} <${m.account.email}>` : m.account.name })}</Muted> : null}
+                <Text style={styles.text} selectable>
+                  {m.message}
+                </Text>
+                <Muted>{m.email ?? t("admin.noReplyAddress")}</Muted>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  {m.email ? (
+                    <View style={{ flex: 1 }}>
+                      <Button
+                        label={t("admin.reply")}
+                        variant="secondary"
+                        onPress={() => Linking.openURL(replyMailto(m.email!, t("admin.replySubject", { topic })))}
+                      />
+                    </View>
+                  ) : null}
+                  <View style={{ flex: 1 }}>
+                    <Button label={t("admin.resolve")} onPress={() => run(() => api.adminResolveContact(m.id))} />
+                  </View>
+                </View>
+              </Card>
+            );
+          })
         )
       ) : null}
 
