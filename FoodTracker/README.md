@@ -128,8 +128,8 @@ erst nach dem Server gestartet wird. Fest wählen mit `AI_PROVIDER=claude` oder 
 mit `OLLAMA_MODEL` (Alternative mit Bildverständnis: `qwen3-vl:8b`). Claude nimmt je Funktion das günstigste Modell, das
 taugt – Haiku 5.5 für Übersetzen und „Text verbessern“, Sonnet 5.5 für Foto, Kassenbon, Import und KI-Wünsche; ändern
 mit `CLAUDE_MODEL` bzw. `CLAUDE_MODEL_<FUNKTION>`. Bei jeder KI-Anfrage zeigt das Server-Fenster Modell, Dauer, Tokens
-und die geschätzten Kosten („rund 0,0078 $“, bei Ollama „kostenlos“). Lokal dauert eine Antwort oft 20–90 Sekunden, die
-erste länger (das Modell wird geladen). Kommt genau dieselbe Anfrage noch einmal – dasselbe Foto, derselbe Beitrag,
+und die geschätzten Kosten („rund 0,0078 $“, bei Ollama „kostenlos“). Lokal dauert eine Antwort oft 20–90 Sekunden;
+das Modell lädt der Server vorher eigens (siehe „KI ist langsam“ unten). Kommt genau dieselbe Anfrage noch einmal – dasselbe Foto, derselbe Beitrag,
 dasselbe Rezept in dieselbe Sprache, etwa nach einem Verbindungsabbruch –, antwortet der Server 24 Stunden lang aus dem
 Zwischenspeicher, ohne die KI erneut zu fragen (im Fenster „aus dem Zwischenspeicher … kostenlos“; nicht bei
 KI-Wünschen im Plan, die sollen bei jedem neuen Plan Neues bringen; `AI_CACHE_HOURS`, `0` = aus). Mit Claude gilt ein
@@ -141,6 +141,27 @@ Start unter „KI-Monatsdeckel“ den Stand. Ollama kostet nichts und zählt nic
 Server ist keine KI eingerichtet“ – alles andere geht auch so. Alle Variablen erklärt `server/.env.example`. Vor der
 ersten KI-Funktion fragt die App einmal um Erlaubnis (widerrufbar im Profil unter „KI-Funktionen“); KI-Anfragen ohne
 Einwilligung lehnt der Server ab (`403 ai_consent_required`, Header `X-AI-Consent`).
+
+**KI ist langsam (Ollama):** Beim Start lädt der Server das Modell vor; das Server-Fenster meldet, sobald es bereit ist,
+und ob es auf der Grafikkarte rechnet („rechnet auf der Grafikkarte (5,3 von 6,6 GB im Grafikspeicher)“) oder
+größtenteils auf dem Prozessor – dann dauern Antworten oft Minuten statt Sekunden, und Importe können am Zeitlimit
+scheitern. Ein Teil im Arbeitsspeicher ist normal (im Beispiel der Ollama-Doku liegt rund ein Fünftel von gemma4
+dort). Dasselbe zeigt `ollama ps` in der Spalte PROCESSOR (z. B. „19%/81% CPU/GPU“), `/api/health` unter `ai.memory`
+und die Server-Zeile im Profil der App. Was helfen kann:
+
+1. Ollama und den NVIDIA-Treiber aktualisieren: `winget upgrade Ollama.Ollama`; Ollama braucht unter Windows einen
+   NVIDIA-Treiber ab 551.61 (`nvidia-smi` zeigt oben „Driver Version“). Danach Ollama neu starten (Symbol unten rechts →
+   Quit, dann aus dem Startmenü) und den Server ebenso.
+2. Laptop ans Netzteil und die Grafikkarte nicht abschalten (Energiesparmodus bzw. ein Modus „nur integrierte Grafik“
+   im Programm des Herstellers). Programme schließen, die viel Grafikspeicher belegen – `nvidia-smi` listet sie.
+3. Welche Grafikkarte Ollama gefunden hat, steht beim Start von Ollama in `%LOCALAPPDATA%\Ollama\server.log` (Win+R,
+   `explorer %LOCALAPPDATA%\Ollama`). Nimmt es die eingebaute Grafik statt der NVIDIA-Karte, laut Ollama-Doku die
+   Windows-Umgebungsvariable `GGML_VK_VISIBLE_DEVICES` auf die Nummer der NVIDIA-Karte setzen (oder Vulkan mit
+   `OLLAMA_VULKAN=0` ausschalten), dann Ollama neu starten.
+
+Fürs Laden hat der Server 5 Minuten, für die Antwort danach `OLLAMA_TIMEOUT_SECONDS` (Standard 240, höchstens 300). Das
+Modell bleibt nach der letzten Anfrage 30 Minuten im Speicher (`OLLAMA_KEEP_ALIVE`, z. B. `2h`, `-1` = bis Ollama beendet
+wird); danach lädt die nächste KI-Funktion es neu, und die App zeigt solange „Die KI wird gestartet …“.
 
 **Instagram:** Instagram gibt die Beschreibung ohne Anmeldung oft nicht heraus. Dann die Caption des Beitrags
 kopieren und beim Import ins Feld „Beschreibung“ einfügen – oder das Reel speichern bzw. beim Abspielen eine
@@ -322,8 +343,9 @@ cloudflared tunnel --url http://127.0.0.1:11435     # zweites Fenster: https-Adr
 ```
 
 Beim Server im Internet `OLLAMA_URL` (Adresse des Tunnels), `OLLAMA_API_KEY` (= `OLLAMA_RELAY_KEY`) und
-`AI_PROVIDER=ollama` setzen. Die Weiterleitung lässt nur `GET /api/tags`, `GET /api/version` und `POST /api/chat` durch
-(kein Herunterladen oder Löschen von Modellen), nur mit `Authorization: Bearer <Schlüssel>`, bis 32 MB pro Anfrage, und
+`AI_PROVIDER=ollama` setzen. Die Weiterleitung lässt nur `GET /api/tags`, `GET /api/version`, `GET /api/ps` und
+`POST /api/chat` durch, dazu `POST /api/generate` nur zum Laden des Modells (kein Prompt; kein Herunterladen oder Löschen
+von Modellen), nur mit `Authorization: Bearer <Schlüssel>`, bis 32 MB pro Anfrage, und
 gibt weder den Schlüssel noch andere Header an Ollama weiter. Lehnt sie den Schlüssel ab, sagen es die Startmeldung und
 `/api/health` (`reason: "unauthorized"`). Einzelheiten und Grenzen (wechselnde Adresse beim Quick Tunnel, Cloudflare
 bricht nach 125 Sekunden ohne Antwort ab): [`docs/SERVER-HOSTING.md`](docs/SERVER-HOSTING.md), „KI vom Laptop“.
@@ -451,8 +473,9 @@ gleichzeitige Versuche mit dem Code, Umzug aus `users.json`), Community-Rezepte,
 Admin-Änderungen auf beiden Datenbanken (Fotos als Dateien, nur echte Bilder, Bilddateien verschwinden mit dem Foto,
 dem Rezept bzw. dem Konto, Übernahme ins Konto ohne Doppeltes, Umzug aus `community.json`, `feedback.json` und
 `recipe-overrides.json`), die Auslieferung der Bilder, Planer, KI-Anbieter mit nachgebautem Ollama (auch mit Schlüssel
-über die Weiterleitung `ollama:relay`: nur drei Pfade, nur mit Schlüssel, nichts davon an Ollama, Größengrenze, Ollama
-aus oder zu langsam, kein Schlüssel über http ins Internet), CORS, den Dev-Login (nie über einen Proxy oder Tunnel),
+über die Weiterleitung `ollama:relay`: nur die nötigen Pfade, Laden ohne Prompt, nur mit Schlüssel, nichts davon an Ollama, Größengrenze, Ollama
+aus oder zu langsam, kein Schlüssel über http ins Internet; Modell vor der ersten Antwort mit eigenem Zeitlimit laden,
+nur einmal bei gleichzeitigen Anfragen, Grafikkarte oder Prozessor im Server-Fenster und in `/api/health`), CORS, den Dev-Login (nie über einen Proxy oder Tunnel),
 den Betrieb im Container (Lebenszeichen ohne KI, Health-Check samt Zeitlimit gegen den echten Server, Dev-Login nur zum Testen,
 Startmeldung ohne WLAN und ohne Zugangsdaten aus `OLLAMA_URL`, Dockerfile und `.dockerignore`), den Objektspeicher für
 Fotos (Signatur mit den Beispielen der AWS-Doku; Speichern, Lesen, Löschen und seitenweises Auflisten gegen einen

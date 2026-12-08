@@ -248,6 +248,9 @@ const server = serve({ fetch: app.fetch, port }, async () => {
     );
   }
   console.log("");
+  // Ollama: Modell im Hintergrund vorladen, damit schon die erste KI-Anfrage nicht aufs Laden warten muss – das Fenster
+  // meldet, wann es bereit ist und ob es auf der Grafikkarte rechnet (Backlog V3.1).
+  if (status.provider === "ollama" && status.state === "ready") void ai.preload();
 });
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (err.code !== "EADDRINUSE") throw err;

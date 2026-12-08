@@ -59,7 +59,7 @@ describe("KI-Einstellungen aus der Umgebung", () => {
       provider: undefined,
       hasAnthropicKey: false,
       claudeModels: DEFAULT_CLAUDE_MODELS,
-      ollama: { url: "http://127.0.0.1:11434", model: "gemma4:e4b", numCtx: 16384, timeoutMs: 240_000 },
+      ollama: { url: "http://127.0.0.1:11434", model: "gemma4:e4b", numCtx: 16384, timeoutMs: 240_000, keepAlive: "30m" },
       cache: { ttlMs: 24 * 60 * 60_000, maxEntries: 500 },
     });
   });
@@ -77,7 +77,7 @@ describe("KI-Einstellungen aus der Umgebung", () => {
       provider: "ollama",
       hasAnthropicKey: true,
       claudeModels: DEFAULT_CLAUDE_MODELS,
-      ollama: { url: "http://192.168.1.5:11434", model: "qwen3-vl:8b", numCtx: 8192, timeoutMs: 90_000 },
+      ollama: { url: "http://192.168.1.5:11434", model: "qwen3-vl:8b", numCtx: 8192, timeoutMs: 90_000, keepAlive: "30m" },
       cache: { ttlMs: 24 * 60 * 60_000, maxEntries: 500 },
     });
   });
@@ -229,10 +229,11 @@ describe("Ollama", () => {
       return url.endsWith("/api/tags") ? Response.json({ models: [{ name: "gemma4:e4b" }] }) : reply(TRANSLATED);
     };
     await translateRecipe(new Ai(settings({ ollama: { ...OLLAMA, url: "https://ki.example.org", apiKey: "geheim-123" } }), fetchFn), TEXT, "en");
-    expect(seen).toEqual(["Bearer geheim-123", "Bearer geheim-123"]);
+    // /api/tags, /api/ps (ist das Modell geladen?) und /api/chat
+    expect(seen).toEqual(["Bearer geheim-123", "Bearer geheim-123", "Bearer geheim-123"]);
     seen.length = 0;
     await translateRecipe(new Ai(settings(), fetchFn), TEXT, "en");
-    expect(seen).toEqual([null, null]);
+    expect(seen).toEqual([null, null, null]);
   });
 
   it("erkennt einen abgelehnten Schlüssel und den Abbruch durch den Tunnel (524)", async () => {

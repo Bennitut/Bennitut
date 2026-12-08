@@ -480,7 +480,8 @@ export function createApp({
   app.get("/api/health", async (c) =>
     c.json({
       ok: true,
-      ai: await ai.status(),
+      // Mit Ollama dazu, ob das Modell geladen ist und wie viel im Grafikspeicher liegt (`memory`, Backlog V3.1).
+      ai: await ai.status({ memory: true }),
       // Kontaktformular (POST /api/contact); ältere Server ohne Angabe kennen es nicht – dann bietet die App die E-Mail an.
       contact: true,
       import: {
@@ -518,6 +519,17 @@ export function createApp({
       "Cache-Control": "private, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
     });
+  });
+
+  /**
+   * KI bereit machen (Backlog V3.1): Mit Ollama lädt der Server das Modell, falls es nicht im Speicher ist – mit eigenem
+   * Zeitlimit, damit die KI-Anfrage danach nur noch auf die Antwort wartet. Die App ruft das vor jeder KI-Funktion auf
+   * und zeigt „Die KI wird gestartet …“, solange es dauert. An die KI geht dabei nichts über Nutzer:innen – deshalb ohne
+   * Einwilligung und ohne Zählen zur Grenze für KI-Anfragen; Fehler wie bei den KI-Funktionen (z. B. 503 ohne KI).
+   */
+  app.post("/api/ai/warmup", async (c) => {
+    await (await aiFor(c)).warmUp();
+    return c.json({ ok: true });
   });
 
   app.post("/api/analyze/meal", async (c) => {

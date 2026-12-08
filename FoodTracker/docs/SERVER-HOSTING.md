@@ -273,8 +273,9 @@ Render hat keine Grafikkarte, Ollama läuft dort nicht sinnvoll. Drei Möglichke
 
 Ollama selbst kennt keine Schlüssel und darf nie direkt ins Internet. Deshalb gibt es eine kleine **Weiterleitung**
 (`npm run ollama:relay`): Sie läuft auf dem Laptop, lauscht nur dort (127.0.0.1, Port 11435) und lässt nur durch, wer
-den Schlüssel kennt – und nur drei Arten von Anfragen: Modelle auflisten, Version und Chat (mehr braucht der
-FoodTracker-Server nicht). Modelle herunterladen, anlegen oder löschen geht von außen nicht. Ein Tunnel macht die
+den Schlüssel kennt – und nur die Anfragen, die der FoodTracker-Server braucht: Modelle auflisten, Version, welches
+Modell gerade geladen ist, das Modell laden (ohne Frage daran) und Chat. Modelle herunterladen, anlegen oder löschen geht
+von außen nicht. Die Weiterleitung kommt aus dem Repo: Nach einem `git pull` auf dem Laptop sie einmal neu starten. Ein Tunnel macht die
 Weiterleitung über https erreichbar; der Server bei Render schickt den Schlüssel bei jeder Anfrage mit
 (`Authorization: Bearer …`) und startet gar nicht erst, wenn der Schlüssel unverschlüsselt über http ginge.
 

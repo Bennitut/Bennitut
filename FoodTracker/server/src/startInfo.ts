@@ -2,6 +2,7 @@ import { networkInterfaces } from "node:os";
 import type { AiBudgetSettings, AiMonthSpend } from "./ai/budget.js";
 import type { AiCacheSettings } from "./ai/cache.js";
 import { formatBudgetUsd } from "./ai/models.js";
+import { MOSTLY_GPU_SHARE, gpuShare } from "./ai/ollama.js";
 import type { AiStatus } from "./ai/provider.js";
 import type { WhisperSettings } from "./ai/whisper.js";
 import { trustProxyLine, type TrustProxy } from "./http/proxy.js";
@@ -50,6 +51,51 @@ export function aiLine(status: AiStatus, ollama: { url: string; model: string },
         "    zu Ollama auf einem anderen Rechner (docs/SERVER-HOSTING.md)."
       : `    Kostenlos: winget install Ollama.Ollama, dann ollama pull ${ollama.model} – der Server merkt es ohne Neustart.`)
   );
+}
+
+const oneDecimal = (n: number) => n.toLocaleString("de-AT", { maximumFractionDigits: 1 });
+/** Gigabyte wie bei `ollama ps` (1 GB = 10⁹ Byte), eine Nachkommastelle. */
+const gb = (bytes: number) => (bytes > 0 && bytes < 50_000_000 ? "unter 0,1" : oneDecimal(bytes / 1e9));
+
+/**
+ * Was helfen kann, wenn Ollama auf dem Prozessor rechnet – nach der Ollama-Doku (FAQ: `ollama ps`, Spalte PROCESSOR;
+ * Windows: Treiber ab 551.61, Protokoll in %LOCALAPPDATA%\Ollama). Einzelheiten im README unter „KI ist langsam“.
+ */
+const CPU_HINTS = [
+  "    Antworten dauern so oft Minuten statt Sekunden. „ollama ps“ zeigt dasselbe in der Spalte PROCESSOR. Was oft hilft:",
+  "    · Ollama und NVIDIA-Treiber aktualisieren: winget upgrade Ollama.Ollama; Ollama braucht Treiber 551.61 oder neuer.",
+  "    · Laptop ans Netzteil, Grafikkarte nicht abschalten (Energiesparmodus), Programme mit viel Grafikspeicher schließen.",
+  "    · Welche Grafikkarte Ollama nutzt, steht in %LOCALAPPDATA%\\Ollama\\server.log – mehr im README unter „KI ist langsam“.",
+];
+
+/**
+ * Zeile fürs Serverfenster, sobald Ollama das Modell geladen hat (ai/provider.ts): wie lange es gedauert hat und ob es
+ * auf der Grafikkarte oder dem Prozessor rechnet (GET /api/ps: size_vram gegenüber size, wie die Spalte PROCESSOR von
+ * `ollama ps`). Rechnet es größtenteils auf dem Prozessor, mit `hints` darunter, was helfen kann.
+ */
+export function modelLoadedLine({
+  model,
+  seconds,
+  memory,
+  hints,
+}: {
+  model: string;
+  seconds: number | null;
+  memory: { size: number; vram: number } | null;
+  hints: boolean;
+}): string {
+  const after = seconds === null ? "" : ` (nach ${oneDecimal(seconds)} s)`;
+  const share = memory ? gpuShare(memory) : null;
+  if (!memory || share === null) return `KI: ${model} ist geladen${after}.`;
+  if (share >= 1) return `KI: ${model} ist geladen${after} und rechnet ganz auf der Grafikkarte.`;
+  if (share >= MOSTLY_GPU_SHARE) {
+    return `KI: ${model} ist geladen${after} und rechnet auf der Grafikkarte (${gb(memory.vram)} von ${gb(memory.size)} GB im Grafikspeicher).`;
+  }
+  const line =
+    share === 0
+      ? `KI: ${model} ist geladen${after}, rechnet aber ganz auf dem Prozessor – Ollama nutzt keine Grafikkarte.`
+      : `KI: ${model} ist geladen${after}, rechnet aber größtenteils auf dem Prozessor: nur ${gb(memory.vram)} von ${gb(memory.size)} GB im Grafikspeicher.`;
+  return hints ? [line, ...CPU_HINTS].join("\n") : line;
 }
 
 /** Welche Websites den Server aus dem Browser nutzen dürfen (CORS, http/cors.ts); `extra` aus CORS_ORIGINS. */
