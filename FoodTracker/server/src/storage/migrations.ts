@@ -185,6 +185,23 @@ export const MIGRATIONS: readonly Migration[] = [
       "CREATE INDEX ai_spend_by_payer ON ai_spend (payer)",
     ],
   },
+  {
+    version: 6,
+    name: "Google mit einem Konto mit Passwort verknüpft",
+    // Weitere Anmeldungen eines Kontos (auth/users.ts, loginGoogle): Meldet sich jemand mit Google an, dessen von Google
+    // bestätigte Adresse schon ein Konto mit Passwort hat, und bestätigt das mit dem Passwort, meldet diese
+    // Google-Kennung (provider_sub = „sub“ im Token) danach immer dieses Konto an. Geht mit dem Konto.
+    up: [
+      `CREATE TABLE user_logins (
+        provider TEXT NOT NULL,
+        provider_sub TEXT NOT NULL,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (provider, provider_sub)
+      )`,
+      "CREATE INDEX user_logins_by_user ON user_logins (user_id)",
+    ],
+  },
 ];
 
 /** Die Datenbank wurde schon von einer neueren Server-Fassung umgebaut – lieber nicht starten als Daten verderben. */

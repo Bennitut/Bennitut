@@ -612,7 +612,8 @@ Der Server liest außerdem diese Umgebungsvariablen:
 |---|---|
 | `ADMIN_EMAILS` | Kommagetrennte E-Mail-Adressen, die bei der Anmeldung automatisch Admin werden (z. B. deine eigene). Konten mit Passwort erst mit bestätigter Adresse (bisher durch einmal „Passwort vergessen?“), sonst könnte sich jede:r mit dieser Adresse registrieren. Weitere Admins vergibst du danach im Admin-Bereich. |
 | `APPLE_BUNDLE_IDS` | Bundle-IDs für „Mit Apple anmelden“. Standard `host.exp.Exponent` (Expo Go); für die eigene App `com.bennitut.foodtracker` ergänzen. |
-| `GOOGLE_CLIENT_IDS` | OAuth-Client-IDs aus der Google Cloud Console (iOS, Android, Web), kommagetrennt. |
+| `GOOGLE_WEB_CLIENT_ID` | Client-ID vom Typ „Webanwendung“ aus der Google Cloud Console für „Mit Google anmelden“ im Browser; die App bekommt sie über `/api/auth/config`. Hat die von Google bestätigte Adresse schon ein Konto mit Passwort, legt der Server nicht still ein zweites Konto an: Die App fragt einmal nach dem Passwort und verbindet Google mit diesem Konto (oder legt auf ausdrücklichen Wunsch ein eigenes an). |
+| `GOOGLE_CLIENT_IDS` | Weitere OAuth-Client-IDs aus der Google Cloud Console (iOS, Android für einen eigenen Build), kommagetrennt. |
 | `ALLOW_DEV_LOGIN` | `1` erlaubt eine Test-Anmeldung nur mit Name/E-Mail – **nur zum Ausprobieren, nie auf einem öffentlichen Server**. Anfragen über einen Tunnel oder Proxy (Header wie `CF-Connecting-IP` oder `X-Forwarded-For`) lehnt der Server dafür ab, im Betrieb (`NODE_ENV=production`) wirkt die Variable gar nicht. |
 
 In der App kommen die Google-Client-IDs aus `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`

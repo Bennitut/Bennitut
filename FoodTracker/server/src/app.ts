@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
+import type { JWTVerifyGetKey } from "jose";
 import { z } from "zod";
 import { AiBudget, AiBudgetError, DEFAULT_AI_BUDGET, type AiBudgetSettings } from "./ai/budget.js";
 import { AI_CONSENT_HEADER, VIDEO_IMPORT_CONSENT_VERSION, requireAiConsent } from "./ai/consent.js";
@@ -9,7 +10,7 @@ import { analyzeMealPhoto, analyzeReceipt, generateRecipes, improveRecipe, impor
 import { AI_ERROR_STATUS, AiError, AnalysisError } from "./ai/types.js";
 import { OverrideStore } from "./admin/overrides.js";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem, type ScryptCost } from "./auth/password.js";
-import { AuthError, RESET_MINUTES, ROLES, UserStore, normalizeEmail, verifyAppleToken, verifyGoogleToken, type User } from "./auth/users.js";
+import { AuthError, LinkRequiredError, RESET_MINUTES, ROLES, UserStore, normalizeEmail, verifyAppleToken, verifyGoogleToken, type User } from "./auth/users.js";
 import { FLAG_REASONS, FeedbackStore } from "./community/feedback.js";
 import {
   CONTACT_MESSAGE_MAX_LENGTH,
@@ -238,6 +239,13 @@ export interface AuthConfig {
   appleAudiences: string[];
   /** OAuth-Client-IDs für „Mit Google anmelden“ (iOS, Android, Web). */
   googleAudiences: string[];
+  /**
+   * Client-ID vom Typ „Webanwendung“ für „Mit Google anmelden“ in der Web-Version: zählt zu googleAudiences, und die
+   * App bekommt sie über /api/auth/config (Client-IDs sind nicht geheim – Google zeigt sie jeder Website).
+   */
+  googleWebClientId?: string;
+  /** Schlüssel zum Prüfen der Google-ID-Tokens; ohne Angabe die öffentlichen Schlüssel von Google. */
+  googleKeys?: JWTVerifyGetKey;
   /** Diese E-Mail-Adressen werden bei der Anmeldung automatisch Admin. */
   adminEmails: string[];
   /** Anmeldung nur mit Namen, zum Testen ohne Apple/Google – nie in Produktion. */
@@ -339,6 +347,8 @@ export function createApp({
   const community = new CommunityStore(db, images);
   const feedback = new FeedbackStore(db, images);
   const users = new UserStore(db, auth.adminEmails.map((e) => e.toLowerCase()), passwordCost);
+  // Die Client-ID der Web-Version zählt immer mit – eine Zeile GOOGLE_WEB_CLIENT_ID in server/.env reicht zum Testen.
+  const googleAudiences = [...new Set([...auth.googleAudiences, ...(auth.googleWebClientId ? [auth.googleWebClientId] : [])])];
   const overrides = new OverrideStore(db);
   const diary = new DiaryStore(db);
   /** Nachrichten aus dem Kontaktformular (contact/messages.ts). */
@@ -448,6 +458,8 @@ export function createApp({
     if (err instanceof AiError) return c.json({ error: `ai_${err.code}` }, AI_ERROR_STATUS[err.code]);
     if (err instanceof PlanError) return c.json({ error: `plan_${err.code}`, detail: err.detail }, 422);
     if (err instanceof SocialFetchError) return c.json({ ...err.details, error: `social_${err.code}` }, 422);
+    // Die Adresse ist die aus dem eigenen Google-Token – die Antwort verrät nichts, was die Anfragende nicht schon weiß.
+    if (err instanceof LinkRequiredError) return c.json({ error: "auth_link_required", email: err.email }, 409);
     if (err instanceof AuthError) {
       const status = (
         {
@@ -460,6 +472,7 @@ export function createApp({
           no_password: 400,
           invalid_code: 400,
           not_configured: 501,
+          link_required: 409,
         } as const
       )[err.code];
       if (err.code === "weak_password") return c.json({ error: "auth_weak_password", minLength: PASSWORD_MIN_LENGTH, maxLength: PASSWORD_MAX_LENGTH }, status);
@@ -828,10 +841,23 @@ export function createApp({
     return c.json({ token, user: me(user) });
   });
 
+  // Mit Google (UserStore.loginGoogle): Hat die von Google bestätigte Adresse schon ein Konto mit Passwort, antwortet der
+  // Server mit 409 auth_link_required. Die App schickt dann das Passwort mit (verknüpfen) oder `separate` (eigenes Konto).
   app.post("/api/auth/google", async (c) => {
-    const body = z.object({ idToken: z.string().min(10).max(5000) }).parse(await readJson(c));
-    const identity = await verifyGoogleToken(body.idToken, auth.googleAudiences);
-    const { token, user } = await users.login({ provider: "google", sub: identity.sub, email: identity.email, name: identity.name });
+    const body = z
+      .object({ idToken: z.string().min(10).max(5000), password: PasswordField.optional(), separate: z.boolean().optional() })
+      .refine((b) => b.password === undefined || b.separate !== true, { message: "password_or_separate" })
+      .parse(await readJson(c));
+    const identity = await verifyGoogleToken(body.idToken, googleAudiences, auth.googleKeys);
+    if (body.password === undefined) {
+      const { token, user } = await users.loginGoogle(identity, { separate: body.separate === true });
+      return c.json({ token, user: me(user) });
+    }
+    // Mit Passwort dieselben Grenzen wie bei der Anmeldung mit Passwort – die Fehlversuche zählen für die Adresse.
+    const key = identity.email ? normalizeEmail(identity.email) : `google:${identity.sub}`;
+    const wait = authLimits.login.hit(clients.key(c)) || authLimits.failures.wait(key);
+    if (wait) return tooMany(c, wait);
+    const { token, user } = await countingFailures(key, () => users.loginGoogle(identity, { password: body.password }));
     return c.json({ token, user: me(user) });
   });
 
@@ -987,7 +1013,13 @@ export function createApp({
       format: "foodtracker-account-export",
       version: 1,
       exportedAt,
-      account: { ...me(user), lastLoginAt: user.lastLoginAt, ...(user.provider === "password" ? { emailVerified: user.emailVerified === true } : {}) },
+      account: {
+        ...me(user),
+        lastLoginAt: user.lastLoginAt,
+        ...(user.provider === "password" ? { emailVerified: user.emailVerified === true } : {}),
+        // Mit dem Konto verknüpfte Anmeldungen (Google), mit der Kennung bei Google und dem Zeitpunkt des Verknüpfens.
+        linkedLogins: await users.linkedLogins(user.id),
+      },
       diary: await diary.entries(actor),
       ...(await exportUserData(synced, actor, images)),
       community: await community.exportFor(actor),
@@ -1001,7 +1033,8 @@ export function createApp({
   app.get("/api/auth/config", (c) =>
     c.json({
       apple: auth.appleAudiences.length > 0,
-      google: auth.googleAudiences.length > 0,
+      google: googleAudiences.length > 0,
+      ...(auth.googleWebClientId ? { googleWebClientId: auth.googleWebClientId } : {}),
       dev: devLoginFor(c),
       password: true,
       passwordReset: mailer !== null,

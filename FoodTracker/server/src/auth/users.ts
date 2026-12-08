@@ -52,11 +52,22 @@ export type AuthErrorCode =
   | "invalid_credentials"
   | "weak_password"
   | "no_password"
-  | "invalid_code";
+  | "invalid_code"
+  | "link_required";
 
 export class AuthError extends Error {
   constructor(readonly code: AuthErrorCode) {
     super(code);
+  }
+}
+
+/**
+ * Zur von Google bestätigten Adresse gibt es schon ein Konto mit Passwort (UserStore.loginGoogle): Die App fragt nach
+ * dem Passwort, um Google damit zu verknüpfen, oder legt auf ausdrücklichen Wunsch ein eigenes Konto an.
+ */
+export class LinkRequiredError extends AuthError {
+  constructor(readonly email: string) {
+    super("link_required");
   }
 }
 
@@ -155,6 +166,53 @@ export class UserStore {
     if (user.blocked) throw new AuthError("blocked");
     if (email) user.email = email;
     return { token: await this.startSession(user), user };
+  }
+
+  /**
+   * Anmeldung mit Google (Backlog V3.3): das Konto zu dieser Google-Kennung – ein eigenes oder ein damit verknüpftes
+   * Konto mit Passwort. Ist die Kennung neu und gibt es zur von Google bestätigten Adresse schon ein Konto mit Passwort,
+   * entsteht nicht still ein zweites Konto (LinkRequiredError): Mit dem richtigen Passwort meldet diese Google-Kennung
+   * danach immer jenes Konto an, mit `separate` entsteht bewusst ein eigenes Konto. Ohne Passwort verknüpfen ginge
+   * nicht sicher: Konten mit Passwort entstehen ohne Bestätigungs-Mail – wer sich vorher mit einer fremden Adresse
+   * registriert hat, behielte sonst über das Passwort Zugang zum Konto der echten Inhaber:in.
+   */
+  async loginGoogle(
+    identity: { sub: string; email: string | null; name: string | null },
+    choice: { password?: string; separate?: boolean } = {},
+  ): Promise<{ token: string; user: User }> {
+    const login = () => this.login({ provider: "google", ...identity });
+    if (await this.byProvider("google", identity.sub)) return login();
+    const linked = await this.byLogin("google", identity.sub);
+    if (linked) {
+      if (linked.blocked) throw new AuthError("blocked");
+      return { token: await this.startSession(linked), user: linked };
+    }
+    const existing = identity.email ? await this.passwordUser(normalizeEmail(identity.email)) : undefined;
+    if (!existing || choice.separate) return login();
+    if (choice.password === undefined) throw new LinkRequiredError(existing.email!);
+    if (!(await verifyPassword(choice.password, existing.passwordHash!))) throw new AuthError("invalid_credentials");
+    if (existing.blocked) throw new AuthError("blocked");
+    // Google hat die Adresse bestätigt, das Passwort zeigt, dass es dieselbe Person ist: Adresse gilt jetzt als bestätigt.
+    existing.emailVerified = true;
+    await this.db.transaction(async (tx) => {
+      await tx.run("INSERT INTO user_logins (provider, provider_sub, user_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", [
+        "google",
+        identity.sub,
+        existing.id,
+        new Date().toISOString(),
+      ]);
+      await tx.run("UPDATE users SET email_verified = 1 WHERE id = ?", [existing.id]);
+    });
+    return { token: await this.startSession(existing), user: existing };
+  }
+
+  /** Mit dem Konto verknüpfte Anmeldungen (Google) für „Meine Daten exportieren“. */
+  async linkedLogins(userId: string): Promise<{ provider: AuthProvider; sub: string; linkedAt: string }[]> {
+    const rows = await this.db.all<{ provider: string; provider_sub: string; created_at: string }>(
+      "SELECT provider, provider_sub, created_at FROM user_logins WHERE user_id = ? ORDER BY created_at",
+      [userId],
+    );
+    return rows.map((r) => ({ provider: r.provider as AuthProvider, sub: r.provider_sub, linkedAt: r.created_at }));
   }
 
   /**
@@ -272,6 +330,7 @@ export class UserStore {
     await this.db.transaction(async (tx) => {
       await tx.run("DELETE FROM sessions WHERE user_id = ?", [userId]);
       await tx.run("DELETE FROM password_resets WHERE user_id = ?", [userId]);
+      await tx.run("DELETE FROM user_logins WHERE user_id = ?", [userId]);
       await tx.run("DELETE FROM users WHERE id = ?", [userId]);
     });
     return user;
@@ -321,6 +380,15 @@ export class UserStore {
 
   private byProvider(provider: AuthProvider, sub: string): Promise<User | undefined> {
     return UserStore.one(this.db, `${SELECT_USER} WHERE provider = ? AND provider_sub = ?`, [provider, sub]);
+  }
+
+  /** Das Konto, mit dem diese Anmeldung verknüpft ist (Tabelle user_logins). */
+  private byLogin(provider: AuthProvider, sub: string): Promise<User | undefined> {
+    return UserStore.one(
+      this.db,
+      `SELECT ${COLUMNS.map((c) => `u.${c}`).join(", ")} FROM user_logins l JOIN users u ON u.id = l.user_id WHERE l.provider = ? AND l.provider_sub = ?`,
+      [provider, sub],
+    );
   }
 
   private passwordUser(email: string): Promise<User | undefined> {
@@ -382,12 +450,15 @@ export async function verifyAppleToken(token: string, audiences: string[]) {
   }
 }
 
-/** Prüft das ID-Token von „Mit Google anmelden“. audiences = OAuth-Client-IDs (iOS, Android, Web). */
-export async function verifyGoogleToken(token: string, audiences: string[]) {
+/**
+ * Prüft das ID-Token von „Mit Google anmelden“. audiences = OAuth-Client-IDs (iOS, Android, Web); keys = Schlüssel zum
+ * Prüfen der Signatur, Standard die öffentlichen Schlüssel von Google.
+ */
+export async function verifyGoogleToken(token: string, audiences: string[], keys?: JWTVerifyGetKey) {
   if (audiences.length === 0) throw new AuthError("not_configured");
-  googleKeys ??= createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
+  const signatureKeys = keys ?? (googleKeys ??= createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs")));
   try {
-    const { payload } = await jwtVerify(token, googleKeys, { issuer: ["https://accounts.google.com", "accounts.google.com"], audience: audiences });
+    const { payload } = await jwtVerify(token, signatureKeys, { issuer: ["https://accounts.google.com", "accounts.google.com"], audience: audiences });
     if (!payload.sub) throw new AuthError("invalid_token");
     const verified = payload.email_verified === true || payload.email_verified === "true";
     return {

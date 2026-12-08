@@ -199,6 +199,7 @@ const app = createApp({
   auth: {
     appleAudiences: list(process.env.APPLE_BUNDLE_IDS ?? "host.exp.Exponent"),
     googleAudiences: list(process.env.GOOGLE_CLIENT_IDS),
+    googleWebClientId: process.env.GOOGLE_WEB_CLIENT_ID?.trim() || undefined,
     adminEmails: list(process.env.ADMIN_EMAILS),
     allowDevLogin: devLogin.allowed,
   },
