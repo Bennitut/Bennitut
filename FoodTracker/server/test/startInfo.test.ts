@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiLine, contactLine, corsLine, displayUrl, lanAddresses, startupMessage, videoLine } from "../src/startInfo.js";
+import { aiLine, contactLine, corsLine, displayUrl, googleLine, lanAddresses, startupMessage, videoLine } from "../src/startInfo.js";
 
 const OLLAMA = { url: "http://127.0.0.1:11434", model: "gemma4:e4b" };
 const nic = (address: string, internal = false) => ({ address, family: "IPv4" as const, internal, netmask: "255.255.255.0", mac: "00:00:00:00:00:00", cidr: null });
@@ -127,5 +127,23 @@ describe("Startmeldung des Servers", () => {
     const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
     expect(startupMessage({ ...base, mail: true, contact: { address: true } })).toContain("Kontaktformular:     per E-Mail an CONTACT_EMAIL");
     expect(startupMessage(base)).not.toContain("Kontaktformular");
+  });
+
+  it("sagt, ob „Mit Google anmelden“ eingerichtet ist, und verweist sonst auf die Anleitung (Backlog V3.3)", () => {
+    const id = "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com";
+    expect(googleLine({ otherClientIds: [] })).toBe(
+      "aus – für den Knopf im Browser GOOGLE_WEB_CLIENT_ID in server/.env eintragen (kostenlos, Anleitung: docs/GOOGLE-ANMELDUNG.md)",
+    );
+    expect(googleLine({ otherClientIds: [] }, true)).toContain("GOOGLE_WEB_CLIENT_ID als Umgebungsvariable");
+    expect(googleLine({ webClientId: id, otherClientIds: [] })).toBe("an – im Browser über https oder http://localhost:8081, nicht in Expo Go");
+    expect(googleLine({ otherClientIds: ["1-ios.apps.googleusercontent.com"] })).toContain("nur für eigene Builds (GOOGLE_CLIENT_IDS)");
+    expect(googleLine({ webClientId: "meine-client-id", otherClientIds: [], problem: "format" })).toContain("sieht nicht wie eine Client-ID aus");
+    // Clientschlüssel statt Client-ID: aus, mit dem nächsten Schritt – den Schlüssel selbst kennt die Zeile nicht.
+    const secret = googleLine({ otherClientIds: [], problem: "secret" });
+    expect(secret).toMatch(/^aus – in GOOGLE_WEB_CLIENT_ID steht der Clientschlüssel/);
+    expect(secret).toContain(".apps.googleusercontent.com");
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    expect(startupMessage({ ...base, google: { webClientId: id, otherClientIds: [] } })).toContain("  Google-Anmeldung:    an – im Browser");
+    expect(startupMessage(base)).not.toContain("Google-Anmeldung");
   });
 });

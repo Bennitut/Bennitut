@@ -175,12 +175,48 @@ function summaryWithServer(b: Betrieb): string[] {
       "Bewertungen und Meldungen liegen dort (B4).",
     "- Mit einem Konto gleicht FoodTracker deine Daten über den Server zwischen deinen Geräten ab, auch Gesundheitsangaben " +
       "wie Unverträglichkeiten (B2, B7). Im Profil kannst du sie exportieren und mit dem Konto löschen.",
+    GOOGLE_SUMMARY,
     ai,
     `- Den Server betreibe ich ${hosting} (B1).`,
     "- Keine Werbung, keine Analyse- oder Tracking-Werkzeuge, keine Cookies.",
     PHOTO_IP_SUMMARY,
   ];
 }
+
+/**
+ * „Mit Google anmelden“ (Backlog V3.3): nur in der Web-Version, über Google Identity Services. Das Skript von Google
+ * lädt die App erst nach dem Tippen auf den eigenen Knopf (lib/googleSignIn.ts), der Server speichert aus dem ID-Token
+ * nur Kennung, Name und die von Google bestätigte Adresse (verifyGoogleToken in server/src/auth/users.ts). Angaben zu
+ * Google laut deren Seiten, abgerufen am 09.12.2026 (Quellen in docs/recht/README.md).
+ */
+const GOOGLE_SUMMARY =
+  "- Für „Mit Google anmelden“ in der Web-Version lädt FoodTracker das Anmeldefenster von Google erst, wenn du darauf " +
+  "tippst (B2).";
+
+const GOOGLE_BLOCKS = [
+  "**Mit Google anmelden** gibt es nur in der Web-Version und nur, wenn der Server dafür eingerichtet ist. Erst wenn du " +
+    "auf „Mit Google anmelden“ tippst, lädt FoodTracker das Anmeldefenster von Google (Google Identity Services von " +
+    "accounts.google.com) – vorher geht keine Anfrage an Google. Dabei erfährt Google technisch bedingt deine IP-Adresse, " +
+    "übliche Angaben wie Browser und Betriebssystem und die Adresse der Seite. Die Anmeldung selbst läuft in einem " +
+    "Fenster von Google; was Google dabei verarbeitet, regelt die " +
+    "[Datenschutzerklärung von Google](https://policies.google.com/privacy) (gültig ab 30. November 2026). Verantwortlich " +
+    "ist dafür bei Nutzer:innen im Europäischen Wirtschaftsraum die Google Ireland Limited, Gordon House, Barrow Street, " +
+    "Dublin 4, Irland. Google verarbeitet Daten auch in den USA; die Google LLC ist nach dem EU-U.S. Data Privacy " +
+    "Framework zertifiziert.",
+  "Meldest du dich dort an und stimmst zu, schickt Google FoodTracker ein signiertes Token mit deiner Kennung bei Google, " +
+    "deinem Namen, deiner E-Mail-Adresse samt der Angabe, ob Google sie bestätigt hat, und deinem Profilbild – laut " +
+    "Google nicht dein Passwort. FoodTracker gibt das Token an den Server weiter. Er prüft es mit den öffentlichen " +
+    "Schlüsseln von Google, die er ohne Angaben zu dir bei Google abruft, und speichert deine Kennung bei Google, deinen " +
+    "Namen und deine E-Mail-Adresse, wenn Google sie bestätigt hat – das Profilbild nicht. Gibt es zu dieser Adresse " +
+    "schon ein Konto mit Passwort, legt der Server kein zweites an: Dann fragt FoodTracker einmal nach dem Passwort und " +
+    "verknüpft deine Kennung bei Google mit diesem Konto – oder legt auf deinen ausdrücklichen Wunsch ein eigenes an. Die " +
+    "Verknüpfung steht in „Meine Daten exportieren“ und endet mit dem Konto. Google führt FoodTracker danach in deinem " +
+    "Google-Konto unter den verknüpften Apps; trennst du die Verknüpfung dort, bleibt dein Konto bei FoodTracker bestehen.",
+  "Rechtsgrundlage für „Mit Google anmelden“: Bereitstellung der von dir gewählten Anmeldung (Art. 6 Abs. 1 lit. b " +
+    "DSGVO). [[PRÜFEN: Gemeinsame Verantwortung mit Google für das Laden des Anmeldefensters (Art. 26 DSGVO, EuGH C-40/17 " +
+    "„Fashion ID“) und ob dafür statt lit. b eine Einwilligung durch das Tippen (lit. a) die passende Grundlage ist – vor " +
+    "einem Server für andere klären.]]",
+];
 
 /**
  * B3, Rezept-Import aus einem gewählten Video (9.4 Teil 3, Einwilligung Fassung 3). Die Spracherkennung läuft auf dem
@@ -491,6 +527,7 @@ function partB(b: Betrieb): LegalSection[] {
           "bleibt dabei alles erhalten.",
         "Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO). Speicherdauer: bis du dein " +
           "Konto löschst.",
+        ...GOOGLE_BLOCKS,
       ],
     },
     {

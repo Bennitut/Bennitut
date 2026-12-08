@@ -24,6 +24,8 @@ Stand: [[ANGABE: Datum]]
   Bewertungen und Meldungen liegen dort (B4).
 - Mit einem Konto gleicht FoodTracker deine Daten über den Server zwischen deinen Geräten ab, auch Gesundheitsangaben
   wie Unverträglichkeiten (B2, B7). Im Profil kannst du sie exportieren und mit dem Konto löschen.
+- Für „Mit Google anmelden“ in der Web-Version lädt FoodTracker das Anmeldefenster von Google erst, wenn du darauf
+  tippst (B2).
 - KI-Funktionen schicken Daten nur mit deiner Einwilligung an [[ENTSCHEIDUNG: je nach KI des Servers „Claude von
   Anthropic“, „ein KI-Modell auf dem Server selbst“ oder „ein KI-Modell auf meinem Rechner, das der Server über
   Cloudflare erreicht“]] (B3). Ohne KI: „Dieser Server hat keine KI-Funktionen (B3).“
@@ -252,6 +254,35 @@ Meldungen und Nachrichten aus dem Kontaktformular, B8). Auf deinem Gerät bleibt
 
 Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO). Speicherdauer: bis du dein Konto
 löschst.
+
+**Mit Google anmelden** gibt es nur in der Web-Version und nur, wenn der Server dafür eingerichtet ist. Erst wenn du auf
+„Mit Google anmelden“ tippst, lädt FoodTracker das Anmeldefenster von Google (Google Identity Services von
+accounts.google.com) – vorher geht keine Anfrage an Google. Dabei erfährt Google technisch bedingt deine IP-Adresse,
+übliche Angaben wie Browser und Betriebssystem und die Adresse der Seite. Die Anmeldung selbst läuft in einem Fenster
+von Google; was Google dabei verarbeitet, regelt die
+[Datenschutzerklärung von Google](https://policies.google.com/privacy) (gültig ab 30. November 2026). Verantwortlich
+ist dafür bei Nutzer:innen im Europäischen Wirtschaftsraum die Google Ireland Limited, Gordon House, Barrow Street,
+Dublin 4, Irland. Google verarbeitet Daten auch in den USA; die Google LLC ist nach dem EU-U.S. Data Privacy Framework
+zertifiziert.
+
+Meldest du dich dort an und stimmst zu, schickt Google FoodTracker ein signiertes Token mit deiner Kennung bei Google,
+deinem Namen, deiner E-Mail-Adresse samt der Angabe, ob Google sie bestätigt hat, und deinem Profilbild – laut Google
+nicht dein Passwort. FoodTracker gibt das Token an den Server weiter. Er prüft es mit den öffentlichen Schlüsseln von
+Google, die er ohne Angaben zu dir bei Google abruft, und speichert deine Kennung bei Google, deinen Namen und deine
+E-Mail-Adresse, wenn Google sie bestätigt hat – das Profilbild nicht. Gibt es zu dieser Adresse schon ein Konto mit
+Passwort, legt der Server kein zweites an: Dann fragt FoodTracker einmal nach dem Passwort und verknüpft deine Kennung
+bei Google mit diesem Konto – oder legt auf deinen ausdrücklichen Wunsch ein eigenes an. Die Verknüpfung steht in
+„Meine Daten exportieren“ und endet mit dem Konto. Google führt FoodTracker danach in deinem Google-Konto unter den
+verknüpften Apps; trennst du die Verknüpfung dort, bleibt dein Konto bei FoodTracker bestehen.
+
+Rechtsgrundlage für „Mit Google anmelden“: Bereitstellung der von dir gewählten Anmeldung (Art. 6 Abs. 1 lit. b DSGVO).
+[[PRÜFEN: Gemeinsame Verantwortung mit Google für das Laden des Anmeldefensters (Art. 26 DSGVO, EuGH C-40/17 „Fashion
+ID“) und ob dafür statt lit. b eine Einwilligung durch das Tippen (lit. a) die passende Grundlage ist – vor einem Server
+für andere klären.]]
+
+> **Für Benjamin:** Das Skript von Google lädt die App bewusst erst nach dem Tippen auf ihren eigenen Knopf – wie bei
+> den selbst ausgelieferten Rezeptfotos erfährt Google vorher nichts. Einrichten: [`../GOOGLE-ANMELDUNG.md`](../GOOGLE-ANMELDUNG.md).
+> Die Angaben zu Google stammen von deren Seiten (abgerufen am 09.12.2026, Quellen in [`README.md`](README.md)).
 
 ### B3. KI-Funktionen
 

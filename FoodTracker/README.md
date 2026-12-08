@@ -51,7 +51,8 @@ FoodTracker/
 │   ├── src/i18n/         Übersetzungen (de, en, fr, it, es)
 │   ├── src/legal/        Impressum und Datenschutzerklärung: angaben.ts (eigene Angaben, nur hier eintragen), texte.ts
 │   └── test/             Tests der App-Logik (Datum, Vorrat, Einkaufsliste → Vorrat, Nährwerte, Planer, Neuplanen, Übersetzungen, Rezepttexte, Rezeptlisten, Tagebuch und Historie, Abgleich mit dem Konto, Einwilligung vor der KI)
-├── docs/         SERVER-HOSTING.md (Server im Internet), MONETARISIERUNG.md (Konzept: kostenlos und Premium, Preise, KI-Kosten)
+├── docs/         SERVER-HOSTING.md (Server im Internet), GOOGLE-ANMELDUNG.md (Client-ID für „Mit Google anmelden“),
+│                 MONETARISIERUNG.md (Konzept: kostenlos und Premium, Preise, KI-Kosten)
 │   ├── store/    Store-Vorbereitung: Anleitung mit Kosten und Hürden (README.md), Texte für App Store und Google Play
 │   │             auf Deutsch und Englisch (de.md, en.md); die Bau-Profile stehen in app/eas.json
 │   └── recht/    Entwürfe für Impressum und Datenschutzerklärung (Österreich) mit Platzhaltern für die eigenen Angaben
@@ -620,7 +621,7 @@ Der Server liest außerdem diese Umgebungsvariablen:
 |---|---|
 | `ADMIN_EMAILS` | Kommagetrennte E-Mail-Adressen, die bei der Anmeldung automatisch Admin werden (z. B. deine eigene). Konten mit Passwort erst mit bestätigter Adresse (bisher durch einmal „Passwort vergessen?“), sonst könnte sich jede:r mit dieser Adresse registrieren. Weitere Admins vergibst du danach im Admin-Bereich. |
 | `APPLE_BUNDLE_IDS` | Bundle-IDs für „Mit Apple anmelden“. Standard `host.exp.Exponent` (Expo Go); für die eigene App `com.bennitut.foodtracker` ergänzen. |
-| `GOOGLE_WEB_CLIENT_ID` | Client-ID vom Typ „Webanwendung“ aus der Google Cloud Console für „Mit Google anmelden“ im Browser; die App bekommt sie über `/api/auth/config`. Hat die von Google bestätigte Adresse schon ein Konto mit Passwort, legt der Server nicht still ein zweites Konto an: Die App fragt einmal nach dem Passwort und verbindet Google mit diesem Konto (oder legt auf ausdrücklichen Wunsch ein eigenes an). |
+| `GOOGLE_WEB_CLIENT_ID` | Client-ID vom Typ „Webanwendung“ aus der Google Cloud Console für „Mit Google anmelden“ im Browser (anlegen: [`docs/GOOGLE-ANMELDUNG.md`](docs/GOOGLE-ANMELDUNG.md)); die App bekommt sie über `/api/auth/config`. Den Clientschlüssel (`GOCSPX-…`) nimmt der Server hier nicht an – die App bekäme ihn –, die Startmeldung sagt es. Hat die von Google bestätigte Adresse schon ein Konto mit Passwort, legt der Server nicht still ein zweites Konto an: Die App fragt einmal nach dem Passwort und verbindet Google mit diesem Konto (oder legt auf ausdrücklichen Wunsch ein eigenes an). |
 | `GOOGLE_CLIENT_IDS` | Weitere OAuth-Client-IDs aus der Google Cloud Console (iOS, Android für einen eigenen Build), kommagetrennt. |
 | `ALLOW_DEV_LOGIN` | `1` erlaubt eine Test-Anmeldung nur mit Name/E-Mail – **nur zum Ausprobieren, nie auf einem öffentlichen Server**. Anfragen über einen Tunnel oder Proxy (Header wie `CF-Connecting-IP` oder `X-Forwarded-For`) lehnt der Server dafür ab, im Betrieb (`NODE_ENV=production`) wirkt die Variable gar nicht. |
 
@@ -630,7 +631,9 @@ Die App holt die Client-ID für Websites vom Server (`/api/auth/config`); nur we
 - **Apple** funktioniert auf dem iPhone auch in Expo Go. Für die eigene App braucht es die Funktion „Sign in with Apple“
   im Apple-Developer-Konto (in `app.json` schon aktiviert).
 - **Google** geht im Browser („Google Identity Services“, der Knopf von Google): über https (z. B. die Web-Version auf
-  GitHub Pages) oder auf dem Laptop selbst unter `http://localhost:8081`. Das Skript von Google lädt die App erst, wenn
+  GitHub Pages) oder auf dem Laptop selbst unter `http://localhost:8081`. Die Client-ID dafür legst du einmal kostenlos
+  in der Google Cloud Console an – Schritt für Schritt in [`docs/GOOGLE-ANMELDUNG.md`](docs/GOOGLE-ANMELDUNG.md); das
+  Serverfenster zeigt unter „Google-Anmeldung“, ob sie wirkt. Das Skript von Google lädt die App erst, wenn
   jemand auf „Mit Google anmelden“ tippt; danach zeigt sie den Knopf von Google. Über `http://192.168.…` (z. B. vom
   Handy im WLAN) lässt Google es nicht zu, dort steht ein Hinweis. **In Expo Go geht die Google-Anmeldung nicht**
   (Expo: „Expo Go cannot be used for local development and testing of OAuth“); die App sagt dort, warum, und bietet E-Mail

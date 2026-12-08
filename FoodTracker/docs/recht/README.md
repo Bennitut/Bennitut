@@ -1,7 +1,7 @@
 # Rechtstexte – Entwürfe
 
-Stand: 24.11.2026 (Backlog-Punkt 7), Teil B zuletzt am 27.11.2026 ergänzt (Betrieb des Servers: Cloudflare, Render,
-Neon, Anthropic). Entwürfe für Österreich, geschrieben von der Nachtschicht – **keine
+Stand: 24.11.2026 (Backlog-Punkt 7), Teil B zuletzt am 09.12.2026 ergänzt („Mit Google anmelden“ in B2; davor am
+27.11.2026 der Betrieb des Servers: Cloudflare, Render, Neon, Anthropic). Entwürfe für Österreich, geschrieben von der Nachtschicht – **keine
 Rechtsberatung**. Vor dem Veröffentlichen ausfüllen und am besten von jemandem mit Rechtskenntnis gegenlesen lassen.
 
 | Datei | Inhalt |
@@ -107,7 +107,8 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
 - **Cookie-Banner:** FoodTracker setzt keine Cookies und speichert nur, was die App selbst braucht (Plan, Vorrat …).
   Das ist ohne Einwilligung erlaubt, wenn es „unbedingt erforderlich“ für den ausdrücklich gewünschten Dienst ist
   (§ 165 Abs. 3 TKG 2021, laut DSB-FAQ für jede Speicherung auf dem Endgerät). GitHub Pages hat bei einer Stichprobe
-  am 24.11.2026 ebenfalls keine Cookies gesetzt.
+  am 24.11.2026 ebenfalls keine Cookies gesetzt. Das Anmeldefenster von Google (Teil B, B2) lädt FoodTracker erst,
+  wenn jemand auf „Mit Google anmelden“ tippt; was Google dort speichert, regelt Google selbst.
 
 ## Quellen (abgerufen am 24.11.2026)
 
@@ -129,6 +130,11 @@ Abgerufen am 27.11.2026 (Betrieb des Servers, Teil B):
 - Cloudflare: [Data Processing Addendum](https://www.cloudflare.com/cloudflare-customer-dpa/) (Fassung 6.4 vom 03.04.2026: Teil des Hauptvertrags, z. B. des Self-Serve Subscription Agreement; Data Privacy Framework und Standardvertragsklauseln), [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) (Stand 30.09.2026: „Quick Tunnels are for testing and development“, kein Konto nötig, keine Verfügbarkeitsgarantie)
 - Render: [Data Processing Addendum](https://render.com/dpa) (Stand 19.12.2024: ergänzt die Nutzungsbedingungen; „primary processing operations take place in the United States“; Data Privacy Framework, sonst Standardvertragsklauseln), [Privacy Policy](https://render.com/privacy) (Stand 10.07.2026), [Zertifizierung nach dem Data Privacy Framework](https://render.com/changelog/render-achieves-certification-under-the-eu-us-data-privacy-framework) (seit 06.01.2025, mit UK-Erweiterung und Swiss-U.S. DPF)
 - Neon: [neon.com/dpa](https://neon.com/dpa) und [neon.com/terms-of-service](https://neon.com/terms-of-service) zeigten beide den „Product Specific Schedule (Neon)“ (Stand 14.10.2026: „Databricks, Inc., the parent company of Neon, LLC“; es gilt das Master Cloud Services Agreement von Databricks) – einen eigenen Auftragsverarbeitungsvertrag von Neon gab es dort nicht
+
+Abgerufen am 09.12.2026 („Mit Google anmelden“, Teil B, B2):
+
+- Google: [Datenschutzerklärung](https://policies.google.com/privacy) (gültig ab 30.11.2026: für Nutzer:innen im EWR und in der Schweiz verantwortlich die Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland), [Data transfer frameworks](https://policies.google.com/privacy/frameworks) (gültig ab 23.08.2025: die Google LLC und ihre US-Tochtergesellschaften sind nach dem EU-U.S. Data Privacy Framework zertifiziert; sonst Standardvertragsklauseln), [How Sign in with Google helps you share data safely](https://support.google.com/accounts/answer/12921417) (Google teilt nur Name, E-Mail-Adresse und Profilbild, nicht das Passwort; Verknüpfung unter „verknüpfte Apps“ trennbar)
+- Google for Developers: [Sign in with Google – Setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) (Stand 18.11.2026) und die Hilfeseiten der Google Cloud Console zu [Clients](https://support.google.com/cloud/answer/15549257), [Zielgruppe](https://support.google.com/cloud/answer/15549945) und [Branding](https://support.google.com/cloud/answer/15549049) – Grundlage für [`../GOOGLE-ANMELDUNG.md`](../GOOGLE-ANMELDUNG.md)
 
 Nicht erreichbar war aus der Cloud das RIS (Gesetzestexte; die Paragrafen stammen deshalb aus den Erläuterungen
 von WKO und USP) – vor dem Veröffentlichen einmal selbst ansehen. (Die Datenschutzerklärung der Wikimedia Foundation

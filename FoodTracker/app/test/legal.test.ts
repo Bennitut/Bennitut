@@ -275,6 +275,63 @@ describe("Kontaktformular in Impressum und Datenschutzerklärung (Vorrang 2, Ant
   });
 });
 
+describe("„Mit Google anmelden“ in der Datenschutzerklärung (Backlog V3.3 Teil 3)", () => {
+  const googleBlocks = () =>
+    (datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B2. Konto (freiwillig)")?.blocks ?? []).filter((b) => b.includes("Google"));
+  const google = () => googleBlocks().join("\n");
+
+  it("sagt, dass das Anmeldefenster von Google erst nach dem Tippen lädt und was Google dabei erfährt", () => {
+    for (const expected of [
+      "nur in der Web-Version",
+      "Erst wenn du auf „Mit Google anmelden“ tippst",
+      "accounts.google.com",
+      "vorher geht keine Anfrage an Google",
+      "deine IP-Adresse",
+      "Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland",
+      "gültig ab 30. November 2026",
+      "EU-U.S. Data Privacy Framework",
+      "(https://policies.google.com/privacy)",
+    ]) {
+      assert.ok(google().includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("nennt, was der Server aus dem Token von Google speichert – ohne Profilbild – und das Verknüpfen mit dem Passwort", () => {
+    for (const expected of [
+      "Kennung bei Google",
+      "Profilbild",
+      "nicht dein Passwort",
+      "öffentlichen Schlüsseln von Google",
+      "das Profilbild nicht",
+      "wenn Google sie bestätigt hat",
+      "fragt FoodTracker einmal nach dem Passwort",
+      "„Meine Daten exportieren“",
+      "verknüpften Apps",
+    ]) {
+      assert.ok(google().includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("nennt die Rechtsgrundlage und lässt die gemeinsame Verantwortung mit Google vor einem Server für andere prüfen", () => {
+    assert.ok(google().includes("Art. 6 Abs. 1 lit. b DSGVO"), "Rechtsgrundlage");
+    const missing = missingLegalInfo({ withServer: true }, COMPLETE).map((p) => `${p.type}: ${p.label}`);
+    assert.ok(missing.some((m) => m.startsWith("PRÜFEN: Gemeinsame Verantwortung mit Google")), missing.join("\n"));
+  });
+
+  it("erwähnt Google in „Kurz gesagt“ nur mit Server – ohne Server kein Anmeldefenster von Google", () => {
+    const summary = (withServer: boolean) => datenschutz({ withServer }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks.join("\n") ?? "";
+    assert.ok(summary(true).includes("Mit Google anmelden") && summary(true).includes("(B2)"), summary(true));
+    assert.ok(!allText(datenschutz({ withServer: false }, COMPLETE)).includes("Mit Google anmelden"));
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    assert.ok(googleBlocks().length >= 3, `nur ${googleBlocks().length} Absätze zu Google`);
+    for (const block of googleBlocks()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+  });
+});
+
 describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
   const sections = (betrieb: Betrieb) => datenschutz({ withServer: true }, COMPLETE, betrieb);
   const section = (betrieb: Betrieb, title: string) => {

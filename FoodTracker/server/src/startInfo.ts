@@ -5,6 +5,7 @@ import { formatBudgetUsd } from "./ai/models.js";
 import { MOSTLY_GPU_SHARE, gpuShare } from "./ai/ollama.js";
 import type { AiStatus } from "./ai/provider.js";
 import type { WhisperSettings } from "./ai/whisper.js";
+import type { GoogleClients } from "./auth/googleClients.js";
 import { trustProxyLine, type TrustProxy } from "./http/proxy.js";
 import { displayUrl } from "./urls.js";
 import type { VideoToolSource } from "./video/tools.js";
@@ -176,6 +177,28 @@ export function contactLine({ mail, address }: { mail: boolean; address: boolean
   return `im Admin-Bereich der App – per E-Mail weiterleiten: ${mail ? "CONTACT_EMAIL" : "SMTP_* und CONTACT_EMAIL"} ${where}`;
 }
 
+/**
+ * „Mit Google anmelden“ beim Start (auth/googleClients.ts): an im Browser, nur für eigene Builds oder aus – mit dem
+ * nächsten Schritt. Steht der Clientschlüssel statt der Client-ID in GOOGLE_WEB_CLIENT_ID, nennt die Zeile ihn nicht.
+ */
+export function googleLine(google: GoogleClients, container = false): string {
+  const where = container ? "als Umgebungsvariable" : "in server/.env";
+  if (google.problem === "secret") {
+    return (
+      "aus – in GOOGLE_WEB_CLIENT_ID steht der Clientschlüssel (GOCSPX-…), nicht die Client-ID. Den Schlüssel dort " +
+      "löschen (er ist geheim) und die Client-ID eintragen, die auf .apps.googleusercontent.com endet (docs/GOOGLE-ANMELDUNG.md)."
+    );
+  }
+  if (google.webClientId) {
+    const line = "an – im Browser über https oder http://localhost:8081, nicht in Expo Go";
+    return google.problem === "format" ? `${line}. GOOGLE_WEB_CLIENT_ID sieht nicht wie eine Client-ID aus (sie endet auf .apps.googleusercontent.com).` : line;
+  }
+  if (google.otherClientIds.length > 0) {
+    return `nur für eigene Builds (GOOGLE_CLIENT_IDS) – für den Knopf im Browser GOOGLE_WEB_CLIENT_ID ${where} eintragen (docs/GOOGLE-ANMELDUNG.md)`;
+  }
+  return `aus – für den Knopf im Browser GOOGLE_WEB_CLIENT_ID ${where} eintragen (kostenlos, Anleitung: docs/GOOGLE-ANMELDUNG.md)`;
+}
+
 export function startupMessage(input: {
   port: number;
   addresses: string[];
@@ -187,6 +210,8 @@ export function startupMessage(input: {
   mail?: boolean;
   /** Kontaktformular: ob CONTACT_EMAIL gesetzt ist (zusammen mit `mail`); ohne Angabe keine Zeile dazu. */
   contact?: { address: boolean };
+  /** „Mit Google anmelden“ (auth/googleClients.ts); ohne Angabe keine Zeile dazu. */
+  google?: GoogleClients;
   /** Wo Konten und Sitzungen liegen (Db.description), z. B. „SQLite-Datei data/foodtracker.db“. */
   storage?: string;
   /** Wo die Fotos liegen (ImageStore.description), z. B. „Ordner data/photos“. */
@@ -225,6 +250,7 @@ export function startupMessage(input: {
             ? "  E-Mail:              eingerichtet – „Passwort vergessen?“ schickt einen Code."
             : `  E-Mail:              nicht eingerichtet – „Passwort vergessen?“ ist ausgeblendet (SMTP_* ${container ? "als Umgebungsvariablen" : "in server/.env"}).`,
         ]),
+    ...(input.google ? [`  Google-Anmeldung:    ${googleLine(input.google, container)}`] : []),
     ...(input.contact ? [`  Kontaktformular:     ${contactLine({ mail: input.mail === true, address: input.contact.address }, container)}`] : []),
     ...(input.storage ? [`  Daten:               ${input.storage}`] : []),
     ...(input.photos ? [`  Fotos:               ${input.photos}`] : []),

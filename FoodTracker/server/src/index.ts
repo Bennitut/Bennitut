@@ -6,6 +6,7 @@ import { AiBudget, parseAiBudget } from "./ai/budget.js";
 import { Ai, aiConfigProblem, aiSettingsFromEnv } from "./ai/provider.js";
 import { whisperConfigProblem, whisperSettingsFromEnv } from "./ai/whisper.js";
 import { createApp } from "./app.js";
+import { parseGoogleClients } from "./auth/googleClients.js";
 import { ContactStore, parseContactEmail } from "./contact/messages.js";
 import { normalizeOrigins } from "./http/cors.js";
 import { parseTrustProxy } from "./http/proxy.js";
@@ -193,13 +194,15 @@ setInterval(purgeSpending, 24 * 60 * 60_000).unref();
 
 const ai = new Ai(aiSettings);
 const mailer = mailerFromEnv();
+// Den Clientschlüssel statt der Client-ID nimmt der Server nicht an – die App bekäme ihn (auth/googleClients.ts).
+const google = parseGoogleClients(process.env.GOOGLE_WEB_CLIENT_ID, process.env.GOOGLE_CLIENT_IDS);
 const app = createApp({
   db,
   images,
   auth: {
     appleAudiences: list(process.env.APPLE_BUNDLE_IDS ?? "host.exp.Exponent"),
-    googleAudiences: list(process.env.GOOGLE_CLIENT_IDS),
-    googleWebClientId: process.env.GOOGLE_WEB_CLIENT_ID?.trim() || undefined,
+    googleAudiences: google.otherClientIds,
+    googleWebClientId: google.webClientId,
     adminEmails: list(process.env.ADMIN_EMAILS),
     allowDevLogin: devLogin.allowed,
   },
@@ -226,6 +229,7 @@ const server = serve({ fetch: app.fetch, port }, async () => {
       platform: process.platform,
       mail: mailer !== null,
       contact: { address: contactEmail.ok && contactEmail.email !== null },
+      google,
       storage: db.description,
       photos: images.description,
       corsOrigins,

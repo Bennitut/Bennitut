@@ -2,6 +2,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it } from "vitest";
 import { Ai } from "../src/ai/provider.js";
 import { createApp, defaultAuthLimits, type AuthLimits } from "../src/app.js";
+import { parseGoogleClients } from "../src/auth/googleClients.js";
 import { RateLimiter } from "../src/http/rateLimit.js";
 import { openSqlite, type Db } from "../src/storage/db.js";
 
@@ -197,5 +198,28 @@ describe("Google und ein Konto mit Passwort zur selben Adresse", () => {
     const fresh = await google(NORA);
     expect(fresh.status).toBe(200);
     expect(((await fresh.json()) as LoginBody).user).toMatchObject({ provider: "google" });
+  });
+});
+
+describe("Client-IDs aus server/.env (GOOGLE_WEB_CLIENT_ID, GOOGLE_CLIENT_IDS)", () => {
+  const ID = "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com";
+
+  it("liest die Client-ID für den Browser und weitere Client-IDs, ohne Leerzeichen", () => {
+    expect(parseGoogleClients(undefined, undefined)).toEqual({ otherClientIds: [] });
+    expect(parseGoogleClients("  ", " , ")).toEqual({ otherClientIds: [] });
+    expect(parseGoogleClients(` ${ID} `, "1-ios.apps.googleusercontent.com, 2-android.apps.googleusercontent.com")).toEqual({
+      webClientId: ID,
+      otherClientIds: ["1-ios.apps.googleusercontent.com", "2-android.apps.googleusercontent.com"],
+    });
+  });
+
+  it("gibt den Clientschlüssel nicht als Client-ID an die App weiter – er ist geheim", () => {
+    // Google zeigt beim Anlegen Client-ID und Clientschlüssel („GOCSPX-…“) nebeneinander; die Web-Client-ID bekommt jede
+    // App über /api/auth/config.
+    expect(parseGoogleClients("GOCSPX-geheim123", undefined)).toEqual({ otherClientIds: [], problem: "secret" });
+  });
+
+  it("nimmt eine Client-ID in ungewohnter Form trotzdem, meldet sie aber", () => {
+    expect(parseGoogleClients("meine-client-id", undefined)).toEqual({ webClientId: "meine-client-id", otherClientIds: [], problem: "format" });
   });
 });
