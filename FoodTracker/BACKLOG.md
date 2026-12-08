@@ -77,7 +77,9 @@ bevor andere den Server nutzen, dann die Store-Vorbereitung); seit 6 Uhr fragt *
 (Aufgabe 11, vorher tat es dort nichts). Seit 08.12., 11 Uhr sind die **kleinen Fehler in der Oberfläche** behoben
 (Aufgabe 12: Tab-Leiste bei 360 px in fünf Sprachen, Orange mit genug Kontrast, Chips mit Zustand im Browser,
 Anzeigename nur mit Server, KI-Fehlermeldungen ohne Hinweise für den Betrieb, Englisch amerikanisch, französische
-Mail mit „vous“). **Jetzt:** Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
+Mail mit „vous“). **Jetzt:** zuerst **Vorrang 3** (Benjamins Wünsche vom 08.12.2026 nach dem gemeinsamen Test,
+Abschnitt gleich unten: KI-Zeitüberschreitung beim Import, ffmpeg für den Video-Upload, Anmeldung mit Google), danach
+Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch 54 von 236, weiter in Katalogreihenfolge ab
 `linsen_spaetzle`).
@@ -92,6 +94,51 @@ prüfen. (2) Rezeptfotos **Variante (a), selbst ausliefern** (fertig seit 04.12.
 auch Konto und KI-Funktionen; keine Altersgrenze und keine Altersprüfung, aber der Hinweis zur Zustimmung eines
 Elternteils. (4) „Löschen geht in der Web-Version nicht“: nicht dringend, nicht vorziehen. (5) `start-test.cmd` holt
 den neuesten Stand selbst (erledigt). (6) **Kontaktformular** (fertig seit 04.12.). Einzelheiten: Vorrang 2.
+
+## Vorrang 3: Benjamins Wünsche vom 08.12.2026 (nach dem gemeinsamen Test mit Claude im Chat)
+
+Am 08.12.2026 gegen 11 Uhr hat Claude im Chat mit Benjamin auf seinem Windows-Laptop getestet (Stand nach dem Merge von
+PR #2): Konto, Abgleich, Reel-Import per Link, Kontaktformular und Expo Go am iPhone laufen. Drei Wünsche, in dieser
+Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
+
+- [ ] **V3.1 Import: „The AI took too long“ beheben.** Beobachtet: Der erste Import (YouTube-Link, Ollama mit
+  `gemma4:e4b`) brach nach gut 4 Minuten mit `ai_timeout` ab; der zweite Versuch direkt danach war in rund einer Minute
+  fertig. Vermutlich lädt Ollama beim ersten Aufruf das Modell. Auffällig: `GET /api/ps` meldete für `gemma4:e4b`
+  nur `size_vram` 406700686 (rund 0,4 GB) – das Modell läuft womöglich größtenteils auf der CPU statt auf der RTX 4070.
+  Ursache klären und beheben, z. B.: Modell beim Serverstart im Hintergrund vorladen (`keep_alive`) und im
+  Serverfenster melden, wann es bereit ist; beim ersten Aufruf ein längeres Zeitlimit oder automatisch ein zweiter
+  Versuch; in der App während des Wartens „Die KI wird gestartet …“ statt eines Fehlers. Im Serverfenster und in
+  `/api/health` anzeigen, ob Ollama das Modell auf der Grafikkarte oder der CPU rechnet (`size_vram` gegenüber
+  `size`), mit einem Hinweis, was Benjamin tun kann (z. B. Ollama aktualisieren, Treiber, `OLLAMA_*`-Einstellungen –
+  vorher in der Ollama-Doku prüfen). Mit Tests (nachgebautes Ollama, auch der langsame erste Aufruf).
+- [ ] **V3.2 ffmpeg, damit der Video-Upload funktioniert.** Beobachtet: Das Serverfenster meldet „Video-Import: aus –
+  ffmpeg nicht gefunden (nicht im PATH)“. Ziel: Benjamin muss nichts von Hand installieren. Wege prüfen und den
+  passenden wählen, im PR begründen: (a) `start-test.cmd` prüft ffmpeg und installiert es bei Bedarf mit
+  `winget install --id Gyan.FFmpeg -e` (danach wirkt der PATH erst in einem neuen Fenster – also den neuen Pfad im
+  Skript selbst ergänzen oder den Server mit vollem Pfad starten); (b) ein npm-Paket mit fertigem ffmpeg (z. B.
+  `ffmpeg-static`, `@ffmpeg-installer/ffmpeg`) nur im Server – Lizenz, Größe und Windows-Unterstützung prüfen; der
+  Server sucht dann zuerst `FFMPEG_PATH`, dann PATH, dann das Paket. Danach im PR „In 5 Minuten testen“ den
+  Video-Upload als Schritt aufnehmen. Den Upload selbst mit einem echten, kurzen Testvideo über `npm run web:e2e`
+  prüfen.
+- [ ] **V3.3 Anmeldung mit Google.** Server (`verifyGoogleToken`) und App (`expo-auth-session`, Knopf nur mit
+  `EXPO_PUBLIC_GOOGLE_*_CLIENT_ID`) haben Teile davon schon. Ziel: Google-Anmeldung in der Web-Version, im Browser auf
+  dem Laptop und – soweit möglich – in Expo Go am iPhone. Vorher in der Doku von Expo und Google prüfen, was in Expo Go
+  geht (native Google-Anmeldung braucht oft einen eigenen Build; dann in Expo Go über den Web-Ablauf oder ehrlich
+  „im eigenen Build“). Benjamin muss die OAuth-Client-IDs in der Google Cloud Console selbst anlegen (kostenlos):
+  dafür `docs/GOOGLE-ANMELDUNG.md` Schritt für Schritt auf Deutsch (Projekt, Zustimmungsbildschirm, Client-IDs für
+  Web, iOS und Android, erlaubte Adressen wie `http://localhost:8081` und `https://bennitut.github.io`, wo die IDs in
+  `server/.env` und `app/.env` hinkommen). Konto verknüpfen: Meldet sich jemand mit Google an, dessen bestätigte
+  Adresse schon ein Konto mit Passwort hat, nicht still ein zweites Konto anlegen – sicheren Weg wählen (z. B. nach
+  dem Passwort fragen) und begründen. Datenschutzerklärung (Google als Anmeldedienst) ergänzen. Mit Tests. Fehlen
+  Benjamins Client-IDs, ihn wie in Abschnitt 5a fragen, ob er sie anlegen will; bis dahin bleibt der Knopf aus.
+
+Nebenbei beim Test aufgefallen (unter „Ideen und Erkenntnisse“ einordnen, nicht vorziehen): (1) Importiert man ein
+Video, das als Katalogvideo in einer anderen Sprache bekannt ist, zeigt das importierte Rezept den Originallink nicht
+(`videosForLanguage` filtert ihn über `known` heraus) – Originalbeiträge eines Imports sollten immer sichtbar bleiben.
+(2) Der Plan zeigte bei Ziel 3100 kcal im Schnitt nur 1881 kcal pro Tag (vegetarisch, nur Frühstück und Abendessen,
+1,5 Portionen) – prüfen, ob der Planer die Portionen an das Ziel anpasst, wenn Mahlzeiten fehlen. (3) Im integrierten
+Browser der Claude-App erreicht die Web-App auf Port 8081 den Server auf Port 3000 nicht (Anfragen an einen zweiten
+lokalen Port werden dort blockiert); in Chrome und Edge geht es – nur ein Hinweis für Tests, kein Fehler der App.
 
 ## Offene Fragen
 
