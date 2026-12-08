@@ -82,10 +82,11 @@ Modell vorher eigens und meldet, ob es auf der Grafikkarte rechnet; die App zeig
 08.12., 19 Uhr ist **V3.2 fertig** (ffmpeg für den Video-Upload: `start-test.cmd` installiert es bei Bedarf mit
 winget, der Server findet es im Ordner von winget auch ohne PATH). Seit 08.12., 23 Uhr ist **V3.3 Teil 1 fertig**
 (Server: Die Google-Anmeldung legt neben einem Konto mit Passwort zur selben Adresse kein zweites an, sondern verknüpft
-nach dem Passwort; geprüft: in Expo Go geht Google nicht, im Browser kommt der Knopf mit Teil 2).
+nach dem Passwort; geprüft: in Expo Go geht Google nicht, im Browser kommt der Knopf mit Teil 2). Seit 09.12., 1 Uhr
+ist **V3.3 Teil 2 fertig** (App: im Browser nach dem eigenen Knopf der von Google, Frage nach dem Passwort zum
+Verknüpfen oder eigenes Konto, in Expo Go ein Satz statt des Knopfs; `npm run web:google`).
 **Jetzt:** weiter mit **Vorrang 3** (Benjamins Wünsche vom 08.12.2026 nach dem gemeinsamen Test, Abschnitt gleich
-unten): V3.3 Teil 2 (App: Google-Knopf im Browser, Passwort zum Verknüpfen, Hinweis in Expo Go) und Teil 3
-(Anleitung, Datenschutz, Frage an Benjamin), dann Dunkelmodus, danach
+unten): V3.3 Teil 3 (Anleitung, Datenschutz, Frage an Benjamin), dann Dunkelmodus, danach
 Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch 89 von 236, weiter in Katalogreihenfolge ab
@@ -186,7 +187,7 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   Adresse. Neu `GOOGLE_WEB_CLIENT_ID` (zählt zu den Client-IDs, die App bekommt sie über `/api/auth/config`); die
   Verknüpfung steht in „Meine Daten exportieren“ (`linkedLogins`) und geht mit dem Konto. 11 Server-Tests (559) mit
   eigenem Schlüssel statt der Schlüssel von Google.
-- [ ] **V3.3 Teil 2: App – Knopf in der Web-Version, Passwort zum Verknüpfen, Hinweis in Expo Go.** Im Browser
+- [x] **V3.3 Teil 2: App – Knopf in der Web-Version, Passwort zum Verknüpfen, Hinweis in Expo Go.** Im Browser
   „Google Identity Services“ mit zwei Schritten: erst der eigene Knopf „Mit Google anmelden“, danach lädt die App das
   Skript von Google und zeigt dessen Knopf (vorher keine Anfrage an Google, wie bei den selbst ausgelieferten Fotos).
   Client-ID aus `/api/auth/config` (sonst `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`). Bei `auth_link_required` die Frage nach
@@ -194,7 +195,21 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   anlegen“. In Expo Go statt des Knopfs ein Satz, warum es dort nicht geht (Anmeldung mit E-Mail und Passwort oder im
   Browser am Laptop – danach dasselbe Konto). Den veralteten Google-Teil von `expo-auth-session` ablösen. Fünf
   Sprachen, Logik in `app/src/lib` mit Tests, Web-Rauchtest bzw. `web:e2e` mit nachgebautem Google-Skript und
-  Testschlüssel.
+  Testschlüssel. – erledigt 09.12.2026: `components/GoogleSignIn.tsx`, Logik in `lib/googleSignIn.ts`. Im Browser
+  erst der eigene Knopf mit dem Satz „Erst wenn du tippst, lädt die App das Anmeldefenster von Google.“; nach dem
+  Tippen lädt die App `accounts.google.com/gsi/client` (einmal je Seite, 20 s Zeitlimit; lädt es nicht, etwa wegen
+  eines Werbeblockers, eine Meldung und beim nächsten Tippen ein neuer Versuch) und zeigt den Knopf von Google in der
+  Sprache der App: Popup, keine automatische Anmeldung, `initialize` nur einmal je Seite (so verlangt es Google), die
+  Antwort geht an die gerade offene Anmeldeseite. Bei `auth_link_required` die Frage nach dem Passwort mit der Adresse,
+  dazu „Passwort vergessen?“ (nur mit Mail-Dienst; öffnet das Zurücksetzen mit der Adresse) und „Eigenes Konto nur für
+  Google anlegen“ mit Hinweis; ein abgelaufenes Token (Google: eine Stunde) schließt die Frage. In Expo Go ein Satz statt
+  des Knopfs (E-Mail und Passwort, danach im Browser verknüpfen), ebenso im Browser über `http://192.168.…` (Google
+  nimmt als JavaScript-Quelle nur https oder localhost). `expo-auth-session` entfernt (nur noch für den veralteten
+  Google-Teil genutzt; expo-doctor 20/20), README angepasst. 19 App-Tests (345); neu `npm run web:google`: nachgebautes
+  Skript von Google, ID-Tokens mit eigenem Schlüssel, der Server prüft sie wie im Betrieb (die Schlüssel kommen über ein
+  Vorlademodul vom Test) – vor dem Tippen keine Anfrage nach draußen, gesperrtes Skript, neues Konto, Verknüpfen
+  (falsches und richtiges Passwort, danach ohne Frage), eigenes Konto; `web:account`, Web-Rauchtest und die Bundles für
+  iOS und Android grün.
 - [ ] **V3.3 Teil 3: Anleitung, Datenschutz, Frage an Benjamin.** `docs/GOOGLE-ANMELDUNG.md` Schritt für Schritt
   (Projekt, Branding, Client-ID „Webanwendung“ mit den JavaScript-Quellen, Eintrag in `server/.env`), Teil B der
   Datenschutzerklärung (Google als Anmeldedienst, Laden des Google-Skripts erst nach dem Tippen) in App und
@@ -1122,6 +1137,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Google im Profil verbinden und trennen:** Verknüpfen geht seit V3.3 nur beim Anmelden mit Google. Im Profil
   anzeigen, ob Google verbunden ist, und „Google trennen“ anbieten (bzw. „Mit Google verbinden“ für angemeldete Konten
   mit Passwort). (08.12.2026)
+- **Konto nur mit Google auf dem Handy:** Wer sein Konto im Browser mit Google anlegt, hat kein Passwort und kommt in
+  Expo Go nicht hinein: Dort geht Google nicht (V3.3 Teil 2), die Anmeldung mit Passwort findet zu der Adresse kein
+  Konto mit Passwort, und „Registrieren“ legt ein zweites Konto an, das Google danach nicht anmeldet (die
+  Google-Kennung gehört schon zum ersten). Im Profil „Passwort festlegen“ für Konten ohne Passwort anbieten. Bis dahin
+  sagt der Satz in Expo Go, erst mit E-Mail und Passwort zu registrieren und Google danach im Browser zu verknüpfen –
+  das klappt nur in dieser Reihenfolge. (09.12.2026)
 - **Lange KI-Anfragen über den Tunnel (Weg a):** Foto, Kassenbon, Link-Import, Übersetzen, „Text verbessern“ und
   KI-Wünsche warten in einer einzigen Anfrage auf die Antwort; über Cloudflare Tunnel bricht die nach rund zwei Minuten
   ohne Antwort ab (524). Mit Grafikkarte reicht das, rechnet Ollama aber auf dem Prozessor (V3.1), kommen Antworten
