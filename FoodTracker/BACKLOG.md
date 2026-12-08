@@ -89,8 +89,8 @@ Verknüpfen oder eigenes Konto, in Expo Go ein Satz statt des Knopfs; `npm run w
 unten): V3.3 Teil 3 (Anleitung, Datenschutz, Frage an Benjamin), dann Dunkelmodus, danach
 Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
-231 von 236, die übrigen fünf ohne passendes Video; Spanisch 89 von 236, weiter in Katalogreihenfolge ab
-`porridge_apfel`).
+231 von 236, die übrigen fünf ohne passendes Video; Spanisch 105 von 236, weiter in Katalogreihenfolge ab
+`v_gefuellte_auberginen`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -730,7 +730,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 89** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 105** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -810,6 +810,17 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 89
   Wraps mit Hackfleisch und Bohnen als „burritos de carne picada y frijoles“, Quesadillas mit Bohnen ohne Mais im
   Titel, Kichererbsen-Bratlinge ohne Joghurtsauce, Kartoffel-Spinat-Frittata als „tortilla de patatas y espinacas“,
   Thai-Kokossuppe als Tom kha kai. Neue Untergrenze im Server-Test: 89. Weiter mit `porridge_apfel`.
+- 09.12.2026: es +16 (Apfel-Zimt-Porridge bis Polenta mit Auberginen-Tomaten-Ragout), alle per oEmbed geprüft, Titel und
+  Kanal unverändert aus der oEmbed-Antwort. Ohne passendes Video: Frühstücks-Burrito mit Tofu (nur englische Treffer),
+  veganes englisches Frühstück (spanische Treffer zeigen das Frühstück mit Fleisch), Reis-Congee mit Tofu (spanische
+  Treffer mit Schweinefleisch oder Huhn, sonst ein Video, das Congee als Mittel gegen Durchfall anpreist),
+  Kartoffelgulasch (nur italienische und englische Treffer), Krautwickel mit Linsen (Füllung der spanischen Treffer
+  unklar). Übergangen: ein Erbsenrisotto, das oEmbed mit 403 ablehnt, eine Granola mit Honig-Emoji (vegan, aber
+  missverständlich) und eine „Polenta Dulce“ eines Kanals mit unklarer Sprache. Nahe Varianten: veganes Bananenbrot
+  ohne Walnüsse im Titel, Gemüse-Hafer-Pfanne statt Masala-Haferflocken, Polenta „dulce o salada“ ohne Beeren,
+  Tofu mit Champignonsoße ohne Rösti, panierter Tofu mit Salat statt Rotkohl und Kartoffeln, Risi e bisi ohne
+  Zitrone, Polenta mit Tomatensoße ohne Auberginen im Titel. Neue Untergrenze im Server-Test: 105. Weiter mit
+  `v_gefuellte_auberginen`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
