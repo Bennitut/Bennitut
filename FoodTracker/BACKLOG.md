@@ -79,8 +79,8 @@ bevor andere den Server nutzen, dann die Store-Vorbereitung); seit 6 Uhr fragt *
 Anzeigename nur mit Server, KI-Fehlermeldungen ohne Hinweise für den Betrieb, Englisch amerikanisch, französische
 Mail mit „vous“). **Jetzt:** Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
-231 von 236, die übrigen fünf ohne passendes Video; Spanisch 35 von 236, weiter in Katalogreihenfolge ab
-`gnocchi_spinat`).
+231 von 236, die übrigen fünf ohne passendes Video; Spanisch 54 von 236, weiter in Katalogreihenfolge ab
+`linsen_spaetzle`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -593,7 +593,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 35** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 54** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -645,6 +645,16 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 35
   Bircher-Müsli in veganer Fassung, Bratkartoffeln als „patatas a lo pobre“ mit Eiern, Lachs mit Rahmspinat (ohne
   Reis), Quinoa-Buddha-Bowl mit Kichererbsen (Süßkartoffel nicht im Titel), Pesto-Pasta mit Kirschtomaten (Mozzarella
   nicht im Titel). Neue Untergrenze im Server-Test: 35 spanische Videos. Weiter mit `gnocchi_spinat`.
+- 08.12.2026: es +19 (Gnocchi in Spinat-Rahm bis Pfannkuchen mit Konfitüre), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort (spanische Originaltitel). Ohne passendes Video: Ofenkartoffeln mit Kräuterquark
+  (Treffer zeigen Kartoffeln mit geschmolzener Käsesoße), Käsespätzle (nur englische und deutsche Treffer), Zürcher
+  Geschnetzeltes (der einzige spanische Titel sagt „Audio en inglés“). Übergangen: zwei Videos, die oEmbed mit 401
+  ablehnt (Pute mit Champignons, Kaiserschmarrn), und bei der veganen Linsensuppe ein Video ohne Angabe „vegan“ zugunsten
+  einer ausdrücklich veganen „Sopa de lentejas“. Nahe Varianten: Spinat-Gnocchi „a la crema“ statt Gnocchi in
+  Spinatsoße, Schweinefilet mit Ofenkartoffeln und Gemüse (Bohnen nicht im Titel), Rindergulasch ohne Kartoffeln im
+  Titel, Wiener Schnitzel ohne Kartoffelsalat, Rösti ohne Spiegelei, Rote-Bete-Salat mit Feta ohne Walnüsse im Titel,
+  Pfannkuchen als argentinische „panqueques“ mit drei Marmeladen. Neue Untergrenze im Server-Test: 54. Weiter mit
+  `linsen_spaetzle`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
