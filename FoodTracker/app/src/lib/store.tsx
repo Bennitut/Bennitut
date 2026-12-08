@@ -143,6 +143,7 @@ function defaultSettings(): Settings {
     cuisines: [],
     budget: "normal",
     variety: "normal",
+    theme: "auto",
   };
 }
 

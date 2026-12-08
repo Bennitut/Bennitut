@@ -374,6 +374,15 @@ describe("Abgleich: was vom Server kommt", () => {
     assert.deepEqual(readSettings([1, 2], current), current);
   });
 
+  it("übernimmt die Darstellung (hell, dunkel, wie das Gerät) nur mit bekanntem Wert", () => {
+    const current = settings({ theme: "auto" });
+    assert.equal(readSettings({ theme: "dark" }, current).theme, "dark");
+    assert.equal(readSettings({ theme: "light" }, settings({ theme: "dark" })).theme, "light");
+    for (const broken of ["lila", "Dark", "", 1, null, {}]) assert.equal(readSettings({ theme: broken }, current).theme, "auto", String(broken));
+    // Ein älteres Gerät kennt die Darstellung noch nicht und schickt sie nicht mit: Die eigene Wahl bleibt.
+    assert.equal(readSettings({ people: 3 }, settings({ theme: "dark" })).theme, "dark");
+  });
+
   it("liest einen gespeicherten Abgleich-Stand und ergänzt fehlende Zeitpunkte", () => {
     const d = new Device({ settings: settings(), pantry: [post("reis", 500)] }).state;
     const saved = { pantry: { at: { "milch@2026-11-01": 7, kaputt: "x" }, pending: ["milch@2026-11-01", "unbekannt", 3], mark: { owner: "user:1", rev: 4, at: "2026-11-27T08:00:00.000Z" } } };

@@ -18,6 +18,7 @@ import { useI18n } from "../lib/i18n";
 import { serverLine, type ServerHealth } from "../lib/serverStatus";
 import { today } from "../lib/pantry";
 import { useStore } from "../lib/store";
+import { THEME_PREFERENCES } from "../lib/theme";
 
 const RANGE_LABELS: Record<HistoryRange, TKey> = { 7: "profile.days7", 30: "profile.days30", 365: "history.days365", all: "history.daysAll" };
 const BAR_LEGEND: Record<"day" | "week" | "month", TKey> = { day: "history.barsDay", week: "history.barsWeek", month: "history.barsMonth" };
@@ -35,7 +36,7 @@ const KIND_LABELS: Record<DataKind, TKey> = {
 const DAYS_PAGE = 30;
 
 export default function ProfileScreen() {
-  const { colors, styles } = useAppTheme();
+  const { colors, styles, scheme } = useAppTheme();
   const {
     settings,
     updateSettings,
@@ -377,6 +378,16 @@ export default function ProfileScreen() {
           )}
         </Card>
       ) : null}
+
+      {/* Hell, dunkel oder wie das Gerät (lib/theme.ts); gilt sofort, mit Konto auch auf den anderen Geräten. */}
+      <Card title={t("settings.appearance")} icon="🌓">
+        <ChipRow>
+          {THEME_PREFERENCES.map((theme) => (
+            <Chip key={theme} label={t(`settings.themes.${theme}`)} selected={settings.theme === theme} onPress={() => updateSettings({ theme })} />
+          ))}
+        </ChipRow>
+        {settings.theme === "auto" ? <Muted>{t(scheme === "dark" ? "settings.themeAutoDark" : "settings.themeAutoLight")}</Muted> : null}
+      </Card>
 
       <Button label={`🌐 ${t("profile.settings")} ›`} variant="secondary" onPress={() => router.push("/settings")} />
       <Button label={`🖥️ ${t("server.title")} ›`} variant="secondary" onPress={() => router.push("/server")} />

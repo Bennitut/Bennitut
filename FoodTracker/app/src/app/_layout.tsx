@@ -1,10 +1,11 @@
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { LegalHeaderLink } from "../components/Legal";
 import { AppThemeProvider, useAppTheme } from "../components/ui";
 import { useI18n } from "../lib/i18n";
-import { StoreProvider } from "../lib/store";
+import { StoreProvider, useStore } from "../lib/store";
 
 /** Web-Version: „Impressum“ oben rechts auf jeder Seite (die Tabs zeigen ihn neben dem Profil-Knopf). */
 const webLegalLink = Platform.OS === "web" ? () => <LegalHeaderLink edge /> : undefined;
@@ -61,13 +62,21 @@ function ThemedApp() {
   );
 }
 
+/**
+ * Darstellung aus 👤 Profil: hell, dunkel oder wie das Gerät (iPhone, Android, Browser) – dann wechselt die App mit,
+ * sobald sich das Gerät umstellt. Bis die Einstellungen geladen sind, wie das Gerät.
+ */
+function StoredTheme({ children }: { children: ReactNode }) {
+  const { settings } = useStore();
+  return <AppThemeProvider preference={settings.theme}>{children}</AppThemeProvider>;
+}
+
 export default function RootLayout() {
   return (
     <StoreProvider>
-      {/* Hell oder dunkel wie das Gerät (iPhone, Android, Browser); wechselt mit, sobald sich das Gerät umstellt. */}
-      <AppThemeProvider>
+      <StoredTheme>
         <ThemedApp />
-      </AppThemeProvider>
+      </StoredTheme>
     </StoreProvider>
   );
 }

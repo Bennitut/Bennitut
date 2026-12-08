@@ -15,7 +15,9 @@
 //                                     # zuletzt das Kontaktformular (ohne Server über die E-Mail-App, mit
 //                                     # nachgestelltem Server Prüfen, Senden, Dank, Hinweis bei 429, älterer Server),
 //                                     # dazu jede Seite in hell und dunkel wie der Browser (prefers-color-scheme): Schema,
-//                                     # Hintergrund und keine Schrift unter 4,5 : 1
+//                                     # Hintergrund und keine Schrift unter 4,5 : 1, und die Auswahl „Darstellung“ im
+//                                     # Profil (gegen das Gerät, nach dem Neuladen, Browserleiste)
+//   WEB_SMOKE_SCREENS=../reports/screens/<Tag> npm run web:smoke   # dazu Screenshots für den Tagesbericht
 //   npm run web:pages && npm run web:smoke -- dist-pages   # dasselbe für GitHub Pages (Unterpfad /Bennitut)
 //
 // Den Unterpfad erkennt der Test selbst an den Skript-Pfaden in index.html. Gibt es eine 404.html, verhält sich
@@ -329,6 +331,100 @@ async function main() {
     console.log(`Hell und dunkel wie der Browser: ${ROUTES.length + 1} Seiten je Schema (${counted.join(", ")}), Hintergrund passend, keine Schrift unter 4,5 : 1.`);
   } catch (e) {
     failures.push(`Hell und dunkel: ${e.message.split("\n")[0]}`);
+  }
+
+  // Darstellung im Profil (V3.4 Teil 2): „Dunkel“ bei hellem Gerät, Neuladen behält die Wahl (auch auf anderen Seiten),
+  // „Hell“ bei dunklem Gerät, „Automatisch“ folgt dem Gerät wieder und wechselt mit, wenn es sich umstellt. Dazu die
+  // Farbe der Browserleiste (die erste passende <meta name="theme-color">) und der Kontrast des Profils in der Wahl.
+  // Mit WEB_SMOKE_SCREENS=<Ordner> kommen Screenshots von Heute, Plan und Profil in hell und dunkel dorthin – für den
+  // Tagesbericht (reports/screens/<Tag>/, ohne die Seite „Impressum“).
+  try {
+    const frame = frameColors();
+    const index = fs.readFileSync(path.join(DIST, "index.html"), "utf8");
+    const bar = {
+      light: index.match(/<meta name="theme-color" content="([^"]+)"/)?.[1],
+      dark: index.match(/<meta name="theme-color" media="\(prefers-color-scheme: dark\)" content="([^"]+)"/)?.[1],
+    };
+    if (!bar.light || !bar.dark) throw new Error(`index.html nennt die Browserleiste hell „${bar.light}“, dunkel „${bar.dark}“`);
+    const themed = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", colorScheme: "light", storageState: await context.storageState() });
+    const tpage = await themed.newPage();
+    watch(tpage, "Darstellung");
+    const AUTO = "Automatisch (wie das Gerät)";
+    const chip = (name) => tpage.getByRole("button", { name, exact: true });
+    const look = () =>
+      tpage.evaluate(() => {
+        const meta = [...document.querySelectorAll('meta[name="theme-color"]')].find((m) => !m.media || matchMedia(m.media).matches);
+        return { scheme: document.documentElement.style.colorScheme, body: getComputedStyle(document.body).backgroundColor, bar: meta?.content ?? null };
+      });
+    const expectLook = async (scheme, step) => {
+      await tpage.waitForFunction((s) => document.documentElement.style.colorScheme === s, scheme, { timeout: 5_000 }).catch(() => {});
+      const now = JSON.stringify(await look());
+      const want = JSON.stringify({ scheme, body: frame[scheme], bar: bar[scheme] });
+      if (now !== want) throw new Error(`${step}: ${now} statt ${want}`);
+    };
+    const expectChoice = async (name, step) => {
+      const states = await Promise.all([AUTO, "Hell", "Dunkel"].map(async (n) => `${n}: ${await chip(n).getAttribute("aria-pressed")}`));
+      const want = [AUTO, "Hell", "Dunkel"].map((n) => `${n}: ${n === name}`);
+      if (states.join(", ") !== want.join(", ")) throw new Error(`${step}: Chips melden ${states.join(", ")}`);
+    };
+    const hint = (scheme) => tpage.getByText(`Dein Gerät ist gerade ${scheme === "dark" ? "dunkel" : "hell"} eingestellt.`, { exact: true });
+    const contrast = async (step) => {
+      for (const low of (await tpage.evaluate(contrastScan)).low) failures.push(`Darstellung ${step}: Kontrast ${low}`);
+    };
+
+    await tpage.goto(site + "/profile", { waitUntil: "networkidle" });
+    await expectChoice(AUTO, "Start");
+    await expectLook("light", "Start mit hellem Gerät");
+    await hint("light").waitFor({ timeout: 5_000 });
+
+    await chip("Dunkel").click();
+    await expectLook("dark", "„Dunkel“ bei hellem Gerät");
+    await expectChoice("Dunkel", "nach „Dunkel“");
+    if (await hint("light").count()) throw new Error("Der Hinweis zum Gerät bleibt nach „Dunkel“ stehen");
+    await contrast("„Dunkel“ bei hellem Gerät, /profile");
+    await tpage.reload({ waitUntil: "networkidle" });
+    await expectChoice("Dunkel", "„Dunkel“ nach dem Neuladen");
+    await expectLook("dark", "„Dunkel“ nach dem Neuladen");
+    await tpage.goto(site + "/plan", { waitUntil: "networkidle" });
+    await expectLook("dark", "„Dunkel“ auf einer anderen Seite (/plan)");
+
+    await tpage.emulateMedia({ colorScheme: "dark" });
+    await tpage.goto(site + "/profile", { waitUntil: "networkidle" });
+    await chip("Hell").click();
+    await expectLook("light", "„Hell“ bei dunklem Gerät");
+    await contrast("„Hell“ bei dunklem Gerät, /profile");
+    await tpage.reload({ waitUntil: "networkidle" });
+    await expectChoice("Hell", "„Hell“ nach dem Neuladen");
+    await expectLook("light", "„Hell“ nach dem Neuladen");
+
+    await chip(AUTO).click();
+    await expectLook("dark", "„Automatisch“ bei dunklem Gerät");
+    await hint("dark").waitFor({ timeout: 5_000 });
+    await tpage.emulateMedia({ colorScheme: "light" });
+    await expectLook("light", "„Automatisch“, das Gerät stellt auf hell um");
+    await hint("light").waitFor({ timeout: 5_000 });
+
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) {
+      fs.mkdirSync(screens, { recursive: true });
+      let n = 0;
+      for (const scheme of ["light", "dark"]) {
+        await tpage.emulateMedia({ colorScheme: scheme });
+        for (const [route, name] of [["/", "heute"], ["/plan", "plan"], ["/profile", "profil"]]) {
+          await tpage.goto(site + route, { waitUntil: "networkidle" });
+          await expectLook(scheme, `Screenshot ${route}`);
+          // Im Profil die neue Auswahl zeigen statt des Kontos oben.
+          if (route === "/profile") await tpage.getByText("Darstellung", { exact: true }).scrollIntoViewIfNeeded();
+          await tpage.waitForTimeout(600);
+          await tpage.screenshot({ path: path.join(screens, `${++n}-${name}-${scheme === "dark" ? "dunkel" : "hell"}.jpg`), type: "jpeg", quality: 75 });
+        }
+      }
+      console.log(`${n} Screenshots in ${path.relative(process.cwd(), screens) || "."}/.`);
+    }
+    await themed.close();
+    console.log("Darstellung im Profil: „Dunkel“ und „Hell“ gegen das Gerät, Neuladen behält die Wahl, „Automatisch“ folgt dem Gerät und wechselt mit; Browserleiste passend.");
+  } catch (e) {
+    failures.push(`Darstellung: ${e.message.split("\n")[0]}`);
   }
 
   // Lange Listen („Entdecken“, Tauschen im Plan) zeigen zuerst 30 Rezepte – jede Zeile lädt ein Foto.

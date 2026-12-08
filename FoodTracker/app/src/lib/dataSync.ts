@@ -22,6 +22,7 @@ import { REGIONS, isUILanguage } from "../i18n";
 import { SyncResetError } from "./diary";
 import type { StockItem } from "./pantry";
 import { SERVER_IMAGE_PATH } from "./serverImages";
+import { isThemePreference } from "./theme";
 import type { MonthPlan, MyPhoto, Recipe, RecipeText, Settings } from "./types";
 
 export const DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos"] as const;
@@ -357,6 +358,16 @@ export function readDataSync(raw: unknown, data: SyncedData): DataSync {
 // Einträge vom Server übernehmen
 // --------------------------------------------------------------------------------------------------------------
 
+/** Einstellungen mit eigener Prüfung; alle anderen brauchen den Typ des eigenen Werts (Listen: nur Texte). */
+const SETTINGS_CHECKS: Partial<Record<keyof Settings, (value: unknown) => boolean>> = {
+  language: (value) => typeof value === "string" && isUILanguage(value),
+  region: (value) => REGIONS.includes(value as Settings["region"]),
+  theme: isThemePreference,
+  body: (value) =>
+    value === null ||
+    (isObject(value) && isNumber(value.age) && isNumber(value.heightCm) && isNumber(value.weightKg) && typeof value.sex === "string" && typeof value.activity === "string"),
+};
+
 /**
  * Einstellungen von einem anderen Gerät, Feld für Feld geprüft: Unbrauchbares behält den Wert dieses Geräts, unbekannte
  * Felder (aus einer neueren App) fallen weg.
@@ -367,16 +378,12 @@ export function readSettings(raw: unknown, current: Settings): Settings {
   for (const key of Object.keys(current) as (keyof Settings)[]) {
     if (!(key in raw)) continue;
     const value = raw[key];
-    const ok =
-      key === "language"
-        ? typeof value === "string" && isUILanguage(value)
-        : key === "region"
-          ? REGIONS.includes(value as Settings["region"])
-          : key === "body"
-            ? value === null || (isObject(value) && isNumber(value.age) && isNumber(value.heightCm) && isNumber(value.weightKg) && typeof value.sex === "string" && typeof value.activity === "string")
-            : Array.isArray(current[key])
-              ? strings(value)
-              : typeof value === typeof current[key] && (typeof value !== "number" || Number.isFinite(value));
+    const check = SETTINGS_CHECKS[key];
+    const ok = check
+      ? check(value)
+      : Array.isArray(current[key])
+        ? strings(value)
+        : typeof value === typeof current[key] && (typeof value !== "number" || Number.isFinite(value));
     if (ok) next[key] = value;
   }
   return next as unknown as Settings;

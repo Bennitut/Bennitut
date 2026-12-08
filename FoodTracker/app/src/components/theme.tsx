@@ -1,8 +1,8 @@
 import { DarkTheme, DefaultTheme, type Theme } from "expo-router";
 import * as SystemUI from "expo-system-ui";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { Platform, StyleSheet, useColorScheme, type ViewStyle } from "react-native";
-import { resolveScheme, type ThemePreference } from "../lib/theme";
+import { Appearance, Platform, StyleSheet, useColorScheme, type ViewStyle } from "react-native";
+import { isThemePreference, resolveScheme, themeColorContent, type ThemePreference } from "../lib/theme";
 import { CATEGORY_COLORS, palettes, type ColorScheme, type Palette } from "./colors";
 
 /** Gemeinsame Stile der Bildschirme – je Farbschema einmal angelegt (react-native-web macht daraus CSS-Klassen). */
@@ -75,11 +75,20 @@ const ThemeContext = createContext<AppTheme>(THEMES.light);
 
 /**
  * Farbschema für alles darunter. „Automatisch“ folgt dem Gerät und wechselt mit, sobald es sich ändert
- * (`useColorScheme`; iOS meldet „dunkel“ nur mit `userInterfaceStyle: "automatic"` in app.json).
+ * (`useColorScheme`; iOS meldet „dunkel“ nur mit `userInterfaceStyle: "automatic"` in app.json). „Hell“ und „Dunkel“
+ * gelten unabhängig vom Gerät – am Handy über `Appearance.setColorScheme` auch für Tastatur und Systemdialoge, im
+ * Browser auch für Bildlaufleisten und die Farbe der Browserleiste.
  */
 export function AppThemeProvider({ preference = "auto", children }: { preference?: ThemePreference; children: ReactNode }) {
+  // Unbekanntes (etwa aus beschädigtem Speicher) gilt als „Automatisch“.
+  const choice: ThemePreference = isThemePreference(preference) ? preference : "auto";
   const device = useColorScheme();
-  const theme = THEMES[resolveScheme(preference, device)];
+  const theme = THEMES[resolveScheme(choice, device)];
+  useEffect(() => {
+    // React Native 0.88: „auto“ hebt eine frühere Wahl wieder auf (Doku zu Appearance). react-native-web kennt
+    // setColorScheme nicht – dort übernimmt das der Effekt unten.
+    if (Platform.OS !== "web") Appearance.setColorScheme(choice);
+  }, [choice]);
   useEffect(() => {
     if (Platform.OS !== "web") {
       // Hintergrund hinter der App (z. B. kurz beim Öffnen der Tastatur oder beim Wechseln der Seiten) – sonst blitzt
@@ -91,7 +100,12 @@ export function AppThemeProvider({ preference = "auto", children }: { preference
     if (typeof document === "undefined") return;
     document.documentElement.style.colorScheme = theme.scheme;
     document.body.style.backgroundColor = theme.colors.frame;
-  }, [theme]);
+    // Browserleiste: index.html färbt sie wie das Gerät; weicht die Wahl davon ab, in der Farbe der Wahl.
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+      const original = (meta.dataset.original ??= meta.content);
+      meta.content = themeColorContent(choice, original);
+    });
+  }, [theme, choice]);
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
 
