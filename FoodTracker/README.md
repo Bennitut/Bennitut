@@ -92,7 +92,7 @@ Einmalig in PowerShell:
 winget install Git.Git
 winget install OpenJS.NodeJS.LTS
 winget install Ollama.Ollama
-winget install Gyan.FFmpeg     # für den Rezept-Import aus hochgeladenen Videos (Standbilder und Ton)
+# ffmpeg für den Video-Import installiert start-test.cmd beim ersten Start selbst (winget install --id Gyan.FFmpeg -e)
 # PowerShell schließen und neu öffnen, dann:
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   # sonst blockiert PowerShell npm
 ollama pull gemma4:e4b                                # KI-Modell, das auch Bilder versteht (rund 9,4 GB)
@@ -101,7 +101,8 @@ ollama pull gemma4:e4b                                # KI-Modell, das auch Bild
 Jedes Mal: **`FoodTracker\start-test.cmd` doppelklicken** – oder eine Verknüpfung darauf (Rechtsklick auf die Datei →
 „Weitere Optionen anzeigen“ → „Senden an“ → „Desktop (Verknüpfung erstellen)“). Das Skript holt zuerst selbst den
 neuesten Stand (`git pull`; ohne Aktualisieren: `start-test.cmd --ohne-pull`), installiert bei Bedarf die Pakete
-(`npm install` in `server` und `app`), legt beim ersten Mal `server\.env` aus `server\.env.example` an, startet den
+(`npm install` in `server` und `app`), legt beim ersten Mal `server\.env` aus `server\.env.example` an, installiert
+einmalig ffmpeg für den Video-Import, falls es fehlt (mit winget, siehe „Video-Import mit Ton“), startet den
 Server in einem eigenen Fenster und danach Expo. Im Expo-Fenster die Taste **`w`** öffnet die App im Browser; am iPhone
 den QR-Code mit der Kamera scannen, unter Android in Expo Go (Handy und Laptop im selben WLAN).
 
@@ -167,8 +168,14 @@ wird); danach lädt die nächste KI-Funktion es neu, und die App zeigt solange �
 kopieren und beim Import ins Feld „Beschreibung“ einfügen – oder das Reel speichern bzw. beim Abspielen eine
 Bildschirmaufnahme machen und unter „Gespeichertes Video“ auswählen.
 
-**Video-Import mit Ton (optional):** Mit ffmpeg (oben) wertet der Server hochgeladene Videos selbst aus – Standbilder für
-Texteinblendungen, dazu den Ton. Damit die KI auch das **Gesprochene** bekommt, braucht es zusätzlich einen
+**Video-Import mit Ton (optional):** Mit ffmpeg wertet der Server hochgeladene Videos selbst aus – Standbilder für
+Texteinblendungen, dazu den Ton. ffmpeg (mit ffprobe) installiert `start-test.cmd` beim Start einmalig mit
+`winget install --id Gyan.FFmpeg -e`, falls `npm run ffmpeg:check` (im Ordner `server`) es nicht findet. Der Server sucht
+es im PATH und danach selbst in den Ordnern von winget (`%LOCALAPPDATA%\Microsoft\WinGet` bzw.
+`C:\Program Files\WinGet`) – der PATH dorthin gilt erst in neuen Fenstern und zeigt bei diesem Paket manchmal auf den
+falschen Ordner. Liegt ffmpeg woanders, in `server\.env` `FFMPEG_PATH` eintragen; dann sucht der Server nur dort. Aktuell
+halten mit `winget upgrade Gyan.FFmpeg` – der Server liest damit Videos von anderen, sobald er über den Tunnel erreichbar
+ist. Damit die KI auch das **Gesprochene** bekommt, braucht es zusätzlich einen
 Whisper-Server, z. B. [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (Open Source, kostenlos, läuft auf dem
 Prozessor oder der Grafikkarte): unter „Releases“ die Windows-Fassung herunterladen (mit NVIDIA-Grafikkarte die mit
 „cublas“ im Namen; welche Dateien eine Version anbietet, ändert sich), entpacken, ein mehrsprachiges Modell laden (z. B.
@@ -537,7 +544,9 @@ Einkaufsliste abhaken und in den Vorrat buchen, ein Favorit; warten, bis alles b
 löschen (alles, was die Seite gespeichert hat), neu anmelden – Plan, Tagebuch, Häkchen, Vorrat und Favorit sind
 wieder da. Dann ein Rezept aus einem selbst erzeugten Testvideo mit Ton (8 Sekunden WebM): Das nachgebaute Ollama hat
 das Modell inzwischen entladen, der Server lädt es neu (die App zeigt solange „Die KI wird gestartet …“, das
-Server-Fenster danach „rechnet auf der Grafikkarte“), die App lädt das Video hoch, der Server zieht mit echtem ffmpeg 6 Standbilder und den Ton heraus und schickt den Ton an Whisper, Bilder, Gesprochenes
+Server-Fenster danach „rechnet auf der Grafikkarte“), die App lädt das Video hoch, der Server zieht mit echtem ffmpeg
+6 Standbilder und den Ton heraus (außer unter Windows liegt ffmpeg dabei nur in einem nachgebauten Ordner von winget,
+nicht im PATH – wie direkt nach der Installation durch `start-test.cmd`) und schickt den Ton an Whisper, Bilder, Gesprochenes
 und Beschreibung an die KI – beide sind nachgebaut, damit der Test ohne Grafikkarte und ohne Kosten läuft; danach
 liegt nichts mehr vom Video auf dem Server. Zum Schluss noch einmal Browserdaten löschen und anmelden: Das importierte
 Rezept ist mit dem Konto wieder da. Der Test-Server bekommt eine leere Datenbank im Temp-Ordner; Werte aus
@@ -792,7 +801,9 @@ Sperren, kein Herunterladen der Videos (Werkzeuge wie yt-dlp verstoßen gegen di
   KI-Funktionen nehmen weiter Fassung 2 an – die App fragt seit 04.12.2026 Fassung 3 ab, ältere Apps funktionieren dort
   weiter. `GET /api/health` nennt den Video-Import unter `import.video` (`maxBytes`, `maxSeconds`, `transcription`) –
   nur dann lädt die App das Video hoch, älteren Servern schickt sie weiter Einzelbilder. Ohne ffmpeg gibt es keinen
-  Video-Import (`503 video_import_unavailable`).
+  Video-Import (`503 video_import_unavailable`). ffmpeg und ffprobe sucht der Server beim Start mit `FFMPEG_PATH` nur
+  dort, sonst im PATH und danach in den Ordnern von winget (`Links`, dann Pakete mit „ffmpeg“ im Namen, neueste Fassung
+  zuerst; `server/src/video/tools.ts`); `npm run ffmpeg:check` macht dieselbe Suche für `start-test.cmd`.
 - **Spracherkennung (`WHISPER_URL`):** eine austauschbare Stelle (`server/src/ai/whisper.ts`): whisper.cpp
   (`whisper-server`, Adresse ohne Pfad = `/inference`, Sprache „auto“) oder ein OpenAI-kompatibler Server
   (`…/v1/audio/transcriptions`, Modell aus `WHISPER_MODEL`, z. B. Speaches mit faster-whisper; auch die kostenpflichtige
