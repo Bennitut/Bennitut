@@ -93,8 +93,8 @@ Schemata, hell dafür ein dunkleres Grün).
 unten): V3.4 Teil 2 (Auswahl „Automatisch · Hell · Dunkel“ im Profil), danach Aufgabe 13 (Textfelder nach einem
 Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
-231 von 236, die übrigen fünf ohne passendes Video; Spanisch 122 von 236, weiter in Katalogreihenfolge ab
-`vg_ricotta_toast`).
+231 von 236, die übrigen fünf ohne passendes Video; Spanisch 159 von 236, weiter in Katalogreihenfolge ab
+`m_spaghetti_thunfisch`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -780,7 +780,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 122** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 159** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -882,6 +882,19 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 12
   Süßkartoffel, Bohnenburger ohne Ofenkartoffeln, Quarkkeulchen als „tortitas de requesón y papas“ ohne Apfelmus,
   Eiermuffins mit Tomate, Spinat und Käse (Feta nicht im Titel). Neue Untergrenze im Server-Test: 122. Weiter mit
   `vg_ricotta_toast`.
+- 09.12.2026 (6 Uhr): es +37 (Ricotta-Toast bis Nudeln mit Lachs-Sahne-Soße), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort. Ohne passendes Video (nur deutsche, englische oder italienische Treffer):
+  Masala-Omelett, Spinatknödel, Kaspressknödel, Schupfnudeln mit Sauerkraut, Eiernockerl, Senfeier, Calzone mit Spinat
+  und Ricotta (spanische Treffer sind Cannelloni), Halloumi auf Bulgur. Übergangen: ein „pastel de cebolla“ von DW, weil
+  der deutsche Zwiebelkuchen meist mit Speck gebacken wird, Zucchini-„Carbonaras“ ohne Angabe „vegetarisch“, Krautwickel
+  von Lidl mit unklarer Füllung, gefüllte Zucchini mit Feta, die oEmbed mit 403 ablehnt, und Enchiladas, deren Video
+  schon `v_enchiladas_suesskartoffel` hat. Nahe Varianten: Ricotta-Toast mit Honig und Nüssen ohne Birne, Waffeln mit
+  Beeren ohne Joghurt, Spätzle mit Käse und Röstzwiebeln (DW) für Kasnocken, Krautwickel mit Sojagranulat (vegan) statt
+  Reis und Pilzen, Rahmspinat mit Ei ohne Kartoffeln, argentinische Zwiebeltarte statt Blechkuchen, Aubergine mit
+  Kichererbsen ohne Joghurt, Palak Paneer statt Halloumi, Bohnen-Enchiladas für die Fastenzeit (ohne Fleisch), Backhendl
+  als panierte Hähnchenfilets, Labskaus und Szegediner Gulasch aus Reportagen von DW Español mit Zubereitung,
+  Putenmedaillons mit Bohnen und Ofenkartoffeln, andalusischer Rindfleischeintopf für den Pichelsteiner, Hackbraten als
+  „pastel de carne con papas y zanahorias“. Neue Untergrenze im Server-Test: 159. Weiter mit `m_spaghetti_thunfisch`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
