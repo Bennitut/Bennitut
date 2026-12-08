@@ -110,7 +110,7 @@ describe("Katalog-Medien", () => {
 
   it("verlinkt bei vegetarischen und veganen Rezepten keine Videos mit Fleisch oder Fisch im Titel (fünf Sprachen)", () => {
     // Auch zusammengesetzte Wörter („Zitronenhähnchen“, „Hackfleich“), aber nicht „ohne Hack“, „Palatschinken“,
-    // „Chili sin carne“, „sans viande“, „meat-free“ oder „lamb's lettuce“ (Feldsalat).
+    // „Chili sin carne“, „sans viande“, „meat-free“, „lamb's lettuce“ (Feldsalat) oder „repollo“ (spanisch Kohl).
     const meatOrFish = new RegExp(
       [
         // Deutsch
@@ -120,7 +120,7 @@ describe("Katalog-Medien", () => {
         // Französisch
         "poulet|\\bporc\\b|b(œ|oe)uf|\\bveau\\b|agneau|jambon|lardons?|saucisse|poisson|saumon|\\bthon\\b|crevette|fruits de mer|canard|(?<!sans )viande",
         // Italienisch (pollo und carne auch Spanisch)
-        "pollo|manzo|maiale|vitello|agnello|prosciutto|pancetta|guanciale|salsiccia|\\bpesce|salmone|tonno|gamber|acciugh|frutti di mare|(?<!(senza|sin|sans) )\\bcarne\\b",
+        "(?<!re)pollo|manzo|maiale|vitello|agnello|prosciutto|pancetta|guanciale|salsiccia|\\bpesce|salmone|tonno|gamber|acciugh|frutti di mare|(?<!(senza|sin|sans) )\\bcarne\\b",
         // Spanisch
         "cerdo|ternera|jam(ó|o)n|tocino|chorizo|pescado|salm(ó|o)n|at(ú|u)n|camarones|gambas|langostino|mariscos|anchoa",
       ].join("|"),
@@ -182,7 +182,7 @@ describe("Katalog-Medien", () => {
     expect(Object.keys(RECIPE_VIDEOS.de).length).toBeGreaterThanOrEqual(190);
     // Stand 05.12.2026: 231 englische Videos – Untergrenze, damit beim Eintragen neuer Etappen keins verloren geht.
     expect(Object.keys(RECIPE_VIDEOS.en).length).toBeGreaterThanOrEqual(231);
-    // Stand 08.12.2026: 54 spanische Videos.
-    expect(Object.keys(RECIPE_VIDEOS.es).length).toBeGreaterThanOrEqual(54);
+    // Stand 08.12.2026, 17 Uhr: 69 spanische Videos.
+    expect(Object.keys(RECIPE_VIDEOS.es).length).toBeGreaterThanOrEqual(69);
   });
 });
