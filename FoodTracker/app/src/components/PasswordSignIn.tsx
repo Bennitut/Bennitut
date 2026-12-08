@@ -7,7 +7,8 @@ import { useI18n } from "../lib/i18n";
 import type { Session } from "../lib/session";
 import { Button, Chip, ChipRow, ErrorText, Field, Muted, colors, styles } from "./ui";
 
-type Mode = "signIn" | "register" | "forgot" | "reset";
+export type PasswordMode = "signIn" | "register" | "forgot" | "reset";
+type Mode = PasswordMode;
 
 /**
  * Hinweis bei der Registrierung und vor der ersten Nutzung der KI-Funktionen (`text`): kein Mindestalter, aber die
@@ -60,13 +61,24 @@ export function PasswordInput({
  * Anmelden und Registrieren mit E-Mail und Passwort, dazu „Passwort vergessen?“ mit einem Code per E-Mail (nur, wenn
  * der Server einen Mail-Dienst hat). Prüft Adresse und Passwortlänge schon vor dem Absenden wie der Server.
  */
-export function PasswordSignIn({ config, onDone }: { config: AuthConfig; onDone: (login: Session) => void }) {
+export function PasswordSignIn({
+  config,
+  onDone,
+  initialMode = "signIn",
+  initialEmail = "",
+}: {
+  config: AuthConfig;
+  onDone: (login: Session) => void;
+  /** z. B. "forgot" aus der Frage nach dem Passwort beim Verknüpfen mit Google (components/GoogleSignIn.tsx). */
+  initialMode?: Mode;
+  initialEmail?: string;
+}) {
   const i18n = useI18n();
   const { t } = i18n;
   const min = config.passwordMinLength ?? PASSWORD_MIN_LENGTH;
-  const [mode, setMode] = useState<Mode>("signIn");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [show, setShow] = useState(false);

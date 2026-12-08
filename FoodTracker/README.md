@@ -434,6 +434,7 @@ cd app && npm run web:account   # Konten und Einwilligung vor der KI im Browser 
                                 # leere Daten im Temp-Ordner)
 cd app && npm run web:e2e       # Ende zu Ende wie beim Ausprobieren: Konto, Daten, abmelden, Browserdaten löschen,
                                 # anmelden – alles wieder da; Rezept aus einem Testvideo mit Ton (Port 3919, braucht ffmpeg)
+cd app && npm run web:google    # „Mit Google anmelden“ im Browser mit nachgebautem Google und Testschlüssel (Port 3921)
 cd server && npm run docker:smoke   # Docker-Image bauen und als Container prüfen (braucht Docker und curl)
 ```
 
@@ -551,6 +552,13 @@ und Beschreibung an die KI – beide sind nachgebaut, damit der Test ohne Grafik
 liegt nichts mehr vom Video auf dem Server. Zum Schluss noch einmal Browserdaten löschen und anmelden: Das importierte
 Rezept ist mit dem Konto wieder da. Der Test-Server bekommt eine leere Datenbank im Temp-Ordner; Werte aus
 `server/.env`, die den Test verfälschen würden (Datenbank, Objektspeicher, KI, Proxy), überschreibt das Skript.
+`npm run web:google` prüft „Mit Google anmelden“ im Browser, ohne dass etwas zu Google geht: Das Skript von Google
+beantwortet Playwright mit einem Nachbau, die ID-Tokens signiert der Test mit einem eigenen Schlüssel, und dem Server
+gibt ein Vorlademodul diesen Schlüssel statt der Schlüssel von Google (sonst prüft er wie im Betrieb). Geprüft wird:
+vor dem Tippen keine Anfrage nach draußen, ein gesperrtes Skript ergibt eine Meldung und beim nächsten Tippen einen
+neuen Versuch, das Skript lädt je Seite einmal; eine neue Google-Adresse bekommt ein neues Konto; zu einer Adresse mit
+Konto mit Passwort fragt die App nach dem Passwort (falsch abgelehnt, richtig verknüpft, danach ohne Frage im selben
+Konto); „Eigenes Konto nur für Google anlegen“ ergibt ein zweites Konto.
 `npm run docker:smoke` baut das Image, startet es mit einem Volume, wartet, bis der Health-Check „healthy“ meldet, und
 prüft: im Image nur `dist/`, `node_modules/` (ohne Werkzeuge zum Bauen und Testen) und `package.json`, der Server läuft
 nicht als root, Lebenszeichen und `/api/health`, CORS für die Web-Version (und nicht für fremde Websites), Dev-Login aus
@@ -616,13 +624,18 @@ Der Server liest außerdem diese Umgebungsvariablen:
 | `GOOGLE_CLIENT_IDS` | Weitere OAuth-Client-IDs aus der Google Cloud Console (iOS, Android für einen eigenen Build), kommagetrennt. |
 | `ALLOW_DEV_LOGIN` | `1` erlaubt eine Test-Anmeldung nur mit Name/E-Mail – **nur zum Ausprobieren, nie auf einem öffentlichen Server**. Anfragen über einen Tunnel oder Proxy (Header wie `CF-Connecting-IP` oder `X-Forwarded-For`) lehnt der Server dafür ab, im Betrieb (`NODE_ENV=production`) wirkt die Variable gar nicht. |
 
-In der App kommen die Google-Client-IDs aus `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`
-und `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (z. B. in `app/.env`).
+Die App holt die Client-ID für Websites vom Server (`/api/auth/config`); nur wenn der Server keine nennt, nimmt sie
+`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (z. B. in `app/.env`).
 
 - **Apple** funktioniert auf dem iPhone auch in Expo Go. Für die eigene App braucht es die Funktion „Sign in with Apple“
   im Apple-Developer-Konto (in `app.json` schon aktiviert).
-- **Google** braucht einen eigenen Build der App (`npx expo run:ios` bzw. EAS Build) und die Client-IDs; in Expo Go
-  ist die Google-Anmeldung nicht möglich.
+- **Google** geht im Browser („Google Identity Services“, der Knopf von Google): über https (z. B. die Web-Version auf
+  GitHub Pages) oder auf dem Laptop selbst unter `http://localhost:8081`. Das Skript von Google lädt die App erst, wenn
+  jemand auf „Mit Google anmelden“ tippt; danach zeigt sie den Knopf von Google. Über `http://192.168.…` (z. B. vom
+  Handy im WLAN) lässt Google es nicht zu, dort steht ein Hinweis. **In Expo Go geht die Google-Anmeldung nicht**
+  (Expo: „Expo Go cannot be used for local development and testing of OAuth“); die App sagt dort, warum, und bietet E-Mail
+  und Passwort an. Im Browser lässt sich Google danach mit demselben Konto verknüpfen. Eine Anmeldung in der eigenen App
+  bräuchte eine native Bibliothek und damit einen eigenen Build (unter „Ideen und Erkenntnisse“ im Backlog).
 - Zum Ausprobieren: `ALLOW_DEV_LOGIN=1 ADMIN_EMAILS=du@example.com npm start` und in der App unter 👤 → „Anmelden
   oder registrieren“ die Test-Anmeldung mit dieser E-Mail nutzen – du bist dann Admin.
 

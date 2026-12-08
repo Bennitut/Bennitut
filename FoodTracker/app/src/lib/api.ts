@@ -208,6 +208,8 @@ export interface AuthConfig {
   /** „Passwort vergessen?“ – nur mit Mail-Dienst auf dem Server. */
   passwordReset?: boolean;
   passwordMinLength?: number;
+  /** Client-ID vom Typ „Webanwendung“ für „Mit Google anmelden“ im Browser (GOOGLE_WEB_CLIENT_ID im Server). */
+  googleWebClientId?: string;
 }
 
 export interface PlanPreferences {
@@ -331,7 +333,13 @@ export const api = {
   /** Nach der Anmeldung: Was dieses Gerät ohne Konto auf dem Server hat, gehört danach dem Konto (lib/deviceClaim.ts). */
   claimDevice: () => post<DeviceClaim>("/api/auth/claim-device", {}),
   loginApple: (identityToken: string, fullName: string | undefined) => post<Login>("/api/auth/apple", { identityToken, fullName }),
-  loginGoogle: (idToken: string) => post<Login>("/api/auth/google", { idToken }),
+  /**
+   * Mit Google (V3.3): Gibt es zur Adresse schon ein Konto mit Passwort, antwortet der Server mit 409
+   * `auth_link_required` (lib/googleSignIn.ts, linkRequiredEmail). Danach mit `password` verknüpfen oder mit
+   * `separate` bewusst ein eigenes Konto nur für Google anlegen.
+   */
+  loginGoogle: (idToken: string, extra: { password: string } | { separate: true } | Record<string, never> = {}) =>
+    post<Login>("/api/auth/google", { idToken, ...extra }),
   loginDev: (name: string, email: string | undefined) => post<Login>("/api/auth/dev", { name, email }),
   me: () => request<Account>("/api/auth/me"),
   renameMe: (name: string) => send<Account>("PATCH", "/api/auth/me", { name }),
