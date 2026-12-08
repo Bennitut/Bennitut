@@ -78,9 +78,11 @@ bevor andere den Server nutzen, dann die Store-Vorbereitung); seit 6 Uhr fragt *
 (Aufgabe 12: Tab-Leiste bei 360 px in fünf Sprachen, Orange mit genug Kontrast, Chips mit Zustand im Browser,
 Anzeigename nur mit Server, KI-Fehlermeldungen ohne Hinweise für den Betrieb, Englisch amerikanisch, französische
 Mail mit „vous“). Seit 08.12., 17 Uhr ist **V3.1 fertig** (KI-Zeitüberschreitung beim Import: Der Server lädt das
-Modell vorher eigens und meldet, ob es auf der Grafikkarte rechnet; die App zeigt „Die KI wird gestartet …“).
+Modell vorher eigens und meldet, ob es auf der Grafikkarte rechnet; die App zeigt „Die KI wird gestartet …“). Seit
+08.12., 19 Uhr ist **V3.2 fertig** (ffmpeg für den Video-Upload: `start-test.cmd` installiert es bei Bedarf mit
+winget, der Server findet es im Ordner von winget auch ohne PATH).
 **Jetzt:** weiter mit **Vorrang 3** (Benjamins Wünsche vom 08.12.2026 nach dem gemeinsamen Test, Abschnitt gleich
-unten): V3.2 ffmpeg für den Video-Upload, dann Anmeldung mit Google und Dunkelmodus, danach
+unten): V3.3 Anmeldung mit Google, dann Dunkelmodus, danach
 Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch 69 von 236, weiter in Katalogreihenfolge ab
@@ -127,7 +129,7 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   Weiterleitung lässt `GET /api/ps` und Laden ohne Prompt durch. Kein automatischer zweiter Versuch (verdoppelte die
   Wartezeit). 21 Server-Tests (535), 5 App-Tests (326), `web:e2e` prüft Vorladen, Laden vor dem Import mit Hinweis und
   die Zeile im Serverfenster. Ob Benjamins Modell auf der Grafikkarte rechnet, zeigt erst sein Laptop (Rückmeldung im PR).
-- [ ] **V3.2 ffmpeg, damit der Video-Upload funktioniert.** Beobachtet: Das Serverfenster meldet „Video-Import: aus –
+- [x] **V3.2 ffmpeg, damit der Video-Upload funktioniert.** Beobachtet: Das Serverfenster meldet „Video-Import: aus –
   ffmpeg nicht gefunden (nicht im PATH)“. Ziel: Benjamin muss nichts von Hand installieren. Wege prüfen und den
   passenden wählen, im PR begründen: (a) `start-test.cmd` prüft ffmpeg und installiert es bei Bedarf mit
   `winget install --id Gyan.FFmpeg -e` (danach wirkt der PATH erst in einem neuen Fenster – also den neuen Pfad im
@@ -135,7 +137,20 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   `ffmpeg-static`, `@ffmpeg-installer/ffmpeg`) nur im Server – Lizenz, Größe und Windows-Unterstützung prüfen; der
   Server sucht dann zuerst `FFMPEG_PATH`, dann PATH, dann das Paket. Danach im PR „In 5 Minuten testen“ den
   Video-Upload als Schritt aufnehmen. Den Upload selbst mit einem echten, kurzen Testvideo über `npm run web:e2e`
-  prüfen.
+  prüfen. – erledigt 08.12.2026: Weg (a). Die npm-Pakete holen ffmpeg per Installationsskript (`ffmpeg-static` mit
+  Fassung 6.1.1 von Ende 2023, dazu `@derhuerst/ffprobe-static`) – npm 12 führt solche Skripte seit Juli 2026 nur
+  noch nach Freigabe aus – oder bringen alte Fassungen mit (`@ffmpeg-installer`: 4.1 von 2018); der Server liest
+  aber Videos von anderen, sobald er über den Tunnel erreichbar ist. Gyan.FFmpeg über winget ist aktuell, lässt sich mit
+  `winget upgrade` aktualisieren und bringt ffprobe mit. Das bekannte PATH-Problem dieses Pakets (gilt erst in neuen
+  Fenstern, zeigt manchmal auf den falschen Ordner, winget-pkgs Issue 120360) umgeht der Server: Mit `FFMPEG_PATH` sucht
+  er nur dort, sonst im PATH und danach selbst in den Ordnern von winget (`Links`, dann Pakete mit „ffmpeg“ im Namen,
+  neueste Fassung zuerst, Benutzer vor allen; `src/video/tools.ts`). `start-test.cmd` prüft vor dem Serverstart mit
+  `npm run ffmpeg:check` (dieselbe Suche; Exit-Code 0 gefunden, 1 fehlt, 2 falscher `FFMPEG_PATH`) und installiert nur
+  bei 1 mit `winget install --id Gyan.FFmpeg -e --source winget` samt Zustimmungen; klappt das nicht, startet alles ohne
+  Video-Import. Startmeldung „an (ffmpeg 8.0.1 aus dem Ordner von winget)“, Fassung ohne Zusätze der Builds; bei falschem
+  `FFMPEG_PATH` der Hinweis auf `server/.env`. 13 neue Server-Tests (548); `web:e2e` startet den Server ohne ffmpeg im
+  PATH, nur mit einem nachgebauten Ordner von winget, und wertet das Testvideo aus. `start-test.cmd` selbst ist ungeprüft
+  (kein Windows in der Nachtschicht) – Rückmeldung im PR.
 - [ ] **V3.3 Anmeldung mit Google.** Server (`verifyGoogleToken`) und App (`expo-auth-session`, Knopf nur mit
   `EXPO_PUBLIC_GOOGLE_*_CLIENT_ID`) haben Teile davon schon. Ziel: Google-Anmeldung in der Web-Version, im Browser auf
   dem Laptop und – soweit möglich – in Expo Go am iPhone. Vorher in der Doku von Expo und Google prüfen, was in Expo Go
