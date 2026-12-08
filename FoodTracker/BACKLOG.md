@@ -77,9 +77,10 @@ bevor andere den Server nutzen, dann die Store-Vorbereitung); seit 6 Uhr fragt *
 (Aufgabe 11, vorher tat es dort nichts). Seit 08.12., 11 Uhr sind die **kleinen Fehler in der Oberfläche** behoben
 (Aufgabe 12: Tab-Leiste bei 360 px in fünf Sprachen, Orange mit genug Kontrast, Chips mit Zustand im Browser,
 Anzeigename nur mit Server, KI-Fehlermeldungen ohne Hinweise für den Betrieb, Englisch amerikanisch, französische
-Mail mit „vous“). **Jetzt:** zuerst **Vorrang 3** (Benjamins Wünsche vom 08.12.2026 nach dem gemeinsamen Test,
-Abschnitt gleich unten: KI-Zeitüberschreitung beim Import, ffmpeg für den Video-Upload, Anmeldung mit Google,
-Dunkelmodus), danach
+Mail mit „vous“). Seit 08.12., 17 Uhr ist **V3.1 fertig** (KI-Zeitüberschreitung beim Import: Der Server lädt das
+Modell vorher eigens und meldet, ob es auf der Grafikkarte rechnet; die App zeigt „Die KI wird gestartet …“).
+**Jetzt:** weiter mit **Vorrang 3** (Benjamins Wünsche vom 08.12.2026 nach dem gemeinsamen Test, Abschnitt gleich
+unten): V3.2 ffmpeg für den Video-Upload, dann Anmeldung mit Google und Dunkelmodus, danach
 Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch 54 von 236, weiter in Katalogreihenfolge ab
@@ -102,7 +103,7 @@ Am 08.12.2026 gegen 11 Uhr hat Claude im Chat mit Benjamin auf seinem Windows-La
 PR #2): Konto, Abgleich, Reel-Import per Link, Kontaktformular und Expo Go am iPhone laufen. Drei Wünsche, in dieser
 Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
 
-- [ ] **V3.1 Import: „The AI took too long“ beheben.** Beobachtet: Der erste Import (YouTube-Link, Ollama mit
+- [x] **V3.1 Import: „The AI took too long“ beheben.** Beobachtet: Der erste Import (YouTube-Link, Ollama mit
   `gemma4:e4b`) brach nach gut 4 Minuten mit `ai_timeout` ab; der zweite Versuch direkt danach war in rund einer Minute
   fertig. Vermutlich lädt Ollama beim ersten Aufruf das Modell. Auffällig: `GET /api/ps` meldete für `gemma4:e4b`
   nur `size_vram` 406700686 (rund 0,4 GB) – das Modell läuft womöglich größtenteils auf der CPU statt auf der RTX 4070.
@@ -111,7 +112,21 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   Versuch; in der App während des Wartens „Die KI wird gestartet …“ statt eines Fehlers. Im Serverfenster und in
   `/api/health` anzeigen, ob Ollama das Modell auf der Grafikkarte oder der CPU rechnet (`size_vram` gegenüber
   `size`), mit einem Hinweis, was Benjamin tun kann (z. B. Ollama aktualisieren, Treiber, `OLLAMA_*`-Einstellungen –
-  vorher in der Ollama-Doku prüfen). Mit Tests (nachgebautes Ollama, auch der langsame erste Aufruf).
+  vorher in der Ollama-Doku prüfen). Mit Tests (nachgebautes Ollama, auch der langsame erste Aufruf). – erledigt
+  08.12.2026: Ursache: Das Laden des Modells zählte zum Zeitlimit der Antwort (240 s), und das Modell lag fast ganz im
+  Arbeitsspeicher – auf dem Prozessor brauchen Laden, rund 7.700 Zeichen Anweisungen mit Zutatenkatalog und Schema, das
+  Vorschaubild und die Antwort zusammen Minuten; der zweite Versuch war schnell, weil Ollama den schon gelesenen Anfang
+  der Anfrage behält. Jetzt prüft der Server vor jeder Anfrage mit `GET /api/ps`, ob das Modell mit derselben
+  Kontextlänge geladen ist, und lädt es sonst eigens (`POST /api/generate` nur mit Modell, wie „Load model“ in der
+  Ollama-Doku) mit eigenen 5 Minuten; `OLLAMA_TIMEOUT_SECONDS` gilt nur noch für die Antwort (höchstens 300 wie
+  dokumentiert). Beim Start lädt er es im Hintergrund vor; das Fenster meldet, wann es bereit ist und ob es auf der
+  Grafikkarte oder größtenteils auf dem Prozessor rechnet (unter 50 % im Grafikspeicher), dann mit Hinweisen nach der
+  Ollama-Doku (`ollama ps`, Treiber ab 551.61, `server.log`, README „KI ist langsam“). `/api/health` meldet `ai.memory`,
+  das Profil „rechnet größtenteils auf dem Prozessor“. Die App ruft vor jeder KI-Funktion `POST /api/ai/warmup` auf und
+  zeigt nach 1,5 s „⏳ Die KI wird gestartet …“ (fünf Sprachen). `OLLAMA_KEEP_ALIVE` wie bei Ollama (Standard 30m); die
+  Weiterleitung lässt `GET /api/ps` und Laden ohne Prompt durch. Kein automatischer zweiter Versuch (verdoppelte die
+  Wartezeit). 21 Server-Tests (535), 6 App-Tests (326), `web:e2e` prüft Vorladen, Laden vor dem Import mit Hinweis und
+  die Zeile im Serverfenster. Ob Benjamins Modell auf der Grafikkarte rechnet, zeigt erst sein Laptop (Rückmeldung im PR).
 - [ ] **V3.2 ffmpeg, damit der Video-Upload funktioniert.** Beobachtet: Das Serverfenster meldet „Video-Import: aus –
   ffmpeg nicht gefunden (nicht im PATH)“. Ziel: Benjamin muss nichts von Hand installieren. Wege prüfen und den
   passenden wählen, im PR begründen: (a) `start-test.cmd` prüft ffmpeg und installiert es bei Bedarf mit
@@ -144,13 +159,8 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   Wahl des Schemas, Web-Rauchtest in hell und dunkel, Screenshots beider Modi in den Tagesbericht. Expo-Skills und die
   Doku zur passenden SDK-Version nutzen (`useColorScheme`, `Appearance`); nur Pakete, die Expo Go enthält.
 
-Nebenbei beim Test aufgefallen (unter „Ideen und Erkenntnisse“ einordnen, nicht vorziehen): (1) Importiert man ein
-Video, das als Katalogvideo in einer anderen Sprache bekannt ist, zeigt das importierte Rezept den Originallink nicht
-(`videosForLanguage` filtert ihn über `known` heraus) – Originalbeiträge eines Imports sollten immer sichtbar bleiben.
-(2) Der Plan zeigte bei Ziel 3100 kcal im Schnitt nur 1881 kcal pro Tag (vegetarisch, nur Frühstück und Abendessen,
-1,5 Portionen) – prüfen, ob der Planer die Portionen an das Ziel anpasst, wenn Mahlzeiten fehlen. (3) Im integrierten
-Browser der Claude-App erreicht die Web-App auf Port 8081 den Server auf Port 3000 nicht (Anfragen an einen zweiten
-lokalen Port werden dort blockiert); in Chrome und Edge geht es – nur ein Hinweis für Tests, kein Fehler der App.
+Nebenbei beim Test aufgefallen: drei Punkte, seit 08.12.2026 unter „Ideen und Erkenntnisse“ (Originallink importierter
+Videos, Plan unter dem Kalorienziel, integrierter Browser der Claude-App).
 
 ## Offene Fragen
 
@@ -1031,6 +1041,21 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Lange KI-Anfragen über den Tunnel (Weg a):** Foto, Kassenbon, Link-Import, Übersetzen, „Text verbessern“ und
+  KI-Wünsche warten in einer einzigen Anfrage auf die Antwort; über Cloudflare Tunnel bricht die nach rund zwei Minuten
+  ohne Antwort ab (524). Mit Grafikkarte reicht das, rechnet Ollama aber auf dem Prozessor (V3.1), kommen Antworten
+  über den Tunnel nie an. Robuster wie beim Video-Import: Hintergrundauftrag mit Statusabfrage, zuerst für den
+  Link-Import. Erst angehen, wenn Benjamin Weg (a) einrichtet und die Grafikkarte nicht hilft. (08.12.2026)
+- **Originallink importierter Videos verschwindet:** Beim Test am 08.12. aufgefallen – importiert man ein Video, das als
+  Katalogvideo in einer anderen Sprache bekannt ist, zeigt das importierte Rezept den Originallink nicht
+  (`videosForLanguage` filtert ihn über `known` heraus). Originalbeiträge eines Imports sollten immer sichtbar bleiben.
+  (08.12.2026)
+- **Plan unter dem Kalorienziel, wenn Mahlzeiten fehlen:** Beim Test am 08.12. zeigte der Plan bei Ziel 3100 kcal im
+  Schnitt nur 1881 kcal pro Tag (vegetarisch, nur Frühstück und Abendessen, 1,5 Portionen). Prüfen, ob der Planer die
+  Portionen an das Ziel anpasst, wenn Mahlzeiten fehlen. (08.12.2026)
+- **Integrierter Browser der Claude-App:** Dort erreicht die Web-App auf Port 8081 den Server auf Port 3000 nicht
+  (Anfragen an einen zweiten lokalen Port werden blockiert); in Chrome und Edge geht es. Nur ein Hinweis für Tests, kein
+  Fehler der App. (08.12.2026)
 - **Grün als Textfarbe hat zu wenig Kontrast:** `colors.primary` (#1E9E5A) hat auf Weiß 3,4 : 1 und auf
   `colors.selected` 2,9 : 1 (empfohlen ab 4,5 : 1) – aktive Tab-Beschriftung, Abzeichen, Zusätze im Plan, Links; weiße
   Schrift auf grünen Knöpfen ebenso (fette 15 px zählen noch als kleiner Text). `colors.primaryDark` (#14774A) hätte
