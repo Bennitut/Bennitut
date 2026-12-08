@@ -185,10 +185,19 @@ export class VideoJobs<I, R> {
     }
     if (!body) return { ok: false, reason: "empty" };
 
-    // Zuerst der Ordner – scheitert das (Platte voll, Ordner fehlt), bleibt kein halber Upload offen.
-    const dir = await mkdtemp(join(this.options.tmpDir, JOB_DIR_PREFIX));
+    // Den Auftrag belegen, bevor irgendetwas wartet: Sonst kämen zwei gleichzeitige Uploads beide an der Prüfung oben
+    // vorbei, und dasselbe Video würde zweimal ausgewertet (doppelte KI-Kosten, ein Ordner bliebe liegen).
     const reader = body.getReader();
     job.receiving = reader;
+    // Dann der Ordner – scheitert das (Platte voll, Ordner fehlt), bleibt kein halber Upload offen.
+    let dir: string;
+    try {
+      dir = await mkdtemp(join(this.options.tmpDir, JOB_DIR_PREFIX));
+    } catch (err) {
+      job.receiving = undefined;
+      await reader.cancel().catch(() => undefined);
+      throw err;
+    }
     const file = join(dir, "video");
     let container: Container | null = null;
     try {

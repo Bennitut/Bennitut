@@ -126,6 +126,17 @@ describe("Video-Aufträge", () => {
     await jobs.idle();
   });
 
+  it("nimmt bei zwei gleichzeitigen Uploads für denselben Auftrag nur einen an und wertet nur einmal aus", async () => {
+    const { jobs, seen } = setup();
+    const job = created(jobs.create("gerät-a", { name: "reel" }));
+    const results = await Promise.all([jobs.upload("gerät-a", job.id, stream(video()), null), jobs.upload("gerät-a", job.id, stream(video()), null)]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, reason: "conflict" }]);
+    await jobs.idle();
+    expect(seen).toHaveLength(1);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
   it("bricht ab, wenn die Verbindung beim Hochladen abreißt – der Auftrag wartet dann auf einen neuen Versuch", async () => {
     const { jobs } = setup();
     const job = created(jobs.create("gerät-a", { name: "reel" }));
