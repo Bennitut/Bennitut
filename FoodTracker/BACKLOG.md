@@ -88,10 +88,10 @@ Verknüpfen oder eigenes Konto, in Expo Go ein Satz statt des Knopfs; `npm run w
 **V3.3 fertig** (Teil 3: Anleitung `docs/GOOGLE-ANMELDUNG.md`, Datenschutzerklärung B2, Zeile „Google-Anmeldung“ im
 Serverfenster); die Client-ID legt Benjamin an – Frage unter „Offene Fragen“. Seit 09.12., 5 Uhr ist **V3.4 Teil 1
 fertig** (Farbschema hell und dunkel für alle Bildschirme, die App folgt dem Gerät; Kontrast nach WCAG AA in beiden
-Schemata, hell dafür ein dunkleres Grün).
-**Jetzt:** weiter mit **Vorrang 3** (Benjamins Wünsche vom 08.12.2026 nach dem gemeinsamen Test, Abschnitt gleich
-unten): V3.4 Teil 2 (Auswahl „Automatisch · Hell · Dunkel“ im Profil), danach Aufgabe 13 (Textfelder nach einem
-Abgleich), dann der Reihe nach;
+Schemata, hell dafür ein dunkleres Grün). Seit 09.12., 7 Uhr ist **V3.4 fertig** (Teil 2: Auswahl „Darstellung“ im
+Profil – Automatisch, Hell, Dunkel –, mit Konto abgeglichen, am Handy auch für Tastatur und Systemdialoge, im Browser
+für die Browserleiste; Screenshots beider Modi für den Tagesbericht) – **damit ist Vorrang 3 fertig**.
+**Jetzt:** weiter mit **Aufgabe 13** (Textfelder nach einem Abgleich, unter „Aufgaben“), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch 159 von 236, weiter in Katalogreihenfolge ab
 `m_spaghetti_thunfisch`).
@@ -234,7 +234,7 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   die App diese über `/api/auth/config` bekommt (`auth/googleClients.ts`). README und `.env.example` verweisen auf die
   Anleitung. 4 Server-Tests (563), 5 App-Tests (350); Web-Rauchtest und `web:google` grün. Frage an Benjamin unter
   „Offene Fragen“.
-- [ ] **V3.4 Dunkelmodus (Benjamins Wunsch vom 08.12.2026, 11:29 Uhr).** Die App folgt standardmäßig der Einstellung
+- [x] **V3.4 Dunkelmodus (Benjamins Wunsch vom 08.12.2026, 11:29 Uhr).** (Beide Teile fertig seit 09.12.2026.) Die App folgt standardmäßig der Einstellung
   des Geräts (iPhone, Android, Browser über `prefers-color-scheme`) und wechselt mit, wenn sie sich ändert. Dazu unter
   👤 Profil (z. B. bei „Sprache & Region“ oder als eigene Zeile „Darstellung“) die Auswahl **Automatisch (wie das
   Gerät)** · **Hell** · **Dunkel**, gespeichert auf dem Gerät und mit Konto mit abgeglichen; Standard „Automatisch“.
@@ -262,12 +262,26 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   Browser eingestellt ist) und misst den Kontrast jedes sichtbaren Texts – beim alten Stand fand dieselbe Messung
   109 Texte unter 4,5 : 1, jetzt keinen. 11 App-Tests (361), Web-Rauchtest (auch für GitHub Pages), Bundles für iOS und
   Android grün. Bis Teil 2 folgt die App immer dem Gerät.
-- [ ] **V3.4 Teil 2: Auswahl im Profil.** Unter 👤 Profil die Zeile „Darstellung“ mit **Automatisch (wie das Gerät)** ·
+- [x] **V3.4 Teil 2: Auswahl im Profil.** Unter 👤 Profil die Zeile „Darstellung“ mit **Automatisch (wie das Gerät)** ·
   **Hell** · **Dunkel** (fünf Sprachen), gespeichert in den Einstellungen und damit mit Konto abgeglichen
   (`lib/theme.ts` hat `resolveScheme` schon mit Tests). Auf dem Handy dazu `Appearance.setColorScheme` (Doku zu
   React Native 0.88 prüfen), damit Tastatur und Systemdialoge mitwechseln; im Browser die Farbe der Browserleiste, wenn
   die Wahl vom Gerät abweicht. Web-Rauchtest: umschalten, Neuladen behält die Wahl. Screenshots beider Modi in den
-  Tagesbericht (ohne die Seite „Impressum“).
+  Tagesbericht (ohne die Seite „Impressum“). – erledigt 09.12.2026: Karte „🌓 Darstellung“ im Profil vor „Sprache &
+  Region“ mit den drei Chips, bei „Automatisch“ der Satz „Dein Gerät ist gerade hell (dunkel) eingestellt.“ (fünf
+  Sprachen). Die Wahl steht in den Einstellungen (`settings.theme`, Standard „auto“) und geht wie alle Einstellungen nach
+  dem Fragebogen mit dem Konto auf die anderen Geräte; `readSettings` nimmt nur die drei Werte an, eine unbekannte
+  Einstellung gilt überall als „Automatisch“. Handy: `Appearance.setColorScheme` mit „auto“, „light“ oder „dark“ (Doku
+  zu React Native 0.88: „auto“ hebt die Wahl wieder auf, „unspecified“ ist veraltet; im Quelltext von 0.88.1 setzt iOS
+  `overrideUserInterfaceStyle` aller Fenster, Android `AppCompatDelegate.setDefaultNightMode`, beide kennen „auto“).
+  Browser: `react-native-web` kennt `setColorScheme` nicht; die App setzt die beiden `<meta name="theme-color">` aus
+  `index.html` auf die Farbe der Wahl und mit „Automatisch“ zurück. Web-Rauchtest: „Dunkel“ bei hellem Gerät, Neuladen
+  und eine andere Seite behalten die Wahl, „Hell“ bei dunklem Gerät, „Automatisch“ folgt dem Gerät und wechselt mit, wenn
+  es umstellt; jeweils Browserleiste und Kontrast des Profils (ohne die neue Leistenfarbe schlägt er fehl, geprüft).
+  Screenshots von Heute, Plan und Profil in hell und dunkel in `reports/screens/2026-12-09/` (219 KB), `make-report.cjs`
+  nimmt sie in den Tagesbericht auf (`WEB_SMOKE_SCREENS=… npm run web:smoke`). 4 App-Tests (365), 2 Tests für den
+  Tagesbericht (10); Web-Rauchtest, `web:pages` mit Rauchtest, Bundles für iOS und Android und expo-doctor (20/20) grün.
+  Am Gerät ungeprüft (kein iPhone in der Nachtschicht) – Rückmeldung im PR.
 
 Nebenbei beim Test aufgefallen: drei Punkte, seit 08.12.2026 unter „Ideen und Erkenntnisse“ (Originallink importierter
 Videos, Plan unter dem Kalorienziel, integrierter Browser der Claude-App).
