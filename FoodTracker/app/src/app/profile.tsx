@@ -226,15 +226,18 @@ export default function ProfileScreen() {
       {auth ? <AccountManage auth={auth} onDeleted={() => setAccountNotice(t("account.deleted"))} /> : null}
 
       <Card title={t("profile.you")} icon="🙋">
-        <Field label={t("settings.displayName")} hint={t("settings.displayNameHint")}>
-          <TextInput
-            style={styles.input}
-            defaultValue={settings.displayName}
-            accessibilityLabel={t("settings.displayName")}
-            maxLength={40}
-            onChangeText={(text) => updateSettings({ displayName: text.trim() })}
-          />
-        </Field>
+        {/* Den Namen sehen andere nur beim Teilen und bei öffentlichen Fotos – beides geht nur mit Server. */}
+        {hasServer() ? (
+          <Field label={t("settings.displayName")} hint={t("settings.displayNameHint")}>
+            <TextInput
+              style={styles.input}
+              defaultValue={settings.displayName}
+              accessibilityLabel={t("settings.displayName")}
+              maxLength={40}
+              onChangeText={(text) => updateSettings({ displayName: text.trim() })}
+            />
+          </Field>
+        ) : null}
         <Text style={styles.text}>
           {t(`goals.${settings.goal}`)} · {t("profile.kcal", { kcal: target })}
         </Text>

@@ -258,11 +258,11 @@ export default function ImportRecipeScreen() {
     link.state === "ok"
       ? { text: t("import.recognized", { platform: PLATFORM_NAMES[link.platform] }), color: colors.primaryDark }
       : link.state === "server_lacks"
-        ? { text: t("import.serverLacks", { platform: PLATFORM_NAMES[link.platform] }), color: colors.warningText }
+        ? { text: t("import.serverLacks", { platform: PLATFORM_NAMES[link.platform] }), color: colors.warning }
         : link.state === "unsupported"
-          ? { text: t("import.unsupportedLink", { platforms: platformList }), color: colors.warningText }
+          ? { text: t("import.unsupportedLink", { platforms: platformList }), color: colors.warning }
           : link.state === "no_link"
-            ? { text: t("import.noLink"), color: colors.warningText }
+            ? { text: t("import.noLink"), color: colors.warning }
             : null;
 
   return (
@@ -305,7 +305,7 @@ export default function ImportRecipeScreen() {
           </View>
         </Field>
         {linkNote ? <Text style={[styles.muted, { color: linkNote.color }]}>{linkNote.text}</Text> : null}
-        {pasteNote ? <Text style={[styles.muted, { color: colors.warningText }]}>{pasteNote}</Text> : null}
+        {pasteNote ? <Text style={[styles.muted, { color: colors.warning }]}>{pasteNote}</Text> : null}
         {clipboardHasLink && link.state === "empty" ? <Muted>📋 {t("import.clipboardHasLink")}</Muted> : null}
         <Field label={t("import.caption")} hint={t("import.captionHint")}>
           <TextInput
@@ -326,7 +326,7 @@ export default function ImportRecipeScreen() {
             <Button label={t("import.pickVideo")} variant="secondary" onPress={pickVideo} loading={loading === "frames"} />
           )}
         </Field>
-        {fallbackNote ? <Text style={[styles.muted, { color: colors.warningText }]}>{fallbackNote}</Text> : null}
+        {fallbackNote ? <Text style={[styles.muted, { color: colors.warning }]}>{fallbackNote}</Text> : null}
         <Button label={t("import.start")} onPress={start} loading={loading === "import"} disabled={!canStart} />
         {phase ? (
           <View style={{ gap: 8 }} accessibilityLiveRegion="polite">

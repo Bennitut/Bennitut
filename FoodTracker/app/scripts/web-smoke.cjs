@@ -1,9 +1,10 @@
 // Rauchtest der Web-Version im Browser (headless Chromium über Playwright).
 //
 //   npm run web:export                # baut die statische Web-Version nach dist/
-//   npm run web:smoke                 # öffnet jede Seite und spielt Fragebogen → Monatsplan → Einkauf (zwei Zeilen
-//                                     # abhaken, „Abgehaktes in den Vorrat“, „Liefern lassen“ zeigt „Bald verfügbar“)
-//                                     # → Vorrat durch, danach „Entdecken“ (Community „Bald verfügbar“) und Tauschen
+//   npm run web:smoke                 # öffnet jede Seite und spielt Fragebogen (Chips melden ihren Zustand) → Monatsplan
+//                                     # → Einkauf (zwei Zeilen abhaken, „Abgehaktes in den Vorrat“, „Liefern lassen“
+//                                     # zeigt „Bald verfügbar“) → Vorrat → „Gegessen“ durch, danach „Entdecken“
+//                                     # (Community „Bald verfügbar“), die Tab-Leiste bei 360 px in fünf Sprachen und Tauschen
 //                                     # (zuerst 30 Rezepte, nicht alle Fotos auf einmal), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
@@ -185,6 +186,13 @@ async function main() {
   };
   try {
     await tap("Fragen beantworten");
+    // Chips melden ihren Zustand auch im Browser (aria-pressed): „Alles“ ist vorausgewählt, ein Tipp wechselt.
+    const chip = (name) => page.getByRole("button", { name, exact: true });
+    const pressed = async (...names) => (await Promise.all(names.map((name) => chip(name).getAttribute("aria-pressed")))).join(" ");
+    if ((await pressed("Alles", "Vegan")) !== "true false") throw new Error(`Chips „Alles“ und „Vegan“ melden „${await pressed("Alles", "Vegan")}“ statt „true false“`);
+    await chip("Vegan").click();
+    if ((await pressed("Alles", "Vegan")) !== "false true") throw new Error("Chip „Vegan“ meldet nach dem Tipp nicht „gedrückt“");
+    await chip("Alles").click();
     for (let i = 0; i < 5; i++) await tap("Weiter");
     const started = Date.now();
     await tap("Monatsplan erstellen");
@@ -211,7 +219,13 @@ async function main() {
     await stocked();
     await page.goto(site + "/plan", { waitUntil: "networkidle" });
     await page.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
-    console.log("Ablauf Fragebogen → Plan → Einkauf → Vorrat ok: 2 abgehakte Zeilen gebucht, „Liefern lassen“ zeigt „Bald verfügbar“, Plan und Vorrat bleiben nach dem Neuladen.");
+    // „Gegessen“ wird zu „✓“: ausgewählt und nicht mehr antippbar – auch für Screenreader im Browser.
+    await chip("Gegessen").first().click();
+    const eaten = chip("✓").first();
+    await eaten.waitFor({ timeout: 5_000 });
+    const eatenState = `${await eaten.getAttribute("aria-pressed")} ${await eaten.getAttribute("aria-disabled")}`;
+    if (eatenState !== "true true") throw new Error(`„✓“ (gegessen) meldet aria-pressed/aria-disabled „${eatenState}“ statt „true true“`);
+    console.log("Ablauf Fragebogen → Plan → Einkauf → Vorrat ok: Chips melden ihren Zustand, 2 abgehakte Zeilen gebucht, „Liefern lassen“ zeigt „Bald verfügbar“, Plan und Vorrat bleiben nach dem Neuladen.");
   } catch (e) {
     failures.push(`Ablauf: ${e.message.split("\n")[0]}`);
     await page.screenshot({ path: path.join(DIST, "web-smoke-fehler.png") }).catch(() => {});
@@ -264,6 +278,8 @@ async function main() {
     await page.goto(site + "/profile", { waitUntil: "networkidle" });
     await page.getByText(/^Die Anmeldung kommt bald\./).waitFor({ timeout: 10_000 });
     await absent(page, "Anmelden", "Profil zeigt ohne Server den Knopf „Anmelden“");
+    // Den Anzeigenamen sehen andere nur beim Teilen und bei öffentlichen Fotos – beides geht nur mit Server.
+    await absent(page, "Anzeigename", "Profil zeigt ohne Server das Feld „Anzeigename“");
     for (const route of ["/login", "/users"]) {
       await page.goto(site + route, { waitUntil: "networkidle" });
       await page.getByText(/^Diese Funktion braucht den FoodTracker-Server und kommt bald\./).waitFor({ timeout: 10_000 });
@@ -281,6 +297,34 @@ async function main() {
   } catch (e) {
     failures.push(`Bald verfügbar: ${e.message.split("\n")[0]}`);
     await page.screenshot({ path: path.join(DIST, "web-smoke-fehler.png") }).catch(() => {});
+  }
+
+  // Tab-Leiste bei 360 px (kleine Android-Handys) in allen fünf Sprachen: keine Beschriftung abgeschnitten
+  // (vorher „Aujour…“ und „Provisi…“ auf Französisch, „Despensa“ und „Shopping“ knapp).
+  try {
+    const cut = [];
+    for (const locale of ["de-AT", "en-US", "fr-FR", "it-IT", "es-ES"]) {
+      const narrow = await browser.newContext({ viewport: { width: 360, height: 740 }, locale });
+      const narrowPage = await narrow.newPage();
+      watch(narrowPage, `/plan (${locale}, 360 px)`);
+      await narrowPage.goto(site + "/plan", { waitUntil: "networkidle" });
+      await narrowPage.locator('[role="tab"]').first().waitFor({ timeout: 10_000 });
+      const labels = await narrowPage.evaluate(() =>
+        [...document.querySelectorAll('[role="tab"]')].map((tab) => {
+          // Die Beschriftung ist das letzte Textelement im Tab (davor das Emoji-Symbol).
+          const texts = [...tab.querySelectorAll("div")].filter((d) => d.children.length === 0 && d.textContent.trim() && !/\p{Extended_Pictographic}/u.test(d.textContent));
+          const label = texts.at(-1);
+          return { text: label?.textContent ?? tab.textContent, cut: !label || label.scrollWidth > label.clientWidth };
+        }),
+      );
+      if (labels.length !== 6) throw new Error(`${locale}: ${labels.length} statt 6 Tabs`);
+      cut.push(...labels.filter((l) => l.cut).map((l) => `„${l.text}“ (${locale})`));
+      await narrow.close();
+    }
+    if (cut.length) throw new Error(`abgeschnitten: ${cut.join(", ")}`);
+    console.log("Tab-Leiste bei 360 px in fünf Sprachen ohne abgeschnittene Beschriftung.");
+  } catch (e) {
+    failures.push(`Tab-Leiste: ${e.message.split("\n")[0]}`);
   }
 
   // Profil → Server ohne Server (9.2 Teil 7): „Kein Server eingestellt“, eine Adresse ohne FoodTracker-Server wird

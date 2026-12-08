@@ -24,6 +24,8 @@ function TabIcon({ emoji, focused }: { emoji: string; focused: boolean }) {
   );
 }
 
+const TAB_LABELS = ["tabs.today", "tabs.scan", "tabs.plan", "tabs.recipes", "tabs.pantry", "tabs.shopping"] as const;
+
 const icon = (emoji: string) => {
   const renderTabIcon = ({ focused }: { focused: boolean }) => <TabIcon emoji={emoji} focused={focused} />;
   return renderTabIcon;
@@ -35,6 +37,11 @@ export default function TabsLayout() {
   // Die Standardhöhe (49) reicht nicht für Emoji und Beschriftung, wenn unten kein Home-Indikator Platz lässt
   // (Browser, iPhone SE) – die Beschriftung wäre abgeschnitten.
   const tallTabBar = Platform.OS === "web" || insets.bottom === 0;
+  // Bei 360 px Breite (kleine Android-Handys) hat jeder der sechs Tabs 60 px; mit 1 px statt 5 px Rand bleiben 58 px für
+  // die Beschriftung. Bei 11 px passen gut zehn Buchstaben; ist in einer Sprache eine Beschriftung länger
+  // („Aujourd'hui“), bekommen dort alle 10 px – die Standardgröße von React Navigation. Prüft der Web-Rauchtest bei
+  // 360 px in fünf Sprachen.
+  const longLabel = TAB_LABELS.some((key) => t(key).length > 10);
   const profileButton = () => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginRight: 16 }}>
       {/* Web-Version: „Impressum“ von jeder Seite aus erreichbar; in der App steht er im Profil. */}
@@ -51,7 +58,9 @@ export default function TabsLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+        // Der negative Rand holt 2 × 4 px vom Innenabstand, den React Navigation im Tab lässt (nicht einstellbar); im
+        // Browser begrenzt react-native-web einzeilige Texte zusätzlich auf 100 % – das hebt maxWidth wieder auf.
+        tabBarLabelStyle: { fontSize: longLabel ? 10 : 11, fontWeight: "600", marginHorizontal: -4, ...(Platform.OS === "web" ? { maxWidth: "200%" } : null) },
         tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, ...(tallTabBar ? { height: 58 + insets.bottom } : null) },
         headerStyle: { backgroundColor: colors.background },
         headerTitleStyle: { fontSize: 22, fontWeight: "800", color: colors.text },

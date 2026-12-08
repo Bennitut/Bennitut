@@ -2,25 +2,9 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { useI18n } from "../lib/i18n";
 import type { Nutrients } from "../lib/types";
+import { colors } from "./colors";
 
-export const colors = {
-  background: "#F2F5F0",
-  card: "#FFFFFF",
-  text: "#17201B",
-  muted: "#6B746E",
-  primary: "#1E9E5A",
-  primaryDark: "#14774A",
-  primaryText: "#FFFFFF",
-  accent: "#FF8A3D",
-  accentTint: "#FFF0E5",
-  border: "#E4E9E2",
-  warning: "#D9822B",
-  /** Dunkles Orange für Hinweistext (Kontrast 4,9 : 1 auf `accentTint`, mehr auf Weiß; `warning` hätte nur 2,6 : 1). */
-  warningText: "#A0561A",
-  danger: "#C2362B",
-  selected: "#DFF3E7",
-  input: "#F7F9F6",
-};
+export { colors };
 
 /** Weicher Schatten für Karten (iOS/Web) bzw. Elevation (Android). */
 const shadow: ViewStyle = Platform.select({
@@ -140,7 +124,12 @@ export function Chip({ label, selected = false, onPress, disabled }: { label: st
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
+      // Zustand für Screenreader. react-native-web 0.21 übergeht accessibilityState, und aria-selected gibt es für
+      // Schaltflächen im Browser nicht – dort heißt es „gedrückt“ (aria-pressed). In der App „ausgewählt“.
+      // aria-disabled setzt Pressable im Browser selbst.
+      aria-pressed={Platform.OS === "web" ? selected : undefined}
+      aria-selected={Platform.OS === "web" ? undefined : selected}
+      aria-disabled={Platform.OS === "web" ? undefined : !!disabled}
       onPress={onPress}
       disabled={disabled}
       style={[styles.chip, selected && styles.chipSelected]}
