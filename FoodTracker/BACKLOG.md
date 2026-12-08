@@ -125,7 +125,7 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   das Profil „rechnet größtenteils auf dem Prozessor“. Die App ruft vor jeder KI-Funktion `POST /api/ai/warmup` auf und
   zeigt nach 1,5 s „⏳ Die KI wird gestartet …“ (fünf Sprachen). `OLLAMA_KEEP_ALIVE` wie bei Ollama (Standard 30m); die
   Weiterleitung lässt `GET /api/ps` und Laden ohne Prompt durch. Kein automatischer zweiter Versuch (verdoppelte die
-  Wartezeit). 21 Server-Tests (535), 6 App-Tests (326), `web:e2e` prüft Vorladen, Laden vor dem Import mit Hinweis und
+  Wartezeit). 21 Server-Tests (535), 5 App-Tests (326), `web:e2e` prüft Vorladen, Laden vor dem Import mit Hinweis und
   die Zeile im Serverfenster. Ob Benjamins Modell auf der Grafikkarte rechnet, zeigt erst sein Laptop (Rückmeldung im PR).
 - [ ] **V3.2 ffmpeg, damit der Video-Upload funktioniert.** Beobachtet: Das Serverfenster meldet „Video-Import: aus –
   ffmpeg nicht gefunden (nicht im PATH)“. Ziel: Benjamin muss nichts von Hand installieren. Wege prüfen und den
