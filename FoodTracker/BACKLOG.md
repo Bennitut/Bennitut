@@ -121,7 +121,9 @@ Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gi
   `zweiterKontakt: "Kontaktformular"` – in der App mit Server steht dann der Link zum Formular; die Web-Version auf GitHub
   Pages geht erst mit fester Server-Adresse online. (3) **Nein, die Nummer bleibt.** **Bis zur Antwort:** Die Nummer
   bleibt. Das weicht von der Vorgabe „ja“ aus Antwort 6 ab, weil bei Weg (a) sonst die Web-Version nicht mehr gebaut
-  würde; die Umstellung ist eine Zeile in `angaben.ts`.
+  würde; die Umstellung ist eine Zeile in `angaben.ts`. – beantwortet 08.12.2026 (im Chat, eingetragen 10:58): „1“ –
+  die Nummer bleibt, bis der Server eine feste Adresse hat (Weg b, Render mit Neon); beim Umzug stellt die Nachtschicht
+  `zweiterKontakt` in `app/src/legal/angaben.ts` auf „Kontaktformular“. Bis dahin nichts zu tun; Reihenfolge unverändert.
 
 ## Vorrang 1: Server im Internet mit Konten, dauerhafter Speicherung und Reel-Import (9, Benjamins Wunsch vom 24.11.2026, 23:22 Uhr)
 
