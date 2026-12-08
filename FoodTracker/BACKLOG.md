@@ -74,7 +74,10 @@ Store-Texte Deutsch und Englisch in `docs/store/` mit Test der Grenzen; Kosten, 
 `docs/store/README.md`; nichts gebaut oder eingereicht) – damit sind alle zehn Aufgaben erledigt. Seit 05.12., 5 Uhr
 sind die **Ideen priorisiert** (Aufgaben 11–21 unten: zuerst Fehler und Bedienbarkeit, dann Datenschutz und Grenzen,
 bevor andere den Server nutzen, dann die Store-Vorbereitung); seit 6 Uhr fragt **„Löschen“ auch im Browser nach**
-(Aufgabe 11, vorher tat es dort nichts). **Jetzt:** Aufgabe 12 (kleine Fehler in der Oberfläche), dann der Reihe nach;
+(Aufgabe 11, vorher tat es dort nichts). Seit 08.12., 11 Uhr sind die **kleinen Fehler in der Oberfläche** behoben
+(Aufgabe 12: Tab-Leiste bei 360 px in fünf Sprachen, Orange mit genug Kontrast, Chips mit Zustand im Browser,
+Anzeigename nur mit Server, KI-Fehlermeldungen ohne Hinweise für den Betrieb, Englisch amerikanisch, französische
+Mail mit „vous“). **Jetzt:** Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch 35 von 236, weiter in Katalogreihenfolge ab
 `gnocchi_spinat`).
@@ -906,7 +909,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   `Alert.alert`, an allen vier Stellen; im Web-Rauchtest ein eigenes Rezept anlegen und löschen. Idee „Löschen geht in
   der Web-Version nicht“ (Benjamin am 24.11.: nicht vor Punkt 8 – der ist fertig).
   - 05.12.2026: `lib/confirm.ts` (`askToConfirm`, ohne react-native) und `lib/confirmDialog.ts` (`confirmAction`): im Browser `window.confirm` mit Titel, Leerzeile und Name, in der App `Alert.alert` wie bisher („Abbrechen“ zuerst, roter Knopf, Wegtippen unter Android heißt Nein; blockiert ein Browser Rückfragen, wird nichts gelöscht). Umgestellt an allen vier Stellen: Foto löschen, eigenes Rezept löschen, „Ausblenden“ eines Katalogrezepts und die Rückfragen im Admin-Bereich (Sperren, Foto löschen, Zurücksetzen). 5 App-Tests (317), einer davon schlägt an, sobald jemand wieder `Alert.alert` direkt nimmt. Der Web-Rauchtest speichert ein Katalogrezept als eigenes und löscht es: „Abbrechen“ behält es, „OK“ löscht es auch nach dem Neuladen – gegen den alten Stand rot („zeigt im Browser keine Rückfrage“), jetzt grün. Bundles für iOS und Android bauen.
-- [ ] **12. Kleine Fehler in der Oberfläche:** Tab-Leiste auf Französisch, Italienisch und Spanisch nicht abschneiden;
+- [x] **12. Kleine Fehler in der Oberfläche:** Tab-Leiste auf Französisch, Italienisch und Spanisch nicht abschneiden;
   `colors.warning` für Text abdunkeln (Kontrast ab 4,5 : 1); Chips melden ihren Zustand im Browser (`aria-selected`,
   `aria-disabled`); Anzeigename im Profil ohne Server ausblenden; KI-Fehlertexte ohne „Server-Rechner“ und „README“
   (Tester:innen sehen sie über den Tunnel); englische Texte einheitlich amerikanisch; die Mail mit dem Code siezt auf
@@ -914,6 +917,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   „Kontrast von Orange auf Hellorange“, „Chips melden ihren Zustand im Browser nicht“, „Anzeigename im Profil ohne
   Server ohne Wirkung“, „KI-Fehlertexte nennen den Laptop“, „Englische App-Texte mischen Schreibweisen“, „Mail mit dem
   Code duzt auf Französisch“.
+  - 08.12.2026: Tab-Leiste bei 360 px in allen fünf Sprachen ohne Abschneiden (vorher „Aujourd'hui“, „Provisions“, „Despensa“ und knapp „Shopping“): Die Beschriftung nutzt 58 statt 50 px (negativer Rand gegen den festen Innenabstand von React Navigation, im Browser zusätzlich ohne die 100-%-Grenze von react-native-web), und eine Sprache mit einer Beschriftung über zehn Zeichen (Französisch) bekommt 10 statt 11 px – die Standardgröße von React Navigation. `colors.warning` ist jetzt #A0561A (5,5 : 1 auf Weiß, 4,9 : 1 auf Hellorange und Hintergrund, vorher 2,9 bzw. 2,6 : 1), `warningText` entfällt; die Farben liegen in `components/colors.ts` ohne react-native, damit ein Test den Kontrast nach WCAG rechnen kann. Chips melden ihren Zustand im Browser mit `aria-pressed` (für Schaltflächen gibt es `aria-selected` dort nicht), in der App mit `aria-selected`/`aria-disabled`. Anzeigename im Profil nur mit Server. KI-Fehlermeldungen in fünf Sprachen allgemein, ohne Ollama, Modell, ffmpeg, „Server-Rechner“ und README; was fehlt, schreibt der Server bei jeder abgelehnten KI-Anfrage ins Serverfenster („KI-Anfrage abgelehnt: gemma4:e4b fehlt – „ollama pull gemma4:e4b““). Englische App-Texte amerikanisch (favorite, catalog, analyze, recognize, canceled), ein Test findet britische Schreibweisen. Die Mail mit dem Code siezt auf Französisch. 4 App-Tests (321), 2 Server-Tests (513); Web-Rauchtest mit Tab-Leiste bei 360 px in fünf Sprachen, Chips im Fragebogen und „Gegessen“ sowie ohne Anzeigename – gegen den alten Stand rot, jetzt grün; Ende-zu-Ende- und Konto-Test grün (der Konto-Test erwartet den neuen Text).
 - [ ] **13. Textfelder nach einem Abgleich:** Wünsche im Plan und Anzeigename zeigen nach einem Abgleich von einem
   anderen Gerät den alten Text, Weitertippen schreibt ihn zurück. Kontrolliert machen bzw. mit `key` neu aufbauen, mit
   Test. Idee „Textfelder zeigen nach einem Abgleich den alten Text“.
@@ -956,6 +960,17 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Grün als Textfarbe hat zu wenig Kontrast:** `colors.primary` (#1E9E5A) hat auf Weiß 3,4 : 1 und auf
+  `colors.selected` 2,9 : 1 (empfohlen ab 4,5 : 1) – aktive Tab-Beschriftung, Abzeichen, Zusätze im Plan, Links; weiße
+  Schrift auf grünen Knöpfen ebenso (fette 15 px zählen noch als kleiner Text). `colors.primaryDark` (#14774A) hätte
+  5,6 : 1. Für Text auf `primaryDark` umstellen und den Kontrasttest in `app/test/colors.test.ts` auf alle Textfarben
+  erweitern; dabei auch `colors.muted` auf dem Hintergrund (4,4 : 1, auf Weiß 4,8 : 1). (08.12.2026)
+- **Katalog auf Englisch britisch:** Die App-Texte sind seit 08.12. amerikanisch wie der Store-Eintrag „English (U.S.)“,
+  Rezepte und Zutaten auf Englisch aber britisch in Schreibweise und Wortschatz (yoghurt, chilli, aubergine, courgette,
+  coriander, spring onions, minced beef, prawns, rocket, beetroot, tomato purée …). Bei Gelegenheit amerikanisch
+  (yogurt, chili, eggplant, zucchini, cilantro, scallions, ground beef, shrimp, arugula, beets, tomato paste …) – betrifft
+  Namen, Zutaten und Schritte in `server/src/data/`, die Suche nach englischen Videos und deren Tests. Niedrige
+  Priorität: Verständlich ist beides. (08.12.2026)
 - **Store-Builds ohne „Bald verfügbar“:** Apple lehnt Platzhalter und unfertige Funktionen ab (Richtlinie 2.1(a)). Ohne
   Server zeigt die App aber bei Foto-Erkennung, Import, Community, Anmeldung usw. „🚧 Bald verfügbar“. Vor dem ersten
   Einreichen bei Apple entweder mit fester Server-Adresse bauen (`EXPO_PUBLIC_API_URL` in der EAS-Umgebung production)
@@ -984,9 +999,9 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   Laptop, nicht die App selbst; behoben in `cross-spawn` 7.1.x, veröffentlicht am 29.11.2026 vom bisherigen Maintainer.
   Ab etwa 13.12. (zwei Wochen alt) mit `npm audit fix` bzw. dem nächsten Expo-Update anheben und alle Checks laufen
   lassen; der Server meldet nichts. (05.12.2026)
-- **Englische App-Texte mischen Schreibweisen:** `src/i18n/en.ts` hat „favourite“ und „favorite“, „catalogue“ und
+- ✅ **Englische App-Texte mischen Schreibweisen:** `src/i18n/en.ts` hat „favourite“ und „favorite“, „catalogue“ und
   „catalog“ nebeneinander. Die Store-Texte nehmen amerikanisches Englisch (Eintrag „English (U.S.)“); die App bei
-  Gelegenheit auf eine Schreibweise bringen. (05.12.2026)
+  Gelegenheit auf eine Schreibweise bringen. (05.12.2026) Erledigt 08.12.2026: alle App-Texte amerikanisch (favorite, catalog, analyze, recognize, canceled), ein Test findet britische Schreibweisen (Aufgabe 12). Rezepte und Zutaten auf Englisch sind noch britisch – eigener Punkt „Katalog auf Englisch britisch“.
 
 - **KI-Budget im Profil und im Admin-Bereich zeigen:** Seit Punkt 9, Teil 3 kennt der Server den Stand je Konto und
   Monat (`server/src/ai/budget.ts`). Das Profil könnte „KI diesen Monat: 0,42 $ von 1 $“ zeigen (wie im
@@ -1119,10 +1134,10 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **„Passwort vergessen?“ auf Render gratis:** Render sperrt dort die Mail-Ports 25, 465 und 587, Gmail geht nicht.
   `SERVER-HOSTING.md` nennt Port 2525 (z. B. Brevo) – ungeprüft, und der Server verlangt dort STARTTLS (`requireTLS`).
   Sicherer Ausweg: Versand über die HTTP-Schnittstelle eines Mail-Dienstes als zweite Art von `Mailer`. (27.11.2026)
-- **KI-Fehlertexte nennen den Laptop:** „Läuft Ollama auf dem Server-Rechner?“ (`errors.ai_unavailable`) und „Anleitung
+- ✅ **KI-Fehlertexte nennen den Laptop:** „Läuft Ollama auf dem Server-Rechner?“ (`errors.ai_unavailable`) und „Anleitung
   im README“ (`errors.ai_not_configured`) passen für Tester:innen eines Servers im Internet nicht. Vor 9.5 allgemeiner
   formulieren (fünf Sprachen), z. B. „Die KI ist gerade nicht erreichbar. Bitte später noch einmal versuchen.“
-  (27.11.2026)
+  (27.11.2026) Erledigt 08.12.2026: allgemein in fünf Sprachen, auch ohne „lokale KI“, Modell und ffmpeg; den Grund schreibt der Server ins Serverfenster (Aufgabe 12).
 - **Wege aus `SERVER-HOSTING.md` mit echten Diensten ungeprüft:** Weiterleitung, Schlüssel und Dev-Login-Sperre sind mit
   Tests und einem nachgebauten Ollama geprüft; Cloudflare Tunnel, Tailscale Funnel, Render und Neon selbst erst, wenn
   Benjamin dort einrichtet (9.5). Dabei prüfen: Sieht das Rate-Limit hinter Render und Tailscale Funnel die echten
@@ -1234,9 +1249,9 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Fotos eigener Rezepte sind über ihren Pfad ohne Anmeldung abrufbar:** wie die Galerie – der Schlüssel ist eine
   zufällige UUID, den Pfad bekommt nur das Konto (Datenschutz B7 sagt es so). Strenger wäre, private Fotos nur mit
   Sitzungstoken auszuliefern (in der App `Image` mit `headers`, im Browser über `fetch` und eine Blob-Adresse). (27.11.2026)
-- **Chips melden ihren Zustand im Browser nicht:** `Chip` in `components/ui.tsx` nutzt `accessibilityState={{ selected,
+- ✅ **Chips melden ihren Zustand im Browser nicht:** `Chip` in `components/ui.tsx` nutzt `accessibilityState={{ selected,
   disabled }}` – im Browser wirkungslos (siehe oben). Auf `aria-selected`/`aria-disabled` umstellen und danach alle
-  Rauchtests laufen lassen (Playwright behandelt `aria-disabled` als „nicht anklickbar“). (27.11.2026)
+  Rauchtests laufen lassen (Playwright behandelt `aria-disabled` als „nicht anklickbar“). (27.11.2026) Erledigt 08.12.2026: `aria-pressed` im Browser, `aria-selected`/`aria-disabled` in der App; `aria-disabled` setzt Pressable im Browser schon selbst. Rauch-, Ende-zu-Ende- und Konto-Test grün (Aufgabe 12).
 - **Vorrat auf zwei Geräten ohne Verbindung:** Je Vorratsposten gilt die zuletzt geänderte Menge. Kocht man auf zwei
   Geräten offline aus demselben Posten, fehlt danach ein Abzug (bzw. ein Nachzählen geht verloren). Für eine Person mit
   einem Handy selten; falls nötig, Abzüge als Buchungen (je Buchung ein Eintrag) statt des Stands abgleichen. (27.11.2026)
@@ -1353,21 +1368,21 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Pages-Workflow nach dem Mergen rot, bis das Impressum ausgefüllt ist:** gewollt – `npm run web:pages` bricht ab und
   listet die fehlenden Angaben im Protokoll; GitHub schickt dann eine Mail „workflow failed“. Nach dem Eintragen läuft
   er beim nächsten Push von selbst (oder „Re-run jobs“). (24.11.2026)
-- **Anzeigename im Profil ohne Server ohne Wirkung:** Unter „Über dich“ steht „Wird angezeigt, wenn du Rezepte in der
+- ✅ **Anzeigename im Profil ohne Server ohne Wirkung:** Unter „Über dich“ steht „Wird angezeigt, wenn du Rezepte in der
   Community teilst.“ – der Name wird nur fürs Teilen und für öffentliche Fotos genutzt, beides gibt es ohne Server
-  nicht. Ohne Server ausblenden oder den Hinweis anpassen. (24.11.2026)
+  nicht. Ohne Server ausblenden oder den Hinweis anpassen. (24.11.2026) Erledigt 08.12.2026: ohne Server ausgeblendet, Rauchtest (Aufgabe 12).
 - **„Bald verfügbar“ gibt es nur ohne Server-Adresse:** In Expo Go und mit `npx expo start` + Taste `w` kennt die App
   immer eine (der Rechner, Port 3000) und meldet ohne laufenden Server weiter „Keine Verbindung zum Server.“ – gewollt,
   beim Entwickeln soll ein fehlender Server auffallen. Den Offline-Modus der Web-Version sieht man lokal mit
   `npm run web:export` und `npx expo serve` (liefert `dist/` aus; Direktlinks wie `/plan` geben dort 404, also bei `/`
   anfangen). Ein Schalter wie `EXPO_PUBLIC_API_URL=off` für Expo Go wäre machbar, falls Benjamin das braucht. (24.11.2026)
-- **Tab-Leiste auf Französisch abgeschnitten:** Bei 360 px Breite stehen dort „Aujour…“ und „Provisi…“ (Heute, Vorrat);
+- ✅ **Tab-Leiste auf Französisch abgeschnitten:** Bei 360 px Breite stehen dort „Aujour…“ und „Provisi…“ (Heute, Vorrat);
   auf Deutsch passt alles. Kürzere Beschriftungen oder etwas kleinere Schrift prüfen, auch auf Italienisch und Spanisch.
-  (24.11.2026)
-- **Kontrast von Orange auf Hellorange:** `colors.warning` (#D9822B) hat auf `colors.accentTint` nur 2,6 : 1 und auf
+  (24.11.2026) Erledigt 08.12.2026: 58 statt 50 px für die Beschriftung, auf Französisch 10 px; Rauchtest bei 360 px in fünf Sprachen (Aufgabe 12). In Expo Go auf einem kleinen Android-Handy noch nicht gesehen.
+- ✅ **Kontrast von Orange auf Hellorange:** `colors.warning` (#D9822B) hat auf `colors.accentTint` nur 2,6 : 1 und auf
   Weiß 2,9 : 1 (empfohlen ab 4,5 : 1), z. B. „⚠️ bald verbrauchen“ unter „Könnte schlecht werden“ und die
   Resthaltbarkeit im Vorrat. Der neue Hinweis „Bald verfügbar“ nimmt deshalb #A0561A (4,9 : 1). Bei Gelegenheit
-  `colors.warning` für Text abdunkeln. (24.11.2026)
+  `colors.warning` für Text abdunkeln. (24.11.2026) Erledigt 08.12.2026: `colors.warning` = #A0561A, `warningText` entfällt, Test nach WCAG (Aufgabe 12).
 - ✅ **Fotos verschwinden an der Quelle:** Zwei Flickr-Fotos gab es am 24.11.2026 nicht mehr (Pancakes, Tofu-Gemüse-Pfanne,
   jetzt Platzhalter). Dann zeigt die App ein leeres Bild, und der Link unter dem Foto führt ins Leere. Ab und zu prüfen
   (z. B. monatlich) oder die Fotos langfristig selbst ausliefern (siehe Datenschutz). Die Fotos der übrigen Rezepte
@@ -1458,8 +1473,8 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **„Passwort vergessen?“ mit echter Mail ungeprüft:** Der Konto-Test im Browser geht bis zum falschen Code (die Mail
   geht dort ins Leere), den richtigen Code prüfen die Server-Tests. Mit einem Gmail-App-Passwort in `server/.env` einmal
   von Hand ausprobieren. (26.11.2026)
-- **Mail mit dem Code duzt auf Französisch:** Die App siezt auf Französisch („vous“), die Mail zum Zurücksetzen duzt
-  („ton mot de passe“, `server/src/mail/mailer.ts`). Bei Gelegenheit angleichen. (26.11.2026)
+- ✅ **Mail mit dem Code duzt auf Französisch:** Die App siezt auf Französisch („vous“), die Mail zum Zurücksetzen duzt
+  („ton mot de passe“, `server/src/mail/mailer.ts`). Bei Gelegenheit angleichen. (26.11.2026) Erledigt 08.12.2026: „votre code“, „Saisissez-le“, Server-Test (Aufgabe 12).
 - **Admin-Änderungen frieren die Videos eines Rezepts ein:** `applyOverrides` ersetzt `media` als Ganzes. Speichert ein
   Admin ein Katalogrezept, erscheinen später ergänzte Videos in anderen Sprachen bei diesem Rezept nicht. Erst mit Server
   und Admin-Konten relevant; Lösung: im Patch nur geänderte Medien speichern oder Katalogvideos beim Anwenden ergänzen.
