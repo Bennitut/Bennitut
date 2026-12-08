@@ -90,8 +90,8 @@ Serverfenster); die Client-ID legt Benjamin an – Frage unter „Offene Fragen�
 **Jetzt:** weiter mit **Vorrang 3** (Benjamins Wünsche vom 08.12.2026 nach dem gemeinsamen Test, Abschnitt gleich
 unten): V3.4 Dunkelmodus, danach Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
-231 von 236, die übrigen fünf ohne passendes Video; Spanisch 105 von 236, weiter in Katalogreihenfolge ab
-`v_gefuellte_auberginen`).
+231 von 236, die übrigen fünf ohne passendes Video; Spanisch 122 von 236, weiter in Katalogreihenfolge ab
+`vg_ricotta_toast`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -754,7 +754,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 105** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 122** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -845,6 +845,17 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 10
   Tofu mit Champignonsoße ohne Rösti, panierter Tofu mit Salat statt Rotkohl und Kartoffeln, Risi e bisi ohne
   Zitrone, Polenta mit Tomatensoße ohne Auberginen im Titel. Neue Untergrenze im Server-Test: 105. Weiter mit
   `v_gefuellte_auberginen`.
+- 09.12.2026 (3 Uhr): es +17 (Gefüllte Auberginen bis Eiermuffins), alle per oEmbed geprüft, Titel und Kanal unverändert
+  aus der oEmbed-Antwort. Ohne passendes Video: Palak Tofu, Bún chay und Menemen (nur englische Treffer; spanische
+  „huevos turcos“ sind meist Çılbır), Nasi Goreng mit Tempeh (spanische Treffer ohne Angabe „vegetarisch“, einer mit
+  Huhn und Garnelen); nicht gesucht, weil es schon auf Englisch keins gab: Topfenpalatschinken. Übergangen: bei der
+  Harira die üblichen Fassungen mit Fleisch zugunsten einer vegetarischen. Kanäle mit gemischten Sprachen nur, wenn
+  ihre anderen Titel überwiegend spanisch sind (Shiny Veggies: spanisch und deutsch, die Tajine mit spanischem Titel).
+  Nahe Varianten: vegane gefüllte Auberginen ohne Bulgur und Kichererbsen im Titel, Rajma ohne Reis, Biryani eines
+  veganen Kanals ohne „Gemüse“ im Titel, Tofu-Curry mit Kokosmilch ohne Kürbis, Enchiladas mit schwarzen Bohnen ohne
+  Süßkartoffel, Bohnenburger ohne Ofenkartoffeln, Quarkkeulchen als „tortitas de requesón y papas“ ohne Apfelmus,
+  Eiermuffins mit Tomate, Spinat und Käse (Feta nicht im Titel). Neue Untergrenze im Server-Test: 122. Weiter mit
+  `vg_ricotta_toast`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
