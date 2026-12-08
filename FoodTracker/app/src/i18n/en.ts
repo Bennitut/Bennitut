@@ -16,6 +16,7 @@ export const en: Dictionary = {
     nutrients: "{kcal} kcal · {protein} g protein · {carbs} g carbs · {fat} g fat",
     estimatedPrices: "Prices are estimates.",
     showMore: "Show more ({shown} of {total})",
+    aiStarting: "⏳ Starting the AI … After a break, this can take a few minutes.",
   },
   tabs: {
     today: "Today",
@@ -484,6 +485,7 @@ export const en: Dictionary = {
     serverChecking: "🖥️ Server: checking …",
     serverClaude: "🖥️ Server connected – AI: Claude",
     serverLocalAi: "🖥️ Server connected – AI: local ({model})",
+    serverLocalAiCpu: "🖥️ Server connected – AI: local ({model}), running mostly on the CPU, so answers often take minutes",
     serverModelMissing: "🖥️ Server connected – the local AI is missing its model (“ollama pull {model}”)",
     serverNoAi: "🖥️ Server connected – no AI: photo, receipt, import and translation don't work yet",
     serverConnected: "🖥️ Server connected",

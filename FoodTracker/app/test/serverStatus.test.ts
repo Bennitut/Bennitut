@@ -20,4 +20,17 @@ describe("Profilzeile zum Server", () => {
   it("nimmt einen älteren Server ohne KI-Angabe als verbunden", () => {
     assert.equal(serverLine({ ok: true }).key, "profile.serverConnected");
   });
+
+  it("sagt, wenn die lokale KI ohne Grafikkarte rechnet – dann dauern Antworten länger (Backlog V3.1)", () => {
+    const local = (memory: NonNullable<NonNullable<Parameters<typeof serverLine>[0]>["ai"]>["memory"]) =>
+      serverLine({ ok: true, ai: { provider: "ollama", model: "gemma4:e4b", state: "ready", memory } });
+    // Benjamins Laptop am 08.12.2026: 0,4 GB im Grafikspeicher.
+    assert.deepEqual(local({ loaded: true, loading: false, size: 7_600_000_000, vram: 406_700_686 }), { key: "profile.serverLocalAiCpu", model: "gemma4:e4b" });
+    assert.equal(local({ loaded: true, loading: false, size: 7_600_000_000, vram: 0 }).key, "profile.serverLocalAiCpu");
+    // Beispiel der Ollama-Doku: 81 % im Grafikspeicher – normal.
+    assert.equal(local({ loaded: true, loading: false, size: 6_591_830_464, vram: 5_333_539_264 }).key, "profile.serverLocalAi");
+    // Nicht geladen bzw. ohne Angabe: Ob es auf der Grafikkarte rechnet, weiß noch niemand.
+    assert.equal(local({ loaded: false, loading: true }).key, "profile.serverLocalAi");
+    assert.equal(local(undefined).key, "profile.serverLocalAi");
+  });
 });

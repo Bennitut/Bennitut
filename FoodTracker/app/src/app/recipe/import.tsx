@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Platform, Text, TextInput, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
+import { AiStarting } from "../../components/AiStarting";
 import { Button, Card, Chip, ErrorText, Field, Muted, Screen, colors, styles } from "../../components/ui";
 import { ComingSoon } from "../../components/ComingSoon";
 import { ApiError, api, hasServer, type ImagePayload } from "../../lib/api";
@@ -328,6 +329,7 @@ export default function ImportRecipeScreen() {
         </Field>
         {fallbackNote ? <Text style={[styles.muted, { color: colors.warning }]}>{fallbackNote}</Text> : null}
         <Button label={t("import.start")} onPress={start} loading={loading === "import"} disabled={!canStart} />
+        {loading === "import" ? <AiStarting /> : null}
         {phase ? (
           <View style={{ gap: 8 }} accessibilityLiveRegion="polite">
             <Text style={styles.text}>{t(phase.key, phase.params)}</Text>

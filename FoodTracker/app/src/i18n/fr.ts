@@ -16,6 +16,7 @@ export const fr: Dictionary = {
     nutrients: "{kcal} kcal · {protein} g protéines · {carbs} g glucides · {fat} g lipides",
     estimatedPrices: "Les prix sont indicatifs.",
     showMore: "Afficher plus ({shown} sur {total})",
+    aiStarting: "⏳ L'IA démarre … Après une pause, cela peut prendre quelques minutes.",
   },
   tabs: {
     today: "Aujourd'hui",
@@ -484,6 +485,7 @@ export const fr: Dictionary = {
     serverChecking: "🖥️ Serveur : vérification …",
     serverClaude: "🖥️ Serveur connecté – IA : Claude",
     serverLocalAi: "🖥️ Serveur connecté – IA : locale ({model})",
+    serverLocalAiCpu: "🖥️ Serveur connecté – IA : locale ({model}), tourne surtout sur le processeur, les réponses prennent donc souvent plusieurs minutes",
     serverModelMissing: "🖥️ Serveur connecté – il manque le modèle à l'IA locale (« ollama pull {model} »)",
     serverNoAi: "🖥️ Serveur connecté – sans IA : photo, ticket, import et traduction ne fonctionnent pas encore",
     serverConnected: "🖥️ Serveur connecté",

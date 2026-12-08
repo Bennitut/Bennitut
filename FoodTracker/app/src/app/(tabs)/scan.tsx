@@ -2,6 +2,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { Image, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
+import { AiStarting } from "../../components/AiStarting";
 import { Button, Card, Chip, ChipRow, ErrorText, Muted, NutrientRow, Screen, styles } from "../../components/ui";
 import { ComingSoon } from "../../components/ComingSoon";
 import { api, hasServer, toMediaType } from "../../lib/api";
@@ -107,6 +108,7 @@ export default function ScanScreen() {
           <>
             <Button label={t("scan.takePhoto")} onPress={() => pick("camera")} loading={loading} />
             <Button label={t("scan.fromLibrary")} variant="secondary" onPress={() => pick("library")} disabled={loading} />
+            <AiStarting />
           </>
         ) : null}
         <ErrorText message={error} />

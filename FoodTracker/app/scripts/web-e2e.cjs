@@ -81,29 +81,62 @@ function serveDist() {
 
 const listen = (server) => new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 
-/** Antwortet wie Ollama (GET /api/tags, POST /api/chat ohne Streaming) und merkt sich jede Anfrage an die KI. */
+/** So lange „lädt“ das nachgebaute Ollama das Modell – länger, als die App vor „Die KI wird gestartet …“ wartet (1,5 s). */
+const LOAD_MS = 4000;
+
+/**
+ * Antwortet wie Ollama (GET /api/tags, GET /api/ps, POST /api/generate zum Laden, POST /api/chat ohne Streaming) und
+ * merkt sich jede Anfrage an die KI. Wie bei Ollama ist das Modell erst nach dem Laden im Speicher, eine Anfrage an ein
+ * nicht geladenes Modell lädt es vorher; `unload()` entspricht dem Ablauf von keep_alive nach einer Pause.
+ */
 function fakeOllama() {
   const chats = [];
+  const loads = [];
+  let loadedWith = null;
+  const load = async (numCtx) => {
+    if (loadedWith === numCtx) return;
+    loadedWith = null;
+    await new Promise((resolve) => setTimeout(resolve, LOAD_MS));
+    loadedWith = numCtx;
+  };
   const server = http.createServer((req, res) => {
     let body = "";
     req.on("data", (d) => (body += d));
-    req.on("end", () => {
+    req.on("end", async () => {
       const json = (status, value) => {
         res.writeHead(status, { "Content-Type": "application/json" });
         res.end(JSON.stringify(value));
       };
       if (req.method === "GET" && req.url === "/api/tags") return json(200, { models: [{ name: MODEL, model: MODEL }] });
       if (req.method === "GET" && req.url === "/api/version") return json(200, { version: "0.0.0-e2e" });
+      if (req.method === "GET" && req.url === "/api/ps") {
+        // Wie im Beispiel der Ollama-Doku: 81 % im Grafikspeicher.
+        const running = { name: MODEL, model: MODEL, size: 6_591_830_464, size_vram: 5_333_539_264, context_length: loadedWith, expires_at: "2026-12-08T18:00:00Z" };
+        return json(200, { models: loadedWith === null ? [] : [running] });
+      }
+      if (req.method === "POST" && req.url === "/api/generate") {
+        // Nur Laden („Load model“ in der Ollama-Doku): Modell, keep_alive und Kontextlänge, kein Prompt.
+        const request = JSON.parse(body);
+        if (request.prompt || request.messages) return json(400, { error: "e2e: /api/generate nur zum Laden" });
+        loads.push({ numCtx: request.options?.num_ctx, keepAlive: request.keep_alive });
+        await load(request.options?.num_ctx ?? 4096);
+        return json(200, { model: MODEL, response: "", done: true, done_reason: "load" });
+      }
       if (req.method !== "POST" || req.url !== "/api/chat") return json(404, { error: "not found" });
       const chat = JSON.parse(body);
       const [system, user] = chat.messages ?? [];
-      chats.push({ system: system?.content ?? "", text: user?.content ?? "", images: user?.images ?? [], stream: chat.stream, think: chat.think, format: chat.format });
+      const loadedBefore = loadedWith === (chat.options?.num_ctx ?? 4096);
+      chats.push({ system: system?.content ?? "", text: user?.content ?? "", images: user?.images ?? [], stream: chat.stream, think: chat.think, format: chat.format, loadedBefore });
+      await load(chat.options?.num_ctx ?? 4096);
       // Nur der Rezept-Import gehört zu diesem Test – jede andere Aufgabe fällt auf (500 → Fehler in der App).
       if (!/Kochvideos/.test(system?.content ?? "")) return json(500, { error: "e2e: unerwartete KI-Aufgabe" });
       json(200, { model: MODEL, message: { role: "assistant", content: JSON.stringify(IMPORTED) }, done: true, done_reason: "stop", prompt_eval_count: 1500, eval_count: 200 });
     });
   });
-  return listen(server).then((s) => ({ server: s, url: `http://127.0.0.1:${s.address().port}`, chats }));
+  const unload = () => {
+    loadedWith = null;
+  };
+  return listen(server).then((s) => ({ server: s, url: `http://127.0.0.1:${s.address().port}`, chats, loads, unload }));
 }
 
 /** Antwortet wie whisper.cpp (`whisper-server`, POST /inference mit dem Ton als WAV) und merkt sich, was ankam. */
@@ -396,7 +429,11 @@ async function main() {
     await button("♥ Favorit").waitFor({ timeout: 10_000 }).catch(() => failures.push("Favorit nach dem Anmelden fehlt"));
     step("Abgemeldet, Browserdaten gelöscht, neu angemeldet: Plan, Tagebuch, Häkchen, gebuchte Zeilen, Vorrat und Favorit wieder da");
 
-    // 4. Rezept aus einem Testvideo mit Ton: hochladen, echtes ffmpeg, nachgebautes Whisper und KI.
+    // 4. Rezept aus einem Testvideo mit Ton: hochladen, echtes ffmpeg, nachgebautes Whisper und KI. Vorher hat der
+    // Server das Modell beim Start geladen; wie nach einer Pause hat Ollama es inzwischen wieder entladen (keep_alive) –
+    // vor dem Import lädt der Server es neu, und die App zeigt solange „Die KI wird gestartet …“ (Backlog V3.1).
+    if (ollama.loads.length !== 1) failures.push(`Beim Start ${ollama.loads.length}-mal geladen statt einmal vorgeladen`);
+    ollama.unload();
     await page.goto(`${site}/recipes`, { waitUntil: "networkidle" });
     await button("📲 Aus Instagram/TikTok/YouTube").click();
     await page.waitForURL(/\/recipe\/import$/);
@@ -408,7 +445,13 @@ async function main() {
     await see("Bilder und Ton werden auf dem Server ausgewertet", "Video wird hochgeladen statt Einzelbilder");
     await button("Rezept erstellen").click();
     await button("Einverstanden").click();
+    await see("Die KI wird gestartet", "Hinweis, solange der Server das Modell lädt", 10_000);
     await see("Prüfe das Rezept und speichere es.", "Rezept aus dem Video", 120_000);
+    if (ollama.loads.length !== 2 || ollama.loads.some((l) => l.numCtx !== 16384 || l.keepAlive !== "30m")) failures.push(`Laden des Modells: ${JSON.stringify(ollama.loads)}`);
+    if (ollama.chats.some((c) => !c.loadedBefore)) failures.push("Die KI-Anfrage kam, bevor das Modell geladen war");
+    if (!/gemma4:e4b ist geladen \(nach [\d,]+ s\) und rechnet auf der Grafikkarte \(5,3 von 6,6 GB im Grafikspeicher\)/.test(api.log())) {
+      failures.push("Im Server-Fenster fehlt die Zeile, dass das Modell geladen ist und auf der Grafikkarte rechnet");
+    }
     await see("Ausgewertet: 6 Bilder aus dem Video, das Gesprochene und die Beschreibung.", "Hinweis zum Ton");
     const [chat] = ollama.chats;
     const [heard] = whisper.calls;

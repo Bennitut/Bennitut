@@ -8,6 +8,7 @@ import { CameraDeniedError, pickRecipePhoto } from "../lib/photos";
 import { useStore } from "../lib/store";
 import { FLAG_REASONS, type FlagReason, type ImprovedRecipe, type Recipe, type RecipePhoto } from "../lib/types";
 import { useAiConsent } from "./AiConsent";
+import { AiStarting } from "./AiStarting";
 import { ComingSoonNote } from "./ComingSoon";
 import { Badge, Button, Card, Chip, ChipRow, ErrorText, Muted, colors, styles } from "./ui";
 
@@ -345,6 +346,7 @@ export function ImproveCard({ recipe }: { recipe: Recipe }) {
       </View>
       <Button label={t("feedback.improve")} variant="secondary" onPress={improve} loading={busy === "improve"} />
       {busy === "improve" ? <Muted>{t("feedback.improving")}</Muted> : null}
+      {busy === "improve" ? <AiStarting /> : null}
       <Button label={t("feedback.report")} variant="secondary" onPress={() => setReportOpen(true)} />
       {hasOverride ? <Button label={t("feedback.restore")} variant="secondary" onPress={() => setTextOverride(recipe.id, i18n.language, null)} /> : null}
       {message ? <Muted>{message}</Muted> : null}

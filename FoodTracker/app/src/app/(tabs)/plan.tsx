@@ -2,6 +2,7 @@ import { Link, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
+import { AiStarting } from "../../components/AiStarting";
 import { RecipeThumb } from "../../components/RecipeThumb";
 import { Button, Card, Chip, ChipRow, ErrorText, Muted, Screen, ShowMore, colors, styles } from "../../components/ui";
 import { ApiError, hasServer, api } from "../../lib/api";
@@ -224,6 +225,7 @@ export default function PlanScreen() {
           <Muted>{t("plan.pantryHint", { n: aggregatePantry(pantry).length })}</Muted>
           <Button label={plan ? t("plan.recreate") : t("plan.createMonth")} onPress={() => createPlan(0)} loading={loading} />
           {loading ? <Muted>{t("plan.progress", { n: progress!, total: MONTH_WEEKS.length })}</Muted> : null}
+          <AiStarting />
           {plan && !loading ? <Muted>{t("plan.replanHint")}</Muted> : null}
           {notice ? <Text style={styles.warning}>{notice}</Text> : null}
           <ErrorText message={error} />

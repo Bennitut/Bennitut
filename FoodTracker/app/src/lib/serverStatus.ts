@@ -8,6 +8,11 @@ export interface ServerHealth {
     provider: "claude" | "ollama" | null;
     model: string | null;
     state: "ready" | "not_configured" | "unreachable" | "model_missing";
+    /**
+     * Nur Ollama: ob das Modell geladen ist und wie viel davon im Grafikspeicher liegt (`vram` gegenüber `size`, Backlog
+     * V3.1); ältere Server bzw. Ollama-Fassungen ohne.
+     */
+    memory?: { loaded: false; loading: boolean } | { loaded: true; loading: boolean; size: number; vram: number };
   };
   /**
    * Rezept-Import: Plattformen, deren Links der Server liest (lib/socialLink.ts, importPlatforms), und ob er
@@ -22,10 +27,19 @@ export type ServerLineKey =
   | "profile.serverChecking"
   | "profile.serverClaude"
   | "profile.serverLocalAi"
+  | "profile.serverLocalAiCpu"
   | "profile.serverModelMissing"
   | "profile.serverNoAi"
   | "profile.serverConnected"
   | "profile.serverOffline";
+
+/**
+ * Ob die lokale KI größtenteils auf dem Prozessor rechnet: weniger als die Hälfte des Modells im Grafikspeicher (wie
+ * im Server, server/src/ai/ollama.ts, MOSTLY_GPU_SHARE). Ein Teil im Arbeitsspeicher ist normal.
+ */
+function onCpu(memory: NonNullable<ServerHealth["ai"]>["memory"]): boolean {
+  return !!memory?.loaded && memory.size > 0 && memory.vram < memory.size * 0.5;
+}
 
 /**
  * Welcher Text im Profil steht. `health`: undefined = wird noch geprüft, null = keine Antwort.
@@ -37,7 +51,8 @@ export function serverLine(health: ServerHealth | null | undefined): { key: Serv
   const ai = health.ai;
   const model = ai?.model ?? "";
   if (!ai) return { key: "profile.serverConnected", model };
-  if (ai.state === "ready") return { key: ai.provider === "claude" ? "profile.serverClaude" : "profile.serverLocalAi", model };
+  if (ai.state === "ready" && ai.provider === "claude") return { key: "profile.serverClaude", model };
+  if (ai.state === "ready") return { key: onCpu(ai.memory) ? "profile.serverLocalAiCpu" : "profile.serverLocalAi", model };
   if (ai.state === "model_missing") return { key: "profile.serverModelMissing", model };
   return { key: "profile.serverNoAi", model };
 }

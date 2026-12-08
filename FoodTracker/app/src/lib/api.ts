@@ -26,6 +26,7 @@ import type {
   ShoppingItem,
 } from "./types";
 import { aiConsentHeaders, type AiConsent } from "./aiConsent";
+import { warmUpAi } from "./aiWarmup";
 import type { ContactMessageView, contactPayload } from "./contact";
 import type { DataSyncRequest, DataSyncResponse } from "./dataSync";
 import type { DeviceClaim } from "./deviceClaim";
@@ -120,6 +121,8 @@ export function setAiConsent(consent: AiConsent | null) {
 
 /** Rezept-Import aus einem hochgeladenen Video (lib/videoJob.ts): Auftrag anlegen, dann …/<id>. */
 const VIDEO_IMPORT_PATH = "/api/recipes/import/video";
+/** KI bereit machen, bevor eine KI-Funktion fragt (lib/aiWarmup.ts): Mit Ollama lädt der Server das Modell. */
+const AI_WARMUP_PATH = "/api/ai/warmup";
 const videoJobPath = (id: string) => `${VIDEO_IMPORT_PATH}/${encodeURIComponent(id)}`;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -132,14 +135,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // Ohne Server wie ohne Verbindung: Katalog, Planer, Vorrat und Tagebuch laufen in der App weiter.
   if (!base) throw new ApiError("network");
   let res: Response;
-  // KI-Anfragen dürfen dauern – mit lokaler KI (Ollama) oft 20–90 Sekunden, beim ersten Mal länger. Der Server
-  // bricht nach 240 Sekunden selbst ab und meldet „ai_timeout“; ohne Server soll die App nicht ewig warten.
-  const slow = path.startsWith("/api/analyze") || /^\/api\/recipes\/(import|translate|improve)$/.test(path) || path === "/api/plan";
+  // KI-Anfragen dürfen dauern – mit lokaler KI (Ollama) oft 20–90 Sekunden. Das Modell lädt der Server vorher eigens
+  // (AI_WARMUP_PATH, lib/aiWarmup.ts). Für beides bricht er nach höchstens 300 Sekunden selbst ab und meldet
+  // „ai_timeout“; die App wartet etwas länger, damit diese Meldung ankommt – ohne Server aber nicht ewig.
+  const slow = path.startsWith("/api/analyze") || /^\/api\/recipes\/(import|translate|improve)$/.test(path) || path === "/api/plan" || path === AI_WARMUP_PATH;
   const controller = new AbortController();
   // Der Abgleich schickt beim ersten Mal alles (Tagebuch bis zu 2000 Einträge pro Anfrage, dazu Plan und Vorrat). Ein
   // Video-Import fragt beim Anlegen, ob die KI bereit ist (lokal kann Ollama gerade erst starten).
   const longer = path === "/api/diary/sync" || path === "/api/sync" || path === VIDEO_IMPORT_PATH;
-  const timer = setTimeout(() => controller.abort(), slow ? 300_000 : longer ? 60_000 : 10_000);
+  const timer = setTimeout(() => controller.abort(), slow ? 330_000 : longer ? 60_000 : 10_000);
   try {
     res = await fetch(`${base}${path}`, {
       signal: controller.signal,
@@ -179,10 +183,15 @@ export async function videoUploadTarget(id: string): Promise<{ url: string; head
 }
 
 const post = <T>(path: string, body: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body) });
-/** KI-Anfrage: nur mit Einwilligung, die der Server im Header sieht (sonst antwortet er mit 403). */
-const postAi = <T>(path: string, body: unknown): Promise<T> => {
+/**
+ * KI-Anfrage: nur mit Einwilligung, die der Server im Header sieht (sonst antwortet er mit 403). Vorher macht der Server
+ * die KI bereit (lädt bei Ollama das Modell) – dauert das, zeigt die App „Die KI wird gestartet …“ (lib/aiWarmup.ts).
+ * Klappt das Vorbereiten nicht, meldet die KI-Anfrage selbst den Grund, wie vorher.
+ */
+const postAi = async <T>(path: string, body: unknown): Promise<T> => {
   const headers = aiConsentHeaders(aiConsent);
-  if (Object.keys(headers).length === 0) return Promise.reject(new ApiError("ai_consent_required"));
+  if (Object.keys(headers).length === 0) throw new ApiError("ai_consent_required");
+  await warmUpAi(() => request<void>(AI_WARMUP_PATH, { method: "POST", body: "{}" }));
   return request<T>(path, { method: "POST", body: JSON.stringify(body), headers });
 };
 const send = <T>(method: "PATCH" | "PUT" | "DELETE", path: string, body?: unknown) =>

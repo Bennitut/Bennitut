@@ -535,8 +535,9 @@ App gleicht von vorn ab; zurück zur Standard-Adresse gilt die alte Geräte-ID.
 halbe Minute plus Bauen): Konto anlegen; Fragebogen und Monatsplan, eine Mahlzeit „Gegessen“, zwei Zeilen der
 Einkaufsliste abhaken und in den Vorrat buchen, ein Favorit; warten, bis alles beim Server ist; abmelden, Browserdaten
 löschen (alles, was die Seite gespeichert hat), neu anmelden – Plan, Tagebuch, Häkchen, Vorrat und Favorit sind
-wieder da. Dann ein Rezept aus einem selbst erzeugten Testvideo mit Ton (8 Sekunden WebM): Die App lädt es hoch, der
-Server zieht mit echtem ffmpeg 6 Standbilder und den Ton heraus und schickt den Ton an Whisper, Bilder, Gesprochenes
+wieder da. Dann ein Rezept aus einem selbst erzeugten Testvideo mit Ton (8 Sekunden WebM): Das nachgebaute Ollama hat
+das Modell inzwischen entladen, der Server lädt es neu (die App zeigt solange „Die KI wird gestartet …“, das
+Server-Fenster danach „rechnet auf der Grafikkarte“), die App lädt das Video hoch, der Server zieht mit echtem ffmpeg 6 Standbilder und den Ton heraus und schickt den Ton an Whisper, Bilder, Gesprochenes
 und Beschreibung an die KI – beide sind nachgebaut, damit der Test ohne Grafikkarte und ohne Kosten läuft; danach
 liegt nichts mehr vom Video auf dem Server. Zum Schluss noch einmal Browserdaten löschen und anmelden: Das importierte
 Rezept ist mit dem Konto wieder da. Der Test-Server bekommt eine leere Datenbank im Temp-Ordner; Werte aus

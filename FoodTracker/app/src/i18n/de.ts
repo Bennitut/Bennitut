@@ -16,6 +16,7 @@ export const de = {
     nutrients: "{kcal} kcal · {protein} g Eiweiß · {carbs} g KH · {fat} g Fett",
     estimatedPrices: "Preise sind Richtwerte.",
     showMore: "Mehr anzeigen ({shown} von {total})",
+    aiStarting: "⏳ Die KI wird gestartet … Nach einer Pause kann das ein paar Minuten dauern.",
   },
   tabs: {
     today: "Heute",
@@ -484,6 +485,7 @@ export const de = {
     serverChecking: "🖥️ Server: wird geprüft …",
     serverClaude: "🖥️ Server verbunden – KI: Claude",
     serverLocalAi: "🖥️ Server verbunden – KI: lokal ({model})",
+    serverLocalAiCpu: "🖥️ Server verbunden – KI: lokal ({model}), rechnet größtenteils auf dem Prozessor, daher dauern Antworten oft Minuten",
     serverModelMissing: "🖥️ Server verbunden – der lokalen KI fehlt das Modell („ollama pull {model}“)",
     serverNoAi: "🖥️ Server verbunden – ohne KI: Foto, Kassenbon, Import und Übersetzen gehen noch nicht",
     serverConnected: "🖥️ Server verbunden",

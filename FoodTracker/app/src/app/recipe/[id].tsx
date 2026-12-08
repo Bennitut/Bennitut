@@ -2,6 +2,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Image, Linking, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
+import { AiStarting } from "../../components/AiStarting";
 import { ComingSoonNote } from "../../components/ComingSoon";
 import { Button, Card, ErrorText, Muted, NutrientRow, Screen, colors, styles } from "../../components/ui";
 import { api, hasServer } from "../../lib/api";
@@ -167,6 +168,7 @@ export default function RecipeDetailScreen() {
           {sourceUrl ? <Button label={t("recipes.openOriginal")} variant="secondary" onPress={() => Linking.openURL(sourceUrl)} /> : null}
         </View>
         {untranslated && !hasServer() ? <ComingSoonNote text={t("recipes.translateSoon")} /> : null}
+        {busy === "translate" ? <AiStarting /> : null}
         <ErrorText message={error} />
       </Card>
 
