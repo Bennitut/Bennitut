@@ -86,9 +86,12 @@ nach dem Passwort; geprüft: in Expo Go geht Google nicht, im Browser kommt der 
 ist **V3.3 Teil 2 fertig** (App: im Browser nach dem eigenen Knopf der von Google, Frage nach dem Passwort zum
 Verknüpfen oder eigenes Konto, in Expo Go ein Satz statt des Knopfs; `npm run web:google`). Seit 09.12., 3 Uhr ist
 **V3.3 fertig** (Teil 3: Anleitung `docs/GOOGLE-ANMELDUNG.md`, Datenschutzerklärung B2, Zeile „Google-Anmeldung“ im
-Serverfenster); die Client-ID legt Benjamin an – Frage unter „Offene Fragen“.
+Serverfenster); die Client-ID legt Benjamin an – Frage unter „Offene Fragen“. Seit 09.12., 5 Uhr ist **V3.4 Teil 1
+fertig** (Farbschema hell und dunkel für alle Bildschirme, die App folgt dem Gerät; Kontrast nach WCAG AA in beiden
+Schemata, hell dafür ein dunkleres Grün).
 **Jetzt:** weiter mit **Vorrang 3** (Benjamins Wünsche vom 08.12.2026 nach dem gemeinsamen Test, Abschnitt gleich
-unten): V3.4 Dunkelmodus, danach Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
+unten): V3.4 Teil 2 (Auswahl „Automatisch · Hell · Dunkel“ im Profil), danach Aufgabe 13 (Textfelder nach einem
+Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch 122 von 236, weiter in Katalogreihenfolge ab
 `vg_ricotta_toast`).
@@ -241,7 +244,30 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   eingetragenen Farben mehr in den Bildschirmen; Kontrast in beiden Modi mindestens WCAG AA (wie bei Aufgabe 12).
   Rezeptfotos und Emojis bleiben, wie sie sind. Texte für die Auswahl in allen fünf Sprachen. Prüfen: Tests für die
   Wahl des Schemas, Web-Rauchtest in hell und dunkel, Screenshots beider Modi in den Tagesbericht. Expo-Skills und die
-  Doku zur passenden SDK-Version nutzen (`useColorScheme`, `Appearance`); nur Pakete, die Expo Go enthält.
+  Doku zur passenden SDK-Version nutzen (`useColorScheme`, `Appearance`); nur Pakete, die Expo Go enthält. In zwei
+  Teilen:
+- [x] **V3.4 Teil 1: Farbschema hell und dunkel, alle Bildschirme umgestellt, die App folgt dem Gerät.** – erledigt
+  09.12.2026: Beide Schemata zentral in `components/colors.ts` (Seite, Karten, Text, Ränder, Hauptkarte, Tab-Leiste,
+  Eingabefelder, Dialoge, Sterne, Farben der Kategorien in Einkauf und Vorrat); Bildschirme holen Farben und Stile über
+  `useAppTheme()` (`components/theme.tsx`: Stile je Schema einmal angelegt, Farben der Navigation, Statusleiste,
+  Hintergrund hinter der App über `expo-system-ui`, im Browser `color-scheme`). Außerhalb von `colors.ts` stehen keine
+  Farbwerte mehr (ein Test sucht sie), Eingabefelder sind jetzt `Input` mit Platzhalter in `muted`. `app.json`:
+  `userInterfaceStyle: "automatic"` und das Plugin `expo-system-ui` (laut Expo-Doku nötig, damit Android in eigenen
+  Builds dem Gerät folgt; Expo Go bringt es mit, expo-doctor 20/20). Kontrast nach WCAG AA in beiden Schemata, ein Test
+  rechnet jede Kombination von Schrift und Hintergrund nach: hell dafür ein dunkleres Grün (#167A4A statt #1E9E5A, das
+  auf Weiß und mit weißer Schrift auf Knöpfen nur 3,4 : 1 hatte), `muted` #5F6862, vier Kategorie-Farben, Sterne
+  #C98500, die Kacheln der Hauptkarte dunkel statt hell überlagert; dunkel: helles Grün mit dunkler Schrift auf
+  Knöpfen, Hauptkarte dunkelgrün. Web: `<meta name="color-scheme">`, die Browserleiste im Dunkeln dunkel, Manifest und
+  `web.themeColor` im neuen Grün. Der Web-Rauchtest öffnet jetzt alle 18 Seiten mit Plan in hell und dunkel (wie der
+  Browser eingestellt ist) und misst den Kontrast jedes sichtbaren Texts – beim alten Stand fand dieselbe Messung
+  109 Texte unter 4,5 : 1, jetzt keinen. 11 App-Tests (361), Web-Rauchtest (auch für GitHub Pages), Bundles für iOS und
+  Android grün. Bis Teil 2 folgt die App immer dem Gerät.
+- [ ] **V3.4 Teil 2: Auswahl im Profil.** Unter 👤 Profil die Zeile „Darstellung“ mit **Automatisch (wie das Gerät)** ·
+  **Hell** · **Dunkel** (fünf Sprachen), gespeichert in den Einstellungen und damit mit Konto abgeglichen
+  (`lib/theme.ts` hat `resolveScheme` schon mit Tests). Auf dem Handy dazu `Appearance.setColorScheme` (Doku zu
+  React Native 0.88 prüfen), damit Tastatur und Systemdialoge mitwechseln; im Browser die Farbe der Browserleiste, wenn
+  die Wahl vom Gerät abweicht. Web-Rauchtest: umschalten, Neuladen behält die Wahl. Screenshots beider Modi in den
+  Tagesbericht (ohne die Seite „Impressum“).
 
 Nebenbei beim Test aufgefallen: drei Punkte, seit 08.12.2026 unter „Ideen und Erkenntnisse“ (Originallink importierter
 Videos, Plan unter dem Kalorienziel, integrierter Browser der Claude-App).
@@ -1173,6 +1199,16 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Knöpfe ragen bei 390 px über den Rand:** Unter 🍳 Rezepte bricht „📲 Aus Instagram/TikTok/YouTube“ neben „+ Eigenes
+  Rezept“ in zwei Zeilen um und ragt rechts hinaus, im Rezept-Import ist „📋 Einfügen“ neben dem Link-Feld abgeschnitten –
+  hell und dunkel gleich, aufgefallen bei den Screenshots für V3.4. Kürzer beschriften oder auf schmalen Bildschirmen
+  untereinander. (09.12.2026)
+- **Promo-Clips und Tagesbericht im alten Grün:** `marketing/clips/make-clips.cjs` und `reports/make-report.cjs` nehmen
+  noch #1E9E5A (der Bericht auch das alte Orange). Beim nächsten Clip auf die Farben aus `app/src/components/colors.ts`
+  umstellen. (09.12.2026)
+- **Dialoge im Kontrast-Test:** Der Web-Rauchtest misst den Kontrast auf allen Seiten, aber nicht in geöffneten
+  Dialogen (Tauschen, Einwilligung für die KI, Vorrat bearbeiten). Deren Farben kommen aus denselben Stilen; bei
+  Gelegenheit mitmessen. (09.12.2026)
 - **Google-Anmeldung im eigenen Build:** In Expo Go geht sie nicht (V3.3). Für einen eigenen Build die native
   Anmeldung mit `react-native-nitro-google-signin` (bringt den Credential Manager von Android mit) oder
   `@react-native-google-signin/google-signin` und Client-IDs für iOS und Android in `GOOGLE_CLIENT_IDS`; der Server
