@@ -183,6 +183,6 @@ describe("Katalog-Medien", () => {
     // Stand 05.12.2026: 231 englische Videos – Untergrenze, damit beim Eintragen neuer Etappen keins verloren geht.
     expect(Object.keys(RECIPE_VIDEOS.en).length).toBeGreaterThanOrEqual(231);
     // Stand 08.12.2026, 23 Uhr: 89 spanische Videos.
-    expect(Object.keys(RECIPE_VIDEOS.es).length).toBeGreaterThanOrEqual(89);
+    expect(Object.keys(RECIPE_VIDEOS.es).length).toBeGreaterThanOrEqual(105);
   });
 });

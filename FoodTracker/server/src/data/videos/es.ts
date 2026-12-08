@@ -3,7 +3,7 @@ import type { YoutubeVideo } from "../recipeVideos.js";
 /**
  * Spanischsprachige Kochvideos (español) zu den Katalogrezepten, Schlüssel ist die Rezept-ID (siehe recipeVideos.ts),
  * sortiert wie der Katalog. Kandidaten über die Websuche, Verfügbarkeit, Originaltitel und Kanal per YouTube-oEmbed
- * geprüft (zuletzt am 08.12.2026); der Titel ist spanisch und zeigt dasselbe Gericht.
+ * geprüft (zuletzt am 09.12.2026); der Titel ist spanisch und zeigt dasselbe Gericht.
  */
 export const VIDEOS_ES: Record<string, YoutubeVideo> = {
   porridge_beeren: { youtubeId: "wTcelONeUIQ", title: "Porridge de avena con frutos rojos - ¡Sano, fácil y delicioso!", channel: "Canal Borges" },
@@ -94,5 +94,21 @@ export const VIDEOS_ES: Record<string, YoutubeVideo> = {
   gnocchi_tomate: { youtubeId: "fJ8BcIBdERg", title: "Ñoquis dorados con salsa de tomate", channel: "Cocineros Argentinos" },
   nudelsalat: { youtubeId: "PU_qvAhVC2U", title: "Ensalada de Pasta: ¡Fresca, Colorida y Fácil de Hacer!", channel: "Cocina con Carmen" },
   garnelen_pasta: { youtubeId: "6Nq3qhzVBq0", title: "Receta de espaguetis con gambas y tomate", channel: "Hida Alimentación" },
+  porridge_apfel: { youtubeId: "WAQltd0qJWU", title: "Porridge de manzana y canela - Recetas casa viva", channel: "Casa Viva" },
+  smoothie_bowl: { youtubeId: "C3vGti3U3rk", title: "Smoothie Bowl de frutos rojos y granola", channel: "Saltando La Dieta" },
+  v_bananenbrot: { youtubeId: "F1b-zLWa_RU", title: "PAN de PLÁTANO VEGANO (SIN HUEVO) | Living Like A Panda", channel: "Living Like A Panda" },
+  v_blaubeer_pancakes: { youtubeId: "2WJU5IG4tOg", title: "PANCAKES  VEGANOS| Con plátano y arándanos | HOTCAKES saludables", channel: "La Cocina Lista" },
+  v_knusper_granola: { youtubeId: "1pCGQHr3qa8", title: "GRANOLA VEGANA CASERA, SALUDABLE y ECONÓMICA 🌰🥜 || 2 recetas", channel: "Nerea Erre" },
+  v_masala_oats: { youtubeId: "a2cdLKdsXXU", title: "Salteado de verduras y avena", channel: "Recetas de rechupete" },
+  v_raeuchertofu_broetchen: { youtubeId: "CUeupAhtFoI", title: "Sandwich de tofu y aguacate", channel: "Marta Martinez Canal Mi Dieta Vegana" },
+  v_suesse_polenta: { youtubeId: "XCeG_LDH1UA", title: "Polenta dulce o salada", channel: "Salud es vida" },
+  v_quinoa_apfel_bowl: { youtubeId: "W8qM5MjtzXw", title: "DESAYUNO QUINUA CON MANZANA ¡Nutritivo y fácil de hacer! QUINOA con Manzana", channel: "Cocina Fácil Con Ruth" },
+  v_tofu_geschnetzeltes: { youtubeId: "2e8EQgF6ft0", title: "Para aficionarte al tofu: con salsa de champiñones", channel: "Siempre cocinando a mi manera" },
+  v_tofu_schnitzel_rotkohl: { youtubeId: "N8ztL3lHiwU", title: "Tofu empanizado con ensalada, comida vegana", channel: "Chule Vegan" },
+  v_pasta_e_fagioli: { youtubeId: "TG47jo1BDRs", title: "Sopa Italiana de Pasta y Alubias / Pasta e Fagioli", channel: "El Pastificio de Nicola" },
+  v_aglio_olio_brokkoli: { youtubeId: "jLUU2EZAZ_U", title: "Receta de Espaguetis con brócoli de Karlos Arguiñano", channel: "Hogarmania" },
+  v_linsen_lasagne: { youtubeId: "R69vekUm3kU", title: "Lasaña de boloñesa de Lentejas ~ Lasaña vegetal vegana", channel: "Recetas Fáciles de Irene" },
+  v_erbsen_risotto: { youtubeId: "LS9qG2SsGy4", title: "Risi e bisi - Risotto con guisantes - Cocina a Sentimiento", channel: "Cocina a Sentimiento" },
+  v_polenta_auberginen: { youtubeId: "lHoVN1FThNY", title: "Polenta cremosa + salsa de tomate casera", channel: "karinagao" },
   w_camarones_diabla: { youtubeId: "VcciYKH8hAM", title: "Verdaderos Camarones A LA DIABLA | La Capital", channel: "La Capital" },
 };
