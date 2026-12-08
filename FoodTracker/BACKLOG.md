@@ -93,8 +93,8 @@ Profil – Automatisch, Hell, Dunkel –, mit Konto abgeglichen, am Handy auch f
 für die Browserleiste; Screenshots beider Modi für den Tagesbericht) – **damit ist Vorrang 3 fertig**.
 **Jetzt:** weiter mit **Aufgabe 13** (Textfelder nach einem Abgleich, unter „Aufgaben“), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
-231 von 236, die übrigen fünf ohne passendes Video; Spanisch 159 von 236, weiter in Katalogreihenfolge ab
-`m_spaghetti_thunfisch`).
+231 von 236, die übrigen fünf ohne passendes Video; Spanisch 188 von 236, weiter in Katalogreihenfolge ab
+`w_tonkatsu`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -794,7 +794,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 159** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 188** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -909,6 +909,14 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 15
   als panierte Hähnchenfilets, Labskaus und Szegediner Gulasch aus Reportagen von DW Español mit Zubereitung,
   Putenmedaillons mit Bohnen und Ofenkartoffeln, andalusischer Rindfleischeintopf für den Pichelsteiner, Hackbraten als
   „pastel de carne con papas y zanahorias“. Neue Untergrenze im Server-Test: 159. Weiter mit `m_spaghetti_thunfisch`.
+- 09.12.2026 (8 Uhr): es +29 (Spaghetti mit Thunfisch-Tomatensoße bis Japanisches Rindfleisch-Curry), alle per oEmbed
+  geprüft, Titel und Kanal unverändert aus der oEmbed-Antwort. Ohne passendes Video: Ćevapčići und Keema Matar (Treffer
+  nur auf Englisch oder Deutsch), Strammer Max (der einzige spanische Treffer ist ein Schulvideo),
+  Thunfisch-Quark-Brötchen (Treffer zeigen Dips ohne Brötchen), Rinder-Madras (spanische Treffer mit Hähnchen oder
+  Lamm), Kerala-Fischcurry (der spanische Treffer nennt Kerala nicht, Kanal unklar). Übergangen: zwei Videos, die oEmbed
+  mit „Unauthorized“ ablehnt (Tostadas mit Rührei und Lachs, ein Shawarma). Nahe Varianten: Garnelen-Risotto ohne
+  Zitrone im Titel, Lachs-Rührei ohne Brot, „patatas revueltas con huevo y jamón“ für das Bauernfrühstück, Kofta in
+  Tahinisauce ohne Bulgur, Hähnchen-Shawarma ohne Teller. Neue Untergrenze im Server-Test: 188. Weiter mit `w_tonkatsu`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
