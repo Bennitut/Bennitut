@@ -80,9 +80,12 @@ Anzeigename nur mit Server, KI-Fehlermeldungen ohne Hinweise für den Betrieb, E
 Mail mit „vous“). Seit 08.12., 17 Uhr ist **V3.1 fertig** (KI-Zeitüberschreitung beim Import: Der Server lädt das
 Modell vorher eigens und meldet, ob es auf der Grafikkarte rechnet; die App zeigt „Die KI wird gestartet …“). Seit
 08.12., 19 Uhr ist **V3.2 fertig** (ffmpeg für den Video-Upload: `start-test.cmd` installiert es bei Bedarf mit
-winget, der Server findet es im Ordner von winget auch ohne PATH).
+winget, der Server findet es im Ordner von winget auch ohne PATH). Seit 08.12., 23 Uhr ist **V3.3 Teil 1 fertig**
+(Server: Die Google-Anmeldung legt neben einem Konto mit Passwort zur selben Adresse kein zweites an, sondern verknüpft
+nach dem Passwort; geprüft: in Expo Go geht Google nicht, im Browser kommt der Knopf mit Teil 2).
 **Jetzt:** weiter mit **Vorrang 3** (Benjamins Wünsche vom 08.12.2026 nach dem gemeinsamen Test, Abschnitt gleich
-unten): V3.3 Anmeldung mit Google, dann Dunkelmodus, danach
+unten): V3.3 Teil 2 (App: Google-Knopf im Browser, Passwort zum Verknüpfen, Hinweis in Expo Go) und Teil 3
+(Anleitung, Datenschutz, Frage an Benjamin), dann Dunkelmodus, danach
 Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch 69 von 236, weiter in Katalogreihenfolge ab
@@ -162,6 +165,41 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   Adresse schon ein Konto mit Passwort hat, nicht still ein zweites Konto anlegen – sicheren Weg wählen (z. B. nach
   dem Passwort fragen) und begründen. Datenschutzerklärung (Google als Anmeldedienst) ergänzen. Mit Tests. Fehlen
   Benjamins Client-IDs, ihn wie in Abschnitt 5a fragen, ob er sie anlegen will; bis dahin bleibt der Knopf aus.
+  **Geprüft am 08.12.2026 (Expo-Doku für SDK 58, Google-Doku):** In **Expo Go geht es nicht** – Expo: „Expo Go cannot
+  be used for local development and testing of OAuth or OpenID Connect-enabled apps“; die Google-Einstellungen von
+  `expo-auth-session` sind als veraltet markiert, empfohlen sind native Bibliotheken (`react-native-nitro-google-signin`
+  oder `@react-native-google-signin/google-signin`), die einen eigenen Build brauchen. Google lässt außerdem nur
+  https-Adressen oder `localhost` als Rückkehradresse zu, das iPhone im WLAN erreicht den Laptop aber über
+  `192.168.…`. Ein Umweg über eine eigene Weiterleitungsseite (wie früher `auth.expo.io`) gäbe das Google-Token an
+  beliebige `exp://`-Adressen weiter – deshalb nicht. Für den **Browser** empfiehlt Google statt eines selbst gebauten
+  Ablaufs „Google Identity Services“ (`accounts.google.com/gsi/client`, Knopf von Google, ID-Token direkt an die Seite,
+  nur „Autorisierte JavaScript-Quellen“ nötig: `http://localhost`, `http://localhost:8081`,
+  `https://bennitut.github.io`). Plan in drei Teilen:
+- [x] **V3.3 Teil 1: Server legt kein zweites Konto an, sondern verknüpft mit dem Passwort.** – erledigt 08.12.2026:
+  Hat die von Google bestätigte Adresse schon ein Konto mit Passwort, antwortet `POST /api/auth/google` mit 409
+  `auth_link_required` (samt der Adresse aus dem eigenen Token). Mit `password` verknüpft der Server die Google-Kennung
+  mit diesem Konto (Tabelle `user_logins`, Migration 6) und bestätigt die Adresse (ab dann wirkt `ADMIN_EMAILS`), danach
+  meldet Google ohne Passwort an; mit `separate: true` entsteht bewusst ein eigenes Konto (Ausweg, wenn jemand das
+  Konto mit fremder Adresse angelegt hat und es kein „Passwort vergessen?“ gibt). Warum nicht automatisch verknüpfen:
+  Konten mit Passwort entstehen ohne Bestätigungs-Mail – wer sich vorher mit fremder Adresse registriert, behielte sonst
+  über das Passwort Zugang zum Konto der echten Inhaber:in. Fehlversuche zählen wie bei der Anmeldung mit Passwort für die
+  Adresse. Neu `GOOGLE_WEB_CLIENT_ID` (zählt zu den Client-IDs, die App bekommt sie über `/api/auth/config`); die
+  Verknüpfung steht in „Meine Daten exportieren“ (`linkedLogins`) und geht mit dem Konto. 11 Server-Tests (559) mit
+  eigenem Schlüssel statt der Schlüssel von Google.
+- [ ] **V3.3 Teil 2: App – Knopf in der Web-Version, Passwort zum Verknüpfen, Hinweis in Expo Go.** Im Browser
+  „Google Identity Services“ mit zwei Schritten: erst der eigene Knopf „Mit Google anmelden“, danach lädt die App das
+  Skript von Google und zeigt dessen Knopf (vorher keine Anfrage an Google, wie bei den selbst ausgelieferten Fotos).
+  Client-ID aus `/api/auth/config` (sonst `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`). Bei `auth_link_required` die Frage nach
+  dem Passwort des vorhandenen Kontos, dazu „Passwort vergessen?“ (wenn es das gibt) und „Eigenes Konto nur für Google
+  anlegen“. In Expo Go statt des Knopfs ein Satz, warum es dort nicht geht (Anmeldung mit E-Mail und Passwort oder im
+  Browser am Laptop – danach dasselbe Konto). Den veralteten Google-Teil von `expo-auth-session` ablösen. Fünf
+  Sprachen, Logik in `app/src/lib` mit Tests, Web-Rauchtest bzw. `web:e2e` mit nachgebautem Google-Skript und
+  Testschlüssel.
+- [ ] **V3.3 Teil 3: Anleitung, Datenschutz, Frage an Benjamin.** `docs/GOOGLE-ANMELDUNG.md` Schritt für Schritt
+  (Projekt, Branding, Client-ID „Webanwendung“ mit den JavaScript-Quellen, Eintrag in `server/.env`), Teil B der
+  Datenschutzerklärung (Google als Anmeldedienst, Laden des Google-Skripts erst nach dem Tippen) in App und
+  `docs/recht/`, README, Startmeldung des Servers, PR „In 5 Minuten testen“; danach Benjamin wie in 5a fragen, ob er
+  die Client-ID anlegen will.
 - [ ] **V3.4 Dunkelmodus (Benjamins Wunsch vom 08.12.2026, 11:29 Uhr).** Die App folgt standardmäßig der Einstellung
   des Geräts (iPhone, Android, Browser über `prefers-color-scheme`) und wechselt mit, wenn sie sich ändert. Dazu unter
   👤 Profil (z. B. bei „Sprache & Region“ oder als eigene Zeile „Darstellung“) die Auswahl **Automatisch (wie das
@@ -1066,6 +1104,16 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Google-Anmeldung im eigenen Build:** In Expo Go geht sie nicht (V3.3). Für einen eigenen Build die native
+  Anmeldung mit `react-native-nitro-google-signin` (bringt den Credential Manager von Android mit) oder
+  `@react-native-google-signin/google-signin` und Client-IDs für iOS und Android in `GOOGLE_CLIENT_IDS`; der Server
+  prüft die Tokens schon. Erst mit dem ersten eigenen Build angehen. (08.12.2026)
+- **Apple und ein Konto mit Passwort zur selben Adresse:** Seit V3.3 Teil 1 verknüpft Google nach dem Passwort statt
+  ein zweites Konto anzulegen; „Mit Apple anmelden“ legt in diesem Fall weiter ein eigenes Konto an (Apple gibt oft
+  eine Weiterleitungsadresse heraus, dann passt die Adresse ohnehin nicht). Bei Bedarf dieselbe Regel für Apple. (08.12.2026)
+- **Google im Profil verbinden und trennen:** Verknüpfen geht seit V3.3 nur beim Anmelden mit Google. Im Profil
+  anzeigen, ob Google verbunden ist, und „Google trennen“ anbieten (bzw. „Mit Google verbinden“ für angemeldete Konten
+  mit Passwort). (08.12.2026)
 - **Lange KI-Anfragen über den Tunnel (Weg a):** Foto, Kassenbon, Link-Import, Übersetzen, „Text verbessern“ und
   KI-Wünsche warten in einer einzigen Anfrage auf die Antwort; über Cloudflare Tunnel bricht die nach rund zwei Minuten
   ohne Antwort ab (524). Mit Grafikkarte reicht das, rechnet Ollama aber auf dem Prozessor (V3.1), kommen Antworten
