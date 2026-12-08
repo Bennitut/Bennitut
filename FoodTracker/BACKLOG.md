@@ -88,8 +88,8 @@ unten): V3.3 Teil 2 (App: Google-Knopf im Browser, Passwort zum Verknüpfen, Hin
 (Anleitung, Datenschutz, Frage an Benjamin), dann Dunkelmodus, danach
 Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
-231 von 236, die übrigen fünf ohne passendes Video; Spanisch 69 von 236, weiter in Katalogreihenfolge ab
-`pilzrisotto`).
+231 von 236, die übrigen fünf ohne passendes Video; Spanisch 89 von 236, weiter in Katalogreihenfolge ab
+`porridge_apfel`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -715,7 +715,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 69** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 89** · **fr: 0** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -787,6 +787,14 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 69
   Krautfleckerl als „pasta y repollo“, Arme Ritter als „torrijas con frutas“, Brotsalat als Panzanella, Bohneneintopf
   als „guiso de alubias“, Milchreis ohne Apfelmus. Im Server-Test zählt „repollo“ (Kohl) nicht mehr als „pollo“. Neue
   Untergrenze im Server-Test: 69. Weiter mit `pilzrisotto`.
+- 08.12.2026 (23 Uhr): es +20 (Pilzrisotto bis Spaghetti mit Garnelen), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort. Übergangen: fünf Videos, die oEmbed ablehnt (Kürbisrisotto von Joseba Arguiñano
+  und Cocinatis, Pizza Margherita von Cocina Abierta und Cocinatis, eine Tortilla mit Spinat), eine Ratatouille eines
+  Kanals mit italienischem Namen („Cucinare“, Sprache unklar), eine Minestrone mit „poca carne“ im Titel und bei
+  vegetarischen Rezepten Treffer mit Speck oder Thunfisch. Nahe Varianten: Pad Thai vegan (statt mit Tofu im Titel),
+  Wraps mit Hackfleisch und Bohnen als „burritos de carne picada y frijoles“, Quesadillas mit Bohnen ohne Mais im
+  Titel, Kichererbsen-Bratlinge ohne Joghurtsauce, Kartoffel-Spinat-Frittata als „tortilla de patatas y espinacas“,
+  Thai-Kokossuppe als Tom kha kai. Neue Untergrenze im Server-Test: 89. Weiter mit `porridge_apfel`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
