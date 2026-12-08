@@ -281,6 +281,18 @@ describe("Passwort ändern und zurücksetzen", () => {
     expect((await login("nora@example.com", "Mujaddara neu!")).status).toBe(200);
   });
 
+  it("siezt in der Mail auf Französisch wie die App (vous), duzt auf Deutsch, Italienisch und Spanisch", () => {
+    const fr = resetMail("fr", "12345678", 30);
+    for (const text of [fr.subject, fr.text]) {
+      expect(text).not.toMatch(/\b(tu|te|toi|ton|ta|tes)\b|[Ss]aisis\b|\bignore cet/);
+      expect(text).toMatch(/\bvotre\b/);
+    }
+    expect(fr.text).toContain("12345678");
+    expect(resetMail("de", "12345678", 30).text).toMatch(/\bdein\b/);
+    expect(resetMail("it", "12345678", 30).text).toMatch(/\btuo\b/);
+    expect(resetMail("es", "12345678", 30).text).toMatch(/\btu\b/);
+  });
+
   it("macht einen Code nach fünf Fehlversuchen ungültig", async () => {
     const { sent, mailer, codeIn } = fakeMailer();
     const { call, register } = setup({ mailer });

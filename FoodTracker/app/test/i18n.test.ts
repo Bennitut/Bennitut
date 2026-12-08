@@ -122,6 +122,26 @@ describe("Übersetzungen", () => {
       assert.ok(translate(language, "feedback.soon").includes(label), `${language}: „${label}“ fehlt im Hinweis`);
     }
   });
+
+  it("richtet Fehlermeldungen an alle, die die App nutzen – nicht an den Betrieb des Servers", () => {
+    // Über einen Server im Internet (Weg a mit Tunnel) sehen auch Tester:innen diese Meldungen; was auf dem Server
+    // fehlt (Ollama, Modell, ffmpeg), steht im Serverfenster und im Profil unter „Server“.
+    const operatorOnly =
+      /README|ollama|ffmpeg|gemma|Server-Rechner|server computer|ordinateur du serveur|computer del server|ordenador del servidor|lokale KI|lokalen KI|local AI|IA locale|IA local\b/i;
+    for (const language of UI_LANGUAGES) {
+      for (const [key, text] of flatten(DICTIONARIES[language] as unknown as Tree)) {
+        if (key.startsWith("errors.")) assert.doesNotMatch(text, operatorOnly, `${language}: ${key}`);
+      }
+    }
+  });
+
+  it("schreibt Englisch einheitlich amerikanisch wie die Store-Texte", () => {
+    // Store-Eintrag „English (U.S.)“; vorher standen „favourite“ und „favorite“, „catalogue“ und „catalog“ nebeneinander.
+    const british =
+      /\b\w*(favour|colour|flavour|behaviour|honour|labour|neighbour|catalogue|analys(e|ed|es|ing)\b|recognis|organis|realis|personalis|optimis|minimis|summaris|categoris|customis|prioritis|apologis|finalis|authoris|centre|metre|litre|fibre|theatre|cancell|travell|licence|defence|practis|yoghurt|programme|whilst|amongst|jewell|mould|aluminium|cheque|tyre|storey|manoeuv)/i;
+    const found = [...flatten(DICTIONARIES.en as unknown as Tree)].filter(([, text]) => british.test(text)).map(([key, text]) => `${key}: ${text.match(british)?.[0]}`);
+    assert.deepEqual(found, []);
+  });
 });
 
 describe("Sprache und Region", () => {

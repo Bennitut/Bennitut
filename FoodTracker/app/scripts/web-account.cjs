@@ -719,7 +719,7 @@ async function main() {
     await see("KI-Funktionen erlauben?", "Frage nach „Nicht jetzt“ erneut");
     await button("Einverstanden").click();
     // Der Testserver hat keine KI: Die Anfrage kommt an (mit Einwilligung) und meldet das.
-    await see("Auf dem Server ist keine KI eingerichtet", "KI-Anfrage nach der Einwilligung");
+    await see("Auf diesem Server sind die KI-Funktionen nicht eingerichtet", "KI-Anfrage nach der Einwilligung");
     if (improveRequests.length !== 1 || improveRequests[0] !== String(AI_CONSENT_VERSION)) failures.push(`Nach „Einverstanden“: ${JSON.stringify(improveRequests)}`);
     const consent = await page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").aiConsent);
     if (consent?.version !== AI_CONSENT_VERSION || Number.isNaN(Date.parse(consent?.at))) failures.push(`Einwilligung nicht gespeichert: ${JSON.stringify(consent)}`);

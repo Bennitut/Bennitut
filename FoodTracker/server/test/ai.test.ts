@@ -292,6 +292,24 @@ describe("KI-Endpunkte", () => {
     }
   });
 
+  it("schreiben ins Serverfenster, was an der KI fehlt – die App meldet es allgemein", async () => {
+    // Die Meldungen in der App sehen auch Tester:innen (Weg a mit Tunnel); was zu tun ist, steht deshalb hier.
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const translate = { text: TEXT, targetLanguage: "en" };
+    expect(await (await post(offline(), "/api/recipes/translate", translate)).json()).toEqual({ error: "ai_not_configured" });
+    expect(warn).toHaveBeenLastCalledWith(expect.stringMatching(/^KI-Anfrage abgelehnt: keine KI eingerichtet.*ANTHROPIC_API_KEY.*Ollama/));
+    const missing = createApp({ ai: new Ai(settings(), fakeOllama({ models: ["llama3.2:latest"] }).fetchFn) });
+    expect(await (await post(missing, "/api/recipes/translate", translate)).json()).toEqual({ error: "ai_model_missing" });
+    expect(warn).toHaveBeenLastCalledWith(expect.stringContaining("ollama pull gemma4:e4b"));
+    const down = createApp({ ai: new Ai(settings({ provider: "ollama" }), fakeOllama({ models: null }).fetchFn) });
+    expect(await (await post(down, "/api/recipes/translate", translate)).json()).toEqual({ error: "ai_unavailable" });
+    expect(warn).toHaveBeenLastCalledWith("KI-Anfrage abgelehnt: Ollama unter http://ollama.test:11434 antwortet nicht");
+    const claudeWithoutKey = createApp({ ai: new Ai(settings({ provider: "claude" }), fakeOllama({ models: null }).fetchFn) });
+    expect(await (await post(claudeWithoutKey, "/api/recipes/translate", translate)).json()).toEqual({ error: "ai_not_configured" });
+    expect(warn).toHaveBeenLastCalledWith(expect.stringContaining("ANTHROPIC_API_KEY fehlt"));
+    expect(warn).toHaveBeenCalledTimes(4);
+  });
+
   it("geben ohne Einwilligung nichts an die KI weiter (403 ai_consent_required)", async () => {
     quiet();
     // Die KI wäre bereit und würde antworten – ohne Einwilligung darf sie keine Anfrage sehen.

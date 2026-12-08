@@ -16,7 +16,7 @@ import {
   type AiTask,
 } from "./models.js";
 import { ollamaConfigProblem, ollamaGenerate, probeOllama, type FetchLike, type OllamaSettings } from "./ollama.js";
-import { AiError, AnalysisError, type AiRequest, type AiResult, type AiUsage } from "./types.js";
+import { AiError, AnalysisError, type AiErrorCode, type AiRequest, type AiResult, type AiUsage } from "./types.js";
 
 // Die eine Stelle, über die alle KI-Funktionen laufen (Foto, Kassenbon, Import, Übersetzen, Verbessern, KI-Wünsche):
 // Claude (ANTHROPIC_API_KEY, kostet API-Guthaben) oder Ollama (kostenlos, lokal). Auswahl über AI_PROVIDER;
@@ -157,11 +157,27 @@ export class Ai {
       if (billing && status.provider === "claude") await billing.budget.check(billing.account);
       return { ...status, provider: status.provider };
     }
-    if (status.state === "model_missing") throw new AiError("model_missing", `${status.model} fehlt – „ollama pull ${status.model}“`);
+    throw this.unusable(status);
+  }
+
+  /**
+   * Fehler für eine KI, die gerade nicht nutzbar ist. Die App meldet das allgemein („nicht eingerichtet“, „nicht
+   * erreichbar“) – das sehen auch Tester:innen über den Tunnel –, was zu tun ist, steht hier im Serverfenster.
+   */
+  private unusable(status: AiStatus): AiError {
     const where = displayUrl(this.settings.ollama.url);
-    if (status.reason === "unauthorized") throw new AiError("unavailable", `Ollama unter ${where} lehnt den Schlüssel ab – stimmt OLLAMA_API_KEY?`);
-    if (status.state === "unreachable") throw new AiError("unavailable", `Ollama unter ${where} antwortet nicht`);
-    throw new AiError("not_configured");
+    const [code, detail]: [AiErrorCode, string] =
+      status.state === "model_missing"
+        ? ["model_missing", `${status.model} fehlt – „ollama pull ${status.model}“`]
+        : status.reason === "unauthorized"
+          ? ["unavailable", `Ollama unter ${where} lehnt den Schlüssel ab – stimmt OLLAMA_API_KEY?`]
+          : status.state === "unreachable"
+            ? ["unavailable", `Ollama unter ${where} antwortet nicht`]
+            : status.provider === "claude"
+              ? ["not_configured", "Claude gewählt (AI_PROVIDER=claude), aber ANTHROPIC_API_KEY fehlt"]
+              : ["not_configured", "keine KI eingerichtet – ANTHROPIC_API_KEY eintragen (kostet API-Guthaben) oder Ollama starten (kostenlos, siehe Startmeldung)"];
+    console.warn(`KI-Anfrage abgelehnt: ${detail}`);
+    return new AiError(code, detail);
   }
 
   /**
