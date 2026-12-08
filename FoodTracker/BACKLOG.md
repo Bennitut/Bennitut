@@ -84,10 +84,11 @@ winget, der Server findet es im Ordner von winget auch ohne PATH). Seit 08.12., 
 (Server: Die Google-Anmeldung legt neben einem Konto mit Passwort zur selben Adresse kein zweites an, sondern verknüpft
 nach dem Passwort; geprüft: in Expo Go geht Google nicht, im Browser kommt der Knopf mit Teil 2). Seit 09.12., 1 Uhr
 ist **V3.3 Teil 2 fertig** (App: im Browser nach dem eigenen Knopf der von Google, Frage nach dem Passwort zum
-Verknüpfen oder eigenes Konto, in Expo Go ein Satz statt des Knopfs; `npm run web:google`).
+Verknüpfen oder eigenes Konto, in Expo Go ein Satz statt des Knopfs; `npm run web:google`). Seit 09.12., 3 Uhr ist
+**V3.3 fertig** (Teil 3: Anleitung `docs/GOOGLE-ANMELDUNG.md`, Datenschutzerklärung B2, Zeile „Google-Anmeldung“ im
+Serverfenster); die Client-ID legt Benjamin an – Frage unter „Offene Fragen“.
 **Jetzt:** weiter mit **Vorrang 3** (Benjamins Wünsche vom 08.12.2026 nach dem gemeinsamen Test, Abschnitt gleich
-unten): V3.3 Teil 3 (Anleitung, Datenschutz, Frage an Benjamin), dann Dunkelmodus, danach
-Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
+unten): V3.4 Dunkelmodus, danach Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch 105 von 236, weiter in Katalogreihenfolge ab
 `v_gefuellte_auberginen`).
@@ -155,7 +156,8 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   `FFMPEG_PATH` der Hinweis auf `server/.env`. 13 neue Server-Tests (548); `web:e2e` startet den Server ohne ffmpeg im
   PATH, nur mit einem nachgebauten Ordner von winget, und wertet das Testvideo aus. `start-test.cmd` selbst ist ungeprüft
   (kein Windows in der Nachtschicht) – Rückmeldung im PR.
-- [ ] **V3.3 Anmeldung mit Google.** Server (`verifyGoogleToken`) und App (`expo-auth-session`, Knopf nur mit
+- [x] **V3.3 Anmeldung mit Google.** (Alle drei Teile fertig seit 09.12.2026; es fehlt nur Benjamins Client-ID, siehe
+  „Offene Fragen“.) Server (`verifyGoogleToken`) und App (`expo-auth-session`, Knopf nur mit
   `EXPO_PUBLIC_GOOGLE_*_CLIENT_ID`) haben Teile davon schon. Ziel: Google-Anmeldung in der Web-Version, im Browser auf
   dem Laptop und – soweit möglich – in Expo Go am iPhone. Vorher in der Doku von Expo und Google prüfen, was in Expo Go
   geht (native Google-Anmeldung braucht oft einen eigenen Build; dann in Expo Go über den Web-Ablauf oder ehrlich
@@ -210,11 +212,25 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   Vorlademodul vom Test) – vor dem Tippen keine Anfrage nach draußen, gesperrtes Skript, neues Konto, Verknüpfen
   (falsches und richtiges Passwort, danach ohne Frage), eigenes Konto; `web:account`, Web-Rauchtest und die Bundles für
   iOS und Android grün.
-- [ ] **V3.3 Teil 3: Anleitung, Datenschutz, Frage an Benjamin.** `docs/GOOGLE-ANMELDUNG.md` Schritt für Schritt
+- [x] **V3.3 Teil 3: Anleitung, Datenschutz, Frage an Benjamin.** `docs/GOOGLE-ANMELDUNG.md` Schritt für Schritt
   (Projekt, Branding, Client-ID „Webanwendung“ mit den JavaScript-Quellen, Eintrag in `server/.env`), Teil B der
   Datenschutzerklärung (Google als Anmeldedienst, Laden des Google-Skripts erst nach dem Tippen) in App und
   `docs/recht/`, README, Startmeldung des Servers, PR „In 5 Minuten testen“; danach Benjamin wie in 5a fragen, ob er
-  die Client-ID anlegen will.
+  die Client-ID anlegen will. – erledigt 09.12.2026: `docs/GOOGLE-ANMELDUNG.md` nach der Google-Doku vom 09.12.2026
+  (Setup-Seite Stand 18.11.2026, Hilfe zu Clients, Zielgruppe und Branding): Projekt, Branding ohne Logo (mit Logo erst
+  eine Markenüberprüfung; ohne zeigt das Fenster von Google die Domain statt „FoodTracker“), Zielgruppe „Extern“ im
+  Status „Testen“ – laut Google braucht eine App, die nur Name, E-Mail und Profil abfragt, weder Testnutzerliste noch
+  Veröffentlichen –, Client-ID „Webanwendung“ mit den JavaScript-Quellen `http://localhost`, `http://localhost:8081`
+  und `https://bennitut.github.io` ohne Weiterleitungs-URIs, Eintrag in `server/.env`, Ausprobieren, Hilfe bei Fehlern.
+  Datenschutzerklärung B2 (App und `docs/recht/`): Anmeldefenster erst nach dem Tippen, was Google dabei erfährt
+  (Google Ireland Limited, deren Datenschutzerklärung gültig ab 30.11.2026, Data Privacy Framework), was der Server aus
+  dem Token speichert (Kennung, Name, bestätigte Adresse, kein Profilbild), Verknüpfen mit dem Passwort,
+  Rechtsgrundlage mit Prüfpunkt zur gemeinsamen Verantwortung (Art. 26 DSGVO, „Fashion ID“); „Kurz gesagt“ mit Server
+  nennt es, Quellen in `docs/recht/README.md`. Serverfenster: Zeile „Google-Anmeldung“ (an, nur für eigene Builds oder
+  aus mit Verweis auf die Anleitung); den Clientschlüssel (`GOCSPX-…`) nimmt der Server nicht als Client-ID an, weil
+  die App diese über `/api/auth/config` bekommt (`auth/googleClients.ts`). README und `.env.example` verweisen auf die
+  Anleitung. 4 Server-Tests (563), 5 App-Tests (350); Web-Rauchtest und `web:google` grün. Frage an Benjamin unter
+  „Offene Fragen“.
 - [ ] **V3.4 Dunkelmodus (Benjamins Wunsch vom 08.12.2026, 11:29 Uhr).** Die App folgt standardmäßig der Einstellung
   des Geräts (iPhone, Android, Browser über `prefers-color-scheme`) und wechselt mit, wenn sie sich ändert. Dazu unter
   👤 Profil (z. B. bei „Sprache & Region“ oder als eigene Zeile „Darstellung“) die Auswahl **Automatisch (wie das
@@ -261,6 +277,14 @@ Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gi
   würde; die Umstellung ist eine Zeile in `angaben.ts`. – beantwortet 08.12.2026 (im Chat, eingetragen 10:58): „1“ –
   die Nummer bleibt, bis der Server eine feste Adresse hat (Weg b, Render mit Neon); beim Umzug stellt die Nachtschicht
   `zweiterKontakt` in `app/src/legal/angaben.ts` auf „Kontaktformular“. Bis dahin nichts zu tun; Reihenfolge unverändert.
+- **Client-ID für „Mit Google anmelden“ (V3.3)** – gefragt 09.12.2026 02:44: Die Anmeldung mit Google ist fertig, es
+  fehlt nur eine kostenlose Client-ID, die nur du mit deinem Google-Konto anlegen kannst (`docs/GOOGLE-ANMELDUNG.md`,
+  etwa 10 Minuten, danach eine Zeile in `server/.env`). (1) **Ja, ich lege sie an** – empfohlen: Danach geht „Mit Google
+  anmelden“ im Browser am Laptop (`http://localhost:8081`) und in der Web-Version; in Expo Go weiter nicht. Rückmeldung
+  im PR, ob es klappt. (2) **Später** – der Knopf bleibt aus, sonst ändert sich nichts. (3) **Nein, E-Mail und Passwort
+  reichen** – der Knopf bleibt dauerhaft aus; der Absatz zu Google in der Datenschutzerklärung gilt nur mit Client-ID
+  und kann bleiben. **Bis zur Antwort:** Ohne Client-ID zeigt die App den Knopf nicht; die Nachtschicht macht mit V3.4
+  (Dunkelmodus) weiter.
 
 ## Vorrang 1: Server im Internet mit Konten, dauerhafter Speicherung und Reel-Import (9, Benjamins Wunsch vom 24.11.2026, 23:22 Uhr)
 
