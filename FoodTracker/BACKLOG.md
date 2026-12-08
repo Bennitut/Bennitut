@@ -78,7 +78,8 @@ bevor andere den Server nutzen, dann die Store-Vorbereitung); seit 6 Uhr fragt *
 (Aufgabe 12: Tab-Leiste bei 360 px in fünf Sprachen, Orange mit genug Kontrast, Chips mit Zustand im Browser,
 Anzeigename nur mit Server, KI-Fehlermeldungen ohne Hinweise für den Betrieb, Englisch amerikanisch, französische
 Mail mit „vous“). **Jetzt:** zuerst **Vorrang 3** (Benjamins Wünsche vom 08.12.2026 nach dem gemeinsamen Test,
-Abschnitt gleich unten: KI-Zeitüberschreitung beim Import, ffmpeg für den Video-Upload, Anmeldung mit Google), danach
+Abschnitt gleich unten: KI-Zeitüberschreitung beim Import, ffmpeg für den Video-Upload, Anmeldung mit Google,
+Dunkelmodus), danach
 Aufgabe 13 (Textfelder nach einem Abgleich), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch 54 von 236, weiter in Katalogreihenfolge ab
@@ -131,6 +132,17 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   Adresse schon ein Konto mit Passwort hat, nicht still ein zweites Konto anlegen – sicheren Weg wählen (z. B. nach
   dem Passwort fragen) und begründen. Datenschutzerklärung (Google als Anmeldedienst) ergänzen. Mit Tests. Fehlen
   Benjamins Client-IDs, ihn wie in Abschnitt 5a fragen, ob er sie anlegen will; bis dahin bleibt der Knopf aus.
+- [ ] **V3.4 Dunkelmodus (Benjamins Wunsch vom 08.12.2026, 11:29 Uhr).** Die App folgt standardmäßig der Einstellung
+  des Geräts (iPhone, Android, Browser über `prefers-color-scheme`) und wechselt mit, wenn sie sich ändert. Dazu unter
+  👤 Profil (z. B. bei „Sprache & Region“ oder als eigene Zeile „Darstellung“) die Auswahl **Automatisch (wie das
+  Gerät)** · **Hell** · **Dunkel**, gespeichert auf dem Gerät und mit Konto mit abgeglichen; Standard „Automatisch“.
+  Heute steht in `app/app.json` `"userInterfaceStyle": "light"` – auf `"automatic"` stellen, sonst meldet iOS dem
+  Gerät immer hell. Farben zentral als helles und dunkles Farbschema (Hintergründe, Karten, Text, Ränder, Grün der
+  Kalorienkarte, Tab-Leiste, Statusleiste, Eingabefelder, Dialoge, Web-Manifest `theme_color`), keine fest
+  eingetragenen Farben mehr in den Bildschirmen; Kontrast in beiden Modi mindestens WCAG AA (wie bei Aufgabe 12).
+  Rezeptfotos und Emojis bleiben, wie sie sind. Texte für die Auswahl in allen fünf Sprachen. Prüfen: Tests für die
+  Wahl des Schemas, Web-Rauchtest in hell und dunkel, Screenshots beider Modi in den Tagesbericht. Expo-Skills und die
+  Doku zur passenden SDK-Version nutzen (`useColorScheme`, `Appearance`); nur Pakete, die Expo Go enthält.
 
 Nebenbei beim Test aufgefallen (unter „Ideen und Erkenntnisse“ einordnen, nicht vorziehen): (1) Importiert man ein
 Video, das als Katalogvideo in einer anderen Sprache bekannt ist, zeigt das importierte Rezept den Originallink nicht
