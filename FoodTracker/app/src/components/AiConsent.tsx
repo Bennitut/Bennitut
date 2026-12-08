@@ -5,7 +5,7 @@ import { AI_FEATURE_TEXT, grantAiConsent, hasAiConsent, type AiFeature } from ".
 import { useI18n } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { ParentalNotice } from "./PasswordSignIn";
-import { Button, IconBubble, Muted, colors, styles } from "./ui";
+import { Button, IconBubble, Muted, useAppTheme } from "./ui";
 
 interface Pending {
   feature: AiFeature;
@@ -68,10 +68,11 @@ export function useAiConsent(): { ask: (feature: AiFeature) => Promise<boolean>;
  * scrollt, „Einverstanden“ und „Nicht jetzt“ stehen darunter fest – auch auf kleinen Bildschirmen beide gleich sichtbar.
  */
 function AiConsentDialog({ feature, onAnswer, onPrivacy }: { feature: AiFeature | null; onAnswer: (granted: boolean) => void; onPrivacy: () => void }) {
+  const { colors, styles } = useAppTheme();
   const { t } = useI18n();
   return (
     <Modal visible={feature !== null} transparent animationType="fade" onRequestClose={() => onAnswer(false)}>
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "center", padding: 16 }}>
+      <View style={[styles.backdrop, { padding: 16 }]}>
         {feature ? (
           <View style={[styles.card, { width: "100%", maxWidth: 520, maxHeight: "100%", alignSelf: "center", padding: 0, gap: 0 }]}>
             <ScrollView contentContainerStyle={{ padding: 18, gap: 10 }}>

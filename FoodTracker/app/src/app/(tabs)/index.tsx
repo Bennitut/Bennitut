@@ -3,13 +3,14 @@ import { Pressable, Text, View } from "react-native";
 import { InstallHint } from "../../components/InstallHint";
 import { RecipeThumb } from "../../components/RecipeThumb";
 import { StorageWarning } from "../../components/StorageWarning";
-import { Card, Chip, HeroCard, Muted, ProgressBar, Screen, styles } from "../../components/ui";
+import { Card, Chip, HeroCard, Muted, ProgressBar, Screen, useAppTheme } from "../../components/ui";
 import { daysBetween } from "../../lib/dates";
 import { useI18n } from "../../lib/i18n";
 import { sumNutrients, today } from "../../lib/pantry";
 import { mealKey, useStore } from "../../lib/store";
 
 export default function TodayScreen() {
+  const { colors, styles } = useAppTheme();
   const { diary, settings, removeDiaryEntry, plan, recipes, eatenMeals, markMealEaten, imageFor } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -34,7 +35,7 @@ export default function TodayScreen() {
             ["🍞", Math.round(total.carbs), t("today.carbs")],
             ["🥑", Math.round(total.fat), t("today.fat")],
           ].map(([emoji, grams, label]) => (
-            <View key={String(label)} style={{ flex: 1, alignItems: "center", backgroundColor: "rgba(255,255,255,0.16)", borderRadius: 14, paddingVertical: 8 }}>
+            <View key={String(label)} style={{ flex: 1, alignItems: "center", backgroundColor: colors.heroTile, borderRadius: 14, paddingVertical: 8 }}>
               <Text style={{ fontSize: 18 }}>{emoji}</Text>
               <Text style={[styles.heroText, { fontWeight: "800" }]}>{grams} g</Text>
               <Text style={styles.heroMuted}>{label}</Text>
@@ -67,7 +68,7 @@ export default function TodayScreen() {
         </Card>
       ) : null}
 
-      <Card title={t("today.meals")} icon="📝" tint="#ECEBF8">
+      <Card title={t("today.meals")} icon="📝" tint={colors.violetTint}>
         {entries.length === 0 ? (
           <Muted>{t("today.empty")}</Muted>
         ) : (

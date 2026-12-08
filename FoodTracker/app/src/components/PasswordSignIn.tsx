@@ -1,11 +1,11 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { PASSWORD_MIN_LENGTH, looksLikeEmail, passwordProblem } from "../lib/account";
 import { api, type AuthConfig } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import type { Session } from "../lib/session";
-import { Button, Chip, ChipRow, ErrorText, Field, Muted, colors, styles } from "./ui";
+import { Button, Chip, ChipRow, ErrorText, Field, Input, Muted, useAppTheme } from "./ui";
 
 export type PasswordMode = "signIn" | "register" | "forgot" | "reset";
 type Mode = PasswordMode;
@@ -15,6 +15,7 @@ type Mode = PasswordMode;
  * Zustimmung eines Elternteils (Benjamins Entscheidung vom 24.11.2026).
  */
 export function ParentalNotice({ text }: { text?: string }) {
+  const { colors } = useAppTheme();
   const { t } = useI18n();
   return (
     <View style={{ backgroundColor: colors.selected, borderRadius: 12, padding: 12 }}>
@@ -40,8 +41,7 @@ export function PasswordInput({
   onSubmit?: () => void;
 }) {
   return (
-    <TextInput
-      style={styles.input}
+    <Input
       value={value}
       onChangeText={onChange}
       secureTextEntry={!show}
@@ -73,6 +73,7 @@ export function PasswordSignIn({
   initialMode?: Mode;
   initialEmail?: string;
 }) {
+  const { styles } = useAppTheme();
   const i18n = useI18n();
   const { t } = i18n;
   const min = config.passwordMinLength ?? PASSWORD_MIN_LENGTH;
@@ -148,8 +149,7 @@ export function PasswordSignIn({
   const isNew = mode !== "signIn";
   const emailField = (
     <Field label={t("account.emailLabel")}>
-      <TextInput
-        style={styles.input}
+      <Input
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
@@ -197,8 +197,7 @@ export function PasswordSignIn({
 
       {mode === "register" ? (
         <Field label={t("account.nameOptional")} hint={t("account.nameHint")}>
-          <TextInput
-            style={styles.input}
+          <Input
             value={name}
             onChangeText={setName}
             maxLength={40}
@@ -215,8 +214,7 @@ export function PasswordSignIn({
 
       {mode === "reset" ? (
         <Field label={t("account.code")}>
-          <TextInput
-            style={styles.input}
+          <Input
             value={code}
             onChangeText={setCode}
             keyboardType="number-pad"

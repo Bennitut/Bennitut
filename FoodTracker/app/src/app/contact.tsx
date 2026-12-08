@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, Platform, Text, TextInput } from "react-native";
-import { Button, Card, Chip, ChipRow, ErrorText, Field, Muted, Screen, colors, styles } from "../components/ui";
+import { Linking, Platform, Text } from "react-native";
+import { Button, Card, Chip, ChipRow, ErrorText, Field, Input, Muted, Screen, useAppTheme } from "../components/ui";
 import { contentLocale } from "../i18n";
 import { api } from "../lib/api";
 import {
@@ -26,14 +26,13 @@ import { ANGABEN } from "../legal/angaben";
 /** Adresse aus dem Impressum – für den Weg über die E-Mail-App (ohne Server, Server zu alt oder nicht erreichbar). */
 const OPERATOR_EMAIL = isMissing(ANGABEN.email) ? null : ANGABEN.email.trim();
 
-const linkStyle = { color: colors.primaryDark, textDecorationLine: "underline" } as const;
-
 /**
  * Kontaktformular (Vorrang 2, Antwort 6): Mit Server geht die Nachricht an POST /api/contact (von dort per E-Mail an den
  * Betreiber oder in den Admin-Bereich); ohne Server, mit einem älteren Server oder wenn das Senden scheitert, öffnet
  * „Mit der E-Mail-App senden“ eine fertige E-Mail an die Adresse aus dem Impressum.
  */
 export default function ContactScreen() {
+  const { styles } = useAppTheme();
   const { auth, server } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -129,8 +128,7 @@ export default function ContactScreen() {
           </ChipRow>
         </Field>
         <Field label={t("contact.name")}>
-          <TextInput
-            style={styles.input}
+          <Input
             value={draft.name}
             onChangeText={(name) => update({ name })}
             maxLength={CONTACT_NAME_MAX_LENGTH}
@@ -141,8 +139,7 @@ export default function ContactScreen() {
         </Field>
         {route !== "email" ? (
           <Field label={t("contact.email")} hint={t("contact.emailHint")}>
-            <TextInput
-              style={styles.input}
+            <Input
               value={draft.email}
               onChangeText={(email) => update({ email })}
               autoCapitalize="none"
@@ -155,8 +152,8 @@ export default function ContactScreen() {
           </Field>
         ) : null}
         <Field label={t("contact.message")} hint={t("contact.count", { n: draft.message.trim().length, max: CONTACT_MESSAGE_MAX_LENGTH })}>
-          <TextInput
-            style={[styles.input, { minHeight: 140, textAlignVertical: "top" }]}
+          <Input
+            style={{ minHeight: 140, textAlignVertical: "top" }}
             value={draft.message}
             onChangeText={(message) => update({ message })}
             multiline
@@ -167,7 +164,7 @@ export default function ContactScreen() {
         </Field>
         <Text style={styles.muted}>
           {t("contact.privacy")}{" "}
-          <Text style={linkStyle} accessibilityRole="link" onPress={() => router.push("/legal")}>
+          <Text style={styles.link} accessibilityRole="link" onPress={() => router.push("/legal")}>
             {t("contact.privacyLink")}
           </Text>
         </Text>

@@ -1,10 +1,10 @@
 import { Link, router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
 import { AiStarting } from "../../components/AiStarting";
 import { RecipeThumb } from "../../components/RecipeThumb";
-import { Button, Card, Chip, ChipRow, ErrorText, Muted, Screen, ShowMore, colors, styles } from "../../components/ui";
+import { Button, Card, Chip, ChipRow, ErrorText, Input, Muted, Screen, ShowMore, useAppTheme } from "../../components/ui";
 import { ApiError, hasServer, api } from "../../lib/api";
 import { MONTH_WEEKS, PlanError, matchesPreferences, planMonth, weekOfDay } from "../../lib/catalog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
@@ -22,6 +22,7 @@ const DEVICE_EFFORT = 0.5;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function PlanScreen() {
+  const { colors, styles } = useAppTheme();
   const store = useStore();
   const { settings, pantry, plan, setPlan, eatenMeals, markMealEaten, toggleLock, recipes, userRecipes, favoriteIds, catalog, ingredients } = store;
   const i18n = useI18n();
@@ -213,8 +214,7 @@ export default function PlanScreen() {
           </Link>
           {/* Wünsche für neue KI-Rezepte braucht Claude über den Server; ohne ihn bleibt die Karte aufgeräumt. */}
           {hasServer() ? (
-            <TextInput
-              style={styles.input}
+            <Input
               placeholder={t("plan.wishesPlaceholder")}
               defaultValue={settings.preferences}
               // So viel nimmt der Server für Wünsche an (POST /api/plan).
@@ -237,8 +237,8 @@ export default function PlanScreen() {
           <View style={{ flexDirection: "row", gap: 8 }}>
             {[
               { emoji: "💶", value: i18n.price(monthPrice), label: t("plan.statPrice"), tint: colors.accentTint, color: colors.warning },
-              { emoji: "🍽️", value: String(plan.weeks.reduce((n, w) => n + w.meals.length, 0)), label: t("plan.statMeals"), tint: colors.selected, color: colors.primaryDark },
-              { emoji: "🔥", value: String(avgKcal), label: t("plan.statKcal"), tint: "#ECEBF8", color: "#5B57A8" },
+              { emoji: "🍽️", value: String(plan.weeks.reduce((n, w) => n + w.meals.length, 0)), label: t("plan.statMeals"), tint: colors.selected, color: colors.primary },
+              { emoji: "🔥", value: String(avgKcal), label: t("plan.statKcal"), tint: colors.violetTint, color: colors.violet },
             ].map((stat) => (
               <View key={stat.label} style={{ flex: 1, backgroundColor: stat.tint, borderRadius: 16, padding: 10, alignItems: "center", gap: 2 }}>
                 <Text style={{ fontSize: 20 }}>{stat.emoji}</Text>
@@ -289,7 +289,7 @@ export default function PlanScreen() {
               }}
             >
               <Text style={{ fontSize: 18 }}>{isToday ? "⭐" : "📅"}</Text>
-              <Text style={[styles.cardTitle, { flex: 1, color: isToday ? colors.primaryText : colors.primaryDark }]}>
+              <Text style={[styles.cardTitle, { flex: 1, color: isToday ? colors.primaryText : colors.primary }]}>
                 {formatDay(addDays(plan!.startDate, day), i18n.language)}
                 {isToday ? ` · ${t("tabs.today")}` : ""}
               </Text>

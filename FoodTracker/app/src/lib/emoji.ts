@@ -2,18 +2,21 @@ import type { Ingredient } from "./types";
 
 type Category = Ingredient["category"];
 
-/** Emoji und Farbton je Zutatenkategorie, z. B. für Einkaufsliste und Vorrat. */
-export const CATEGORY_STYLE: Record<Category, { emoji: string; tint: string; color: string }> = {
-  gemuese: { emoji: "🥦", tint: "#E3F4E1", color: "#2E8B3D" },
-  obst: { emoji: "🍎", tint: "#FDE7E4", color: "#D2453A" },
-  milch_ei: { emoji: "🧀", tint: "#FFF4D6", color: "#B98309" },
-  fleisch: { emoji: "🥩", tint: "#FBE3E6", color: "#B63A4C" },
-  fisch: { emoji: "🐟", tint: "#E0F0FB", color: "#2275B5" },
-  pflanzlich: { emoji: "🌱", tint: "#E8F6E4", color: "#3F8F2F" },
-  getreide: { emoji: "🌾", tint: "#FBEFDD", color: "#B2721B" },
-  huelsenfruechte: { emoji: "🫘", tint: "#F3E9E1", color: "#8A5A3B" },
-  nuesse_samen: { emoji: "🥜", tint: "#F5ECDD", color: "#9A6B2F" },
-  vorrat: { emoji: "🫙", tint: "#ECEBF8", color: "#5B57A8" },
+/**
+ * Emoji je Zutatenkategorie, z. B. für Einkaufsliste und Vorrat. Die Farben dazu (hell und dunkel) stehen in
+ * components/colors.ts (`CATEGORY_COLORS`), in Komponenten über `useAppTheme().categories`.
+ */
+export const CATEGORY_EMOJI: Record<Category, string> = {
+  gemuese: "🥦",
+  obst: "🍎",
+  milch_ei: "🧀",
+  fleisch: "🥩",
+  fisch: "🐟",
+  pflanzlich: "🌱",
+  getreide: "🌾",
+  huelsenfruechte: "🫘",
+  nuesse_samen: "🥜",
+  vorrat: "🫙",
 };
 
 /** Reihenfolge wie im Supermarkt: frisch zuerst, Vorratsschrank zuletzt. */
@@ -56,5 +59,5 @@ const INGREDIENT_EMOJI: Record<string, string> = {
 
 export function ingredientEmoji(ingredient: Ingredient | undefined): string {
   if (!ingredient) return "🛒";
-  return INGREDIENT_EMOJI[ingredient.id] ?? CATEGORY_STYLE[ingredient.category].emoji;
+  return INGREDIENT_EMOJI[ingredient.id] ?? CATEGORY_EMOJI[ingredient.category];
 }

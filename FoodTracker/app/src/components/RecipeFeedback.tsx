@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Image, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { api, hasServer, imageUrl } from "../lib/api";
 import { confirmAction } from "../lib/confirmDialog";
 import { useI18n } from "../lib/i18n";
@@ -10,15 +10,16 @@ import { FLAG_REASONS, type FlagReason, type ImprovedRecipe, type Recipe, type R
 import { useAiConsent } from "./AiConsent";
 import { AiStarting } from "./AiStarting";
 import { ComingSoonNote } from "./ComingSoon";
-import { Badge, Button, Card, Chip, ChipRow, ErrorText, Muted, colors, styles } from "./ui";
+import { Badge, Button, Card, Chip, ChipRow, ErrorText, Input, Muted, useAppTheme } from "./ui";
 
 /** Fünf Sterne; mit onChange antippbar. */
 export function StarRating({ value, onChange, size = 24 }: { value: number; onChange?: (stars: number) => void; size?: number }) {
+  const { colors } = useAppTheme();
   return (
     <View style={{ flexDirection: "row", gap: 2 }}>
       {[1, 2, 3, 4, 5].map((n) => (
         <Pressable key={n} disabled={!onChange} onPress={() => onChange?.(n)} hitSlop={4} accessibilityRole="button" accessibilityLabel={`${n} ★`}>
-          <Text style={{ fontSize: size, color: n <= Math.round(value) ? "#F5A623" : colors.border }}>★</Text>
+          <Text style={{ fontSize: size, color: n <= Math.round(value) ? colors.star : colors.starEmpty }}>★</Text>
         </Pressable>
       ))}
     </View>
@@ -26,6 +27,7 @@ export function StarRating({ value, onChange, size = 24 }: { value: number; onCh
 }
 
 export function RatingCard({ recipe }: { recipe: Recipe }) {
+  const { colors, styles } = useAppTheme();
   const { ratings, setRating } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -46,7 +48,7 @@ export function RatingCard({ recipe }: { recipe: Recipe }) {
   if (!hasServer()) return null;
 
   return (
-    <Card title={t("feedback.rating")} icon="⭐" tint="#FFF4D6">
+    <Card title={t("feedback.rating")} icon="⭐" tint={colors.yellowTint}>
       <View style={styles.row}>
         <StarRating value={rating?.avg ?? 0} size={22} />
         <Muted>{rating?.count ? t("feedback.avg", { avg: i18n.number(rating.avg), n: rating.count }) : t("feedback.noRatings")}</Muted>
@@ -76,6 +78,7 @@ interface GalleryItem {
 const onDevice = (uri: string) => /^data:image\//i.test(uri);
 
 export function PhotoGallery({ recipe }: { recipe: Recipe }) {
+  const { colors, styles } = useAppTheme();
   const { myPhotos, addMyPhoto, updateMyPhoto, removeMyPhoto, settings, ready } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -183,7 +186,7 @@ export function PhotoGallery({ recipe }: { recipe: Recipe }) {
   };
 
   return (
-    <Card title={t("feedback.gallery")} icon="🖼️" tint="#ECEBF8">
+    <Card title={t("feedback.gallery")} icon="🖼️" tint={colors.violetTint}>
       {items.length === 0 ? (
         <Muted>{t("feedback.galleryEmpty")}</Muted>
       ) : (
@@ -262,6 +265,7 @@ const REASON_KEYS: Record<FlagReason, "feedback.reasonText" | "feedback.reasonAm
 
 /** Problem melden (für spätere Verbesserung) und Text mit KI an Zutaten und Mengen anpassen. */
 export function ImproveCard({ recipe }: { recipe: Recipe }) {
+  const { colors, styles } = useAppTheme();
   const { ingredients, flaggedIds, markFlagged, textOverrides, setTextOverride } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -360,8 +364,8 @@ export function ImproveCard({ recipe }: { recipe: Recipe }) {
                 <Chip key={r} label={t(REASON_KEYS[r])} selected={reason === r} onPress={() => setReason(r)} />
               ))}
             </ChipRow>
-            <TextInput
-              style={[styles.input, { minHeight: 90 }]}
+            <Input
+              style={{ minHeight: 90 }}
               value={note}
               onChangeText={setNote}
               multiline

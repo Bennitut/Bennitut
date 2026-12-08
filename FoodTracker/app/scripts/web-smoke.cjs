@@ -13,7 +13,9 @@
 //                                     # der Hinweis bei vollem Speicher; dazu „Impressum & Datenschutz“ (Link oben
 //                                     # auf jeder Seite, „Entwurf“, solange Angaben fehlen, Hinweis auf Englisch),
 //                                     # zuletzt das Kontaktformular (ohne Server über die E-Mail-App, mit
-//                                     # nachgestelltem Server Prüfen, Senden, Dank, Hinweis bei 429, älterer Server)
+//                                     # nachgestelltem Server Prüfen, Senden, Dank, Hinweis bei 429, älterer Server),
+//                                     # dazu jede Seite in hell und dunkel wie der Browser (prefers-color-scheme): Schema,
+//                                     # Hintergrund und keine Schrift unter 4,5 : 1
 //   npm run web:pages && npm run web:smoke -- dist-pages   # dasselbe für GitHub Pages (Unterpfad /Bennitut)
 //
 // Den Unterpfad erkennt der Test selbst an den Skript-Pfaden in index.html. Gibt es eine 404.html, verhält sich
@@ -31,6 +33,75 @@ const path = require("node:path");
 const DIST = path.resolve(process.argv[2] ?? "dist");
 const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/admin", "/users", "/legal", "/contact"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
+
+/** Hintergrund neben der schmalen Spalte (`frame`) je Schema aus src/components/colors.ts, als „rgb(r, g, b)“. */
+function frameColors() {
+  const source = fs.readFileSync(path.resolve(__dirname, "../src/components/colors.ts"), "utf8");
+  const [light, dark] = [...source.matchAll(/^ {4}frame: "#([0-9A-F]{6})",$/gm)].map(([, hex]) => {
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return `rgb(${r}, ${g}, ${b})`;
+  });
+  if (!light || !dark) throw new Error("frame in src/components/colors.ts nicht gefunden");
+  return { light, dark };
+}
+
+/**
+ * Läuft im Browser: Schema am Dokument, Hintergrund der Seite und jeder sichtbare Text mit Buchstaben oder Ziffern
+ * gegen seinen Hintergrund (durchsichtige Flächen darüber verrechnet). Unter 4,5 : 1 (große Schrift 3 : 1) kommt in
+ * `low`. Gedimmtes (Deckkraft unter 1, z. B. abgehakte Zeilen oder gesperrte Knöpfe) und Verstecktes zählt nicht.
+ */
+function contrastScan() {
+  const parse = (c) => {
+    const m = /rgba?\(([^)]+)\)/.exec(c);
+    if (!m) return null;
+    const v = m[1].split(",").map((x) => parseFloat(x));
+    return [v[0], v[1], v[2], v[3] ?? 1];
+  };
+  const channel = (x) => {
+    const c = x / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  const blend = (fg, bg) => [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
+  const background = (el) => {
+    const layers = [];
+    for (let e = el; e; e = e.parentElement) {
+      const c = parse(getComputedStyle(e).backgroundColor);
+      if (c && c[3] > 0) {
+        layers.push(c);
+        if (c[3] >= 1) break;
+      }
+    }
+    return layers.reverse().reduce((acc, layer) => blend(layer, acc), [255, 255, 255]);
+  };
+  const dimmed = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      if (parseFloat(getComputedStyle(e).opacity) < 1 || e.getAttribute("aria-hidden") === "true") return true;
+    }
+    return false;
+  };
+  const low = [];
+  let texts = 0;
+  for (const el of document.querySelectorAll("body *")) {
+    const own = [...el.childNodes]
+      .filter((n) => n.nodeType === 3)
+      .map((n) => n.textContent)
+      .join("")
+      .trim();
+    if (!own || !/[\p{L}\p{N}]/u.test(own)) continue;
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    if (box.width === 0 || box.height === 0 || style.visibility === "hidden" || dimmed(el)) continue;
+    texts++;
+    const bg = background(el);
+    const [a, b] = [luminance(blend(parse(style.color), bg)), luminance(bg)].sort((x, y) => y - x);
+    const ratio = (a + 0.05) / (b + 0.05);
+    const size = parseFloat(style.fontSize);
+    const large = size >= 24 || (parseInt(style.fontWeight, 10) >= 700 && size >= 18.66);
+    if (ratio < (large ? 3 : 4.5)) low.push(`„${own.slice(0, 40)}“ ${ratio.toFixed(2)} : 1 (${style.color} auf rgb(${bg.map(Math.round).join(", ")}))`);
+  }
+  return { scheme: document.documentElement.style.colorScheme, body: getComputedStyle(document.body).backgroundColor, texts, low };
+}
 
 /** Unterpfad aus den Skript-Pfaden von index.html, z. B. "/Bennitut" – oder "" für die Wurzel. */
 function detectBase(root) {
@@ -229,6 +300,35 @@ async function main() {
   } catch (e) {
     failures.push(`Ablauf: ${e.message.split("\n")[0]}`);
     await page.screenshot({ path: path.join(DIST, "web-smoke-fehler.png") }).catch(() => {});
+  }
+
+  // Dunkelmodus (V3.4): Die App folgt dem Gerät, im Browser über prefers-color-scheme. Mit dem Plan von eben jede Seite
+  // in hell und dunkel: Schema am Dokument, Hintergrund wie `frame` in components/colors.ts und keine Schrift unter
+  // 4,5 : 1 – so fiele z. B. Text ohne eigene Farbe auf, der im Dunkeln schwarz auf Dunkelgrün stünde.
+  try {
+    const frame = frameColors();
+    const state = await context.storageState();
+    const counted = [];
+    for (const scheme of ["light", "dark"]) {
+      const themed = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", colorScheme: scheme, storageState: state });
+      const tpage = await themed.newPage();
+      watch(tpage, scheme);
+      let texts = 0;
+      for (const route of [...ROUTES, "/recipe/linsen_bolognese"]) {
+        await tpage.goto(site + route, { waitUntil: "networkidle" });
+        await tpage.waitForTimeout(400);
+        const result = await tpage.evaluate(contrastScan);
+        if (result.scheme !== scheme) failures.push(`${scheme} ${route}: Dokument meldet color-scheme „${result.scheme}“`);
+        if (result.body !== frame[scheme]) failures.push(`${scheme} ${route}: Hintergrund ${result.body} statt ${frame[scheme]}`);
+        for (const low of result.low) failures.push(`${scheme} ${route}: Kontrast ${low}`);
+        texts += result.texts;
+      }
+      counted.push(`${scheme === "dark" ? "dunkel" : "hell"} ${texts} Texte`);
+      await themed.close();
+    }
+    console.log(`Hell und dunkel wie der Browser: ${ROUTES.length + 1} Seiten je Schema (${counted.join(", ")}), Hintergrund passend, keine Schrift unter 4,5 : 1.`);
+  } catch (e) {
+    failures.push(`Hell und dunkel: ${e.message.split("\n")[0]}`);
   }
 
   // Lange Listen („Entdecken“, Tauschen im Plan) zeigen zuerst 30 Rezepte – jede Zeile lädt ein Foto.

@@ -4,9 +4,10 @@ import { useI18n } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import type { Recipe } from "../lib/types";
 import { RecipeThumb } from "./RecipeThumb";
-import { Muted, styles } from "./ui";
+import { Muted, useAppTheme } from "./ui";
 
 export function RecipeRow({ recipe, favorite, subtitle }: { recipe: Recipe; favorite: boolean; subtitle?: string }) {
+  const { styles } = useAppTheme();
   const i18n = useI18n();
   const { t } = i18n;
   const { imageFor, ratings } = useStore();

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Image, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
 import { AiStarting } from "../../components/AiStarting";
-import { Button, Card, Chip, ChipRow, ErrorText, Muted, NutrientRow, Screen, styles } from "../../components/ui";
+import { Button, Card, Chip, ChipRow, ErrorText, Muted, NutrientRow, Screen, useAppTheme } from "../../components/ui";
 import { ComingSoon } from "../../components/ComingSoon";
 import { api, hasServer, toMediaType } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
@@ -15,6 +15,7 @@ type Mode = "meal" | "receipt";
 const PORTIONS = [0.5, 1, 1.5];
 
 export default function ScanScreen() {
+  const { styles } = useAppTheme();
   const { addDiaryEntry, addPantryItems, ingredients } = useStore();
   const i18n = useI18n();
   const { t } = i18n;

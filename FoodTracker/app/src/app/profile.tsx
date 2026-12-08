@@ -1,11 +1,11 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { AccountManage } from "../components/AccountManage";
 import { ComingSoonNote } from "../components/ComingSoon";
 import { legalDraftState } from "../components/Legal";
 import { StorageWarning } from "../components/StorageWarning";
-import { Badge, Button, Card, Chip, ChipRow, Field, Muted, NutrientRow, Screen, ShowMore, colors, styles } from "../components/ui";
+import { Badge, Button, Card, Chip, ChipRow, Field, Input, Muted, NutrientRow, Screen, ShowMore, useAppTheme } from "../components/ui";
 import type { TKey } from "../i18n";
 import { providerName } from "../lib/account";
 import { hasAiConsent } from "../lib/aiConsent";
@@ -35,6 +35,7 @@ const KIND_LABELS: Record<DataKind, TKey> = {
 const DAYS_PAGE = 30;
 
 export default function ProfileScreen() {
+  const { colors, styles } = useAppTheme();
   const {
     settings,
     updateSettings,
@@ -229,8 +230,7 @@ export default function ProfileScreen() {
         {/* Den Namen sehen andere nur beim Teilen und bei öffentlichen Fotos – beides geht nur mit Server. */}
         {hasServer() ? (
           <Field label={t("settings.displayName")} hint={t("settings.displayNameHint")}>
-            <TextInput
-              style={styles.input}
+            <Input
               defaultValue={settings.displayName}
               accessibilityLabel={t("settings.displayName")}
               maxLength={40}
@@ -308,7 +308,7 @@ export default function ProfileScreen() {
                     flex: 1,
                     height: Math.max(2, (bar.kcal / maxKcal) * 90),
                     borderRadius: history.bars.length > 60 ? 1 : 3,
-                    backgroundColor: bar.kcal > target * 1.1 ? "#d98b3a" : bar.logged > 0 ? colors.primary : colors.border,
+                    backgroundColor: bar.kcal > target * 1.1 ? colors.accent : bar.logged > 0 ? colors.primary : colors.border,
                   }}
                 />
               ))}

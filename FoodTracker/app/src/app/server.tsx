@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Platform, Text, TextInput } from "react-native";
-import { Button, Card, ErrorText, Field, Muted, Screen, styles } from "../components/ui";
+import { Platform, Text } from "react-native";
+import { Button, Card, ErrorText, Field, Input, Muted, Screen, useAppTheme } from "../components/ui";
 import type { TKey } from "../i18n";
 import { api, probeServer } from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -33,6 +33,7 @@ const short = (url: string) => url.replace(/^https?:\/\//, "");
  * Anmeldung (lib/api.ts, probeServer).
  */
 export default function ServerScreen() {
+  const { styles } = useAppTheme();
   const { server, defaultServer, setServer, auth } = useStore();
   const { t } = useI18n();
   const [input, setInput] = useState("");
@@ -92,8 +93,7 @@ export default function ServerScreen() {
         {server.url ? <Muted>{t(status.key, { model: status.model })}</Muted> : null}
         {switched ? <Text style={styles.text}>{t("server.switched", { url: short(switched) })}</Text> : null}
         <Field label={t("server.addressLabel")} hint={t("server.addressHint")}>
-          <TextInput
-            style={styles.input}
+          <Input
             value={input}
             onChangeText={(text) => {
               setInput(text);

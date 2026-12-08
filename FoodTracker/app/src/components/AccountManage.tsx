@@ -8,7 +8,7 @@ import { today } from "../lib/pantry";
 import type { Session } from "../lib/session";
 import { useStore } from "../lib/store";
 import { PasswordInput } from "./PasswordSignIn";
-import { Button, Card, Chip, ChipRow, Field, Muted, colors, styles } from "./ui";
+import { Button, Card, Chip, ChipRow, Field, Muted, useAppTheme } from "./ui";
 
 type Open = "password" | "delete" | null;
 type Busy = "password" | "export" | "delete" | null;
@@ -19,6 +19,7 @@ type Busy = "password" | "export" | "delete" | null;
  * Alert.alert, das im Browser nichts anzeigt.
  */
 export function AccountManage({ auth, onDeleted }: { auth: Session; onDeleted: () => void }) {
+  const { colors, styles } = useAppTheme();
   const { setAuth } = useStore();
   const i18n = useI18n();
   const { t } = i18n;

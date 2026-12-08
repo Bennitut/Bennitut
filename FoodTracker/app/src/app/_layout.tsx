@@ -1,8 +1,8 @@
-import { Stack } from "expo-router";
+import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform, View } from "react-native";
 import { LegalHeaderLink } from "../components/Legal";
-import { colors } from "../components/ui";
+import { AppThemeProvider, useAppTheme } from "../components/ui";
 import { useI18n } from "../lib/i18n";
 import { StoreProvider } from "../lib/store";
 
@@ -10,6 +10,7 @@ import { StoreProvider } from "../lib/store";
 const webLegalLink = Platform.OS === "web" ? () => <LegalHeaderLink edge /> : undefined;
 
 function RootStack() {
+  const { colors } = useAppTheme();
   const { t } = useI18n();
   return (
     <Stack
@@ -40,13 +41,15 @@ function RootStack() {
   );
 }
 
-export default function RootLayout() {
+/** Farben der Navigation und der Statusleiste im aktuellen Schema; im breiten Browserfenster eine schmale Spalte. */
+function ThemedApp() {
+  const { colors, navigation, scheme } = useAppTheme();
   return (
-    <StoreProvider>
-      <StatusBar style="dark" />
+    <ThemeProvider value={navigation}>
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       {Platform.OS === "web" ? (
         // Im breiten Browserfenster bleibt die App eine schmale Spalte in der Mitte, statt sich zu strecken.
-        <View style={{ flex: 1, backgroundColor: colors.border }}>
+        <View style={{ flex: 1, backgroundColor: colors.frame }}>
           <View style={{ flex: 1, width: "100%", maxWidth: 600, alignSelf: "center", backgroundColor: colors.background }}>
             <RootStack />
           </View>
@@ -54,6 +57,17 @@ export default function RootLayout() {
       ) : (
         <RootStack />
       )}
+    </ThemeProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <StoreProvider>
+      {/* Hell oder dunkel wie das Gerät (iPhone, Android, Browser); wechselt mit, sobald sich das Gerät umstellt. */}
+      <AppThemeProvider>
+        <ThemedApp />
+      </AppThemeProvider>
     </StoreProvider>
   );
 }

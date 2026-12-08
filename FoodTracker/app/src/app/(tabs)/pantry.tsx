@@ -1,10 +1,10 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { Modal, Pressable, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, Text, View } from "react-native";
 import { IngredientPicker } from "../../components/IngredientPicker";
 import { RecipeRow } from "../../components/RecipeRow";
-import { Button, Card, Field, IconBubble, Muted, Screen, colors, styles } from "../../components/ui";
-import { CATEGORY_ORDER, CATEGORY_STYLE, ingredientEmoji } from "../../lib/emoji";
+import { Button, Card, Field, IconBubble, Input, Muted, Screen, useAppTheme } from "../../components/ui";
+import { CATEGORY_EMOJI, CATEGORY_ORDER, ingredientEmoji } from "../../lib/emoji";
 import { useI18n } from "../../lib/i18n";
 import { daysLeft, totalOf } from "../../lib/pantry";
 import { useStore } from "../../lib/store";
@@ -21,6 +21,7 @@ interface Row {
 }
 
 export default function PantryScreen() {
+  const { categories, colors, styles } = useAppTheme();
   const { pantry, ingredients, setPantryAmount, recipes, favoriteIds } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -75,12 +76,12 @@ export default function PantryScreen() {
 
   const renderRow = (r: Row) => (
     <Pressable key={r.ingredient.id} onPress={() => openEditor(r.ingredient, r.amount)} style={[styles.row, { paddingVertical: 6 }]} accessibilityRole="button">
-      <IconBubble emoji={ingredientEmoji(r.ingredient)} tint={CATEGORY_STYLE[r.ingredient.category].tint} />
+      <IconBubble emoji={ingredientEmoji(r.ingredient)} tint={categories[r.ingredient.category].tint} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[styles.text, { fontWeight: "600" }]}>{i18n.ingredientName(r.ingredient.id)}</Text>
         {status(r) ? <Text style={[styles.muted, { color: statusColor(r) }]}>{status(r)}</Text> : null}
       </View>
-      <Text style={[styles.text, { fontWeight: "700", color: CATEGORY_STYLE[r.ingredient.category].color }]}>{i18n.amount(r.amount, r.ingredient.unit)}</Text>
+      <Text style={[styles.text, { fontWeight: "700", color: categories[r.ingredient.category].color }]}>{i18n.amount(r.amount, r.ingredient.unit)}</Text>
     </Pressable>
   );
 
@@ -120,7 +121,7 @@ export default function PantryScreen() {
           {CATEGORY_ORDER.map((category) => {
             const inCategory = rows.filter((r) => r.ingredient.category === category);
             return inCategory.length === 0 ? null : (
-              <Card key={category} title={t(`pantry.categories.${category}`)} icon={CATEGORY_STYLE[category].emoji} tint={CATEGORY_STYLE[category].tint}>
+              <Card key={category} title={t(`pantry.categories.${category}`)} icon={CATEGORY_EMOJI[category]} tint={categories[category].tint}>
                 {inCategory.map(renderRow)}
               </Card>
             );
@@ -141,12 +142,11 @@ export default function PantryScreen() {
       />
 
       <Modal visible={editing !== null} transparent animationType="fade" onRequestClose={() => setEditing(null)}>
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "center", padding: 24 }}>
+        <View style={[styles.backdrop, { padding: 24 }]}>
           {editing ? (
             <Card title={i18n.ingredientName(editing.ingredient.id)}>
               <Field label={t("pantry.amount", { unit: i18n.unit(editing.ingredient.unit) })}>
-                <TextInput
-                  style={styles.input}
+                <Input
                   value={editing.amount}
                   onChangeText={(amount) => setEditing({ ...editing, amount })}
                   keyboardType="decimal-pad"

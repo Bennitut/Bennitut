@@ -4,7 +4,7 @@ import { Image, Linking, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
 import { AiStarting } from "../../components/AiStarting";
 import { ComingSoonNote } from "../../components/ComingSoon";
-import { Button, Card, ErrorText, Muted, NutrientRow, Screen, colors, styles } from "../../components/ui";
+import { Button, Card, ErrorText, Muted, NutrientRow, Screen, useAppTheme } from "../../components/ui";
 import { api, hasServer } from "../../lib/api";
 import { ImproveCard, PhotoGallery, RatingCard } from "../../components/RecipeFeedback";
 import { communityCache } from "../../lib/communityCache";
@@ -35,6 +35,7 @@ const searchLinks = (query: string) => {
 };
 
 export default function RecipeDetailScreen() {
+  const { colors, styles } = useAppTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
   const { recipes, ingredients, favoriteIds, myRecipes, shared, settings, isAdmin, catalogOverrides } = store;

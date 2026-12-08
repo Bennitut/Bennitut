@@ -1,11 +1,11 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Platform, Text, TextInput } from "react-native";
+import { Platform, Text } from "react-native";
 import { ComingSoon } from "../components/ComingSoon";
 import { GoogleSignIn } from "../components/GoogleSignIn";
 import { PasswordSignIn } from "../components/PasswordSignIn";
-import { Button, Card, ErrorText, Field, Muted, Screen, styles } from "../components/ui";
+import { Button, Card, ErrorText, Field, Input, Muted, Screen, useAppTheme } from "../components/ui";
 import { api, hasServer, type AuthConfig } from "../lib/api";
 import { googleOption, type GoogleOption } from "../lib/googleSignIn";
 import { useI18n } from "../lib/i18n";
@@ -30,6 +30,7 @@ function googleFor(config: AuthConfig | null): GoogleOption {
 }
 
 export default function LoginScreen() {
+  const { styles } = useAppTheme();
   const { setAuth } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -142,11 +143,10 @@ export default function LoginScreen() {
         <Card title={t("account.devTitle")} icon="🧪">
           <Muted>{t("account.devHint")}</Muted>
           <Field label={t("account.name")}>
-            <TextInput style={styles.input} value={name} onChangeText={setName} maxLength={40} accessibilityLabel={t("account.name")} />
+            <Input value={name} onChangeText={setName} maxLength={40} accessibilityLabel={t("account.name")} />
           </Field>
           <Field label={t("account.email")}>
-            <TextInput
-              style={styles.input}
+            <Input
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"

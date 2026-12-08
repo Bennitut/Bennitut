@@ -3,11 +3,12 @@ import { Tabs } from "expo-router/js-tabs";
 import { Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LegalHeaderLink } from "../../components/Legal";
-import { colors } from "../../components/ui";
+import { useAppTheme } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 
 /** Emoji-Symbol; der aktive Tab bekommt einen farbigen Hintergrund. */
 function TabIcon({ emoji, focused }: { emoji: string; focused: boolean }) {
+  const { colors } = useAppTheme();
   return (
     <View
       style={{
@@ -32,6 +33,7 @@ const icon = (emoji: string) => {
 };
 
 export default function TabsLayout() {
+  const { colors } = useAppTheme();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   // Die Standardhöhe (49) reicht nicht für Emoji und Beschriftung, wenn unten kein Home-Indikator Platz lässt

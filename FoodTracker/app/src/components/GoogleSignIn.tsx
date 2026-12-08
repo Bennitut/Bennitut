@@ -14,7 +14,7 @@ import {
 import { useI18n } from "../lib/i18n";
 import type { Session } from "../lib/session";
 import { PasswordInput } from "./PasswordSignIn";
-import { Button, Chip, ChipRow, ErrorText, Field, Muted, colors, styles } from "./ui";
+import { Button, Chip, ChipRow, ErrorText, Field, Muted, useAppTheme } from "./ui";
 
 /** Der Browser: Skript an die Seite hängen, google.accounts.id lesen. Läuft nur im Browser (googleOption → "button"). */
 const browser: ScriptHost = {
@@ -56,6 +56,7 @@ export function GoogleSignIn({ option, passwordReset, onDone, onForgot }: { opti
  * verknüpft Google damit – oder legt auf Wunsch ein eigenes Konto nur für Google an.
  */
 function GoogleWebSignIn({ clientId, passwordReset, onDone, onForgot }: { clientId: string; passwordReset: boolean; onDone: Done; onForgot: (email: string) => void }) {
+  const { colors, styles } = useAppTheme();
   const i18n = useI18n();
   const { t } = i18n;
   const { width } = useWindowDimensions();

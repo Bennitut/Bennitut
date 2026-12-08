@@ -2,8 +2,8 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import { ComingSoonNote } from "../../components/ComingSoon";
-import { Badge, Button, Card, Chip, ChipRow, ErrorText, HeroCard, IconBubble, Muted, ProgressBar, Screen, colors, styles } from "../../components/ui";
-import { CATEGORY_ORDER, CATEGORY_STYLE, ingredientEmoji } from "../../lib/emoji";
+import { Badge, Button, Card, Chip, ChipRow, ErrorText, HeroCard, IconBubble, Muted, ProgressBar, Screen, useAppTheme } from "../../components/ui";
+import { CATEGORY_EMOJI, CATEGORY_ORDER, ingredientEmoji } from "../../lib/emoji";
 import { api, hasServer } from "../../lib/api";
 import { weekOfDay } from "../../lib/catalog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
@@ -14,6 +14,7 @@ import { useStore } from "../../lib/store";
 import type { DeliveryProviderInfo } from "../../lib/types";
 
 export default function ShoppingScreen() {
+  const { categories, colors, styles } = useAppTheme();
   const { plan, orders, saveOrder, receiveOrder, ingredients, shoppingChecked, shoppingBooked, toggleShoppingItem, bookCheckedShopping } = useStore();
   const [leftoversOpen, setLeftoversOpen] = useState(false);
   /** Wie viele Zeilen der letzte Tipp auf „Abgehaktes in den Vorrat“ gebucht hat (für die Bestätigung). */
@@ -141,7 +142,7 @@ export default function ShoppingScreen() {
             </Text>
           </HeroCard>
           {groups.map(({ category, items }) => {
-            const style = CATEGORY_STYLE[category];
+            const style = { emoji: CATEGORY_EMOJI[category], ...categories[category] };
             return (
               <Card key={category} title={t(`pantry.categories.${category}`)} icon={style.emoji} tint={style.tint}>
                 {items.map((item) => {
