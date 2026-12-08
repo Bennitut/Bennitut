@@ -94,9 +94,19 @@ describe("Startmeldung des Servers", () => {
     const noWhisper = videoLine({ tools: { ok: true, version: "8.0" }, whisper: null, ...limits });
     expect(noWhisper).toContain("ohne Spracherkennung");
     expect(noWhisper).toContain("WHISPER_URL");
-    // Unter Windows der nächste Schritt, im Container der Hinweis aufs Image.
-    expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden (nicht im PATH)" }, whisper: null, ...limits })).toBe(
-      "aus – ffmpeg nicht gefunden (nicht im PATH). Einmalig: winget install Gyan.FFmpeg, dann den Server neu starten.",
+    // Gefunden im Ordner von winget statt im PATH (Vorrang V3.2): steht dabei, damit klar ist, welches ffmpeg läuft.
+    expect(videoLine({ tools: { ok: true, version: "8.0.1", source: "winget" }, whisper, ...limits })).toBe(
+      "an (ffmpeg 8.0.1 aus dem Ordner von winget), Gesprochenes mit Whisper unter http://127.0.0.1:8080; Videos bis 90 MB und 10 Minuten",
+    );
+    expect(videoLine({ tools: { ok: true, version: "8.0.1", source: "PATH" }, whisper, ...limits })).toMatch(/^an \(ffmpeg 8\.0\.1\), /);
+    // Unter Windows der nächste Schritt (start-test.cmd installiert ffmpeg selbst), im Container der Hinweis aufs Image.
+    expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden (weder im PATH noch im Ordner von winget)" }, whisper: null, ...limits })).toBe(
+      "aus – ffmpeg nicht gefunden (weder im PATH noch im Ordner von winget). start-test.cmd installiert es beim nächsten Start; " +
+        "von Hand: winget install --id Gyan.FFmpeg -e, dann den Server neu starten.",
+    );
+    // Ein falscher FFMPEG_PATH ist eine Einstellung, kein fehlendes ffmpeg – start-test.cmd installiert dann nichts.
+    expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden unter FFMPEG_PATH=D:\\ffmpeg\\ffmpeg.exe", explicit: true }, whisper: null, ...limits })).toBe(
+      "aus – ffmpeg nicht gefunden unter FFMPEG_PATH=D:\\ffmpeg\\ffmpeg.exe. FFMPEG_PATH in server/.env prüfen oder löschen, dann den Server neu starten.",
     );
     expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden (nicht im PATH)" }, whisper: null, ...limits }, true)).not.toContain("winget");
     expect(videoLine({ tools: "off", whisper: null, ...limits })).toBe("aus (VIDEO_MAX_MB=0)");

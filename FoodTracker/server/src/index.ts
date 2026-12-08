@@ -21,7 +21,7 @@ import { migrate } from "./storage/migrations.js";
 import { imageStoreFromEnv, objectStorageHint } from "./storage/objectStorage.js";
 import { removeStaleVideoDirs } from "./video/jobs.js";
 import { videoLimitsFromEnv } from "./video/settings.js";
-import { checkVideoTools, videoToolsFromEnv } from "./video/tools.js";
+import { findVideoTools } from "./video/tools.js";
 
 /** Kommagetrennte Liste aus einer Umgebungsvariable. */
 const list = (value: string | undefined) => (value ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -67,11 +67,11 @@ const perHour = aiPerHour.ok ? aiPerHour.perHour : 0;
 const budgetSettings = aiBudget.ok ? aiBudget.budget : { totalUsd: 0, perAccountUsd: 0 };
 const { maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds } = videoLimits.ok ? videoLimits : { maxBytes: 0, maxSeconds: 0 };
 
-// Rezept-Import aus hochgeladenen Videos (video/): nur, wenn ffmpeg und ffprobe laufen (PATH bzw. FFMPEG_PATH); sonst
-// schickt die App wie bisher Einzelbilder. Reste abgestürzter Aufträge im Ordner für temporäre Dateien wegräumen.
-const videoTools = videoToolsFromEnv();
-const videoCheck = videoMaxBytes > 0 ? await checkVideoTools(videoTools) : ("off" as const);
-const video = videoCheck !== "off" && videoCheck.ok ? { tools: videoTools, whisper, maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds } : null;
+// Rezept-Import aus hochgeladenen Videos (video/): nur, wenn ffmpeg und ffprobe laufen (FFMPEG_PATH, sonst PATH oder ein
+// Ordner von winget, video/tools.ts); sonst schickt die App wie bisher Einzelbilder. Reste abgestürzter Aufträge im
+// Ordner für temporäre Dateien wegräumen.
+const videoCheck = videoMaxBytes > 0 ? await findVideoTools() : ("off" as const);
+const video = videoCheck !== "off" && videoCheck.ok ? { tools: videoCheck.tools, whisper, maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds } : null;
 if (video) {
   const stale = await removeStaleVideoDirs(tmpdir());
   if (stale > 0) console.log(`Video-Import: ${stale === 1 ? "einen liegen gebliebenen Ordner" : `${stale} liegen gebliebene Ordner`} eines früheren Laufs gelöscht.`);

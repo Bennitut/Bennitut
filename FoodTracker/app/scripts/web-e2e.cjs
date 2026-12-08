@@ -7,7 +7,9 @@
 //      anmelden – Plan, Tagebuch, Häkchen, Vorrat und Favorit sind wieder da;
 //   3. ein Rezept aus einem Testvideo mit Ton importieren: Die App lädt das Video hoch, der Server zieht mit echtem
 //      ffmpeg Standbilder und Ton heraus, schickt den Ton an Whisper und alles an die KI (beide hier nachgebaut, damit
-//      der Test ohne Grafikkarte und ohne Kosten läuft); danach liegt nichts mehr vom Video auf dem Server;
+//      der Test ohne Grafikkarte und ohne Kosten läuft); danach liegt nichts mehr vom Video auf dem Server. Außer unter
+//      Windows liegt ffmpeg für den Server dabei nur in einem nachgebauten Ordner von winget, nicht im PATH – wie direkt
+//      nach der Installation durch start-test.cmd (Vorrang V3.2);
 //   4. noch einmal Browserdaten löschen und anmelden – das importierte Rezept ist mit dem Konto wieder da.
 //
 //   npm run web:e2e               # baut die Web-Version für diesen Server (dist-e2e/) und spielt alles durch
@@ -169,10 +171,33 @@ function testVideo(dir) {
   return result.status === 0 && fs.existsSync(file) ? file : null;
 }
 
+/**
+ * ffmpeg nur im Ordner von winget, nicht im PATH – wie auf Benjamins Laptop direkt nach „winget install“ durch
+ * start-test.cmd (Vorrang V3.2): Der Server muss es dort selbst finden. Liefert die Umgebung für den Server oder null
+ * (unter Windows, wo Verknüpfungen Administrator- oder Entwicklerrechte bräuchten, und mit FFMPEG_PATH; dann läuft der
+ * Test mit dem ffmpeg aus PATH bzw. FFMPEG_PATH).
+ */
+function wingetOnly(dataDir) {
+  if (process.platform === "win32" || process.env.FFMPEG_PATH) return null;
+  const onPath = (name) => (process.env.PATH ?? "").split(path.delimiter).map((dir) => dir && path.join(dir, name)).find((file) => file && fs.existsSync(file));
+  const ffmpeg = onPath("ffmpeg");
+  const ffprobe = onPath("ffprobe");
+  if (!ffmpeg || !ffprobe) return null;
+  const localAppData = path.join(dataDir, "AppData", "Local");
+  const bin = path.join(localAppData, "Microsoft", "WinGet", "Packages", "Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe", "ffmpeg-8.0.1-full_build", "bin");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.symlinkSync(ffmpeg, path.join(bin, "ffmpeg"));
+  fs.symlinkSync(ffprobe, path.join(bin, "ffprobe"));
+  // Der Server braucht keinen PATH: Node startet er über process.execPath, ffmpeg findet er im Ordner von winget.
+  const emptyPath = path.join(dataDir, "PATH-ohne-ffmpeg");
+  fs.mkdirSync(emptyPath);
+  return { LOCALAPPDATA: localAppData, PATH: emptyPath, FFMPEG_PATH: "", FFPROBE_PATH: "" };
+}
+
 /** Ordner, die der Server für Video-Aufträge anlegt (server/src/video/jobs.ts) – nach der Auswertung muss er leer sein. */
 const videoDirsIn = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.startsWith("foodtracker-video-")) : []);
 
-async function startServer(dataDir, ai) {
+async function startServer(dataDir, ai, ffmpegEnv) {
   const tmp = path.join(dataDir, "tmp");
   fs.mkdirSync(tmp, { recursive: true });
   const child = spawn(process.execPath, [path.join(SERVER, "node_modules/tsx/dist/cli.mjs"), "src/index.ts"], {
@@ -216,6 +241,8 @@ async function startServer(dataDir, ai) {
       NODE_ENV: "",
       YOUTUBE_API_KEY: "",
       META_OEMBED_TOKEN: "",
+      // ffmpeg nur im Ordner von winget (wingetOnly), sonst wie auf diesem Rechner.
+      ...ffmpegEnv,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -259,7 +286,8 @@ async function main() {
 
   const ollama = await fakeOllama();
   const whisper = await fakeWhisper();
-  const api = await startServer(dataDir, { ollama: ollama.url, whisper: whisper.url });
+  const winget = wingetOnly(dataDir);
+  const api = await startServer(dataDir, { ollama: ollama.url, whisper: whisper.url }, winget);
   const web = await serveDist();
   const site = `http://127.0.0.1:${web.address().port}`;
   const browser = await chromium.launch();
@@ -351,7 +379,8 @@ async function main() {
     const health = await (await fetch(`${API}/api/health`)).json();
     if (health.ai?.provider !== "ollama" || health.ai?.state !== "ready") throw new Error(`KI laut /api/health: ${JSON.stringify(health.ai)}`);
     if (health.import?.video?.transcription !== true) throw new Error(`Video-Import laut /api/health: ${JSON.stringify(health.import)} – findet der Server ffmpeg und ffprobe?\n${api.log()}`);
-    step("Server mit leerer Datenbank, nachgebauter KI und Whisper, Video-Import an (ffmpeg)");
+    if (winget && !/Video-Import: +an \(ffmpeg [^)]* aus dem Ordner von winget\)/.test(api.log())) throw new Error(`ffmpeg nicht aus dem Ordner von winget:\n${api.log()}`);
+    step(`Server mit leerer Datenbank, nachgebauter KI und Whisper, Video-Import an (ffmpeg${winget ? " nur im Ordner von winget, nicht im PATH" : ""})`);
 
     // 1. Konto anlegen.
     await page.goto(`${site}/profile`, { waitUntil: "networkidle" });

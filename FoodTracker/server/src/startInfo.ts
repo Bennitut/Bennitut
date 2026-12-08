@@ -7,6 +7,7 @@ import type { AiStatus } from "./ai/provider.js";
 import type { WhisperSettings } from "./ai/whisper.js";
 import { trustProxyLine, type TrustProxy } from "./http/proxy.js";
 import { displayUrl } from "./urls.js";
+import type { VideoToolSource } from "./video/tools.js";
 
 export { displayUrl };
 
@@ -105,9 +106,12 @@ export function corsLine(extra: readonly string[]): string {
     : "localhost und eigenes Netz (weitere Websites mit CORS_ORIGINS, z. B. https://bennitut.github.io)";
 }
 
-/** Video-Import beim Start: ffmpeg gefunden (mit Fassung), nicht gefunden (mit Grund) oder abgeschaltet. */
+/**
+ * Video-Import beim Start: ffmpeg gefunden (mit Fassung und Ort), nicht gefunden (mit Grund; `explicit`: FFMPEG_PATH
+ * stimmt nicht) oder abgeschaltet.
+ */
 export interface VideoStartInfo {
-  tools: { ok: true; version: string } | { ok: false; problem: string } | "off";
+  tools: { ok: true; version: string; source?: VideoToolSource } | { ok: false; problem: string; explicit?: boolean } | "off";
   whisper: WhisperSettings | null;
   maxBytes: number;
   maxSeconds: number;
@@ -117,15 +121,17 @@ export interface VideoStartInfo {
 export function videoLine(video: VideoStartInfo, container = false): string {
   if (video.tools === "off") return "aus (VIDEO_MAX_MB=0)";
   if (!video.tools.ok) {
-    return container
-      ? `aus – ${video.tools.problem}. Im Image gehört ffmpeg dazu (Dockerfile); sonst FFMPEG_PATH setzen.`
-      : `aus – ${video.tools.problem}. Einmalig: winget install Gyan.FFmpeg, dann den Server neu starten.`;
+    if (container) return `aus – ${video.tools.problem}. Im Image gehört ffmpeg dazu (Dockerfile); sonst FFMPEG_PATH setzen.`;
+    return video.tools.explicit
+      ? `aus – ${video.tools.problem}. FFMPEG_PATH in server/.env prüfen oder löschen, dann den Server neu starten.`
+      : `aus – ${video.tools.problem}. start-test.cmd installiert es beim nächsten Start; von Hand: winget install --id Gyan.FFmpeg -e, dann den Server neu starten.`;
   }
   const limits = `Videos bis ${Math.round(video.maxBytes / (1024 * 1024))} MB und ${Math.round(video.maxSeconds / 60)} Minuten`;
   const speech = video.whisper
     ? `Gesprochenes mit Whisper unter ${displayUrl(video.whisper.url)}`
     : "ohne Spracherkennung – nur Bilder und Beschreibung (WHISPER_URL, siehe README)";
-  return `an (ffmpeg ${video.tools.version}), ${speech}; ${limits}`;
+  const from = video.tools.source === "winget" ? " aus dem Ordner von winget" : "";
+  return `an (ffmpeg ${video.tools.version}${from}), ${speech}; ${limits}`;
 }
 
 /** Woher die Adresse für die Rate-Limits kommt und wie viele KI-Anfragen gehen (TRUST_PROXY, AI_REQUESTS_PER_HOUR). */
