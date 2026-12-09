@@ -184,7 +184,7 @@ describe("Katalog-Medien", () => {
     expect(Object.keys(RECIPE_VIDEOS.en).length).toBeGreaterThanOrEqual(231);
     // Stand 09.12.2026, 11 Uhr: 201 spanische Videos (Katalog einmal ganz durchgesehen).
     expect(Object.keys(RECIPE_VIDEOS.es).length).toBeGreaterThanOrEqual(201);
-    // Stand 09.12.2026, 11 Uhr: 22 französische Videos (Porridge mit Beeren bis Thunfisch-Bohnen-Salat).
-    expect(Object.keys(RECIPE_VIDEOS.fr).length).toBeGreaterThanOrEqual(22);
+    // Stand 09.12.2026, 13 Uhr: 58 französische Videos (Porridge mit Beeren bis Erbsensuppe).
+    expect(Object.keys(RECIPE_VIDEOS.fr).length).toBeGreaterThanOrEqual(58);
   });
 });
