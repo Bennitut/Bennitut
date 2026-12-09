@@ -101,7 +101,7 @@ was die Historie begrenzt; die Ansicht öffnet mit „Alles“ und merkt sich di
 Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-58 von 236, weiter in Katalogreihenfolge ab `aelplermagronen`).
+95 von 236, weiter in Katalogreihenfolge ab `v_masala_oats`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -903,7 +903,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 58** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 95** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1060,6 +1060,20 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   Kartoffelsalat, Zürcher Geschnetzeltes und Rösti jeweils ohne Beilage im Titel, Bratwurst mit Sauerkraut aus dem
   Cookeo ohne Püree, Kartoffelpuffer ohne Apfelmus, Crêpes statt Pfannkuchen, Erbsensuppe als marokkanische Bissara aus
   Spalterbsen. Neue Untergrenze im Server-Test: 58. Weiter mit `aelplermagronen`.
+- 09.12.2026 (17 Uhr): fr +37 (Älplermagronen bis Knusper-Granola), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort (drei Titel mit Zeichen, die YouTube zerlegt bzw. unsichtbar schreibt: `\u0308`,
+  `\u0301`, `\u200b`). Ohne passendes Video: Semmelknödel mit Pilzrahm (der einzige französische Treffer nennt
+  „viandes“ im Titel), Veganes englisches Frühstück und Reis-Congee mit Tofu (keine französischen Treffer); nicht
+  gesucht, weil es schon auf Englisch und Spanisch keins gab: Bergkäsebrot mit Apfel. Übergangen: sieben Videos, die
+  oEmbed mit 403 bzw. 404 ablehnt (u. a. Kichererbsen-Galetten, Riz au lait, Curry de poulet au yaourt, Frittata aux
+  épinards, Porridge pomme-cannelle), zwei Kanäle mit unklarer Sprache zugunsten eindeutig französischer (Gratin,
+  Spaghetti mit Garnelen), eine Pizza mit Sardellen und Gnocchi mit Hackfleisch. Nahe Varianten: Gratin aus Kabeljau
+  und Spinat ohne Kartoffeln, weiße Bohnensuppe „façon paysanne“, Milchreis auf Äpfeln statt mit Apfelmus,
+  Kichererbsen-Galetten ohne Joghurtsauce (ein Short), Wraps mit Hackfleisch ohne Bohnen im Titel, vegane
+  Bohnen-Quesadillas ohne Mais, Houmous ohne Gemüsesticks und Brot, Kartoffel-Frittata ohne Spinat im Titel,
+  Gnocchi-Gratin statt Pfanne, bunter Nudelsalat aus dem Cookeo (Schinken nicht im Titel), Teriyaki-Lachs ohne Reis
+  im Titel, Tofu-Rührei für den Frühstücks-Burrito (ohne Bohnen im Titel), vegane Pancakes ohne Blaubeeren, Banana
+  Bread ohne Walnüsse im Titel. Neue Untergrenze im Server-Test: 95. Weiter mit `v_masala_oats`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
