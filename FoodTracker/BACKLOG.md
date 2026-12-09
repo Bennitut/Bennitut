@@ -96,9 +96,10 @@ Text, Weitertippen baut darauf auf), seit 13 Uhr **Aufgabe 14** (Tauschen und �
 Gegessenes, wie es war, ohne 🔒; der Haken „Gegessen“ wandert mit dem Gericht). Danach hat Benjamin am 09.12. im Chat
 neue Wünsche geschickt: **Vorrang 4** (Historie für immer, Tage einzeln ändern, Gäste pro Tag) und **Vorrang 5**
 (Kochmodus bis Haushalt teilen) gehen deshalb Aufgabe 15 vor. Seit 09.12., 17 Uhr ist **V4.1 Teil 1 fertig** (geprüft,
-was die Historie begrenzt; die Ansicht öffnet mit „Alles“ und merkt sich die Wahl; „Wird für immer gespeichert“).
-**Jetzt:** weiter mit **V4.1 Teil 2** (vergangene Plan-Tage als Verlauf), dann der Reihe nach Vorrang 4 und 5, danach
-Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+was die Historie begrenzt; die Ansicht öffnet mit „Alles“ und merkt sich die Wahl; „Wird für immer gespeichert“), seit
+19 Uhr **Teil 2** (vergangene Plan-Tage bleiben nach einem neuen Plan unter „🕘 Verlauf“ im Plan, vorerst nur auf dem
+Gerät). **Jetzt:** weiter mit **V4.1 Teil 3** (Verlauf mit dem Konto abgleichen), dann der Reihe nach Vorrang 4 und 5,
+danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
 95 von 236, weiter in Katalogreihenfolge ab `v_masala_oats`).
@@ -323,13 +324,24 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   Teil B6 der Datenschutzerklärung bleibt ein Platzhalter (Aufgabe 18). 3 App-Tests (389); Web-Rauchtest: öffnet mit
   „Alles“ und dem Satz, „7 Tage“ bleibt nach dem Neuladen, nach gelöschten Browserdaten wieder „Alles“ – gegen den alten
   Stand rot, jetzt grün. Bundles für iOS und Android grün.
-- [ ] **V4.1 Teil 2: Vergangene Plan-Tage als Verlauf (auf dem Gerät).** Ersetzt ein neuer Plan den alten (auf diesem
+- [x] **V4.1 Teil 2: Vergangene Plan-Tage als Verlauf (auf dem Gerät).** Ersetzt ein neuer Plan den alten (auf diesem
   Gerät oder über den Abgleich), kommen dessen vergangene Tage in einen Verlauf: je Tag Datum, Mahlzeit, Rezept (ID und
   Name), Portionen, kcal pro Portion und ob es gegessen wurde. Nichts daraus wird automatisch gelöscht, ein Tag kommt nur
   einmal vor. Im Plan neben den Wochen ein Chip „🕘 Verlauf“: alle vergangenen Tage, neueste zuerst, in Seiten zu 30, nur
   zum Ansehen (Rezept öffnen geht). Logik in `app/src/lib/planHistory.ts` mit Tests, eigener Speicherschlüssel wie beim
   Tagebuch, falls der übrige Zustand voll ist; Web-Rauchtest mit Playwrights Uhr (Plan, ein Gericht gegessen, später neu
-  planen → Verlauf zeigt beide Tage).
+  planen → Verlauf zeigt beide Tage). – erledigt 09.12.2026: Ändern sich Plan oder Gegessenes (neuer Plan, „Neu planen“,
+  Tauschen, Abgleich, ein Haken), kommen die vergangenen Tage des bisherigen Stands in den Verlauf (`keepPastDays` in
+  `update` und beim Abgleich im Store) – gerechnet ab dem Tag der Änderung, so sind auch Tage dabei, die seit der letzten
+  Änderung vergangen sind. Je Tag und Mahlzeit gilt die neuere Fassung, was sie nicht hat (z. B. ein abgewähltes
+  Frühstück), bleibt; gelöscht wird nichts. „🕘 Verlauf“ im Plan zeigt den Verlauf und die vergangenen Tage des aktuellen
+  Plans, neueste zuerst, in Seiten zu 30 Tagen: Mahlzeit, Rezept (öffnet sich, solange es das Rezept gibt, sonst der Name
+  vom Planen), Portionen, kcal p. P. und „✓ Gegessen“ – ohne Fotos, damit 30 Tage nicht 90 Bilder laden. Gespeichert unter
+  `foodtracker/planHistory/v1` (Übersicht) und einem Teil pro Jahr (rund 80 KB je Jahr bei drei Mahlzeiten), nicht im
+  übrigen Zustand; ist er unlesbar oder scheitert das Speichern, kommt ein Hinweis unter „Heute“ und im Profil (fünf
+  Sprachen). 10 App-Tests (399); Web-Rauchtest: zwei Tage später „Neu planen“ → „🕘 Verlauf“ zeigt beide Tage, neueste
+  zuerst, mit 1× „✓ Gegessen“, auch nach dem Neuladen, unter eigenen Schlüsseln, Kontrast hell und dunkel – gegen den alten
+  Stand rot, jetzt grün; Screenshots 9 und 10 für den Tagesbericht. Bundles für iOS und Android grün.
 - [ ] **V4.1 Teil 3: Verlauf mit dem Konto abgleichen.** Neue Art „history“ in `POST /api/sync` (ein Eintrag je Tag,
   ID = Datum) und in `lib/dataSync.ts`, im Export „Meine Daten exportieren“ und bei „Konto löschen“; ältere Server
   übergehen die Art (wie seit 9.3 Teil 6). Server- und App-Tests, `web:account` mit zwei Browsern. Danach ist V4.1 fertig.
@@ -1393,6 +1405,11 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Vergangene Plan-Tage lassen sich noch ändern:** „⇄ Tauschen“ ist nur bei Gegessenem gesperrt – ein vergangenes, nicht
+  abgehaktes Gericht lässt sich also noch tauschen, und gibt es ein Rezept nicht mehr, plant Tauschen in derselben Woche
+  dessen Platz neu, auch an einem vergangenen Tag (`prepareReplan`). Der Verlauf (V4.1 Teil 2) übernimmt dann das neue Gericht für diesen
+  Tag. Gesehen beim Bau des Verlaufs. Mit V4.2 (Tage einzeln ändern) entscheiden, ob vergangene Tage änderbar bleiben
+  (z. B. „das habe ich stattdessen gegessen“) oder nur noch zum Ansehen sind. (09.12.2026)
 - **Safari löscht die Web-Version nach sieben Tagen ohne Besuch:** Laut WebKit (Blog vom 24.03.2020, „7-Day Cap on All
   Script-Writeable Storage“) löscht Safari localStorage, IndexedDB und Service Worker einer Website nach sieben Tagen
   Safari-Nutzung ohne Besuch dieser Website. Web-Apps auf dem Home-Bildschirm zählen eigene Tage, dort erwartet WebKit
