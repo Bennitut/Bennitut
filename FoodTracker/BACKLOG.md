@@ -102,7 +102,7 @@ Gerät). **Jetzt:** weiter mit **V4.1 Teil 3** (Verlauf mit dem Konto abgleichen
 danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-95 von 236, weiter in Katalogreihenfolge ab `v_masala_oats`).
+122 von 236, weiter in Katalogreihenfolge ab `vg_menemen`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -915,7 +915,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 95** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 122** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1086,6 +1086,22 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   Gnocchi-Gratin statt Pfanne, bunter Nudelsalat aus dem Cookeo (Schinken nicht im Titel), Teriyaki-Lachs ohne Reis
   im Titel, Tofu-Rührei für den Frühstücks-Burrito (ohne Bohnen im Titel), vegane Pancakes ohne Blaubeeren, Banana
   Bread ohne Walnüsse im Titel. Neue Untergrenze im Server-Test: 95. Weiter mit `v_masala_oats`.
+- 09.12.2026 (19 Uhr): fr +27 (Herzhafte Masala-Haferflocken bis Schwarze-Bohnen-Burger, der Block der veganen
+  Rezepte), alle per oEmbed geprüft, Titel und Kanal unverändert aus der oEmbed-Antwort (ein Titel mit Akzentzeichen als
+  `́`). Ohne passendes Video: Brötchen mit Räuchertofu und Avocado (nur englische Treffer), Enchiladas mit
+  Süßkartoffel und schwarzen Bohnen (französische Treffer zeigen Quesadillas oder Enchiladas mit Rindfleisch bzw. ohne
+  Angabe der Füllung). Übergangen: sechs Videos, die oEmbed mit 403 bzw. 404 ablehnt (Linsen-Lasagne, Erbsenrisotto aus
+  dem Thermomix, Rajma, Bò bún, Bohnenburger, veganer Hachis Parmentier), herzhafte Haferflocken eines Kanals mit
+  türkischem Namen (Sprache unklar) und Harira ohne Angabe „végétarienne“ zugunsten einer ausdrücklich vegetarischen.
+  Nahe Varianten: herzhafter Porridge ohne Masala im Titel, Polenta mit Erdbeer-Rhabarber-Kompott statt Beeren,
+  Quinoa-Porridge ohne Apfel und Zimt im Titel, Blanquette de tofu für das Tofu-Geschnetzelte, veganes Kartoffel-Ragout
+  für das Kartoffelgulasch, Tofu im Panko-Mantel ohne Rotkohl, Orecchiette mit Brokkoli, Knoblauch und Olivenöl (ohne
+  Mandeln), Lasagne mit Linsen-Bolognese (vegan nicht im Titel), Erbsenrisotto ohne Zitrone (vom veganen Kanal L214),
+  Polenta mit Gemüse-Ragout (Auberginen nicht im Titel), Tajine mit Zucchini und Kichererbsen (Couscous nicht im Titel),
+  Palak Paneer mit Tofu, rotes Kürbis-Curry ohne Tofu im Titel, Bò bún végétarien für die Reisnudel-Bowl, Nasi goreng
+  végétarien (Tempeh nicht im Titel), vegane Fajitas ohne Tofu im Titel. Kleinere Etappe als sonst, damit der Lauf im
+  Nutzungslimit bleibt. Neue Untergrenze im Server-Test: 122. Weiter mit `vg_menemen` (Topfenpalatschinken nicht
+  suchen, es gab schon auf Englisch und Spanisch keins).
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
