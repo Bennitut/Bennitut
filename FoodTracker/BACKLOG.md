@@ -93,8 +93,12 @@ Profil – Automatisch, Hell, Dunkel –, mit Konto abgeglichen, am Handy auch f
 für die Browserleiste; Screenshots beider Modi für den Tagesbericht) – **damit ist Vorrang 3 fertig**.
 Seit 09.12., 11 Uhr ist **Aufgabe 13 fertig** (Wünsche im Plan und Anzeigename zeigen nach einem Abgleich den neuen
 Text, Weitertippen baut darauf auf), seit 13 Uhr **Aufgabe 14** (Tauschen und „Neu planen“ lassen Vergangenes und
-Gegessenes, wie es war, ohne 🔒; der Haken „Gegessen“ wandert mit dem Gericht). **Jetzt:** weiter mit **Aufgabe 15**
-(„Daten auf diesem Gerät löschen“ im Profil, unter „Aufgaben“), dann der Reihe nach;
+Gegessenes, wie es war, ohne 🔒; der Haken „Gegessen“ wandert mit dem Gericht). Danach hat Benjamin am 09.12. im Chat
+neue Wünsche geschickt: **Vorrang 4** (Historie für immer, Tage einzeln ändern, Gäste pro Tag) und **Vorrang 5**
+(Kochmodus bis Haushalt teilen) gehen deshalb Aufgabe 15 vor. Seit 09.12., 17 Uhr ist **V4.1 Teil 1 fertig** (geprüft,
+was die Historie begrenzt; die Ansicht öffnet mit „Alles“ und merkt sich die Wahl; „Wird für immer gespeichert“).
+**Jetzt:** weiter mit **V4.1 Teil 2** (vergangene Plan-Tage als Verlauf), dann der Reihe nach Vorrang 4 und 5, danach
+Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
 58 von 236, weiter in Katalogreihenfolge ab `aelplermagronen`).
@@ -302,6 +306,33 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   Ernährungshistorie den Satz „Wird für immer gespeichert“ ergänzen. Die Ansicht der Ernährungshistorie öffnet standardmäßig
   mit „Alles“ statt „7 Tage“ (`app/profile.tsx`, `useState<HistoryRange>(7)`), die Wahl merkt sich das Gerät. Vergangene
   Plan-Tage bleiben als Verlauf sichtbar (was geplant und gegessen war). Im PR knapp schreiben, was vorher begrenzt war.
+  In drei Teilen (aufgeteilt am 09.12.2026):
+- [x] **V4.1 Teil 1: Prüfen, Ansicht „Alles“, Satz „Wird für immer gespeichert“.** – erledigt 09.12.2026: Geprüft, was
+  die Historie bisher begrenzte. (1) Die Ansicht öffnete mit „7 Tage“ und vergaß die Wahl: Jetzt öffnet sie mit „Alles“,
+  die Wahl merkt sich das Gerät (`historyRange` im gespeicherten Zustand, ohne Abgleich; `readHistoryRange` nimmt
+  Unbekanntes als „Alles“). (2) Tagebuch: keine Aufbewahrungsdauer und keine Bereinigung – in der App entfernt nur
+  „Löschen“ unter „Heute“ einen Eintrag (Löschmarken bleiben), der Server löscht die Sicherung nur mit dem Konto; dort
+  gilt eine Grenze von 200.000 Einträgen samt Löschmarken je Konto bzw. Gerät (bei 10 Einträgen am Tag über 50 Jahre).
+  Weil es keine Einstellung gibt, steht im Profil „♾️ Wird für immer gespeichert – die App löscht keinen Eintrag von
+  selbst.“ (fünf Sprachen). (3) Plan: Er umfasst 30 Tage; „Neu planen“ und jeder neue Monat ersetzen ihn, die vergangenen
+  Tage des alten Plans verschwinden. Gegessenes steht im Tagebuch, was geplant und nicht gegessen war, ist weg, und der
+  Server löscht die Häkchen eines abgelösten Plans (`pruneMarks`) – das lösen Teil 2 und 3. (4) Grenzen des Geräts: Im
+  Browser teilt sich das Tagebuch den Speicher der Website (meist etwa 5 MB) mit Plan und Fotos, ein Eintrag braucht rund
+  110 Zeichen; scheitert das Speichern, erscheint ein Hinweis (Aufgabe 16 nimmt die Fotos heraus). Safari löscht Daten
+  einer Website nach sieben Tagen Safari-Nutzung ohne Besuch (neu unter „Ideen und Erkenntnisse“). Die Speicherdauer in
+  Teil B6 der Datenschutzerklärung bleibt ein Platzhalter (Aufgabe 18). 3 App-Tests (389); Web-Rauchtest: öffnet mit
+  „Alles“ und dem Satz, „7 Tage“ bleibt nach dem Neuladen, nach gelöschten Browserdaten wieder „Alles“ – gegen den alten
+  Stand rot, jetzt grün. Bundles für iOS und Android grün.
+- [ ] **V4.1 Teil 2: Vergangene Plan-Tage als Verlauf (auf dem Gerät).** Ersetzt ein neuer Plan den alten (auf diesem
+  Gerät oder über den Abgleich), kommen dessen vergangene Tage in einen Verlauf: je Tag Datum, Mahlzeit, Rezept (ID und
+  Name), Portionen, kcal pro Portion und ob es gegessen wurde. Nichts daraus wird automatisch gelöscht, ein Tag kommt nur
+  einmal vor. Im Plan neben den Wochen ein Chip „🕘 Verlauf“: alle vergangenen Tage, neueste zuerst, in Seiten zu 30, nur
+  zum Ansehen (Rezept öffnen geht). Logik in `app/src/lib/planHistory.ts` mit Tests, eigener Speicherschlüssel wie beim
+  Tagebuch, falls der übrige Zustand voll ist; Web-Rauchtest mit Playwrights Uhr (Plan, ein Gericht gegessen, später neu
+  planen → Verlauf zeigt beide Tage).
+- [ ] **V4.1 Teil 3: Verlauf mit dem Konto abgleichen.** Neue Art „history“ in `POST /api/sync` (ein Eintrag je Tag,
+  ID = Datum) und in `lib/dataSync.ts`, im Export „Meine Daten exportieren“ und bei „Konto löschen“; ältere Server
+  übergehen die Art (wie seit 9.3 Teil 6). Server- und App-Tests, `web:account` mit zwei Browsern. Danach ist V4.1 fertig.
 - [ ] **V4.2 Gerichte einzelner Tage ändern.** Benjamin will für einen bestimmten Tag die Speisen ändern können. Heute
   gibt es „Tauschen“ (`plan.swapHint`: fixiert das Gericht und rechnet ab dieser Woche neu). Ziel: Im Plan einen Tag
   antippen und dort jedes Gericht dieses Tages direkt ersetzen (aus allen Rezepten mit Suche, Favoriten, eigenen und
@@ -1348,6 +1379,17 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Safari löscht die Web-Version nach sieben Tagen ohne Besuch:** Laut WebKit (Blog vom 24.03.2020, „7-Day Cap on All
+  Script-Writeable Storage“) löscht Safari localStorage, IndexedDB und Service Worker einer Website nach sieben Tagen
+  Safari-Nutzung ohne Besuch dieser Website. Web-Apps auf dem Home-Bildschirm zählen eigene Tage, dort erwartet WebKit
+  kein Löschen. Wer die Web-Version im iPhone-Safari ohne Konto nutzt und eine Woche pausiert, verliert also Tagebuch,
+  Plan und Vorrat – trotz „Wird für immer gespeichert“ (V4.1). Ideen: in Safari (nicht als Home-Bildschirm-App) bei der
+  Ernährungshistorie ein Satz mit „Zum Home-Bildschirm hinzufügen“ bzw. Konto; `navigator.storage.persist()` als
+  installierte Web-App (WebKit gewährt es laut Blog vom 10.08.2023 z. B. Home-Bildschirm-Apps; Firefox fragt dafür nach,
+  deshalb nicht ungefragt beim Start). (09.12.2026)
+- **„1 Einträge“ in der Ernährungshistorie:** Die Liste der Tage zeigt bei einem Eintrag „650 kcal · 1 Einträge“
+  (Englisch „1 entries“), weil `profile.entries` keine Einzahl kennt. Gesehen auf den Screenshots für V4.1. Eine Form für
+  1 in allen fünf Sprachen (oder `Intl.PluralRules`), mit Test. (09.12.2026)
 - **Gegessenes von heute kann nach dem Neuplanen andere Portionen zeigen:** Seit Aufgabe 14 bleibt Gegessenes beim
   Tauschen und Neuplanen mit Rezept und Haken. Die Portionsgröße gilt im Planer aber je Tag (er passt sie an den
   Kalorienbedarf aller Gerichte des Tages an): Werden Mittag- und Abendessen neu geplant, kann das gegessene Frühstück
