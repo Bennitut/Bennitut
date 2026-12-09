@@ -21,7 +21,7 @@ import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syn
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
 import { addEntry, emptyDiary, loadDiary, removeEntry, saveDiary, syncDiary, type DiaryState } from "./diary";
-import { importDiaryJson, type ImportResult } from "./history";
+import { DEFAULT_HISTORY_RANGE, importDiaryJson, readHistoryRange, type HistoryRange, type ImportResult } from "./history";
 import { addToPantry, consumeMeal, migrateStock, newId, nowTime, setPantryAmount, today, type StockItem } from "./pantry";
 import { withStoredTexts } from "./recipeText";
 import { carryEaten, mealKey } from "./replan";
@@ -107,6 +107,8 @@ interface PersistedState {
   claimedFor: string | null;
   /** Einwilligung in die KI-Funktionen (lib/aiConsent.ts); null = noch nicht gefragt bzw. widerrufen. */
   aiConsent: AiConsent | null;
+  /** Zeitraum der Ernährungshistorie im Profil (lib/history.ts) – merkt sich nur dieses Gerät, kein Abgleich. */
+  historyRange: HistoryRange;
   settings: Settings;
   /**
    * Abgleich von Einstellungen, Plan mit Einkaufsliste, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten und eigenen
@@ -170,6 +172,7 @@ function initialState(): PersistedState {
     catalogOverrides: {},
     claimedFor: null,
     aiConsent: null,
+    historyRange: DEFAULT_HISTORY_RANGE,
     settings: defaultSettings(),
     dataSync: emptyDataSync(),
   };
@@ -208,6 +211,7 @@ async function loadState(): Promise<{ state: PersistedState; legacyDiary: unknow
       shoppingBooked: plan ? (saved.shoppingBooked ?? []).filter((e): e is string => typeof e === "string") : [],
       pantry: migrateStock(saved.pantry ?? []),
       aiConsent: readAiConsent(saved.aiConsent),
+      historyRange: readHistoryRange(saved.historyRange),
       settings: { ...base.settings, ...saved.settings },
       dataSync: base.dataSync,
     };
@@ -275,6 +279,8 @@ interface Store extends PersistedState {
   diaryState: DiaryState;
   /** Übernimmt eine Sicherung (JSON) ins Tagebuch, ohne Doppeltes. */
   importDiary: (text: string) => Omit<Extract<ImportResult, { ok: true }>, "state"> | Extract<ImportResult, { ok: false }>;
+  /** Zeitraum der Ernährungshistorie wählen; das Gerät merkt ihn sich. */
+  setHistoryRange: (range: HistoryRange) => void;
   diarySync: DiarySyncStatus;
   /** Abgleich von Einstellungen, Plan, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten und eigenen Fotos mit dem Konto. */
   dataSyncStatus: DataSyncStatus;
@@ -699,6 +705,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const { state: _state, ...counts } = result;
         return counts;
       },
+      // Ohne update: Die Wahl gilt nur auf diesem Gerät und geht nicht in den Abgleich (lib/dataSync.ts).
+      setHistoryRange: (historyRange) => setState((s) => (s.historyRange === historyRange ? s : { ...s, historyRange })),
       diarySync: {
         state: !hasServer()
           ? "off"

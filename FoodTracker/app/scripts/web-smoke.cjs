@@ -9,7 +9,8 @@
 //                                     # ohne 🔒, wenn ein anderes Gericht getauscht wird), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
-//                                     # dann die Ernährungshistorie: Umzug aus dem alten Speicherort, „Alles“,
+//                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
+//                                     # gespeichert“, merkt sich die Wahl, Umzug aus dem alten Speicherort,
 //                                     # Export (JSON, CSV), Import nach gelöschten Browserdaten ohne Duplikate und
 //                                     # der Hinweis bei vollem Speicher; dazu „Impressum & Datenschutz“ (Link oben
 //                                     # auf jeder Seite, „Entwurf“, solange Angaben fehlen, Hinweis auf Englisch),
@@ -739,15 +740,42 @@ async function main() {
     const hp = await history.newPage();
     watch(hp, "/profile (Historie)");
     await hp.goto(site + "/profile", { waitUntil: "networkidle" });
-    await hp.getByText("1 von 7 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
+    // V4.1: Die Ansicht öffnet mit „Alles“ (vorher „7 Tage“) und sagt, dass die Historie für immer bleibt.
+    const rangeChip = (name) => hp.getByRole("button", { name, exact: true });
+    const selectedRange = async () => {
+      for (const name of ["7 Tage", "30 Tage", "1 Jahr", "Alles"]) if ((await rangeChip(name).getAttribute("aria-pressed")) === "true") return name;
+      return "keiner";
+    };
+    await hp.getByText("2 von 401 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
+    if ((await selectedRange()) !== "Alles") throw new Error(`Die Ernährungshistorie öffnet mit „${await selectedRange()}“ statt „Alles“`);
+    await hp.getByText(/^♾️ Wird für immer gespeichert/).waitFor({ timeout: 5_000 });
+    await hp.getByText(/^Ein Balken pro Monat/).waitFor({ timeout: 5_000 });
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) {
+      // Für den Tagesbericht: die Ernährungshistorie mit „Alles“ und dem neuen Satz, hell und dunkel.
+      fs.mkdirSync(screens, { recursive: true });
+      for (const [n, scheme] of [[7, "light"], [8, "dark"]]) {
+        await hp.emulateMedia({ colorScheme: scheme });
+        await hp.getByText("Ernährungshistorie", { exact: true }).evaluate((title) => title.scrollIntoView({ block: "start" }));
+        await hp.waitForTimeout(600);
+        await hp.screenshot({ path: path.join(screens, `${n}-historie-${scheme === "dark" ? "dunkel" : "hell"}.jpg`), type: "jpeg", quality: 75 });
+      }
+      await hp.emulateMedia({ colorScheme: "light" });
+      console.log(`2 Screenshots der Ernährungshistorie in ${path.relative(process.cwd(), screens) || "."}/.`);
+    }
     const stored = await hp.evaluate(() => ({ keys: Object.keys(localStorage), main: JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}") }));
     if (!stored.keys.includes("foodtracker/diary/v1") || stored.keys.filter((k) => /^foodtracker\/diary\/v1\/\d{4}$/.test(k)).length !== 2) {
       throw new Error(`Tagebuch nicht im eigenen Speicher (ein Teil pro Jahr): ${stored.keys.join(", ")}`);
     }
     if ("diary" in stored.main) throw new Error("Der übrige Zustand enthält nach dem Umzug noch das Tagebuch");
-    await hp.getByRole("button", { name: "Alles", exact: true }).click();
+    // Die Wahl merkt sich das Gerät: „7 Tage“ gilt auch nach dem Neuladen, danach wieder „Alles“.
+    await rangeChip("7 Tage").click();
+    await hp.getByText("1 von 7 Tagen erfasst", { exact: true }).waitFor({ timeout: 5_000 });
+    await hp.reload({ waitUntil: "networkidle" });
+    await hp.getByText("1 von 7 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
+    if ((await selectedRange()) !== "7 Tage") throw new Error(`Nach dem Neuladen ist „${await selectedRange()}“ gewählt statt „7 Tage“`);
+    await rangeChip("Alles").click();
     await hp.getByText("2 von 401 Tagen erfasst", { exact: true }).waitFor({ timeout: 5_000 });
-    await hp.getByText(/^Ein Balken pro Monat/).waitFor({ timeout: 5_000 });
 
     const download = async (label) => {
       const [file] = await Promise.all([hp.waitForEvent("download", { timeout: 10_000 }), hp.getByText(label, { exact: true }).click()]);
@@ -776,7 +804,8 @@ async function main() {
     await importFile(backup.path, "✓ Importiert: 2 neu, 0 aktualisiert, 0 schon vorhanden.");
     await importFile(backup.path, "✓ Importiert: 0 neu, 0 aktualisiert, 2 schon vorhanden.");
     await hp.reload({ waitUntil: "networkidle" });
-    await hp.getByText("1 von 7 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
+    // Mit den Browserdaten ist auch die gemerkte Wahl weg: wieder „Alles“.
+    await hp.getByText("2 von 401 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
 
     // Speicher voll: Hinweis statt stillem Verlust.
     await hp.evaluate(() => {
@@ -791,7 +820,9 @@ async function main() {
     await importFile(extra, "✓ Importiert: 1 neu, 0 aktualisiert, 0 schon vorhanden.");
     await hp.getByText(/^⚠️ Dein Tagebuch konnte nicht gespeichert werden/).first().waitFor({ timeout: 10_000 });
     await history.close();
-    console.log("Ernährungshistorie ok: Umzug in den eigenen Speicher, „Alles“ mit Monatsbalken, Export (JSON, CSV), Import ohne Duplikate, Hinweis bei vollem Speicher.");
+    console.log(
+      "Ernährungshistorie ok: öffnet mit „Alles“ (Monatsbalken) und „Wird für immer gespeichert“, merkt sich „7 Tage“ nach dem Neuladen, Umzug in den eigenen Speicher, Export (JSON, CSV), Import ohne Duplikate, Hinweis bei vollem Speicher.",
+    );
   } catch (e) {
     failures.push(`Ernährungshistorie: ${e.message.split("\n")[0]}`);
   }

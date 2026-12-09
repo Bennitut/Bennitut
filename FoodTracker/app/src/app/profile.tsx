@@ -52,10 +52,11 @@ export default function ProfileScreen() {
     deviceClaim,
     aiConsent,
     setAiConsent,
+    historyRange: range,
+    setHistoryRange,
   } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
-  const [range, setRange] = useState<HistoryRange>(7);
   const [shownDays, setShownDays] = useState(DAYS_PAGE);
   const [backupMessage, setBackupMessage] = useState<{ text: string; error: boolean } | null>(null);
   /** Bestätigung nach „Konto löschen“ (dann ist man abgemeldet). */
@@ -270,6 +271,7 @@ export default function ProfileScreen() {
       </Card>
 
       <Card title={t("profile.history")} icon="📈" tint={colors.accentTint}>
+        {/* Standard „Alles“; welchen Zeitraum man zuletzt gewählt hat, merkt sich das Gerät (V4.1). */}
         <ChipRow>
           {HISTORY_RANGES.map((r) => (
             <Chip
@@ -277,12 +279,14 @@ export default function ProfileScreen() {
               label={t(RANGE_LABELS[r])}
               selected={range === r}
               onPress={() => {
-                setRange(r);
+                setHistoryRange(r);
                 setShownDays(DAYS_PAGE);
               }}
             />
           ))}
         </ChipRow>
+        {/* Nichts löscht Einträge von selbst (lib/diary.ts); was Browser oder Gerät löschen, deckt die Sicherung unten ab. */}
+        <Muted>{t("history.keptForever")}</Muted>
         {history.days.length === 0 ? (
           <Muted>{t("profile.noHistory")}</Muted>
         ) : (

@@ -702,6 +702,7 @@ export const en: Dictionary = {
   history: {
     days365: "1 year",
     daysAll: "All",
+    keptForever: "♾️ Kept forever – the app never deletes an entry on its own.",
     barsDay: "One bar per day; the line is your calorie target.",
     barsWeek: "One bar per week: average kcal per logged day. The line is your calorie target.",
     barsMonth: "One bar per month: average kcal per logged day. The line is your calorie target.",

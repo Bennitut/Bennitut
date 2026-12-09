@@ -702,6 +702,7 @@ export const fr: Dictionary = {
   history: {
     days365: "1 an",
     daysAll: "Tout",
+    keptForever: "♾️ Conservé pour toujours – l'appli ne supprime aucune entrée d'elle-même.",
     barsDay: "Une barre par jour ; la ligne indique votre objectif calorique.",
     barsWeek: "Une barre par semaine : moyenne des kcal par jour saisi. La ligne indique votre objectif calorique.",
     barsMonth: "Une barre par mois : moyenne des kcal par jour saisi. La ligne indique votre objectif calorique.",

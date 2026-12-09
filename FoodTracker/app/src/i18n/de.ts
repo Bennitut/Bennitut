@@ -702,6 +702,7 @@ export const de = {
   history: {
     days365: "1 Jahr",
     daysAll: "Alles",
+    keptForever: "♾️ Wird für immer gespeichert – die App löscht keinen Eintrag von selbst.",
     barsDay: "Ein Balken pro Tag, die Linie ist dein Kalorienziel.",
     barsWeek: "Ein Balken pro Woche: Ø kcal pro erfasstem Tag. Die Linie ist dein Kalorienziel.",
     barsMonth: "Ein Balken pro Monat: Ø kcal pro erfasstem Tag. Die Linie ist dein Kalorienziel.",
