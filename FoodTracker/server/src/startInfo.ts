@@ -194,7 +194,12 @@ export function googleLine(google: GoogleClients, container = false): string {
     return google.problem === "format" ? `${line}. GOOGLE_WEB_CLIENT_ID sieht nicht wie eine Client-ID aus (sie endet auf .apps.googleusercontent.com).` : line;
   }
   if (google.otherClientIds.length > 0) {
-    return `nur für eigene Builds (GOOGLE_CLIENT_IDS) – für den Knopf im Browser GOOGLE_WEB_CLIENT_ID ${where} eintragen (docs/GOOGLE-ANMELDUNG.md)`;
+    // Die Vorlage vor dem 09.12.2026 hatte die Client-ID „Webanwendung“ unter GOOGLE_CLIENT_IDS – dann reicht der Name.
+    return (
+      `nur für eigene Builds (GOOGLE_CLIENT_IDS) – für den Knopf im Browser die Client-ID „Webanwendung“ unter ` +
+      `GOOGLE_WEB_CLIENT_ID ${where} eintragen (steht sie unter GOOGLE_CLIENT_IDS, genügt es, den Namen zu ändern; ` +
+      `docs/GOOGLE-ANMELDUNG.md)`
+    );
   }
   return `aus – für den Knopf im Browser GOOGLE_WEB_CLIENT_ID ${where} eintragen (kostenlos, Anleitung: docs/GOOGLE-ANMELDUNG.md)`;
 }

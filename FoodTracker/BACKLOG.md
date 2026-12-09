@@ -86,7 +86,7 @@ nach dem Passwort; geprüft: in Expo Go geht Google nicht, im Browser kommt der 
 ist **V3.3 Teil 2 fertig** (App: im Browser nach dem eigenen Knopf der von Google, Frage nach dem Passwort zum
 Verknüpfen oder eigenes Konto, in Expo Go ein Satz statt des Knopfs; `npm run web:google`). Seit 09.12., 3 Uhr ist
 **V3.3 fertig** (Teil 3: Anleitung `docs/GOOGLE-ANMELDUNG.md`, Datenschutzerklärung B2, Zeile „Google-Anmeldung“ im
-Serverfenster); die Client-ID legt Benjamin an – Frage unter „Offene Fragen“. Seit 09.12., 5 Uhr ist **V3.4 Teil 1
+Serverfenster); die Client-ID hat Benjamin am 09.12. angelegt (steht in `.env.example` und im Pages-Workflow). Seit 09.12., 5 Uhr ist **V3.4 Teil 1
 fertig** (Farbschema hell und dunkel für alle Bildschirme, die App folgt dem Gerät; Kontrast nach WCAG AA in beiden
 Schemata, hell dafür ein dunkleres Grün). Seit 09.12., 7 Uhr ist **V3.4 fertig** (Teil 2: Auswahl „Darstellung“ im
 Profil – Automatisch, Hell, Dunkel –, mit Konto abgeglichen, am Handy auch für Tastatur und Systemdialoge, im Browser
@@ -159,8 +159,8 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
   `FFMPEG_PATH` der Hinweis auf `server/.env`. 13 neue Server-Tests (548); `web:e2e` startet den Server ohne ffmpeg im
   PATH, nur mit einem nachgebauten Ordner von winget, und wertet das Testvideo aus. `start-test.cmd` selbst ist ungeprüft
   (kein Windows in der Nachtschicht) – Rückmeldung im PR.
-- [x] **V3.3 Anmeldung mit Google.** (Alle drei Teile fertig seit 09.12.2026; es fehlt nur Benjamins Client-ID, siehe
-  „Offene Fragen“.) Server (`verifyGoogleToken`) und App (`expo-auth-session`, Knopf nur mit
+- [x] **V3.3 Anmeldung mit Google.** (Alle drei Teile fertig seit 09.12.2026; Benjamins Client-ID ist seit 09.12.2026
+  eingetragen, siehe „Offene Fragen“.) Server (`verifyGoogleToken`) und App (`expo-auth-session`, Knopf nur mit
   `EXPO_PUBLIC_GOOGLE_*_CLIENT_ID`) haben Teile davon schon. Ziel: Google-Anmeldung in der Web-Version, im Browser auf
   dem Laptop und – soweit möglich – in Expo Go am iPhone. Vorher in der Doku von Expo und Google prüfen, was in Expo Go
   geht (native Google-Anmeldung braucht oft einen eigenen Build; dann in Expo Go über den Web-Ablauf oder ehrlich
@@ -324,7 +324,13 @@ Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gi
   im PR, ob es klappt. (2) **Später** – der Knopf bleibt aus, sonst ändert sich nichts. (3) **Nein, E-Mail und Passwort
   reichen** – der Knopf bleibt dauerhaft aus; der Absatz zu Google in der Datenschutzerklärung gilt nur mit Client-ID
   und kann bleiben. **Bis zur Antwort:** Ohne Client-ID zeigt die App den Knopf nicht; die Nachtschicht macht mit V3.4
-  (Dunkelmodus) weiter.
+  (Dunkelmodus) weiter. – beantwortet 09.12.2026 07:05 (im Chat, Commit 8536696 auf `feature/food-tracker-app`): „1“ –
+  Benjamin hat die Client-ID „Webanwendung“ angelegt; Claude im Chat hat sie im Pages-Workflow
+  (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`) und in `server/.env.example` eingetragen. Beim Merge in `claude/nightly`
+  (09.12.2026, 10:30) steht sie in `.env.example` unter `GOOGLE_WEB_CLIENT_ID`, damit die App sie vom Server bekommt;
+  steht sie in einer `server/.env` noch unter `GOOGLE_CLIENT_IDS`, sagt das Serverfenster, dass der Name genügt
+  (Anleitung und Tabelle in `docs/GOOGLE-ANMELDUNG.md` ergänzt). Rückmeldung im PR, ob die Anmeldung klappt.
+  Reihenfolge unverändert: weiter mit Aufgabe 13.
 
 ## Vorrang 1: Server im Internet mit Konten, dauerhafter Speicherung und Reel-Import (9, Benjamins Wunsch vom 24.11.2026, 23:22 Uhr)
 

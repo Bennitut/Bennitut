@@ -137,6 +137,13 @@ describe("Startmeldung des Servers", () => {
     expect(googleLine({ otherClientIds: [] }, true)).toContain("GOOGLE_WEB_CLIENT_ID als Umgebungsvariable");
     expect(googleLine({ webClientId: id, otherClientIds: [] })).toBe("an – im Browser über https oder http://localhost:8081, nicht in Expo Go");
     expect(googleLine({ otherClientIds: ["1-ios.apps.googleusercontent.com"] })).toContain("nur für eigene Builds (GOOGLE_CLIENT_IDS)");
+    // Die Vorlage vor dem 09.12.2026 hatte die Client-ID „Webanwendung“ unter GOOGLE_CLIENT_IDS: Die Zeile sagt, wie es geht.
+    expect(googleLine({ otherClientIds: ["1-web.apps.googleusercontent.com"] })).toBe(
+      "nur für eigene Builds (GOOGLE_CLIENT_IDS) – für den Knopf im Browser die Client-ID „Webanwendung“ unter " +
+        "GOOGLE_WEB_CLIENT_ID in server/.env eintragen (steht sie unter GOOGLE_CLIENT_IDS, genügt es, den Namen zu " +
+        "ändern; docs/GOOGLE-ANMELDUNG.md)",
+    );
+    expect(googleLine({ otherClientIds: ["1-web.apps.googleusercontent.com"] }, true)).toContain("unter GOOGLE_WEB_CLIENT_ID als Umgebungsvariable eintragen");
     expect(googleLine({ webClientId: "meine-client-id", otherClientIds: [], problem: "format" })).toContain("sieht nicht wie eine Client-ID aus");
     // Clientschlüssel statt Client-ID: aus, mit dem nächsten Schritt – den Schlüssel selbst kennt die Zeile nicht.
     const secret = googleLine({ otherClientIds: [], problem: "secret" });

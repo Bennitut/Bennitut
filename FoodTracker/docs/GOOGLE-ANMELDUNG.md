@@ -77,6 +77,11 @@ Unter **Datenzugriff** (Data Access) musst du nichts hinzufügen: FoodTracker br
 
 ## 4. Client-ID in `server\.env` eintragen 👤
 
+**Stand 09.12.2026:** Die Client-ID von FoodTracker ist angelegt und steht schon in `.env.example` (und in der
+Web-Version auf GitHub Pages). Eine neu angelegte `server\.env` (Schritt 1) hat sie damit; in einer älteren `.env` die
+Zeile `GOOGLE_WEB_CLIENT_ID=…` aus `.env.example` übernehmen. Steht die Client-ID dort unter `GOOGLE_CLIENT_IDS`
+(so stand es bis zum 09.12.2026 in der Vorlage), genügt es, den Namen in `GOOGLE_WEB_CLIENT_ID` zu ändern.
+
 1. Den Ordner `FoodTracker\server` öffnen. Gibt es dort noch keine Datei `.env`, die Datei `.env.example` kopieren und
    die Kopie in `.env` umbenennen.
 2. `.env` mit dem Editor öffnen, die Zeile `# GOOGLE_WEB_CLIENT_ID=` suchen, das `#` am Anfang löschen und die Client-ID
@@ -114,6 +119,7 @@ dieselbe Zeile bei Render als Umgebungsvariable ein.
 | Das Fenster von Google öffnet sich nicht | Pop-ups für die Seite erlauben |
 | Im Serverfenster „Google-Anmeldung: aus – in GOOGLE_WEB_CLIENT_ID steht der Clientschlüssel“ | In `server\.env` steht der Schlüssel (`GOCSPX-…`) statt der Client-ID: durch die Client-ID ersetzen, die auf `.apps.googleusercontent.com` endet |
 | Im Serverfenster „Google-Anmeldung: aus – für den Knopf im Browser …“ | `GOOGLE_WEB_CLIENT_ID` fehlt in `server\.env` oder hat noch ein `#` davor |
+| Im Serverfenster „Google-Anmeldung: nur für eigene Builds (GOOGLE_CLIENT_IDS)“ | Die Client-ID „Webanwendung“ steht unter `GOOGLE_CLIENT_IDS`: in `server\.env` den Namen der Zeile in `GOOGLE_WEB_CLIENT_ID` ändern |
 | Statt des Knopfs der Satz, dass es hier nicht geht | Expo Go oder `http://192.168.…` – siehe Tabelle oben |
 
 Klappt es trotzdem nicht, die Meldung von Google (oder einen Screenshot) in den PR schreiben. Die Client-ID darf dabei
