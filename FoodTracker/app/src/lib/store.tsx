@@ -23,6 +23,7 @@ import { randomDeviceId } from "./deviceId";
 import { addEntry, emptyDiary, loadDiary, removeEntry, saveDiary, syncDiary, type DiaryState } from "./diary";
 import { DEFAULT_HISTORY_RANGE, importDiaryJson, readHistoryRange, type HistoryRange, type ImportResult } from "./history";
 import { addToPantry, consumeMeal, migrateStock, newId, nowTime, setPantryAmount, today, type StockItem } from "./pantry";
+import { keepPastDays, loadPlanHistory, savePlanHistory, type PlanHistory } from "./planHistory";
 import { withStoredTexts } from "./recipeText";
 import { carryEaten, mealKey } from "./replan";
 import { loadSession, sessionFor, sessionWriter, type Session } from "./session";
@@ -62,13 +63,19 @@ import type {
 /**
  * Zustand der App unter einem Schlüssel. Das Tagebuch gehört nicht dazu: Es liegt unter eigenen Schlüsseln
  * (lib/diary.ts), damit es auch gespeichert wird, wenn Fotos und importierte Rezepte den Speicher füllen, und damit
- * kein neuer Plan, Fragebogen oder Neustart des übrigen Zustands Einträge löschen kann.
+ * kein neuer Plan, Fragebogen oder Neustart des übrigen Zustands Einträge löschen kann. Ebenso der Verlauf vergangener
+ * Plan-Tage (`planHistory`, lib/planHistory.ts): Er gehört zum Zustand, wird aber unter eigenen Schlüsseln gespeichert.
  */
 interface PersistedState {
   deviceId: string;
   /** Lagerbestand in der Küche, je Einkauf ein Posten. */
   pantry: StockItem[];
   plan: MonthPlan | null;
+  /**
+   * Vergangene Tage früherer Pläne – was geplant war und ob es gegessen wurde. Kommt bei jeder Änderung an Plan oder
+   * Gegessenem dazu (`keepPastDays`), nichts daraus wird automatisch gelöscht.
+   */
+  planHistory: PlanHistory;
   /** Rezepte, die nur im aktuellen Plan vorkommen (z. B. KI-Vorschläge). */
   planRecipes: Recipe[];
   /** Gegessene Mahlzeiten im aktuellen Plan als "Tag:Mahlzeit". */
@@ -155,6 +162,7 @@ function initialState(): PersistedState {
     deviceId: randomDeviceId(),
     pantry: [],
     plan: null,
+    planHistory: {},
     planRecipes: [],
     eatenMeals: [],
     shoppingChecked: [],
@@ -206,6 +214,8 @@ async function loadState(): Promise<{ state: PersistedState; legacyDiary: unknow
       ...base,
       ...saved,
       plan,
+      // Steht unter eigenen Schlüsseln und wird danach geladen (lib/planHistory.ts).
+      planHistory: base.planHistory,
       eatenMeals: plan ? (saved.eatenMeals ?? []).filter((e): e is string => typeof e === "string") : [],
       shoppingChecked: plan ? (saved.shoppingChecked ?? []).filter((e): e is string => typeof e === "string") : [],
       shoppingBooked: plan ? (saved.shoppingBooked ?? []).filter((e): e is string => typeof e === "string") : [],
@@ -239,10 +249,14 @@ async function loadState(): Promise<{ state: PersistedState; legacyDiary: unknow
   return { state: { ...state, dataSync: readDataSync(undefined, state) }, legacyDiary: old.diary };
 }
 
-/** Hinweis, wenn etwas nicht gespeichert werden konnte (Tagebuch: unlesbar bzw. Speichern gescheitert). */
+/**
+ * Hinweis, wenn etwas nicht gespeichert werden konnte (Tagebuch: unlesbar bzw. Speichern gescheitert; Verlauf der
+ * Plan-Tage: unlesbar oder Speichern gescheitert).
+ */
 export interface StorageIssues {
   diary: "unreadable" | "failed" | null;
   state: boolean;
+  history: boolean;
 }
 
 /** Sicherung des Tagebuchs auf dem Server: aus (kein Server), gleich, läuft, erledigt oder Server nicht erreichbar. */
@@ -363,7 +377,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [pendingPlan, setPendingPlan] = useState(false);
   const [topPhotos, setTopPhotos] = useState<Record<string, RecipePhoto>>({});
-  const [storageIssues, setStorageIssues] = useState<StorageIssues>({ diary: null, state: false });
+  const [storageIssues, setStorageIssues] = useState<StorageIssues>({ diary: null, state: false, history: false });
   const [syncState, setSyncState] = useState<"idle" | "syncing" | "offline">("idle");
   const [syncRequest, setSyncRequest] = useState(0);
   const [dataSyncState, setDataSyncState] = useState<"idle" | "syncing" | "offline">("idle");
@@ -380,12 +394,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const server = useMemo(() => effectiveServer(serverSetting, DEFAULT_SERVER), [serverSetting]);
   // Speichern: was darf geschrieben werden (nach einem Lesefehler nichts, damit nichts überschrieben wird), was steht
   // schon im Speicher, und das Tagebuch vom alten Speicherort, bis es unter dem eigenen Schlüssel gespeichert ist.
+  // Dasselbe für den Verlauf der Plan-Tage (`history…`).
   const persist = useRef({
     main: true,
     diary: true,
     legacyDiary: undefined as unknown,
     written: new Map<string, string>(),
     queue: Promise.resolve(),
+    history: true,
+    historyWritten: new Map<string, string>(),
+    historyQueue: Promise.resolve(),
   });
   const sync = useRef({ running: false, pulled: false, latest: emptyDiary() });
   // Abgleich von Einstellungen, Plan und Vorrat: läuft gerade, schon einmal geholt (für dieses Konto), neuester Zustand.
@@ -421,6 +439,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         persist.current.legacyDiary = loaded.legacyDiary;
         setStorageIssues((i) => ({ ...i, diary: "unreadable" }));
       }
+      let planHistory: PlanHistory = {};
+      try {
+        const loadedHistory = await loadPlanHistory(AsyncStorage);
+        persist.current.historyWritten = loadedHistory.written;
+        planHistory = loadedHistory.history;
+      } catch {
+        // Speicher nicht lesbar: in dieser Sitzung den Verlauf nicht speichern, sonst wäre der gespeicherte weg.
+        persist.current.history = false;
+        setStorageIssues((i) => ({ ...i, history: true }));
+      }
       // Server-Adresse aus dem Profil (sonst die Standard-Adresse) und die Geräte-ID dafür – vor der ersten Anfrage.
       let setting = emptyServerSetting();
       try {
@@ -441,7 +469,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       serverReady();
       setServerSetting(ids.setting);
       setSession(loadedSession);
-      setState(loaded.state);
+      setState({ ...loaded.state, planHistory });
       setReady(true);
     })().finally(() => serverReady());
   }, []);
@@ -449,11 +477,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready || !persist.current.main) return;
     const legacyDiary = persist.current.legacyDiary;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(legacyDiary === undefined ? state : { ...state, diary: legacyDiary })).then(
+    // Der Verlauf der Plan-Tage hat eigene Schlüssel (unten).
+    const { planHistory: _planHistory, ...main } = state;
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(legacyDiary === undefined ? main : { ...main, diary: legacyDiary })).then(
       () => setStorageIssues((i) => (i.state ? { ...i, state: false } : i)),
       () => setStorageIssues((i) => (i.state ? i : { ...i, state: true })),
     );
   }, [state, ready]);
+
+  // Verlauf der Plan-Tage: nacheinander und nur, was sich geändert hat (lib/planHistory.ts).
+  const planHistory = state.planHistory;
+  useEffect(() => {
+    if (!ready || !persist.current.history) return;
+    const p = persist.current;
+    p.historyQueue = p.historyQueue
+      .then(() => savePlanHistory(AsyncStorage, planHistory, p.historyWritten))
+      .then(
+        () => setStorageIssues((i) => (i.history ? { ...i, history: false } : i)),
+        () => setStorageIssues((i) => (i.history ? i : { ...i, history: true })),
+      );
+  }, [planHistory, ready]);
 
   // Anmelden, Abmelden und neue Kontodaten (Name, Rolle) sofort merken – unabhängig vom übrigen Zustand.
   useEffect(() => {
@@ -478,13 +521,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   /**
    * Zustand ändern und merken, was davon mit dem Konto abgeglichen werden muss (lib/dataSync.ts). Alle Änderungen auf
-   * diesem Gerät laufen hierüber; nur das Übernehmen vom Server nicht (das muss nicht wieder hoch).
+   * diesem Gerät laufen hierüber; nur das Übernehmen vom Server nicht (das muss nicht wieder hoch). Ändern sich Plan
+   * oder Gegessenes, kommen die vergangenen Tage des bisherigen Plans in den Verlauf (lib/planHistory.ts).
    */
   const update = useCallback(
     (change: (s: PersistedState) => PersistedState) =>
       setState((s) => {
-        const next = change(s);
-        if (next === s) return s;
+        const changed = change(s);
+        if (changed === s) return s;
+        const next = keepPastDays(s, changed, today());
         const dataSync = trackChanges(next.dataSync, s, next);
         return dataSync === next.dataSync ? next : { ...next, dataSync };
       }),
@@ -582,8 +627,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         try {
           const { apply, unknown } = await syncData(d.latest, owner, api.dataSync, { skip: serverLacks });
           d.pulled = true;
-          // Ohne update: Was vom Server kommt, muss nicht wieder hoch.
-          setState((current) => apply(current));
+          // Ohne update: Was vom Server kommt, muss nicht wieder hoch. Ersetzt es den Plan, bleiben dessen vergangene
+          // Tage im Verlauf (lib/planHistory.ts).
+          setState((current) => keepPastDays(current, apply(current), today()));
           setServerLacks((lacks) => (sameKinds(lacks, unknown) ? lacks : unknown));
           setDataSyncState("idle");
           // Während des Abgleichs Geändertes gleich hinterherschicken.

@@ -201,6 +201,10 @@ export const it: Dictionary = {
     noAlternatives: "Nessuna alternativa adatta.",
     aiOffline: "Le nuove ricette IA richiedono una connessione al server. Il piano è stato creato con le ricette esistenti.",
     aiDeclined: "Senza il tuo permesso per le funzioni IA, FoodTracker pianifica senza i tuoi desideri, con le ricette esistenti.",
+    history: "🕘 Cronologia",
+    historyIntro: "I giorni passati dei tuoi piani, dal più recente: cosa era previsto e cosa hai mangiato. Restano anche se ripianifichi o inizia un nuovo mese.",
+    historyEmpty: "Ancora nessun giorno passato. Da domani qui vedrai cosa era previsto e cosa hai mangiato.",
+    historyEaten: "✓ Mangiato",
   },
   recipes: {
     watchVideo: "▶ Guarda il video",
@@ -753,6 +757,7 @@ export const it: Dictionary = {
     diaryUnreadable: "⚠️ Non è stato possibile leggere il tuo diario. Per non sovrascrivere nulla, FoodTracker al momento non salva nuove voci: riavvia l'app.",
     diaryFailed: "⚠️ Non è stato possibile salvare il tuo diario: probabilmente la memoria è piena. Salva un backup nel profilo ed elimina ad esempio le tue foto.",
     stateFailed: "⚠️ Non è stato possibile salvare piano, dispensa e ricette: probabilmente la memoria è piena. Il tuo diario non è interessato. Elimina ad esempio le tue foto o le ricette importate.",
+    historyFailed: "⚠️ Non è stato possibile salvare la cronologia dei giorni passati del piano. Se la memoria è piena, elimina ad esempio le tue foto o le ricette importate; altrimenti riavvia l'app.",
   },
   aiConsent: {
     title: "Consentire le funzioni IA?",

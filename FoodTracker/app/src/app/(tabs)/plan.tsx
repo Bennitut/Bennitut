@@ -10,6 +10,7 @@ import { MONTH_WEEKS, PlanError, matchesPreferences, planMonth, weekOfDay } from
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
 import { useI18n } from "../../lib/i18n";
 import { aggregatePantry, today } from "../../lib/pantry";
+import { pastPlanDays, type PastMeal } from "../../lib/planHistory";
 import { planOptions } from "../../lib/profile";
 import { PAGE_SIZE, firstPage } from "../../lib/recipeLists";
 import { finishReplan, mealKey, prepareReplan } from "../../lib/replan";
@@ -36,6 +37,9 @@ export default function PlanScreen() {
   const consent = useAiConsent();
   const todayIndex = plan ? daysBetween(plan.startDate, today()) : 0;
   const [selectedWeek, setSelectedWeek] = useState(() => weekOfDay(Math.max(0, todayIndex)));
+  // „🕘 Verlauf“ statt einer Woche: vergangene Plan-Tage, in Seiten zu 30 Tagen (lib/planHistory.ts).
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyLimit, setHistoryLimit] = useState(PAGE_SIZE);
   const loading = progress !== null;
 
   const options = planOptions(settings);
@@ -113,6 +117,7 @@ export default function PlanScreen() {
       }
       setPlan(finishReplan(month, replan), []);
       setSelectedWeek(Math.max(fromWeek, weekOfDay(Math.max(0, daysBetween(startDate, today())))));
+      setShowHistory(false);
     } catch (e) {
       setError(e instanceof PlanError ? t(`errors.plan_${e.code}`) : i18n.error(e));
     } finally {
@@ -165,6 +170,9 @@ export default function PlanScreen() {
   const allDailyKcal = plan ? plan.weeks.flatMap((w) => w.dailyKcalPerPerson) : [];
   const monthPrice = plan ? plan.weeks.reduce((s, w) => s + w.totalPrice, 0) : 0;
   const avgKcal = allDailyKcal.length ? Math.round(allDailyKcal.reduce((a, b) => a + b, 0) / allDailyKcal.length) : 0;
+  // Verlauf: vergangene Tage früherer Pläne und des aktuellen, neueste zuerst – nur berechnet, wenn er offen ist.
+  const thisYear = today().slice(0, 4);
+  const historyPage = firstPage(showHistory ? pastPlanDays(store.planHistory, plan, eatenMeals, today()) : [], historyLimit);
 
   const renderMeal = (meal: PlannedMeal) => {
     const recipe = recipes.get(meal.recipeId);
@@ -198,6 +206,32 @@ export default function PlanScreen() {
           {/* Gegessenes ist im Tagebuch und aus dem Vorrat gebucht: nicht mehr tauschen. */}
           <Chip label={`⇄ ${t("plan.swap")}`} onPress={() => openSwap(meal)} disabled={loading || eaten} />
         </ChipRow>
+      </View>
+    );
+  };
+
+  /** Gericht im Verlauf: nur zum Ansehen; das Rezept öffnet sich, solange es das Rezept noch gibt. */
+  const renderPastMeal = (date: string, meal: PastMeal) => {
+    const recipe = recipes.get(meal.recipeId);
+    const content = (
+      <View style={{ gap: 2 }}>
+        <Muted>{i18n.mealType(meal.mealType)}</Muted>
+        <Text style={[styles.text, { fontWeight: "600" }]}>{recipe ? i18n.recipe(recipe).name : meal.recipeName}</Text>
+        <Muted>
+          {t("common.portions", { n: i18n.number(meal.portions) })} · {t("common.perPerson", { kcal: meal.kcalPerPortion })}
+        </Muted>
+        {meal.eaten ? <Text style={[styles.muted, { color: colors.primary, fontWeight: "600" }]}>{t("plan.historyEaten")}</Text> : null}
+      </View>
+    );
+    return (
+      <View key={`${date}:${meal.mealType}`} style={{ paddingVertical: 6, borderTopWidth: 1, borderColor: colors.border }}>
+        {recipe ? (
+          <Pressable onPress={() => router.push(`/recipe/${encodeURIComponent(meal.recipeId)}`)} accessibilityRole="button">
+            {content}
+          </Pressable>
+        ) : (
+          content
+        )}
       </View>
     );
   };
@@ -274,16 +308,44 @@ export default function PlanScreen() {
             <Chip
               key={i}
               label={`${t("plan.week", { n: i + 1 })} · ${formatDay(addDays(plan.startDate, w.startDay), i18n.language)}`}
-              selected={selectedWeek === i}
-              onPress={() => setSelectedWeek(i)}
+              selected={!showHistory && selectedWeek === i}
+              onPress={() => {
+                setShowHistory(false);
+                setSelectedWeek(i);
+              }}
             />
           ))}
+          <Chip
+            label={t("plan.history")}
+            selected={showHistory}
+            onPress={() => {
+              setShowHistory(true);
+              setHistoryLimit(PAGE_SIZE);
+            }}
+          />
         </ChipRow>
       ) : null}
 
-      {week ? <Muted>{t("plan.weekPrice", { price: t("plan.approx", { price: i18n.price(week.totalPrice) }) })}</Muted> : null}
+      {plan && showHistory ? (
+        <>
+          <Muted>{t(historyPage.total === 0 ? "plan.historyEmpty" : "plan.historyIntro")}</Muted>
+          {historyPage.shown.map((day) => (
+            <Card key={day.date} style={{ paddingTop: 0, overflow: "hidden" }}>
+              <View style={{ marginHorizontal: -18, paddingHorizontal: 18, paddingVertical: 12, backgroundColor: colors.selected }}>
+                <Text style={[styles.cardTitle, { color: colors.primary }]} accessibilityRole="header">
+                  📅 {formatDay(day.date, i18n.language, day.date.slice(0, 4) !== thisYear)}
+                </Text>
+              </View>
+              {day.meals.map((meal) => renderPastMeal(day.date, meal))}
+            </Card>
+          ))}
+          <ShowMore shown={historyPage.shown.length} total={historyPage.total} onPress={() => setHistoryLimit((n) => n + PAGE_SIZE)} />
+        </>
+      ) : null}
 
-      {days.map((day) => {
+      {week && !showHistory ? <Muted>{t("plan.weekPrice", { price: t("plan.approx", { price: i18n.price(week.totalPrice) }) })}</Muted> : null}
+
+      {(showHistory ? [] : days).map((day) => {
         const isToday = day === todayIndex;
         return (
           <Card key={day} style={{ paddingTop: 0, overflow: "hidden" }}>

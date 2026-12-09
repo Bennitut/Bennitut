@@ -201,6 +201,10 @@ export const de = {
     noAlternatives: "Keine passenden Alternativen gefunden.",
     aiOffline: "Für neue KI-Rezepte braucht die App eine Verbindung zum Server. Der Plan wurde aus den vorhandenen Rezepten erstellt.",
     aiDeclined: "Ohne deine Erlaubnis für die KI-Funktionen plant FoodTracker ohne deine Wünsche – aus den vorhandenen Rezepten.",
+    history: "🕘 Verlauf",
+    historyIntro: "Vergangene Tage deiner Pläne, neueste zuerst: was geplant war und was du gegessen hast. Sie bleiben, auch wenn du neu planst oder ein neuer Monat beginnt.",
+    historyEmpty: "Noch keine vergangenen Tage. Ab morgen steht hier, was geplant war und was du gegessen hast.",
+    historyEaten: "✓ Gegessen",
   },
   recipes: {
     watchVideo: "▶ Video ansehen",
@@ -753,6 +757,7 @@ export const de = {
     diaryUnreadable: "⚠️ Dein Tagebuch konnte nicht gelesen werden. Damit nichts überschrieben wird, speichert FoodTracker gerade keine neuen Einträge – bitte die App neu starten.",
     diaryFailed: "⚠️ Dein Tagebuch konnte nicht gespeichert werden – vermutlich ist der Speicher voll. Speichere im Profil eine Sicherung und lösche z. B. eigene Fotos.",
     stateFailed: "⚠️ Plan, Vorrat und Rezepte konnten nicht gespeichert werden – vermutlich ist der Speicher voll. Dein Tagebuch ist davon nicht betroffen. Lösche z. B. eigene Fotos oder importierte Rezepte.",
+    historyFailed: "⚠️ Der Verlauf deiner vergangenen Plan-Tage konnte nicht gespeichert werden. Ist der Speicher voll, lösche z. B. eigene Fotos oder importierte Rezepte; sonst starte die App neu.",
   },
   aiConsent: {
     title: "KI-Funktionen erlauben?",

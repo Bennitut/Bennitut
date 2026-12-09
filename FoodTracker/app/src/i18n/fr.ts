@@ -201,6 +201,10 @@ export const fr: Dictionary = {
     noAlternatives: "Aucune alternative adaptée.",
     aiOffline: "Les nouvelles recettes IA nécessitent une connexion au serveur. Le menu a été créé à partir des recettes existantes.",
     aiDeclined: "Sans votre autorisation pour les fonctions IA, FoodTracker planifie sans vos souhaits – avec les recettes existantes.",
+    history: "🕘 Historique",
+    historyIntro: "Les jours passés de vos menus, du plus récent au plus ancien : ce qui était prévu et ce que vous avez mangé. Ils restent, même si vous replanifiez ou qu'un nouveau mois commence.",
+    historyEmpty: "Pas encore de jours passés. Dès demain, vous verrez ici ce qui était prévu et ce que vous avez mangé.",
+    historyEaten: "✓ Mangé",
   },
   recipes: {
     watchVideo: "▶ Voir la vidéo",
@@ -753,6 +757,7 @@ export const fr: Dictionary = {
     diaryUnreadable: "⚠️ Votre journal n'a pas pu être lu. Pour ne rien écraser, FoodTracker n'enregistre pas de nouvelles entrées pour l'instant – redémarrez l'app.",
     diaryFailed: "⚠️ Votre journal n'a pas pu être enregistré – la mémoire est sans doute pleine. Faites une sauvegarde dans votre profil et supprimez par exemple vos propres photos.",
     stateFailed: "⚠️ Le menu, le garde-manger et les recettes n'ont pas pu être enregistrés – la mémoire est sans doute pleine. Votre journal n'est pas concerné. Supprimez par exemple vos propres photos ou des recettes importées.",
+    historyFailed: "⚠️ L'historique de vos jours de menu passés n'a pas pu être enregistré. Si la mémoire est pleine, supprimez par exemple vos propres photos ou des recettes importées ; sinon, redémarrez l'application.",
   },
   aiConsent: {
     title: "Autoriser les fonctions IA ?",

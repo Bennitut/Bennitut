@@ -518,7 +518,8 @@ enthält (`repoSecrets.test.ts`: Schlüssel, Passwörter in Adressen, private Sc
 allen eingecheckten Dateien).
 Der Web-Rauchtest öffnet jede Seite in headless Chromium und spielt Fragebogen → Monatsplan → Einkauf (zwei Zeilen
 abhaken und in den Vorrat buchen) → Vorrat durch, danach „Entdecken“ und Tauschen (nicht alle Fotos auf einmal;
-Gegessenes bleibt, und mit Playwrights Uhr drei Tage später auch die vergangenen Tage),
+Gegessenes bleibt, und mit Playwrights Uhr drei Tage später auch die vergangenen Tage; zwei Tage später „Neu planen“
+stehen die alten Tage unter „🕘 Verlauf“),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
 vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
@@ -591,6 +592,10 @@ etwas seltener gewählt, damit der Monat abwechslungsreich bleibt. Beim Tauschen
 betroffenen Woche neu geplant; schon vergangene Tage und Gegessenes behandelt der Planer dabei wie fixierte Gerichte
 (ohne 🔒, `app/src/lib/replan.ts`). „Neu planen“ beginnt einen neuen Monat ab heute und nimmt das Gegessene von heute
 mit. Auf dem Handy rechnet die App Woche für Woche mit Fortschrittsanzeige.
+Ersetzt ein neuer Plan den alten (auf dem Gerät oder über den Abgleich), bleiben dessen vergangene Tage im **Verlauf**:
+im Plan neben den Wochen unter „🕘 Verlauf“, neueste zuerst, je Tag die Gerichte mit Portionen, kcal und „✓ Gegessen“,
+in Seiten zu 30 Tagen. Nichts daraus wird automatisch gelöscht; gespeichert wird er wie das Tagebuch unter eigenen
+Schlüsseln, ein Teil pro Jahr (`app/src/lib/planHistory.ts`). Abgleich mit dem Konto: kommt mit V4.1 Teil 3.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.

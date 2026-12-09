@@ -201,6 +201,10 @@ export const en: Dictionary = {
     noAlternatives: "No matching alternatives found.",
     aiOffline: "New AI recipes need a connection to the server. The plan was created from the existing recipes.",
     aiDeclined: "Without your permission for the AI features, FoodTracker plans without your wishes – using the existing recipes.",
+    history: "🕘 History",
+    historyIntro: "Past days of your plans, newest first: what was planned and what you ate. They stay when you re-plan or a new month starts.",
+    historyEmpty: "No past days yet. Starting tomorrow, you'll see here what was planned and what you ate.",
+    historyEaten: "✓ Eaten",
   },
   recipes: {
     watchVideo: "▶ Watch video",
@@ -753,6 +757,7 @@ export const en: Dictionary = {
     diaryUnreadable: "⚠️ Your diary could not be read. So that nothing gets overwritten, FoodTracker is not saving new entries right now – please restart the app.",
     diaryFailed: "⚠️ Your diary could not be saved – storage is probably full. Save a backup in your profile and delete, for example, your own photos.",
     stateFailed: "⚠️ Plan, pantry and recipes could not be saved – storage is probably full. Your diary is not affected. Delete, for example, your own photos or imported recipes.",
+    historyFailed: "⚠️ The history of your past plan days could not be saved. If storage is full, delete, for example, your own photos or imported recipes; otherwise restart the app.",
   },
   aiConsent: {
     title: "Allow AI features?",

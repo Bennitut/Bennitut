@@ -6,7 +6,8 @@
 //                                     # zeigt „Bald verfügbar“) → Vorrat → „Gegessen“ durch, danach „Entdecken“
 //                                     # (Community „Bald verfügbar“), die Tab-Leiste bei 360 px in fünf Sprachen und Tauschen
 //                                     # (zuerst 30 Rezepte, nicht alle Fotos auf einmal; Gegessenes bleibt mit „✓“ und
-//                                     # ohne 🔒, wenn ein anderes Gericht getauscht wird), zuletzt „Bald verfügbar“
+//                                     # ohne 🔒, wenn ein anderes Gericht getauscht wird), den „🕘 Verlauf“ vergangener
+//                                     # Plan-Tage nach „Neu planen“ zwei Tage später, zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
@@ -535,6 +536,87 @@ async function main() {
     await later.close();
   } catch (e) {
     failures.push(`Tauschen drei Tage später: ${e.message.split("\n")[0]}`);
+  }
+
+  // Verlauf (V4.1 Teil 2): Seit dem Hauptablauf ist ein Gericht des ersten Tages gegessen. Zwei Tage später (Playwrights
+  // Uhr) „Neu planen“: Der neue Plan beginnt dann, die beiden vergangenen Tage des alten stehen unter „🕘 Verlauf“ –
+  // neueste zuerst, mit „✓ Gegessen“ beim gegessenen Gericht –, auch nach dem Neuladen, unter eigenen Schlüsseln statt im
+  // übrigen Zustand. Vorher waren sie mit dem neuen Plan weg.
+  try {
+    const later = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+    const hpage = await later.newPage();
+    watch(hpage, "Verlauf zwei Tage später");
+    await hpage.clock.setFixedTime(new Date(Date.now() + 2 * 86_400_000));
+    await hpage.goto(site + "/plan", { waitUntil: "networkidle" });
+    await hpage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const saved = () => hpage.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const before = await saved();
+    const start = before.plan.startDate;
+    const oldMeals = before.plan.weeks[0].meals.filter((m) => m.day < 2);
+    if (before.eatenMeals?.length !== 1 || oldMeals.length === 0) throw new Error(`erwartet ein gegessenes Gericht und Gerichte an Tag 1 und 2, gespeichert ist ${JSON.stringify(before.eatenMeals)}`);
+    await hpage.getByText("Neu planen", { exact: true }).last().click();
+    await hpage.waitForFunction((s) => {
+      const plan = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan;
+      return plan && plan.startDate !== s;
+    }, start, { timeout: 60_000 });
+    await hpage.getByText("Neu planen", { exact: true }).last().waitFor({ timeout: 60_000 });
+    const stored = await hpage.evaluate(() => {
+      const meta = JSON.parse(localStorage.getItem("foodtracker/planHistory/v1") ?? "null");
+      const rows = (meta?.years ?? []).flatMap((y) => JSON.parse(localStorage.getItem(`foodtracker/planHistory/v1/${y}`) ?? "[]"));
+      return { rows, inState: "planHistory" in JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}") };
+    });
+    if (stored.inState) throw new Error("der Verlauf steht im übrigen Zustand statt unter eigenen Schlüsseln");
+    const [eatenDay, eatenType] = before.eatenMeals[0].split(":");
+    const day = (d) => {
+      const [y, m, n] = start.split("-").map(Number);
+      const date = new Date(y, m - 1, n + d);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
+    const expected = oldMeals.map((m) => `${day(m.day)} ${m.mealType} ${m.recipeId} ${m.day === Number(eatenDay) && m.mealType === eatenType ? 1 : 0}`).sort();
+    const got = stored.rows.map((r) => `${r[0]} ${r[1]} ${r[2]} ${r[6]}`).sort();
+    if (JSON.stringify(got) !== JSON.stringify(expected)) throw new Error(`gespeicherter Verlauf ${JSON.stringify(got)} statt ${JSON.stringify(expected)}`);
+    const showHistory = async () => {
+      await hpage.getByRole("button", { name: "🕘 Verlauf", exact: true }).click();
+      // Tage als Überschriften mit „📅“ (die Kopfzeile „Plan“ der Navigation ist auch eine).
+      const dayHeadings = hpage.getByRole("heading").filter({ hasText: /^📅/ });
+      await dayHeadings.first().waitFor({ timeout: 5_000 });
+      const headings = await dayHeadings.allInnerTexts();
+      const dayMonth = (d) => `${Number(day(d).slice(8))}.${Number(day(d).slice(5, 7))}.`;
+      if (headings.length !== 2 || !headings[0].includes(dayMonth(1)) || !headings[1].includes(dayMonth(0))) {
+        throw new Error(`Verlauf zeigt ${JSON.stringify(headings)} statt Tag 2 (${dayMonth(1)}) und Tag 1 (${dayMonth(0)}), neueste zuerst`);
+      }
+      const meals = await hpage.getByText(/^(Frühstück|Mittagessen|Abendessen)$/).count();
+      if (meals !== oldMeals.length) throw new Error(`Verlauf zeigt ${meals} Gerichte statt ${oldMeals.length}`);
+      const eaten = await hpage.getByText("✓ Gegessen", { exact: true }).count();
+      if (eaten !== 1) throw new Error(`Verlauf zeigt ${eaten}× „✓ Gegessen“ statt 1×`);
+    };
+    await showHistory();
+    // Hell und dunkel keine Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS je ein Screenshot für den Tagesbericht.
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    for (const [n, scheme] of [[9, "light"], [10, "dark"]]) {
+      await hpage.emulateMedia({ colorScheme: scheme });
+      await hpage.waitForTimeout(400);
+      for (const low of (await hpage.evaluate(contrastScan)).low) failures.push(`Verlauf ${scheme}: Kontrast ${low}`);
+      if (screens) {
+        await hpage.getByRole("button", { name: "🕘 Verlauf", exact: true }).evaluate((chip) => chip.scrollIntoView({ block: "start" }));
+        await hpage.waitForTimeout(300);
+        await hpage.screenshot({ path: path.join(screens, `${n}-verlauf-${scheme === "dark" ? "dunkel" : "hell"}.jpg`), type: "jpeg", quality: 75 });
+      }
+    }
+    await hpage.emulateMedia({ colorScheme: "light" });
+    await hpage.reload({ waitUntil: "networkidle" });
+    await hpage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    await showHistory();
+    // Nur zum Ansehen, aber das Rezept öffnet sich: das erste Gericht des neuesten Tages.
+    const order = ["breakfast", "lunch", "dinner"];
+    const newest = oldMeals.filter((m) => m.day === 1).sort((a, b) => order.indexOf(a.mealType) - order.indexOf(b.mealType))[0];
+    await hpage.getByText(/^(Frühstück|Mittagessen|Abendessen)$/).first().click();
+    await hpage.waitForURL((url) => url.pathname === `${base}/recipe/${newest.recipeId}`, { timeout: 10_000 });
+    console.log(`Verlauf: Nach „Neu planen“ zwei Tage später stehen die ${oldMeals.length} Gerichte der Tage 1 und 2 unter „🕘 Verlauf“ (neueste zuerst, 1× „✓ Gegessen“, Kontrast hell und dunkel), auch nach dem Neuladen, unter eigenen Schlüsseln; ein Tipp öffnet das Rezept.`);
+    await later.close();
+  } catch (e) {
+    failures.push(`Verlauf: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“
