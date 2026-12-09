@@ -91,7 +91,9 @@ fertig** (Farbschema hell und dunkel für alle Bildschirme, die App folgt dem Ge
 Schemata, hell dafür ein dunkleres Grün). Seit 09.12., 7 Uhr ist **V3.4 fertig** (Teil 2: Auswahl „Darstellung“ im
 Profil – Automatisch, Hell, Dunkel –, mit Konto abgeglichen, am Handy auch für Tastatur und Systemdialoge, im Browser
 für die Browserleiste; Screenshots beider Modi für den Tagesbericht) – **damit ist Vorrang 3 fertig**.
-**Jetzt:** weiter mit **Aufgabe 13** (Textfelder nach einem Abgleich, unter „Aufgaben“), dann der Reihe nach;
+Seit 09.12., 11 Uhr ist **Aufgabe 13 fertig** (Wünsche im Plan und Anzeigename zeigen nach einem Abgleich den neuen
+Text, Weitertippen baut darauf auf). **Jetzt:** weiter mit **Aufgabe 14** (Plan: Tauschen und Neu planen behalten, was
+war, unter „Aufgaben“), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch 188 von 236, weiter in Katalogreihenfolge ab
 `w_tonkatsu`).
@@ -1198,9 +1200,10 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   Server ohne Wirkung“, „KI-Fehlertexte nennen den Laptop“, „Englische App-Texte mischen Schreibweisen“, „Mail mit dem
   Code duzt auf Französisch“.
   - 08.12.2026: Tab-Leiste bei 360 px in allen fünf Sprachen ohne Abschneiden (vorher „Aujourd'hui“, „Provisions“, „Despensa“ und knapp „Shopping“): Die Beschriftung nutzt 58 statt 50 px (negativer Rand gegen den festen Innenabstand von React Navigation, im Browser zusätzlich ohne die 100-%-Grenze von react-native-web), und eine Sprache mit einer Beschriftung über zehn Zeichen (Französisch) bekommt 10 statt 11 px – die Standardgröße von React Navigation. `colors.warning` ist jetzt #A0561A (5,5 : 1 auf Weiß, 4,9 : 1 auf Hellorange und Hintergrund, vorher 2,9 bzw. 2,6 : 1), `warningText` entfällt; die Farben liegen in `components/colors.ts` ohne react-native, damit ein Test den Kontrast nach WCAG rechnen kann. Chips melden ihren Zustand im Browser mit `aria-pressed` (für Schaltflächen gibt es `aria-selected` dort nicht), in der App mit `aria-selected`/`aria-disabled`. Anzeigename im Profil nur mit Server. KI-Fehlermeldungen in fünf Sprachen allgemein, ohne Ollama, Modell, ffmpeg, „Server-Rechner“ und README; was fehlt, schreibt der Server bei jeder abgelehnten KI-Anfrage ins Serverfenster („KI-Anfrage abgelehnt: gemma4:e4b fehlt – „ollama pull gemma4:e4b““). Englische App-Texte amerikanisch (favorite, catalog, analyze, recognize, canceled), ein Test findet britische Schreibweisen. Die Mail mit dem Code siezt auf Französisch. 4 App-Tests (321), 2 Server-Tests (513); Web-Rauchtest mit Tab-Leiste bei 360 px in fünf Sprachen, Chips im Fragebogen und „Gegessen“ sowie ohne Anzeigename – gegen den alten Stand rot, jetzt grün; Ende-zu-Ende- und Konto-Test grün (der Konto-Test erwartet den neuen Text).
-- [ ] **13. Textfelder nach einem Abgleich:** Wünsche im Plan und Anzeigename zeigen nach einem Abgleich von einem
+- [x] **13. Textfelder nach einem Abgleich:** Wünsche im Plan und Anzeigename zeigen nach einem Abgleich von einem
   anderen Gerät den alten Text, Weitertippen schreibt ihn zurück. Kontrolliert machen bzw. mit `key` neu aufbauen, mit
   Test. Idee „Textfelder zeigen nach einem Abgleich den alten Text“.
+  - 09.12.2026: `SyncedInput` in `components/ui.tsx`, Logik in `lib/syncedText.ts`: ein kontrolliertes Feld, das zeigt, was getippt wurde (beim Anzeigenamen auch ein Leerzeichen am Ende, das nicht gespeichert wird), und einen neuen Wert aus dem Zustand übernimmt, sobald er nicht von dieser Eingabe stammt – dann kam er vom Abgleich. Kontrolliert statt `key`, weil ein neu aufgebautes Feld den Fokus verlöre; ohne `useEffect` und ohne `setState` beim Rendern (der angezeigte Text wird aus Eingabe und Zustand abgeleitet). Wünsche im Plan und Anzeigename nutzen es; ein Test schlägt an, sobald ein Bildschirm wieder `defaultValue={settings.…}` nimmt. 5 App-Tests (370). `web:account` öffnet im ersten Browser Profil bzw. Plan, ändert im zweiten Anzeigename und Wünsche und gleicht im ersten wie beim Zurückkehren in den Tab ab – gegen den alten Stand rot („Offenes Feld „Anzeigename“ zeigt nach dem Abgleich „Nachtschicht““, Weitertippen schrieb „Nachtschicht 2“ bzw. „Mehr Gemüse und Tofu“ ins Konto), jetzt grün. Dabei gesehen: Im Browser folgte ein Feld, in das noch nie getippt wurde, auch vorher dem neuen Wert; betroffen war, wer schon getippt hatte. Web-Rauchtest und Bundles für iOS und Android grün.
 - [ ] **14. Plan: Tauschen und Neu planen behalten, was war:** Tauschen in der laufenden Woche plant die schon
   vergangenen Tage mit (dort steht danach ein anderes Gericht, auch bei Gegessenem), „Neu planen“ an einem späteren Tag
   setzt das Gegessene von heute zurück. Vergangenes und Gegessenes wie fixiert behandeln, ohne dass danach 🔒 erscheint;
@@ -1579,10 +1582,11 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Sprache und Region gelten mit Konto auf allen Geräten:** Sie stehen in den Einstellungen und werden mit abgeglichen
   (stellt man am iPhone zum Testen Englisch ein, ist auch der Laptop danach englisch). Falls Benjamin das pro Gerät will:
   `language` und `region` in `recordsOf` weglassen und beim Übernehmen behalten. (27.11.2026)
-- **Textfelder zeigen nach einem Abgleich den alten Text:** Wünsche im Plan und Anzeigename im Profil sind
+- ✅ **Textfelder zeigen nach einem Abgleich den alten Text:** Wünsche im Plan und Anzeigename im Profil sind
   unkontrollierte Felder (`defaultValue`); kommt ein neuer Wert von einem anderen Gerät, steht im offenen Feld bis zum
   nächsten Öffnen der alte – tippt man dann weiter, gilt wieder der alte Text plus Eingabe. Kontrolliert machen oder mit
-  `key` neu aufbauen, wenn der Wert von außen kommt. (27.11.2026)
+  `key` neu aufbauen, wenn der Wert von außen kommt. (27.11.2026) Erledigt 09.12.2026: kontrolliertes Feld
+  `SyncedInput`, Ende-zu-Ende-Test mit zwei Browsern (Aufgabe 13).
 - **Bestellungen werden nicht abgeglichen:** `orders` (Demo-Lieferdienst) bleiben auf dem Gerät; was eine Bestellung in
   den Vorrat bucht, gleicht der Vorrat ab, und „in den Vorrat gebucht“ verhindert doppeltes Buchen auch auf anderen
   Geräten. Mit einem echten Lieferdienst neu ansehen. (27.11.2026)

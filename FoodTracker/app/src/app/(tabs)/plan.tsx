@@ -4,7 +4,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "rea
 import { useAiConsent } from "../../components/AiConsent";
 import { AiStarting } from "../../components/AiStarting";
 import { RecipeThumb } from "../../components/RecipeThumb";
-import { Button, Card, Chip, ChipRow, ErrorText, Input, Muted, Screen, ShowMore, useAppTheme } from "../../components/ui";
+import { Button, Card, Chip, ChipRow, ErrorText, Muted, Screen, ShowMore, SyncedInput, useAppTheme } from "../../components/ui";
 import { ApiError, hasServer, api } from "../../lib/api";
 import { MONTH_WEEKS, PlanError, matchesPreferences, planMonth, weekOfDay } from "../../lib/catalog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
@@ -214,12 +214,12 @@ export default function PlanScreen() {
           </Link>
           {/* Wünsche für neue KI-Rezepte braucht Claude über den Server; ohne ihn bleibt die Karte aufgeräumt. */}
           {hasServer() ? (
-            <Input
+            <SyncedInput
               placeholder={t("plan.wishesPlaceholder")}
-              defaultValue={settings.preferences}
+              value={settings.preferences}
               // So viel nimmt der Server für Wünsche an (POST /api/plan).
               maxLength={1000}
-              onChangeText={(preferences) => store.updateSettings({ preferences })}
+              onChangeValue={(preferences) => store.updateSettings({ preferences })}
             />
           ) : null}
           <Muted>{t("plan.pantryHint", { n: aggregatePantry(pantry).length })}</Muted>

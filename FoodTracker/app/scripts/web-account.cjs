@@ -10,7 +10,8 @@
 //                                     # Abmelden, Anmelden mit altem und neuem Passwort, „Passwort vergessen?“ bis zum
 //                                     # falschen Code; Fragebogen, Monatsplan und zwei gebuchte Zeilen kommen in einem
 //                                     # frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurück, eine dort
-//                                     # abgehakte Zeile kommt im ersten an; ein Favorit, eine Kopie mit eigenem
+//                                     # abgehakte Zeile kommt im ersten an, Wünsche im Plan und Anzeigename von
+//                                     # dort erscheinen im ersten in offenen Feldern (Aufgabe 13); ein Favorit, eine Kopie mit eigenem
 //                                     # Foto und ein „Nur ich“-Foto der Galerie kommen ebenso mit (die Fotos im
 //                                     # zweiten vom Server, im ersten bleiben sie auf dem Gerät); ein älterer
 //                                     # Server, der „photos“ nicht kennt (nachgestellt, lehnt ab wie bis 03.12.2026):
@@ -514,6 +515,52 @@ async function main() {
     await other.goto(`${site}/profile`, { waitUntil: "networkidle" });
     await other.getByText("sind auf allen deinen Geräten gleich", { exact: false }).first().waitFor({ timeout: 15_000 });
     await waitForServer((k) => marksOn(k, "c:") === 3);
+
+    // Aufgabe 13: Wünsche im Plan und Anzeigename kommen vom anderen Gerät auch in Felder, die gerade offen sind. Im
+    // ersten Browser ist das Feld offen, im zweiten ändert sich der Wert, im ersten folgt der Abgleich wie beim
+    // Zurückkehren in den Tab: Das Feld zeigt den neuen Text, Weitertippen baut darauf auf – vorher blieb der alte
+    // stehen und ging mit der Eingabe zurück ins Konto.
+    const wishesIn = (p) => p.getByPlaceholder(/Wünsche für neue KI-Rezepte/);
+    const nameIn = (p) => p.getByLabel("Anzeigename", { exact: true });
+    const settingsOnServer = (k) => k.settings?.changes?.[0]?.data ?? {};
+    const valueBecomes = async (locator, expected) => {
+      for (let i = 0; i < 60; i++) {
+        if ((await locator.inputValue()) === expected) return true;
+        await page.waitForTimeout(250);
+      }
+      return false;
+    };
+    const syncFirst = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    // Anzeigename: Profil im ersten Browser offen (neu laden, damit es den Knopf „Profil“ nur im Plan gibt).
+    await page.goto(`${site}/plan`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "Profil", exact: true }).click();
+    await page.waitForURL(/\/profile$/);
+    await nameIn(page).waitFor({ timeout: 10_000 });
+    await nameIn(other).fill("Zweites Gerät");
+    await waitForServer((k) => settingsOnServer(k).displayName === "Zweites Gerät");
+    await syncFirst();
+    if (!(await valueBecomes(nameIn(page), "Zweites Gerät"))) failures.push(`Offenes Feld „Anzeigename“ zeigt nach dem Abgleich „${await nameIn(page).inputValue()}“`);
+    await nameIn(page).press("End");
+    await nameIn(page).pressSequentially(" 2");
+    const renamed = settingsOnServer(await waitForServer((k) => settingsOnServer(k).displayName !== "Zweites Gerät"));
+    if (renamed.displayName !== "Zweites Gerät 2") failures.push(`Weitertippen im Anzeigenamen schreibt „${renamed.displayName}“ ins Konto`);
+    // Wünsche: Plan im ersten Browser offen, dort schon etwas getippt (ein Feld, in das nie getippt wurde, folgt im
+    // Browser auch ohne Änderung dem neuen Wert).
+    await page.goBack();
+    await wishesIn(page).fill("Mehr Gemüse");
+    await waitForServer((k) => settingsOnServer(k).preferences === "Mehr Gemüse");
+    await other.goto(`${site}/plan`, { waitUntil: "networkidle" });
+    await wishesIn(other).fill("Mehr Linsen");
+    await waitForServer((k) => settingsOnServer(k).preferences === "Mehr Linsen");
+    await syncFirst();
+    if (!(await valueBecomes(wishesIn(page), "Mehr Linsen"))) failures.push(`Offenes Feld „Wünsche“ im Plan zeigt nach dem Abgleich „${await wishesIn(page).inputValue()}“`);
+    await wishesIn(page).press("End");
+    await wishesIn(page).pressSequentially(" und Tofu");
+    const wished = settingsOnServer(await waitForServer((k) => settingsOnServer(k).preferences !== "Mehr Linsen"));
+    if (wished.preferences !== "Mehr Linsen und Tofu") failures.push(`Weitertippen in den Wünschen schreibt „${wished.preferences}“ ins Konto`);
+    if (wished.displayName !== "Zweites Gerät 2") failures.push(`Anzeigename nach den Wünschen: „${wished.displayName}“`);
+    await tapOn(page, "Einkauf");
+    step("Wünsche im Plan und Anzeigename aus dem zweiten Browser erscheinen im ersten in den offenen Feldern, Weitertippen baut darauf auf");
     await freshContext.close();
     await page.reload({ waitUntil: "networkidle" });
     await page.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });

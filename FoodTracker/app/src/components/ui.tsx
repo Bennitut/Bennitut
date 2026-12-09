@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View, type TextInputProps, type ViewStyle } from "react-native";
 import { useI18n } from "../lib/i18n";
+import { draftOf, typeText, withValue } from "../lib/syncedText";
 import type { Nutrients } from "../lib/types";
 import { useAppTheme } from "./theme";
 
@@ -157,6 +158,36 @@ export function ChipRow({ children }: { children: ReactNode }) {
 export function Input({ style, ...props }: TextInputProps) {
   const { colors, styles } = useAppTheme();
   return <TextInput placeholderTextColor={colors.muted} {...props} style={[styles.input, style]} />;
+}
+
+/**
+ * Textfeld für eine Einstellung, die mit dem Konto auch von einem anderen Gerät kommt (Aufgabe 13): Kommt ein neuer Wert
+ * vom Abgleich, zeigt das Feld ihn, und Weitertippen baut darauf auf. `normalize` (z. B. ohne Leerzeichen am Ende) gilt
+ * nur für den gespeicherten Wert – im Feld bleibt stehen, was getippt wurde (lib/syncedText.ts).
+ */
+export function SyncedInput({
+  value,
+  onChangeValue,
+  normalize,
+  ...props
+}: Omit<TextInputProps, "value" | "defaultValue" | "onChangeText"> & {
+  value: string;
+  onChangeValue: (value: string) => void;
+  normalize?: (text: string) => string;
+}) {
+  const [draft, setDraft] = useState(() => draftOf(value));
+  const shown = withValue(draft, value);
+  return (
+    <Input
+      {...props}
+      value={shown.text}
+      onChangeText={(text) => {
+        const saved = normalize ? normalize(text) : text;
+        setDraft(typeText(text, saved));
+        onChangeValue(saved);
+      }}
+    />
+  );
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
