@@ -12,8 +12,8 @@ import { useI18n } from "../../lib/i18n";
 import { aggregatePantry, today } from "../../lib/pantry";
 import { planOptions } from "../../lib/profile";
 import { PAGE_SIZE, firstPage } from "../../lib/recipeLists";
-import { prepareReplan } from "../../lib/replan";
-import { mealKey, useStore } from "../../lib/store";
+import { finishReplan, mealKey, prepareReplan } from "../../lib/replan";
+import { useStore } from "../../lib/store";
 import type { LockedMeal, MonthPlan, PlannedMeal, WeekPlan } from "../../lib/types";
 
 /** Kleinere Suchtiefe auf dem Handy: gleiche Qualität, halbe Rechenzeit. */
@@ -57,7 +57,17 @@ export default function PlanScreen() {
     setError(null);
     setNotice(wishes && !useWishes ? t("plan.aiDeclined") : null);
     setProgress(fromWeek + 1);
-    const { startDate, keepWeeks, locked } = prepareReplan({ plan, fromWeek, swapped: extraLock, mealTypes: settings.mealTypes, today: today() });
+    // Vergangenes und Gegessenes bleibt, wie es war (lib/replan.ts).
+    const replan = prepareReplan({
+      plan,
+      fromWeek,
+      swapped: extraLock,
+      mealTypes: settings.mealTypes,
+      today: today(),
+      eaten: eatenMeals,
+      hasRecipe: (id) => recipes.has(id),
+    });
+    const { startDate, keepWeeks, locked } = replan;
     const request = {
       ...options,
       people: settings.people,
@@ -73,7 +83,7 @@ export default function PlanScreen() {
     if (useWishes) {
       try {
         const result = await api.plan({ ...request, startDate, recipes: userRecipes, preferences: wishes, language: i18n.language });
-        setPlan(result.plan, result.extraRecipes);
+        setPlan(finishReplan(result.plan, replan), result.extraRecipes);
         setProgress(null);
         return;
       } catch (e) {
@@ -101,7 +111,7 @@ export default function PlanScreen() {
           untilWeek: week + 1,
         });
       }
-      setPlan(month, []);
+      setPlan(finishReplan(month, replan), []);
       setSelectedWeek(Math.max(fromWeek, weekOfDay(Math.max(0, daysBetween(startDate, today())))));
     } catch (e) {
       setError(e instanceof PlanError ? t(`errors.plan_${e.code}`) : i18n.error(e));
@@ -185,7 +195,8 @@ export default function PlanScreen() {
         <ChipRow>
           <Chip label={eaten ? t("plan.eaten") : t("plan.markEaten")} selected={eaten} disabled={eaten} onPress={() => markMealEaten(meal, name)} />
           <Chip label={meal.locked ? `🔒 ${t("plan.unlock")}` : t("plan.lock")} selected={meal.locked} onPress={() => toggleLock(meal)} />
-          <Chip label={`⇄ ${t("plan.swap")}`} onPress={() => openSwap(meal)} disabled={loading} />
+          {/* Gegessenes ist im Tagebuch und aus dem Vorrat gebucht: nicht mehr tauschen. */}
+          <Chip label={`⇄ ${t("plan.swap")}`} onPress={() => openSwap(meal)} disabled={loading || eaten} />
         </ChipRow>
       </View>
     );

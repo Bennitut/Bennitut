@@ -24,6 +24,7 @@ import { addEntry, emptyDiary, loadDiary, removeEntry, saveDiary, syncDiary, typ
 import { importDiaryJson, type ImportResult } from "./history";
 import { addToPantry, consumeMeal, migrateStock, newId, nowTime, setPantryAmount, today, type StockItem } from "./pantry";
 import { withStoredTexts } from "./recipeText";
+import { carryEaten, mealKey } from "./replan";
 import { loadSession, sessionFor, sessionWriter, type Session } from "./session";
 import {
   SERVER_KEY,
@@ -739,13 +740,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // KI-Rezepte aus dem alten Plan behalten, solange sie noch eingeplant sind.
           const used = new Set(plan.weeks.flatMap((w) => w.meals.map((m) => m.recipeId)));
           const planRecipes = [...s.planRecipes, ...extraRecipes].filter((r) => used.has(r.id));
-          // Gegessenes bleibt markiert, wenn derselbe Monat neu geplant wurde.
+          // Abgehakte Einkäufe bleiben, wenn derselbe Monat neu geplant wurde; Gegessenes bleibt beim Gericht, auch wenn
+          // der neue Plan heute beginnt (lib/replan.ts).
           const samePlan = s.plan?.startDate === plan.startDate;
           return {
             ...s,
             plan,
             planRecipes,
-            eatenMeals: samePlan ? s.eatenMeals : [],
+            eatenMeals: carryEaten(s.plan, plan, s.eatenMeals),
             shoppingChecked: samePlan ? s.shoppingChecked : [],
             shoppingBooked: samePlan ? s.shoppingBooked : [],
           };
@@ -935,6 +937,3 @@ export function useStore(): Store {
   if (!store) throw new Error("useStore muss innerhalb von StoreProvider verwendet werden");
   return store;
 }
-
-/** Eindeutiger Schlüssel einer geplanten Mahlzeit im Monat. */
-export const mealKey = (meal: Pick<PlannedMeal, "day" | "mealType">) => `${meal.day}:${meal.mealType}`;

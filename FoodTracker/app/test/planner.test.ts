@@ -15,7 +15,7 @@ import {
 import { addDays } from "../src/lib/dates";
 import { addToPantry, aggregatePantry, consumeMeal, totalOf, type StockItem } from "../src/lib/pantry";
 import { planOptions } from "../src/lib/profile";
-import { prepareReplan } from "../src/lib/replan";
+import { carryEaten, finishReplan, mealKey, prepareReplan } from "../src/lib/replan";
 import type { MonthPlan, PlannedMeal, Recipe, Settings } from "../src/lib/types";
 import { settings } from "./fixtures";
 
@@ -116,9 +116,11 @@ describe("Planer in der App (ohne Server)", () => {
     assert.deepEqual(month, planMonth({ request: requestFor(answers), recipes: RECIPES, ingredients, startDate: START }));
   });
 
+  const at = (plan: MonthPlan, day: number, mealType: string) => plan.weeks.flatMap((w) => w.meals).find((m) => m.day === day && m.mealType === mealType)!;
+  const hasRecipe = (id: string) => recipeById.has(id);
+
   it("Tauschen drei Tage nach Planbeginn: Das Rezept kommt an den gewählten Tag, fixierte Gerichte bleiben", () => {
     // Wie im Plan-Tab: Mittagessen an Tag 2 ist fixiert, heute ist Tag 3, getauscht wird das Abendessen an Tag 5.
-    const at = (plan: MonthPlan, day: number, mealType: string) => plan.weeks.flatMap((w) => w.meals).find((m) => m.day === day && m.mealType === mealType)!;
     const withLock: MonthPlan = {
       ...month,
       weeks: month.weeks.map((w) => ({ ...w, meals: w.meals.map((m) => (m.day === 2 && m.mealType === "lunch" ? { ...m, locked: true } : m)) })),
@@ -126,12 +128,51 @@ describe("Planer in der App (ohne Server)", () => {
     const options = planOptions(answers);
     const alternative = RECIPES.find((r) => r.mealTypes.includes("dinner") && r.id !== at(month, 5, "dinner").recipeId && matchesPreferences(r, options, ingredients))!;
     const swapped = { day: 5, mealType: "dinner" as const, recipeId: alternative.id };
-    const replan = prepareReplan({ plan: withLock, fromWeek: weekOfDay(swapped.day), swapped, mealTypes: answers.mealTypes, today: addDays(START, 3) });
+    const replan = prepareReplan({ plan: withLock, fromWeek: weekOfDay(swapped.day), swapped, mealTypes: answers.mealTypes, today: addDays(START, 3), eaten: [], hasRecipe });
     const next = planMonth({ request: { ...requestFor(answers), locked: replan.locked }, recipes: RECIPES, ingredients, startDate: replan.startDate, keepWeeks: replan.keepWeeks });
     assert.equal(next.startDate, START);
     assert.equal(at(next, 5, "dinner").recipeId, alternative.id);
     assert.equal(at(next, 2, "lunch").recipeId, at(month, 2, "lunch").recipeId);
     assert.ok(at(next, 5, "dinner").locked && at(next, 2, "lunch").locked);
+  });
+
+  // Aufgabe 14: Vorher plante Tauschen die schon vergangenen Tage der Woche mit, und „Neu planen“ an einem späteren Tag
+  // setzte das Gegessene von heute zurück.
+  it("Tauschen drei Tage nach Planbeginn: Vergangenes und Gegessenes bleibt, wie es war, ohne 🔒", () => {
+    const today = addDays(START, 3);
+    const eaten = ["1:dinner", "3:breakfast"];
+    const options = planOptions(answers);
+    const alternative = RECIPES.find((r) => r.mealTypes.includes("dinner") && r.id !== at(month, 5, "dinner").recipeId && matchesPreferences(r, options, ingredients))!;
+    const swapped = { day: 5, mealType: "dinner" as const, recipeId: alternative.id };
+    const replan = prepareReplan({ plan: month, fromWeek: weekOfDay(swapped.day), swapped, mealTypes: answers.mealTypes, today, eaten, hasRecipe });
+    const next = finishReplan(
+      planMonth({ request: { ...requestFor(answers), locked: replan.locked }, recipes: RECIPES, ingredients, startDate: replan.startDate, keepWeeks: replan.keepWeeks }),
+      replan,
+    );
+    const stays = month.weeks.flatMap((w) => w.meals).filter((m) => m.day < 3 || eaten.includes(mealKey(m)));
+    assert.equal(stays.length, 3 * answers.mealTypes.length + 1);
+    for (const before of stays) {
+      const after = at(next, before.day, before.mealType);
+      assert.equal(after.recipeId, before.recipeId, `Tag ${before.day}, ${before.mealType}`);
+      assert.equal(after.locked, false, `Tag ${before.day}, ${before.mealType} zeigt 🔒`);
+    }
+    assert.equal(at(next, 5, "dinner").recipeId, alternative.id);
+    assert.ok(at(next, 5, "dinner").locked);
+    assert.deepEqual(carryEaten(month, next, eaten), eaten);
+  });
+
+  it("„Neu planen“ drei Tage nach Planbeginn: Das Gegessene von heute bleibt mit Haken, ohne 🔒", () => {
+    const today = addDays(START, 3);
+    const eaten = ["1:dinner", "3:breakfast", "3:lunch"];
+    const replan = prepareReplan({ plan: month, fromWeek: 0, mealTypes: answers.mealTypes, today, eaten, hasRecipe });
+    const next = finishReplan(planMonth({ request: { ...requestFor(answers), locked: replan.locked }, recipes: RECIPES, ingredients, startDate: replan.startDate }), replan);
+    assert.equal(next.startDate, today);
+    for (const mealType of ["breakfast", "lunch"]) {
+      assert.equal(at(next, 0, mealType).recipeId, at(month, 3, mealType).recipeId, mealType);
+      assert.equal(at(next, 0, mealType).locked, false, mealType);
+    }
+    // Tag 1 liegt vor dem neuen Monat und ist im Tagebuch; heute bleibt „✓“.
+    assert.deepEqual(carryEaten(month, next, eaten), ["0:breakfast", "0:lunch"]);
   });
 
   it("Einkaufen und Kochen: Mit den Einkaufslisten ist jedes Gericht des Monats kochbar", () => {

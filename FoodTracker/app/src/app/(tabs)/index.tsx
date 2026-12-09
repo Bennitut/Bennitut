@@ -7,7 +7,8 @@ import { Card, Chip, HeroCard, Muted, ProgressBar, Screen, useAppTheme } from ".
 import { daysBetween } from "../../lib/dates";
 import { useI18n } from "../../lib/i18n";
 import { sumNutrients, today } from "../../lib/pantry";
-import { mealKey, useStore } from "../../lib/store";
+import { mealKey } from "../../lib/replan";
+import { useStore } from "../../lib/store";
 
 export default function TodayScreen() {
   const { colors, styles } = useAppTheme();

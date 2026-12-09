@@ -5,7 +5,8 @@
 //                                     # → Einkauf (zwei Zeilen abhaken, „Abgehaktes in den Vorrat“, „Liefern lassen“
 //                                     # zeigt „Bald verfügbar“) → Vorrat → „Gegessen“ durch, danach „Entdecken“
 //                                     # (Community „Bald verfügbar“), die Tab-Leiste bei 360 px in fünf Sprachen und Tauschen
-//                                     # (zuerst 30 Rezepte, nicht alle Fotos auf einmal), zuletzt „Bald verfügbar“
+//                                     # (zuerst 30 Rezepte, nicht alle Fotos auf einmal; Gegessenes bleibt mit „✓“ und
+//                                     # ohne 🔒, wenn ein anderes Gericht getauscht wird), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: Umzug aus dem alten Speicherort, „Alles“,
@@ -455,6 +456,84 @@ async function main() {
   } catch (e) {
     failures.push(`Lange Listen: ${e.message.split("\n")[0]}`);
     await page.screenshot({ path: path.join(DIST, "web-smoke-fehler.png") }).catch(() => {});
+  }
+
+  // Tauschen behält Gegessenes (Aufgabe 14): Der Plan beginnt heute, das erste Gericht ist seit dem Hauptablauf gegessen.
+  // Es lässt sich nicht mehr tauschen; wer das letzte Gericht der Woche tauscht, plant die Woche neu – das gegessene
+  // behält Rezept und „✓“ und bekommt kein 🔒, nur das getauschte ist fixiert. Vorher konnte dort ein anderes Rezept stehen.
+  try {
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const mealAt = (state, key) => state.plan.weeks.flatMap((w) => w.meals).find((m) => `${m.day}:${m.mealType}` === key);
+    const before = await saved();
+    if (before.eatenMeals?.length !== 1) throw new Error(`erwartet ein gegessenes Gericht, gespeichert ist ${JSON.stringify(before.eatenMeals)}`);
+    const [eatenKey] = before.eatenMeals;
+    const eatenBefore = mealAt(before, eatenKey);
+    const lastKey = (() => {
+      const week = before.plan.weeks[0].meals;
+      return `${week.at(-1).day}:${week.at(-1).mealType}`;
+    })();
+    await tap("Plan");
+    await page.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const swaps = page.getByRole("button", { name: "⇄ Tauschen", exact: true });
+    if ((await swaps.first().getAttribute("aria-disabled")) !== "true") throw new Error("„Tauschen“ ist beim gegessenen Gericht antippbar");
+    await swaps.last().click();
+    await page.getByRole("dialog").getByRole("button", { name: / Min\.$/ }).first().click();
+    await page.waitForFunction(
+      (key) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.weeks.flatMap((w) => w.meals).find((m) => `${m.day}:${m.mealType}` === key)?.locked === true,
+      lastKey,
+      { timeout: 60_000 },
+    );
+    await page.getByText("Neu planen", { exact: true }).last().waitFor({ timeout: 60_000 });
+    const after = await saved();
+    const eatenAfter = mealAt(after, eatenKey);
+    if (JSON.stringify(after.eatenMeals) !== JSON.stringify([eatenKey])) throw new Error(`Gegessenes nach dem Tauschen: ${JSON.stringify(after.eatenMeals)} statt ${JSON.stringify([eatenKey])}`);
+    if (eatenAfter.recipeId !== eatenBefore.recipeId) throw new Error(`Das gegessene Gericht (${eatenKey}) ist nach dem Tauschen „${eatenAfter.recipeId}“ statt „${eatenBefore.recipeId}“`);
+    if (eatenAfter.locked) throw new Error(`Das gegessene Gericht (${eatenKey}) zeigt nach dem Tauschen 🔒`);
+    const locks = await page.getByRole("button", { name: "🔒 Lösen", exact: true }).count();
+    if (locks !== 1) throw new Error(`Nach dem Tauschen ${locks} Gerichte mit 🔒 „Lösen“ statt nur das getauschte`);
+    const eaten = page.getByRole("button", { name: "✓", exact: true });
+    if ((await eaten.count()) < 1) throw new Error("„✓“ beim gegessenen Gericht fehlt nach dem Tauschen");
+    console.log(`Tauschen (${lastKey}) behält das gegessene Gericht (${eatenKey}) mit Rezept und „✓“, ohne 🔒; „Tauschen“ ist dort gesperrt.`);
+  } catch (e) {
+    failures.push(`Tauschen und Gegessenes: ${e.message.split("\n")[0]}`);
+    await page.screenshot({ path: path.join(DIST, "web-smoke-fehler.png") }).catch(() => {});
+  }
+
+  // Drei Tage später (Playwrights Uhr, sonst derselbe Speicher): Tauschen in der laufenden Woche lässt die vergangenen
+  // Tage, wie sie waren – vorher plante der Planer sie mit, dort stand dann ein anderes Gericht.
+  try {
+    const later = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+    const lpage = await later.newPage();
+    watch(lpage, "Plan drei Tage später");
+    await lpage.clock.setFixedTime(new Date(Date.now() + 3 * 86_400_000));
+    await lpage.goto(site + "/plan", { waitUntil: "networkidle" });
+    await lpage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const saved = () => lpage.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const key = (m) => `${m.day}:${m.mealType}`;
+    const before = await saved();
+    const week = before.plan.weeks[0].meals;
+    const past = week.filter((m) => m.day < 3);
+    const target = week.find((m) => m.day === 5 && !m.locked);
+    if (past.length === 0 || !target) throw new Error(`Plan ohne vergangene Tage oder freies Gericht an Tag 5 (${week.length} Gerichte in Woche 1)`);
+    // Ein Knopf „⇄ Tauschen“ je Gericht, in der Reihenfolge des Plans.
+    await lpage.getByRole("button", { name: "⇄ Tauschen", exact: true }).nth(week.indexOf(target)).click();
+    await lpage.getByRole("dialog").getByRole("button", { name: / Min\.$/ }).first().click();
+    await lpage.waitForFunction(
+      (k) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.weeks[0].meals.find((m) => `${m.day}:${m.mealType}` === k)?.locked === true,
+      key(target),
+      { timeout: 60_000 },
+    );
+    const after = await saved();
+    const changed = past.filter((m) => {
+      const now = after.plan.weeks[0].meals.find((n) => key(n) === key(m));
+      return now?.recipeId !== m.recipeId || now.locked !== m.locked;
+    });
+    if (changed.length) throw new Error(`Tauschen an Tag 5 ändert vergangene Gerichte: ${changed.map(key).join(", ")}`);
+    if (JSON.stringify(after.eatenMeals) !== JSON.stringify(before.eatenMeals)) throw new Error(`Gegessenes ${JSON.stringify(after.eatenMeals)} statt ${JSON.stringify(before.eatenMeals)}`);
+    console.log(`Drei Tage später: Tauschen an Tag 5 (${key(target)}) lässt die ${past.length} Gerichte der Tage 1 bis 3 und das Gegessene, wie sie waren.`);
+    await later.close();
+  } catch (e) {
+    failures.push(`Tauschen drei Tage später: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“
