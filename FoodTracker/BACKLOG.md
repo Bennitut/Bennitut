@@ -289,6 +289,32 @@ Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
 Nebenbei beim Test aufgefallen: drei Punkte, seit 08.12.2026 unter „Ideen und Erkenntnisse“ (Originallink importierter
 Videos, Plan unter dem Kalorienziel, integrierter Browser der Claude-App).
 
+## Vorrang 4: Benjamins Wünsche vom 09.12.2026, 12:59 Uhr (im Chat)
+
+Kommt direkt nach Vorrang 3 und geht den Daueraufgaben (Videos je Sprache) vor. Pro Lauf ein abgeschlossener, grüner
+Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, Web-Rauchtest; Screenshots in den Tagesbericht.
+
+- [ ] **V4.1 Historie standardmäßig für immer.** Benjamins Wunsch: Die Standard-Einstellung, wie lange die Historie der
+  Speisen gespeichert wird, soll „für immer“ sein. Erst prüfen, wo die App oder der Server heute etwas begrenzt oder
+  wegwirft: Tagebuch (`lib/diary.ts`, Sicherung auf dem Server), vergangene Tage und Monate im Plan (gehen sie beim
+  Neuplanen oder bei einem neuen Monat verloren? `lib/replan.ts`, Store), Abgleich, Löschmarken. Gibt es eine
+  Aufbewahrungsdauer oder Bereinigung, wird der Standard „Für immer“; gibt es keine Einstellung, im Profil bei der
+  Ernährungshistorie den Satz „Wird für immer gespeichert“ ergänzen. Die Ansicht der Ernährungshistorie öffnet standardmäßig
+  mit „Alles“ statt „7 Tage“ (`app/profile.tsx`, `useState<HistoryRange>(7)`), die Wahl merkt sich das Gerät. Vergangene
+  Plan-Tage bleiben als Verlauf sichtbar (was geplant und gegessen war). Im PR knapp schreiben, was vorher begrenzt war.
+- [ ] **V4.2 Gerichte einzelner Tage ändern.** Benjamin will für einen bestimmten Tag die Speisen ändern können. Heute
+  gibt es „Tauschen“ (`plan.swapHint`: fixiert das Gericht und rechnet ab dieser Woche neu). Ziel: Im Plan einen Tag
+  antippen und dort jedes Gericht dieses Tages direkt ersetzen (aus allen Rezepten mit Suche, Favoriten, eigenen und
+  importierten Rezepten), eine Mahlzeit entfernen oder hinzufügen – ohne dass sich andere Tage ändern, außer man wählt
+  ausdrücklich „Rest der Woche neu berechnen“. Einkaufsliste und Kalorien des Tages passen sich an; bereits Gegessenes
+  bleibt. Mit Konto abgeglichen.
+- [ ] **V4.3 Einzelne Tage für mehr Personen planen (Gäste einladen).** Lädt Benjamin Leute ein, soll er für einen Tag
+  (oder eine einzelne Mahlzeit) eine andere Personenzahl angeben können als in den Einstellungen (`settings.people`),
+  z. B. „Samstag Abend: 6 Personen“. Daraus folgen Portionen bzw. Mengen im Rezept dieses Tages und die Einkaufsliste;
+  die Kalorien im Tagebuch zählen weiter nur Benjamins Portion. Im Plan sichtbar markieren (z. B. „👥 6“), leicht
+  zurückzusetzen. Optional beim Ändern fragen, ob für Gäste ein anderes Gericht passt (Allergien der Gäste sind nicht
+  bekannt – nur ein Hinweis, keine Abfrage). Mit Konto abgeglichen; mit V4.2 zusammen im selben Tagesdialog.
+
 ## Offene Fragen
 
 Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gilt. Kommt eine Antwort, hier
