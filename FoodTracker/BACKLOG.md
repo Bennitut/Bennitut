@@ -315,6 +315,49 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   zurückzusetzen. Optional beim Ändern fragen, ob für Gäste ein anderes Gericht passt (Allergien der Gäste sind nicht
   bekannt – nur ein Hinweis, keine Abfrage). Mit Konto abgeglichen; mit V4.2 zusammen im selben Tagesdialog.
 
+## Vorrang 5: Benjamins Auswahl vom 09.12.2026, 13:58 Uhr (im Chat per Auswahlmenü)
+
+Kommt nach Vorrang 4 und geht den Daueraufgaben vor. Pro Lauf ein abgeschlossener, grüner Teilschritt, in dieser
+Reihenfolge (kleine, rein lokale Funktionen zuerst, das Teilen mit dem Server zuletzt). Wie immer: fünf Sprachen, Abgleich
+mit Konto, Logik in `app/src/lib` mit Tests, Web-Rauchtest, dunkler Modus und Kontrast, Screenshots in den Tagesbericht,
+nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte selbst in Teile aufteilen.
+
+- [ ] **V5.1 Kochmodus.** Im Rezept „👩‍🍳 Kochen“: ein Schritt pro Bildschirm in großer Schrift, Wischen bzw. Knöpfe vor
+  und zurück, Zutaten des Schritts mit Mengen für die geplante Personenzahl (V4.3), Timer bei Zeitangaben im Text
+  („10 Minuten köcheln“ → Knopf „⏱ 10:00“, mehrere Timer gleichzeitig, Ton bzw. Vibration am Ende), der Bildschirm
+  bleibt an (`expo-keep-awake`). Am Ende „Als gegessen abhaken“.
+- [ ] **V5.2 Reste verwerten.** Unter Vorrat bzw. Rezepte „Was kann ich damit kochen?“: Rezepte nach Anteil der Zutaten,
+  die schon im Vorrat sind, bald Ablaufendes zuerst (der Vorrat kennt „hält noch ca. X Tage“); Essgewohnheiten,
+  Allergien und Ernährungsweise gelten weiter. Fehlende Zutaten mit einem Tipp auf die Einkaufsliste, Rezept mit einem
+  Tipp für einen Tag einplanen (V4.2). Ohne KI, damit es offline und kostenlos geht.
+- [ ] **V5.3 Vorkochen und Reste einplanen.** Beim Einplanen bzw. im Tagesdialog „Doppelt kochen“: Menge für zwei
+  Mahlzeiten einkaufen und kochen, die zweite Portion als „Reste von …“ auf einen späteren Tag (Standard: Mittagessen am
+  nächsten Tag) – dort ohne eigene Einkäufe. Der Planer kann das auf Wunsch selbst vorschlagen (Einstellung „Reste
+  einplanen“, Standard aus). Hinweis zur Haltbarkeit im Kühlschrank (allgemein, z. B. 2–3 Tage).
+- [ ] **V5.4 Einkaufsliste nach Laden sortieren.** Die Reihenfolge der Kategorien lässt sich per Ziehen bzw. Pfeilen
+  ändern und wird gespeichert (mit Konto abgeglichen); optional mehrere Läden mit eigener Reihenfolge. Abgehaktes
+  rutscht nach unten.
+- [ ] **V5.5 Wasser trinken.** Auf „Heute“ eine kleine Karte: Glas per Tipp dazu (Größe einstellbar, Standard 250 ml),
+  Rückgängig, Tagesziel (Standard 2 l, im Profil änderbar), im Tagebuch und in der Historie mit gespeichert
+  (für immer, V4.1) und mit Konto gesichert.
+- [ ] **V5.6 Gewicht und Fortschritt.** Gewicht eintragen (Datum, kg; lb je nach Region), Verlauf als Kurve in der
+  Ernährungshistorie neben den Kalorien, mit Export in CSV/JSON. Sind Körperdaten eingetragen (`settings.body`),
+  schlägt die App bei deutlicher Änderung vor, das Kalorienziel neu zu berechnen – nur als Vorschlag, nie automatisch.
+  Gesundheitsdaten: Datenschutzerklärung (Teil B6 bzw. Abschnitt zur Historie) ergänzen, nur mit Konto auf dem Server.
+  Keine Diät-Versprechen, keine extremen Ziele (Mindestkalorien wie bisher).
+- [ ] **V5.7 Erinnerungen.** Lokale Benachrichtigungen (`expo-notifications`; vorher in der Expo-Doku prüfen, was in
+  Expo Go auf iPhone und Android geht – lokale Benachrichtigungen ja, Push von außen nicht –, und im Browser ehrlich
+  „nur in der App“): Mahlzeiten abhaken (Uhrzeiten je Mahlzeit), Einkaufen (Wochentag und Uhrzeit), Vorrat läuft
+  morgen ab, Wasser (optional). Alles standardmäßig aus, im Profil einzeln einschaltbar, Erlaubnis erst beim Einschalten
+  erfragen.
+- [ ] **V5.8 Haushalt teilen.** Mehrere Konten teilen Plan, Einkaufsliste und Vorrat (Tagebuch, Gewicht und
+  Essgewohnheiten bleiben persönlich). Einladen per Link oder Code (Ablauf nach z. B. 7 Tagen, einmal verwendbar),
+  Mitglieder sehen und entfernen, Haushalt verlassen; beim Beitreten fragen, ob die eigenen Planungsdaten übernommen oder
+  ersetzt werden. Gleichzeitige Änderungen sauber zusammenführen (abgehakte Einträge auf der Einkaufsliste dürfen nicht
+  verloren gehen). Server: Tabellen und Migration, Rechte je Mitglied, Grenzen aus Aufgabe 19 je Haushalt, Datenexport und
+  Kontolöschung berücksichtigen, Datenschutzerklärung ergänzen. Mit Tests und `web:e2e` mit zwei Konten. Passt zu V4.3:
+  Gäste zählen nur für einen Tag, ein Haushalt dauerhaft (`settings.people` kann dann aus der Mitgliederzahl kommen).
+
 ## Offene Fragen
 
 Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gilt. Kommt eine Antwort, hier
