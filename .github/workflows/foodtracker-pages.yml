@@ -67,6 +67,10 @@ jobs:
         env:
           WEB_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           EXPO_PUBLIC_API_URL: ${{ vars.FOODTRACKER_API_URL }}
+          # OAuth-Client „Webanwendung“ für „Mit Google anmelden“ (Google Cloud Console). Nicht geheim – die
+          # Client-ID steht ohnehin im ausgelieferten JavaScript. Der Server braucht sie in GOOGLE_WEB_CLIENT_ID
+          # (server/.env, steht schon in .env.example); die App nimmt die Client-ID des Servers, sonst diese.
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 815653511563-q61vdifncvlmib0i40g9q9tcdbppcv0f.apps.googleusercontent.com
 
       - uses: actions/upload-pages-artifact@v4
         with:
