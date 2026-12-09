@@ -97,7 +97,7 @@ Gegessenes, wie es war, ohne 🔒; der Haken „Gegessen“ wandert mit dem Geri
 („Daten auf diesem Gerät löschen“ im Profil, unter „Aufgaben“), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-22 von 236, weiter in Katalogreihenfolge ab `thai_curry_garnelen`).
+58 von 236, weiter in Katalogreihenfolge ab `aelplermagronen`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -803,7 +803,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 22** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 58** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -946,6 +946,20 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   aus dem Cookeo, Schmortopf statt Pfanne mit Hähnchen, Paprika und Kartoffeln, Lachs mit Kartoffeln ohne Karotten im
   Titel, Lachs-Spinat-Risotto, Kabeljau mit Ofenkartoffeln ohne Tomaten im Titel. Untergrenze im Server-Test neu: 22.
   Weiter mit `thai_curry_garnelen`.
+- 09.12.2026 (13 Uhr): fr +36 (Rotes Thai-Curry mit Garnelen bis Erbsensuppe), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort (zwei Titel mit Akzentzeichen als `\u0301`). Ohne passendes Video: Burrito-Bowl
+  (französische Treffer zeigen Burritos oder Bowls ohne Reis), Linsen mit Spätzle (nur „saucisses aux lentilles“ ohne
+  Spätzle), Frikadellen mit Rotkohl und Krautfleckerl (keine französischen Treffer zum Gericht). Übergangen: elf Videos,
+  die oEmbed mit 403 ablehnt (u. a. zweimal Putengeschnetzeltes, Kürbis-Kokos-Suppe, Couscous-Salat, Wiener Schnitzel),
+  ein Kaiserschmarrn, den es nicht mehr gibt (404), die Käsespätzle des Kanals „Tirol“ (mehrsprachig, Sprache unklar),
+  eine Polenta mit Lardons und bei der veganen Linsensuppe eine ohne Angabe „vegan“ zugunsten einer ausdrücklich
+  veganen. Nahe Varianten: Taboulé mit Tomaten und Feta für den Couscous-Salat (in Frankreich aus Couscous-Grieß),
+  Couscous mit Halloumi und Paprika aus dem Ofen statt aus der Pfanne, Pesto-Nudeln als Nudelsalat, Gnocchi mit Spinat
+  ohne Rahm im Titel, Putengeschnetzeltes mit Waldpilzen, Schweinefilet mit Kartoffeln ohne Bohnen im Titel, Aloo Gobi,
+  Ofenkartoffel mit Fromage-blanc-Soße für den Kräuterquark, Tempeh-Bällchen in Erdnusssoße statt Bowl, Schnitzel ohne
+  Kartoffelsalat, Zürcher Geschnetzeltes und Rösti jeweils ohne Beilage im Titel, Bratwurst mit Sauerkraut aus dem
+  Cookeo ohne Püree, Kartoffelpuffer ohne Apfelmus, Crêpes statt Pfannkuchen, Erbsensuppe als marokkanische Bissara aus
+  Spalterbsen. Neue Untergrenze im Server-Test: 58. Weiter mit `aelplermagronen`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
