@@ -95,8 +95,8 @@ Seit 09.12., 11 Uhr ist **Aufgabe 13 fertig** (Wünsche im Plan und Anzeigename 
 Text, Weitertippen baut darauf auf). **Jetzt:** weiter mit **Aufgabe 14** (Plan: Tauschen und Neu planen behalten, was
 war, unter „Aufgaben“), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
-231 von 236, die übrigen fünf ohne passendes Video; Spanisch 188 von 236, weiter in Katalogreihenfolge ab
-`w_tonkatsu`).
+231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
+22 von 236, weiter in Katalogreihenfolge ab `thai_curry_garnelen`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -802,7 +802,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 188** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 22** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -925,6 +925,26 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 18
   mit „Unauthorized“ ablehnt (Tostadas mit Rührei und Lachs, ein Shawarma). Nahe Varianten: Garnelen-Risotto ohne
   Zitrone im Titel, Lachs-Rührei ohne Brot, „patatas revueltas con huevo y jamón“ für das Bauernfrühstück, Kofta in
   Tahinisauce ohne Bulgur, Hähnchen-Shawarma ohne Teller. Neue Untergrenze im Server-Test: 188. Weiter mit `w_tonkatsu`.
+- 09.12.2026 (11 Uhr): es +13 (Tonkatsu bis Jerk Chicken), alle per oEmbed geprüft, Titel und Kanal unverändert aus
+  der oEmbed-Antwort – damit ist der Katalog auf Spanisch einmal ganz durchgesehen (201 von 236; für die übrigen 35
+  gab es kein passendes spanisches Video, Gründe in den Einträgen oben). Übergangen: ein Bulgogi, das oEmbed mit
+  „Unauthorized“ ablehnt, ein Satay-Video, das es nicht mehr gibt (404), ein Picadillo von „Cooked by Julie“ (spricht
+  Englisch) und ein Pad Kra Pao eines Kanals mit englischem Namen und Titeln in mehreren Sprachen. Nahe Varianten:
+  Bibimbap und Pad Kra Pao ohne Spiegelei im Titel, Satay-Spieße ohne Gurkensalat, Fischtacos ohne Krautsalat und
+  Limettencreme im Titel, kubanisches Picadillo ohne Kartoffeln im Titel, Jerk Chicken mit Kokosreis und Bohnen. Neue
+  Untergrenze im Server-Test: 201.
+- 09.12.2026 (11 Uhr): fr +22 (Porridge mit Beeren bis Thunfisch-Bohnen-Salat), erster Lauf auf Französisch, alle per
+  oEmbed geprüft, Titel und Kanal unverändert aus der oEmbed-Antwort (beim Tofu-Scramble steht das „é“ wie bei YouTube
+  als „e“ mit Akzentzeichen, daher `\u0301` in der Datei). Ohne passendes Video: Joghurt-Bowl mit Apfel (nur Haferflocken
+  mit Apfel ohne Joghurt), Quark mit Beeren und Walnüssen (Treffer sind Mousse und Kuchen); nicht gesucht, weil es schon
+  auf Englisch und Spanisch keins gab: Brötchen mit Hüttenkäse und Gurke, Süßkartoffel-Hash. Übergangen: zwei Videos,
+  die oEmbed mit 403 ablehnt (Hähnchen mit Paprika, Lachs-Spinat-Reis-Auflauf), ein Dal eines Kanals mit Namen in drei
+  Sprachen, Pasta „à la sauce“ ohne Tomate im Titel. Nahe Varianten: Erdnuss-Porridge ohne Banane im Titel, Overnight
+  Oats mit Heidelbeeren und weißer Schokolade, Rührei mit Spinat ohne Brot, Bratkartoffeln mit Ei, Zwiebeln und Paprika
+  statt Spiegelei, Kichererbsen-Curry mit Spinat, Nudeln mit Zucchini und Tomaten und Hähnchen mit Reis und Brokkoli
+  aus dem Cookeo, Schmortopf statt Pfanne mit Hähnchen, Paprika und Kartoffeln, Lachs mit Kartoffeln ohne Karotten im
+  Titel, Lachs-Spinat-Risotto, Kabeljau mit Ofenkartoffeln ohne Tomaten im Titel. Untergrenze im Server-Test neu: 22.
+  Weiter mit `thai_curry_garnelen`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
