@@ -92,8 +92,9 @@ Schemata, hell dafür ein dunkleres Grün). Seit 09.12., 7 Uhr ist **V3.4 fertig
 Profil – Automatisch, Hell, Dunkel –, mit Konto abgeglichen, am Handy auch für Tastatur und Systemdialoge, im Browser
 für die Browserleiste; Screenshots beider Modi für den Tagesbericht) – **damit ist Vorrang 3 fertig**.
 Seit 09.12., 11 Uhr ist **Aufgabe 13 fertig** (Wünsche im Plan und Anzeigename zeigen nach einem Abgleich den neuen
-Text, Weitertippen baut darauf auf). **Jetzt:** weiter mit **Aufgabe 14** (Plan: Tauschen und Neu planen behalten, was
-war, unter „Aufgaben“), dann der Reihe nach;
+Text, Weitertippen baut darauf auf), seit 13 Uhr **Aufgabe 14** (Tauschen und „Neu planen“ lassen Vergangenes und
+Gegessenes, wie es war, ohne 🔒; der Haken „Gegessen“ wandert mit dem Gericht). **Jetzt:** weiter mit **Aufgabe 15**
+(„Daten auf diesem Gerät löschen“ im Profil, unter „Aufgaben“), dann der Reihe nach;
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
 22 von 236, weiter in Katalogreihenfolge ab `thai_curry_garnelen`).
@@ -1224,10 +1225,11 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   anderen Gerät den alten Text, Weitertippen schreibt ihn zurück. Kontrolliert machen bzw. mit `key` neu aufbauen, mit
   Test. Idee „Textfelder zeigen nach einem Abgleich den alten Text“.
   - 09.12.2026: `SyncedInput` in `components/ui.tsx`, Logik in `lib/syncedText.ts`: ein kontrolliertes Feld, das zeigt, was getippt wurde (beim Anzeigenamen auch ein Leerzeichen am Ende, das nicht gespeichert wird), und einen neuen Wert aus dem Zustand übernimmt, sobald er nicht von dieser Eingabe stammt – dann kam er vom Abgleich. Kontrolliert statt `key`, weil ein neu aufgebautes Feld den Fokus verlöre; ohne `useEffect` und ohne `setState` beim Rendern (der angezeigte Text wird aus Eingabe und Zustand abgeleitet). Wünsche im Plan und Anzeigename nutzen es; ein Test schlägt an, sobald ein Bildschirm wieder `defaultValue={settings.…}` nimmt. 5 App-Tests (370). `web:account` öffnet im ersten Browser Profil bzw. Plan, ändert im zweiten Anzeigename und Wünsche und gleicht im ersten wie beim Zurückkehren in den Tab ab – gegen den alten Stand rot („Offenes Feld „Anzeigename“ zeigt nach dem Abgleich „Nachtschicht““, Weitertippen schrieb „Nachtschicht 2“ bzw. „Mehr Gemüse und Tofu“ ins Konto), jetzt grün. Dabei gesehen: Im Browser folgte ein Feld, in das noch nie getippt wurde, auch vorher dem neuen Wert; betroffen war, wer schon getippt hatte. Web-Rauchtest und Bundles für iOS und Android grün.
-- [ ] **14. Plan: Tauschen und Neu planen behalten, was war:** Tauschen in der laufenden Woche plant die schon
+- [x] **14. Plan: Tauschen und Neu planen behalten, was war:** Tauschen in der laufenden Woche plant die schon
   vergangenen Tage mit (dort steht danach ein anderes Gericht, auch bei Gegessenem), „Neu planen“ an einem späteren Tag
   setzt das Gegessene von heute zurück. Vergangenes und Gegessenes wie fixiert behandeln, ohne dass danach 🔒 erscheint;
   Tests in `lib/replan.ts`. Idee „Tauschen in der laufenden Woche plant die schon vergangenen Tage dieser Woche mit“.
+  - 09.12.2026: `prepareReplan` in `lib/replan.ts` gibt dem Planer Vergangenes (vor heute) und Gegessenes aus den neu geplanten Wochen wie fixierte Gerichte mit und merkt sie sich als `kept`; `finishReplan` nimmt ihnen danach das 🔒 (fixierte bleiben fixiert, das getauschte Gericht auch). Ausnahme ist das getauschte Gericht selbst; gibt es ein Rezept nicht mehr (z. B. von einem Admin ausgeblendet), plant der Planer den Platz neu statt „Ein fixiertes Gericht gibt es nicht mehr“ zu melden. „Neu planen“ beginnt weiter heute und nimmt das Gegessene von heute an seinem Kalendertag mit. Der Haken „Gegessen“ wandert mit dem Gericht (`carryEaten` im Store: gleicher Kalendertag, gleiche Mahlzeit, gleiches Rezept) – vorher hing er am Platz und fiel bei neuem Startdatum ganz weg. „⇄ Tauschen“ ist bei Gegessenem gesperrt (es steht schon im Tagebuch und ist vom Vorrat abgebucht). `mealKey` liegt jetzt in `lib/replan.ts`. Hinweise unter „Neu planen“ und im Tausch-Dialog in fünf Sprachen. 16 App-Tests (386), davon 2 mit dem echten Planer – gegen den alten Stand rot (Tag 0 bzw. das gegessene Mittagessen hatten danach ein anderes Rezept). Web-Rauchtest: Gegessenes bleibt beim Tauschen eines anderen Gerichts mit Rezept und „✓“, ohne 🔒, und mit Playwrights Uhr drei Tage später bleiben beim Tauschen an Tag 5 alle 9 Gerichte der Tage 1 bis 3 – gegen den alten Stand rot (alle 9 geändert, „Tauschen“ beim Gegessenen antippbar), jetzt grün. Bundles für iOS und Android grün.
 - [ ] **15. „Daten auf diesem Gerät löschen“ im Profil:** mit Rückfrage (Aufgabe 11); löscht Plan, Vorrat, Tagebuch,
   eigene Rezepte und Einstellungen auf dem Gerät und meldet ab (sonst kämen sie mit dem Abgleich zurück; das Konto
   bleibt, dafür gibt es „Konto löschen“). Hilft beim Testen des ersten Fragebogens in Expo Go und passt zur
@@ -1263,6 +1265,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Gegessenes von heute kann nach dem Neuplanen andere Portionen zeigen:** Seit Aufgabe 14 bleibt Gegessenes beim
+  Tauschen und Neuplanen mit Rezept und Haken. Die Portionsgröße gilt im Planer aber je Tag (er passt sie an den
+  Kalorienbedarf aller Gerichte des Tages an): Werden Mittag- und Abendessen neu geplant, kann das gegessene Frühstück
+  danach eine andere Portionszahl und andere kcal zeigen. Das Tagebuch behält, was beim Abhaken galt, und der Vorrat
+  ist schon abgebucht – nur die Anzeige im Plan weicht ab. Idee: Portionen von Gegessenem übernehmen und die übrigen
+  Gerichte des Tages danach ausrichten. (09.12.2026)
 - **Knöpfe ragen bei 390 px über den Rand:** Unter 🍳 Rezepte bricht „📲 Aus Instagram/TikTok/YouTube“ neben „+ Eigenes
   Rezept“ in zwei Zeilen um und ragt rechts hinaus, im Rezept-Import ist „📋 Einfügen“ neben dem Link-Feld abgeschnitten –
   hell und dunkel gleich, aufgefallen bei den Screenshots für V3.4. Kürzer beschriften oder auf schmalen Bildschirmen
@@ -1826,11 +1834,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   (24.11.2026)
 - **Suche im Tausch-Dialog:** Ohne Einschränkungen passen fast 190 Rezepte; trotz „Mehr anzeigen“ ist das viel Blättern.
   Ein Suchfeld wie in „Entdecken“ wäre eine neue Funktion – erst nach dem Mergen. (24.11.2026)
-- **Tauschen in der laufenden Woche plant die schon vergangenen Tage dieser Woche mit:** Dort kann danach ein
+- ✅ **Tauschen in der laufenden Woche plant die schon vergangenen Tage dieser Woche mit:** Dort kann danach ein
   anderes Gericht stehen, auch bei schon als gegessen markierten (der Haken hängt am Platz, nicht am Rezept). „Neu
   planen“ an einem späteren Tag beginnt einen neuen Monat und setzt Gegessenes zurück, auch das von heute. Idee:
   Vergangenes und Gegessenes beim Neuplanen wie fixiert behandeln. Achtung: Der Planer setzt bei fixierten Gerichten
-  `locked: true` (zeigt 🔒), das müsste danach wieder weg. (24.11.2026)
+  `locked: true` (zeigt 🔒), das müsste danach wieder weg. (24.11.2026) Erledigt 09.12.2026: Vergangenes und Gegessenes
+  bleiben ohne 🔒, der Haken wandert mit dem Gericht, Tauschen ist bei Gegessenem gesperrt (Aufgabe 14).
 - **Tests der App (`app/test/`):** TypeScript 6 bindet `@types/*` nicht mehr automatisch ein; die Tests haben deshalb
   eine eigene `test/tsconfig.json` mit Node-Typen, der App-Code bleibt ohne (damit nichts aus Node hineinrutscht).
   Zeitzonen stellen die Tests über `process.env.TZ` um (unter Windows noch nicht ausprobiert). Klappt das nicht,
