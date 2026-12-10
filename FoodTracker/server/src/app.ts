@@ -39,6 +39,7 @@ import { IMPORT_PLATFORMS, SocialFetchError, detectPlatform, fetchSocialPost, so
 import { openSqlite, type Db } from "./storage/db.js";
 import { MemoryImageStore, isImageKey, type ImageStore } from "./storage/images.js";
 import { migrate } from "./storage/migrations.js";
+import { DeviceActivity } from "./storage/retention.js";
 import { SyncFullError, SyncStore } from "./storage/sync.js";
 import { DatabaseIdField, IsoTime, UserDataSyncBody, exportUserData, removeUserData, syncUserData } from "./sync/userData.js";
 import { ALLERGENS, CUISINES, FOOD_RULES, type Recipe } from "./types.js";
@@ -364,6 +365,8 @@ export function createApp({
   const synced = new SyncStore(db);
   /** Geschätzte Kosten der Anfragen an Claude je Monat, für alle und je Konto (Monatsdeckel, ai/budget.ts). */
   const spending = new AiBudget(aiBudget, db);
+  /** Tag der letzten Anfrage je Gerät mit Sicherung des Tagebuchs – für die Speicherfrist (storage/retention.ts). */
+  const activity = new DeviceActivity(db);
   /** Katalog inklusive Änderungen der Admins. */
   const catalogRecipes = () => overrides.apply(RECIPES);
   /** Hintergrundaufträge für den Import aus hochgeladenen Videos (video/jobs.ts), nacheinander ausgewertet. */
@@ -448,6 +451,14 @@ export function createApp({
   });
   // Größengrenze je Schnittstelle (vorher 30 MB für alles).
   app.use("/api/*", bodyLimits());
+  // Speicherfrist der Tagebuch-Sicherung ohne Konto (storage/retention.ts, Datenschutzerklärung B6): Jede Anfrage mit
+  // Geräte-Kennung setzt bei Geräten mit Sicherung den Tag der letzten Anfrage, je Gerät höchstens einmal am Tag. Ein
+  // Fehler dabei hält die Anfrage nicht auf.
+  app.use("/api/*", async (c, next) => {
+    const device = DeviceId.safeParse(c.req.header("X-Device-Id"));
+    if (device.success) await activity.seen(device.data).catch(() => undefined);
+    return next();
+  });
 
   app.onError((err, c) => {
     if (err instanceof TooManyRequestsError) {
@@ -830,6 +841,16 @@ export function createApp({
       if (e instanceof DiaryFullError) return c.json({ error: "diary_full" }, 413);
       throw e;
     }
+  });
+
+  // „Sicherung auf dem Server löschen“ ohne Konto (Datenschutzerklärung B6): löscht die Sicherung unter der
+  // Geräte-Kennung samt dem Tag der letzten Anfrage – nie die eines Kontos, auch nicht angemeldet (die geht mit dem
+  // Konto). Gleicht die App danach mit ihrer alten Revision ab, sagt der Server reset (diary/store.ts).
+  app.delete("/api/diary/device", async (c) => {
+    const device = deviceId(c);
+    await diary.remove(`device:${device}`);
+    await activity.forget(device);
+    return c.body(null, 204);
   });
 
   // Abgleich von Einstellungen (Profil und Fragebogen), Plan mit Einkaufsliste, Vorrat, eigenen Rezepten (Fotos in den

@@ -202,6 +202,20 @@ export const MIGRATIONS: readonly Migration[] = [
       "CREATE INDEX user_logins_by_user ON user_logins (user_id)",
     ],
   },
+  {
+    version: 7,
+    name: "Tag der letzten Anfrage je Gerät mit Sicherung (Speicherfrist)",
+    // Speicherfrist der Tagebuch-Sicherung ohne Konto (storage/retention.ts, Datenschutzerklärung B6): Tag (UTC,
+    // JJJJ-MM-TT) der letzten Anfrage je Geräte-Kennung, nur für Geräte mit Sicherung. Kam 12 Monate keine Anfrage,
+    // löscht der Server die Sicherung samt dieser Zeile; ist die Sicherung weg, auch nur die Zeile.
+    up: [
+      `CREATE TABLE device_activity (
+        device TEXT PRIMARY KEY,
+        last_seen TEXT NOT NULL
+      )`,
+      "CREATE INDEX device_activity_by_last_seen ON device_activity (last_seen)",
+    ],
+  },
 ];
 
 /** Die Datenbank wurde schon von einer neueren Server-Fassung umgebaut – lieber nicht starten als Daten verderben. */

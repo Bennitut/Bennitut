@@ -288,6 +288,11 @@ export class SyncStore {
     });
   }
 
+  /** Zuletzt vergebene Revision des Besitzers für diese Art (0: noch keine oder gelöscht). */
+  revision(kind: SyncKind, owner: string): Promise<number> {
+    return readRevision(this.db, owner, kind.name);
+  }
+
   /** Anzahl gespeicherter Einträge (ohne Löschmarken). */
   count(kind: SyncKind, owner: string): Promise<number> {
     return countRecords(this.db, owner, kind.name, false);

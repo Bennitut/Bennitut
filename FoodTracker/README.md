@@ -509,7 +509,10 @@ Einwilligung keine Anfrage an die KI geht (`403 ai_consent_required` für jede K
 geprüft, Planen ohne Wünsche braucht keine), den Monatsdeckel für die KI-Kosten (`aiBudget.test.ts`: Zählung je Konto,
 ohne Konto gemeinsam und für alle in SQLite und Postgres, `429 ai_budget_exceeded` mit Bereich und Tag, Abbruch vor dem
 Laden eines Beitrags, Zwischenspeicher und Ollama kostenlos, unbrauchbare Antworten zählen mit, Export, Konto löschen
-und Löschen nach dem Folgemonat) sowie die Sicherheit im Internet (`security.test.ts`: nur über https mit
+und Löschen nach dem Folgemonat), die Speicherfristen (`retention.test.ts`: Sicherung ohne Konto nach 12 Monaten ohne
+Anfrage samt Löschmarken und Revision, auf den Tag genau, jede Anfrage des Geräts verlängert, Geräte ohne Sicherung
+bleiben unbekannt, Meldungen nach 12 Monaten, je Gerät und Tag ein Schreiben, in SQLite und Postgres) sowie die
+Sicherheit im Internet (`security.test.ts`: nur über https mit
 Umleitung bzw. `403 https_required` und HSTS, Header jeder Antwort, Größengrenzen mit und ohne Content-Length,
 `TRUST_PROXY` in allen Varianten – gefälschte Header helfen nicht am Rate-Limit vorbei –, Hinweise ohne Adressen,
 Rate-Limits für alle Anfragen, KI je Adresse und Konto, Uploads und die Sicherung ohne Konto, Protokolle ohne
@@ -771,6 +774,14 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   stimmen dann auch). Wer eine **ältere Sicherung** einspielt, löscht die Kennung, damit alle Geräte einmal von vorn
   abgleichen: bei Postgres `DELETE FROM storage_meta WHERE key = 'database_id';`, bei der SQLite-Datei dasselbe mit
   einem SQLite-Werkzeug (der Server legt beim nächsten Abgleich eine neue an).
+- **Speicherfristen** (`src/storage/retention.ts`, Datenschutzerklärung B4 und B6): Die Sicherung des Tagebuchs eines
+  Geräts ohne Konto löscht der Server samt Löschmarken und Revision, wenn 12 Monate keine Anfrage dieses Geräts kam.
+  Dafür merkt er sich je Gerät mit Sicherung den Tag der letzten Anfrage (Tabelle `device_activity`, Migration 7; je
+  Gerät höchstens ein Schreiben am Tag, für Geräte ohne Sicherung nichts). Meldungen („Problem melden“) löscht er beim
+  Erledigen, spätestens nach 12 Monaten. Beides beim Start und einmal am Tag; die Startmeldung nennt, was gelöscht
+  wurde. `DELETE /api/diary/device` löscht die Sicherung unter der Geräte-Kennung sofort (nie die eines Kontos). Gleicht
+  ein Gerät danach mit einer Revision ab, die der Server nicht mehr hat, antwortet er mit `reset`, und die App lädt
+  alles wieder hoch.
 - **Neuere App, älterer Server:** Bringt eine App eine Art mit, die der Server noch nicht kennt (z. B. `photos` an ein
   noch offenes älteres Server-Fenster oder einen Server im Internet, der noch nicht neu gebaut ist), übergeht er sie und
   antwortet nur zu den übrigen; Server bis 03.12.2026 lehnten so eine Anfrage ganz ab (400 mit `unrecognized_keys`) –

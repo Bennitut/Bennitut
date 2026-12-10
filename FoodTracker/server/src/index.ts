@@ -20,6 +20,7 @@ import type { ImageStore } from "./storage/images.js";
 import { importLegacyCommunity, importLegacyDiary, importLegacyFeedback, importLegacyOverrides, importLegacyUsers } from "./storage/legacy.js";
 import { migrate } from "./storage/migrations.js";
 import { imageStoreFromEnv, objectStorageHint } from "./storage/objectStorage.js";
+import { DEVICE_BACKUP_KEEP_MONTHS, FLAG_KEEP_MONTHS, purgeExpired } from "./storage/retention.js";
 import { removeStaleVideoDirs } from "./video/jobs.js";
 import { videoLimitsFromEnv } from "./video/settings.js";
 import { findVideoTools } from "./video/tools.js";
@@ -191,6 +192,21 @@ const purgeSpending = () =>
   spending.purgeOld().catch((e: Error) => console.error(`Alte Zählung der KI-Kosten nicht gelöscht (${redact(e.message)}).`));
 await purgeSpending();
 setInterval(purgeSpending, 24 * 60 * 60_000).unref();
+
+// Speicherfristen (storage/retention.ts, Datenschutzerklärung B4 und B6): die Sicherung des Tagebuchs von Geräten ohne
+// Konto nach 12 Monaten ohne Anfrage, Meldungen nach 12 Monaten – beim Start und einmal am Tag.
+const purgeExpiredData = () =>
+  purgeExpired(db)
+    .then(({ devices, flags }) => {
+      const parts = [
+        ...(devices ? [`Sicherung des Tagebuchs von ${n(devices, "Gerät", "Geräten")} ohne Konto (${DEVICE_BACKUP_KEEP_MONTHS} Monate ohne Anfrage)`] : []),
+        ...(flags ? [`${n(flags, "Meldung", "Meldungen")} älter als ${FLAG_KEEP_MONTHS} Monate`] : []),
+      ];
+      if (parts.length) console.log(`Speicherfristen: gelöscht – ${parts.join(", ")}.`);
+    })
+    .catch((e: Error) => console.error(`Speicherfristen: nichts gelöscht (${redact(e.message)}).`));
+await purgeExpiredData();
+setInterval(purgeExpiredData, 24 * 60 * 60_000).unref();
 
 const ai = new Ai(aiSettings);
 const mailer = mailerFromEnv();
