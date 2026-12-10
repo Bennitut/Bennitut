@@ -218,6 +218,13 @@ function deviceId(c: Context): string {
 }
 
 /** Kein gültiges JSON im Inhalt der Anfrage (400 wie andere ungültige Eingaben). */
+/** Adresse der Web-Version für GET / (Standard: GitHub Pages). */
+export const DEFAULT_WEB_APP_URL = "https://bennitut.github.io/Bennitut/";
+function webAppUrl(): string {
+  const url = process.env.WEB_APP_URL?.trim();
+  return url && /^https:\/\/[^\s]+$/.test(url) ? url : DEFAULT_WEB_APP_URL;
+}
+
 class InvalidJsonError extends Error {}
 
 /**
@@ -495,6 +502,13 @@ export function createApp({
    * wie Neon soll schlafen dürfen, solange niemand die App nutzt. Antwortet erst, wenn die Migrationen durch sind.
    */
   app.get(LIVE_PATH, (c) => c.json({ ok: true }));
+
+  /**
+   * Wer die Adresse des Servers im Browser öffnet (z. B. https://foodtracker-….onrender.com), landet bei der
+   * Web-Version statt bei „404 Not Found“ – der Server selbst hat keine Seiten, nur /api/…. Andere Adresse mit
+   * WEB_APP_URL (nur https).
+   */
+  app.get("/", (c) => c.redirect(webAppUrl(), 302));
 
   app.get("/api/catalog", async (c) =>
     c.json({
