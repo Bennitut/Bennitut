@@ -548,7 +548,7 @@ export const es: Dictionary = {
     apple: "Iniciar sesión con Apple",
     google: "Iniciar sesión con Google",
     googleMissing: "El inicio de sesión con Google aún no está configurado en esta versión de la app.",
-    googleHint: "La app solo carga la ventana de inicio de sesión de Google cuando tocas.",
+    googleHint: "La app solo carga la ventana de inicio de sesión de Google cuando tocas. Google recibe entonces tu dirección IP.",
     googleNext: "Continúa con el botón de Google:",
     googleUnavailable: "Ahora mismo no se puede cargar Google. Revisa la conexión o un bloqueador de anuncios y vuelve a tocar.",
     googleNative: "En Expo Go no funciona «Iniciar sesión con Google»: Google solo lo permite en el navegador o en una app terminada. Inicia sesión aquí con tu correo y contraseña. Después, en el navegador del portátil, podrás vincular Google con esta cuenta.",

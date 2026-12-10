@@ -548,7 +548,7 @@ export const en: Dictionary = {
     apple: "Sign in with Apple",
     google: "Sign in with Google",
     googleMissing: "Google sign-in is not set up in this version of the app yet.",
-    googleHint: "The app only loads Google's sign-in window once you tap.",
+    googleHint: "The app only loads Google's sign-in window once you tap. Google then receives your IP address.",
     googleNext: "Continue with Google's button:",
     googleUnavailable: "Google can't be loaded right now. Check your connection or ad blocker and tap again.",
     googleNative: "“Sign in with Google” doesn't work in Expo Go – Google only allows it in a browser or in a finished app. Sign in here with your email and password. Later, in the browser on your laptop, you can link Google to this account.",

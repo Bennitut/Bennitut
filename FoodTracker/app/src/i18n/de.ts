@@ -548,7 +548,7 @@ export const de = {
     apple: "Mit Apple anmelden",
     google: "Mit Google anmelden",
     googleMissing: "Die Google-Anmeldung ist in dieser App-Version noch nicht eingerichtet.",
-    googleHint: "Erst wenn du tippst, lädt die App das Anmeldefenster von Google.",
+    googleHint: "Erst wenn du tippst, lädt die App das Anmeldefenster von Google. Google erfährt dabei deine IP-Adresse.",
     googleNext: "Weiter mit dem Knopf von Google:",
     googleUnavailable: "Google lässt sich gerade nicht laden. Prüfe die Verbindung oder einen Werbeblocker und tippe noch einmal.",
     googleNative: "In Expo Go geht „Mit Google anmelden“ nicht – das lässt Google nur im Browser oder in einer fertigen App zu. Melde dich hier mit E-Mail und Passwort an. Im Browser am Laptop kannst du Google danach mit diesem Konto verknüpfen.",

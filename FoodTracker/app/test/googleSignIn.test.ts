@@ -11,6 +11,7 @@ import {
   type GoogleIdConfig,
   type ScriptHost,
 } from "../src/lib/googleSignIn";
+import { UI_LANGUAGES, translate } from "../src/i18n";
 
 // Backlog V3.3 Teil 2: „Mit Google anmelden“ im Browser über „Google Identity Services“ (Knopf von Google, ID-Token
 // direkt an die Seite). Das Skript von Google lädt erst, wenn jemand auf den eigenen Knopf tippt. In Expo Go geht die
@@ -234,5 +235,19 @@ describe("Anmeldung über den Knopf von Google", () => {
     session.hide(receive);
     google.answer("zu-spaet");
     assert.deepEqual(tokens, []);
+  });
+});
+
+describe("Satz unter dem Knopf „Mit Google anmelden“ (Benjamins Antwort 6 vom 10.12.2026)", () => {
+  // Das Tippen gilt als Einwilligung ins Laden des Anmeldefensters (Datenschutzerklärung B2, Art. 6 Abs. 1 lit. a
+  // DSGVO) – dafür muss vorher dastehen, was dabei passiert: Erst nach dem Tippen lädt das Fenster, und Google erfährt
+  // dabei die IP-Adresse. Den Link zur Datenschutzerklärung hängt components/GoogleSignIn.tsx an.
+  it("sagt in jeder Sprache, dass erst das Tippen das Fenster von Google lädt und Google dabei die IP-Adresse erfährt", () => {
+    for (const language of UI_LANGUAGES) {
+      const hint = translate(language, "account.googleHint");
+      assert.match(hint, /Google/, `${language}: ${hint}`);
+      assert.match(hint, /\bIP\b/, `${language}: ${hint}`);
+    }
+    assert.equal(translate("de", "account.googleHint"), "Erst wenn du tippst, lädt die App das Anmeldefenster von Google. Google erfährt dabei deine IP-Adresse.");
   });
 });

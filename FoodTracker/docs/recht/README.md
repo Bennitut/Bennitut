@@ -1,8 +1,10 @@
 # Rechtstexte – Entwürfe
 
-Stand: 24.11.2026 (Backlog-Punkt 7), Teil B zuletzt am 09.12.2026 ergänzt („Mit Google anmelden“ in B2; davor am
-27.11.2026 der Betrieb des Servers: Cloudflare, Render, Neon, Anthropic). Entwürfe für Österreich, geschrieben von der Nachtschicht – **keine
-Rechtsberatung**. Vor dem Veröffentlichen ausfüllen und am besten von jemandem mit Rechtskenntnis gegenlesen lassen.
+Stand: 24.11.2026 (Backlog-Punkt 7), Teil B zuletzt am 11.12.2026 ergänzt (Weg b ohne KI nach deinen Antworten vom
+10.12.2026: Verträge von Neon, Protokoll bei Render, Brevo als Mail-Dienst, Grundlage für „Mit Google anmelden“; davor am
+09.12.2026 „Mit Google anmelden“ in B2 und am 27.11.2026 der Betrieb des Servers: Cloudflare, Render, Neon, Anthropic).
+Entwürfe für Österreich, geschrieben von der Nachtschicht – **keine Rechtsberatung**. Vor dem Veröffentlichen ausfüllen
+und am besten von jemandem mit Rechtskenntnis gegenlesen lassen.
 
 | Datei | Inhalt |
 |---|---|
@@ -44,7 +46,10 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    `zweiterKontakt: "Kontaktformular"` steht im Impressum statt der Nummer ein Link dorthin. Das Formular braucht einen
    Server – ohne Server-Adresse fehlt dann der zweite Kontaktweg (die App zeigt „Entwurf“, `npm run web:pages` bricht
    ab). Für die Web-Version auf GitHub Pages also erst mit fester Server-Adresse (`FOODTRACKER_API_URL`, Weg b aus
-   `docs/SERVER-HOSTING.md`); bei Weg a ändert sich die Adresse des Quick Tunnels bei jedem Start.
+   `docs/SERVER-HOSTING.md`); bei Weg a ändert sich die Adresse des Quick Tunnels bei jedem Start. Mit fester
+   Server-Adresse baut `npm run web:pages` aber nur, wenn auch Teil B fertig ist – deshalb stellt die Nachtschicht
+   `zweiterKontakt` erst in dem Schritt um, der den letzten Platzhalter in Teil B entfernt (Backlog V0.1); bis dahin
+   bleibt die Nummer, und die Web-Version lässt sich weiter ohne Server bauen.
 5. Nur falls vorhanden (heute nicht): Gewerbe, Gewerbebehörde, Mitgliedschaft bei der Wirtschaftskammer,
    UID-Nummer, Firmenbuch – dann in `texte.ts` und `angaben.ts` ergänzen (Vorlage in `impressum.md`).
 6. Das **Datum** („Stand“) in beiden Texten.
@@ -70,20 +75,23 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    Registrierung und vor der ersten Nutzung der KI-Funktionen darauf hin, dass Kinder unter 14 – und bei
    Gesundheitsangaben Minderjährige unter 18 – nur mit Zustimmung eines Elternteils einwilligen; Abschnitt 7 der
    Datenschutzerklärung sagt dasselbe. Ohne Server zeigt die App den Abschnitt nicht (dann bekommst du keine Daten).
-4. **Später, mit Server:** Teil B der Datenschutzerklärung ergänzen (Lieferdienst, Speicherfristen). Die ausdrückliche
+4. ✅ **Teil B: deine Antworten vom 10.12.2026** (im Chat per Auswahlmenü, Backlog V0.1). Die ausdrückliche
    Einwilligung vor den KI-Funktionen (Art. 9 DSGVO) fragt die App seit 26.11.2026 vor der ersten Nutzung ab (im Profil
-   widerrufbar); offen ist sie noch für die Sicherung der Ernährungshistorie (B6). Konto löschen gibt es seit 26.11.2026
-   in App und Server (Recht auf Löschung, Art. 17 DSGVO).
-5. ✅ **Betrieb des Servers: erst Weg (a), später (b)** (entschieden am 04.12.2026): Zuerst läuft der Server auf
-   deinem Laptop, aus dem Internet erreichbar über Cloudflare Tunnel, die KI über Ollama auf dem Laptop; für echte
-   Tester:innen später Render mit Neon ([`../SERVER-HOSTING.md`](../SERVER-HOSTING.md)). Eingetragen in
-   `app/src/legal/angaben.ts` unter `BETRIEB` (`weg: "a"`, `ki: "ollama"`), `stand` auf den 4. Dezember 2026; die App
-   zeigt in „Kurz gesagt“, B1 und B3 nur die Sätze für den Laptop. Beim Umzug auf (b) dort `weg: "b"` und die KI
-   („ollama-laptop“ = KI vom Laptop, „claude“ oder „keine“) eintragen und `stand` neu setzen – die Texte zu Render, Neon
-   und Anthropic sind seit 27.11.2026 fertig (Stand der Dienste unten bei den Quellen). Offen bleiben für Weg (a) ein
-   paar `[[PRÜFEN]]` – vor allem der Vertrag zur Auftragsverarbeitung mit Cloudflare (nur mit Konto, ein Quick Tunnel
-   ist laut Cloudflare nur zum Testen gedacht). Wechselt die KI später, fragt die App vor der nächsten KI-Funktion neu,
-   sobald die Nachtschicht die Fassung der Einwilligung erhöht (zuletzt am 04.12.2026 auf 3, für den Video-Import).
+   widerrufbar); Konto löschen gibt es seit 26.11.2026 in App und Server (Recht auf Löschung, Art. 17 DSGVO). Umgesetzt
+   am 11.12.2026: Brevo als Mail-Dienst in B2 und B8 (Antwort 4), fürs Laden des Anmeldefensters von Google die
+   Einwilligung durch das Tippen mit Hinweis auf die gemeinsame Verantwortung (Antwort 6, dazu der Satz unter dem Knopf),
+   Neon und das Protokoll bei Render in B1 (Antwort 7). Noch zu bauen, bis dahin Platzhalter: die Speicherfristen mit
+   automatischem Löschen nach 12 Monaten in B4 und B6 (Antworten 2 und 3), das Ausblenden des Demo-Lieferdienstes, dann
+   entfällt B5 (Antwort 5), und die ausdrückliche Einwilligung vor Sicherung und Abgleich in B6 und B7 (Antwort 1,
+   Backlog V0.2).
+5. ✅ **Betrieb des Servers: Weg (b) ohne KI** (entschieden am 10.12.2026, vorher seit 04.12.2026 Weg a): Für das
+   Testteam läuft der Server bei Render, Datenbank und Fotos bei Neon, beides in Frankfurt
+   ([`../SERVER-HOSTING.md`](../SERVER-HOSTING.md)), vorerst ohne KI; E-Mails gehen über Brevo. Eingetragen in
+   `app/src/legal/angaben.ts` unter `BETRIEB` (`weg: "b"`, `ki: "keine"`, `mail: "brevo"`), `stand` auf den
+   11. Dezember 2026; die App zeigt in „Kurz gesagt“, B1, B2, B3 und B8 nur die passenden Sätze. Kommt die KI dazu,
+   dort `ki` umstellen („ollama-laptop“ = KI vom Laptop oder „claude“) und `stand` neu setzen – die Texte zu Anthropic
+   und zur KI vom Laptop sind fertig; die App fragt vor der nächsten KI-Funktion neu, sobald die Nachtschicht die
+   Fassung der Einwilligung erhöht (zuletzt am 04.12.2026 auf 3, für den Video-Import).
 
 ## Wo die Texte stehen
 
@@ -136,9 +144,18 @@ Abgerufen am 09.12.2026 („Mit Google anmelden“, Teil B, B2):
 - Google: [Datenschutzerklärung](https://policies.google.com/privacy) (gültig ab 30.11.2026: für Nutzer:innen im EWR und in der Schweiz verantwortlich die Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland), [Data transfer frameworks](https://policies.google.com/privacy/frameworks) (gültig ab 23.08.2025: die Google LLC und ihre US-Tochtergesellschaften sind nach dem EU-U.S. Data Privacy Framework zertifiziert; sonst Standardvertragsklauseln), [How Sign in with Google helps you share data safely](https://support.google.com/accounts/answer/12921417) (Google teilt nur Name, E-Mail-Adresse und Profilbild, nicht das Passwort; Verknüpfung unter „verknüpfte Apps“ trennbar)
 - Google for Developers: [Sign in with Google – Setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) (Stand 18.11.2026) und die Hilfeseiten der Google Cloud Console zu [Clients](https://support.google.com/cloud/answer/15549257), [Zielgruppe](https://support.google.com/cloud/answer/15549945) und [Branding](https://support.google.com/cloud/answer/15549049) – Grundlage für [`../GOOGLE-ANMELDUNG.md`](../GOOGLE-ANMELDUNG.md)
 
-Nicht erreichbar war aus der Cloud das RIS (Gesetzestexte; die Paragrafen stammen deshalb aus den Erläuterungen
-von WKO und USP) – vor dem Veröffentlichen einmal selbst ansehen. (Die Datenschutzerklärung der Wikimedia Foundation
-braucht es seit dem 04.12.2026 nicht mehr: Die Rezeptfotos kommen aus dem eigenen Projekt.) Am 27.11.2026 außerdem nicht lesbar: das Self-Serve Subscription Agreement von Cloudflare (ob der
-Auftragsverarbeitungsvertrag mit einem kostenlosen Konto gilt), der Auftragsverarbeitungsvertrag und die Liste der
-Unterauftragsverarbeiter von Neon bzw. Databricks; eine Zertifizierung von Anthropic nach dem Data Privacy Framework
-ist auf deren Seiten nicht erwähnt (die DPF-Liste selbst hat die Nachtschicht nicht geprüft).
+Abgerufen am 11.12.2026 (Weg b ohne KI, Teil B nach deinen Antworten vom 10.12.2026):
+
+- Neon: FAQ [Who is my contract with …?](https://neon.com/faqs/neon-contract-with-databricks), [Does Neon offer a DPA …?](https://neon.com/faqs/neon-dpa-gdpr-compliance) und [Where can I find Neon's list of subprocessors?](https://neon.com/faqs/neon-subprocessors-list) (alle Stand 07.12.2026: Vertrag mit der Databricks, Inc.; Produktbedingungen unter dem Master Cloud Services Agreement, das den Auftragsverarbeitungsvertrag von Databricks einschließt, mit Standardvertragsklauseln in Abschnitt 8.1; Unterauftragsverarbeiter von Databricks plus Grafana Labs, USA), [Product Specific Schedule (Neon)](https://neon.com/platform-terms) (Stand 14.10.2026, Abschnitt 3.2: Grafana Labs), Databricks: [Data Processing Addendum](https://www.databricks.com/legal/databricks-data-processing-addendum) (Seite zum Unterschreiben mit Link auf die Fassung unter databricks.com/legal/dpa)
+- Render: [Logs in the Render Dashboard](https://render.com/docs/logging) (Aufbewahrung Hobby 7 Tage, Pro 14, Scale und Enterprise 30; HTTP-Request-Logs ab Pro)
+- Brevo: [Terms of Service](https://www.brevo.com/legal/termsofuse/) (Fassung vom 01.10.2025: Vertragspartner „Brevo“, SAS mit Sitz in Paris; Anhang 3 Auftragsverarbeitungsvertrag mit Brevo als Auftragsverarbeiter, Standardvertragsklauseln und für die USA das Data Privacy Framework; Anhang 2 Serverstandorte, z. B. OVH in Frankreich und Google Cloud in Belgien), Hilfe: [Where can I find the DPA?](https://help.brevo.com/hc/en-us/articles/15403782599570-Where-can-I-find-the-Data-Processing-Agreement-DPA)
+
+Nicht erreichbar war aus der Cloud das RIS (Gesetzestexte; die Paragrafen stammen deshalb aus den Erläuterungen von WKO
+und USP) – vor dem Veröffentlichen einmal selbst ansehen. Am 11.12.2026 weiterhin nicht direkt lesbar: der Wortlaut des
+Auftragsverarbeitungsvertrags von Databricks (databricks.com/legal/dpa) und deren Liste der Unterauftragsverarbeiter –
+die Angaben dazu in B1 stützen sich auf die FAQ-Seiten von Neon. (Die Datenschutzerklärung der Wikimedia Foundation
+braucht es seit dem 04.12.2026 nicht mehr: Die Rezeptfotos kommen aus dem eigenen Projekt.) Am 27.11.2026 außerdem nicht
+lesbar: das Self-Serve Subscription Agreement von Cloudflare (ob der Auftragsverarbeitungsvertrag mit einem kostenlosen
+Konto gilt), der Auftragsverarbeitungsvertrag und die Liste der Unterauftragsverarbeiter von Neon bzw. Databricks; eine
+Zertifizierung von Anthropic nach dem Data Privacy Framework ist auf deren Seiten nicht erwähnt (die DPF-Liste selbst
+hat die Nachtschicht nicht geprüft).

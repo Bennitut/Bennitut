@@ -548,7 +548,7 @@ export const it: Dictionary = {
     apple: "Accedi con Apple",
     google: "Accedi con Google",
     googleMissing: "L'accesso con Google non è ancora configurato in questa versione dell'app.",
-    googleHint: "L'app carica la finestra di accesso di Google solo quando tocchi.",
+    googleHint: "L'app carica la finestra di accesso di Google solo quando tocchi. Google riceve così il tuo indirizzo IP.",
     googleNext: "Continua con il pulsante di Google:",
     googleUnavailable: "Al momento non è possibile caricare Google. Controlla la connessione o un blocco annunci e tocca di nuovo.",
     googleNative: "In Expo Go «Accedi con Google» non funziona: Google lo consente solo nel browser o in un'app completa. Accedi qui con e-mail e password. Poi, nel browser del portatile, potrai collegare Google a questo account.",

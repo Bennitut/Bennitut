@@ -548,7 +548,7 @@ export const fr: Dictionary = {
     apple: "Se connecter avec Apple",
     google: "Se connecter avec Google",
     googleMissing: "La connexion Google n'est pas encore configurée dans cette version de l'app.",
-    googleHint: "L'app ne charge la fenêtre de connexion de Google qu'au moment où vous appuyez.",
+    googleHint: "L'app ne charge la fenêtre de connexion de Google qu'au moment où vous appuyez. Google reçoit alors votre adresse IP.",
     googleNext: "Continuez avec le bouton de Google :",
     googleUnavailable: "Impossible de charger Google pour le moment. Vérifiez la connexion ou un bloqueur de publicités, puis appuyez à nouveau.",
     googleNative: "« Se connecter avec Google » ne fonctionne pas dans Expo Go : Google ne le permet que dans un navigateur ou dans une app finalisée. Connectez-vous ici avec votre e-mail et votre mot de passe. Ensuite, dans le navigateur de votre ordinateur portable, vous pourrez associer Google à ce compte.",

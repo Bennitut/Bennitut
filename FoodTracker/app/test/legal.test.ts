@@ -206,8 +206,11 @@ describe("Texte der App", () => {
     }
     const missing = missingLegalInfo({ withServer: true }, COMPLETE);
     assert.ok(!missing.some((p) => p.label.startsWith("Mindestalter") || p.label.startsWith("Einwilligung")), JSON.stringify(missing));
-    const ai = sections.find((s) => s.title === "B3. KI-Funktionen");
-    assert.ok(ai?.blocks.some((b) => b.includes("vor der ersten Nutzung") && b.includes("„KI-Funktionen“") && b.includes("widerrufen")));
+    // Die Einwilligung steht in B3, sobald der Server eine KI hat (seit 10.12.2026 läuft er vorerst ohne, siehe unten).
+    for (const ki of ["claude", "ollama-laptop"] as const) {
+      const ai = datenschutz({ withServer: true }, COMPLETE, { weg: "b", ki }).find((s) => s.title === "B3. KI-Funktionen");
+      assert.ok(ai?.blocks.some((b) => b.includes("vor der ersten Nutzung") && b.includes("„KI-Funktionen“") && b.includes("widerrufen")), ki);
+    }
   });
 
   it("nummerieren die Abschnitte lückenlos", () => {
@@ -269,9 +272,37 @@ describe("Kontaktformular in Impressum und Datenschutzerklärung (Vorrang 2, Ant
     for (const expected of ["Thema", "Antwort", "Geräte-Kennung", "IP-Adresse", "180 Tage", "Meine Daten exportieren", "Konto löschen", "per E-Mail"]) {
       assert.ok(text.includes(expected), `B8 nennt nicht: ${expected}`);
     }
-    // Der Mail-Dienst ist derselbe Platzhalter wie in B2 – kein neuer offener Punkt.
+    // Ohne Angabe ist der Mail-Dienst derselbe Platzhalter wie in B2 – kein neuer offener Punkt.
     const labels = (withB8: boolean) => missingLegalInfo({ withServer: withB8 }, COMPLETE, { weg: "a", ki: "ollama" }).map((p) => p.label);
     assert.equal(labels(true).filter((l) => l.startsWith("Mail-Dienst")).length, 1);
+  });
+
+  it("nennt mit Brevo den Mail-Dienst in B2 und B8 samt Vertrag und Serverstandort – ohne Platzhalter (Antwort 4 vom 10.12.2026)", () => {
+    const betrieb: Betrieb = { weg: "b", ki: "keine", mail: "brevo" };
+    const sections = datenschutz({ withServer: true }, COMPLETE, betrieb);
+    const blocks = (title: string) => sections.find((s) => s.title === title)?.blocks ?? [];
+    assert.ok(blocks("B2. Konto (freiwillig)").some((b) => b.includes("über den Mail-Dienst Brevo (B8)")), "B2 verweist auf B8");
+    const brevo = blocks("B8. Kontaktformular").filter((b) => b.includes("Brevo"));
+    assert.equal(brevo.length, 1, "ein Absatz zu Brevo in B8");
+    for (const expected of [
+      "Brevo SAS (früher Sendinblue), Paris, Frankreich",
+      "„Passwort vergessen?“ (B2)",
+      "Empfängeradresse und den Inhalt",
+      "in meinem Auftrag",
+      "Anhang 3 seiner Nutzungsbedingungen, Fassung vom 1. Oktober 2025",
+      "Frankreich und Belgien",
+      "Standardvertragsklauseln",
+      "EU-U.S. Data Privacy Framework",
+    ]) {
+      assert.ok(brevo[0]!.includes(expected), `fehlt: ${expected}`);
+    }
+    assert.deepEqual(missingLegalInfo({ withServer: true }, COMPLETE, betrieb).filter((p) => p.label.startsWith("Mail-Dienst")), []);
+    // Wie die übrigen Absätze zu Diensten wörtlich im Entwurf docs/recht/datenschutz.md.
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    for (const block of [...brevo, ...blocks("B2. Konto (freiwillig)").filter((b) => b.includes("Brevo"))]) {
+      assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+    }
   });
 });
 
@@ -312,10 +343,23 @@ describe("„Mit Google anmelden“ in der Datenschutzerklärung (Backlog V3.3 T
     }
   });
 
-  it("nennt die Rechtsgrundlage und lässt die gemeinsame Verantwortung mit Google vor einem Server für andere prüfen", () => {
-    assert.ok(google().includes("Art. 6 Abs. 1 lit. b DSGVO"), "Rechtsgrundlage");
+  it("nennt fürs Laden die Einwilligung durch das Tippen und die gemeinsame Verantwortung mit Google (Antwort 6 vom 10.12.2026)", () => {
+    for (const expected of [
+      "Rechtsgrundlage für das Laden des Anmeldefensters ist deine Einwilligung",
+      "mit dem Tippen auf „Mit Google anmelden“",
+      "unter dem Knopf",
+      "Art. 6 Abs. 1 lit. a DSGVO",
+      "gemeinsam verantwortlich (Art. 26 DSGVO",
+      "C-40/17",
+      "verantwortet Google allein",
+      "bei mir (Abschnitt 1) und bei Google",
+      // Für die Anmeldung selbst bleibt es bei der Bereitstellung der gewählten Anmeldung.
+      "Art. 6 Abs. 1 lit. b DSGVO",
+    ]) {
+      assert.ok(google().includes(expected), `fehlt: ${expected}`);
+    }
     const missing = missingLegalInfo({ withServer: true }, COMPLETE).map((p) => `${p.type}: ${p.label}`);
-    assert.ok(missing.some((m) => m.startsWith("PRÜFEN: Gemeinsame Verantwortung mit Google")), missing.join("\n"));
+    assert.ok(!missing.some((m) => m.includes("Google")), missing.join("\n"));
   });
 
   it("erwähnt Google in „Kurz gesagt“ nur mit Server – ohne Server kein Anmeldefenster von Google", () => {
@@ -341,13 +385,33 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
   };
   const missingLabels = (betrieb: Betrieb) => missingLegalInfo({ withServer: true }, COMPLETE, betrieb).map((p) => `${p.type}: ${p.label}`);
 
-  it("folgt Benjamins Antwort vom 04.12.2026: erst Weg a (Laptop mit Cloudflare Tunnel) mit Ollama", () => {
-    assert.deepEqual(BETRIEB, { weg: "a", ki: "ollama" });
-    // Mit den echten Einstellungen fragt Teil B nicht mehr nach Weg und KI und nennt den Laptop statt eines Hosters.
+  it("folgt Benjamins Antworten vom 10.12.2026: Weg b (Render mit Neon), ohne KI, E-Mails über Brevo", () => {
+    assert.deepEqual(BETRIEB, { weg: "b", ki: "keine", mail: "brevo" });
+    // Mit den echten Einstellungen fragt Teil B weder nach Weg, KI und Mail-Dienst noch nach Neon, dem Protokoll bei
+    // Render oder der Verantwortung für das Anmeldefenster von Google – das hat Benjamin am 10.12.2026 beantwortet.
     const missing = missingLegalInfo({ withServer: true }, COMPLETE).map((p) => `${p.type}: ${p.label}`);
-    assert.ok(!missing.some((m) => /Weg des Servers|KI des Servers/.test(m)), missing.join("\n"));
-    const b1 = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B1. Server")?.blocks.join("\n") ?? "";
-    assert.ok(b1.includes("auf meinem eigenen Rechner") && b1.includes("Cloudflare Tunnel"), b1);
+    for (const answered of [/Weg des Servers|KI des Servers/, /Neon/, /Render/, /Mail-Dienst/, /Google/]) {
+      assert.ok(!missing.some((m) => answered.test(m)), `${answered}:\n${missing.join("\n")}`);
+    }
+    const text = allText(datenschutz({ withServer: true }, COMPLETE));
+    assert.ok(text.includes("Der Server läuft bei Render") && text.includes("Brevo SAS"), "Render und Brevo");
+    assert.ok(text.includes("Dieser Server bietet keine KI-Funktionen an"), "ohne KI");
+    assert.ok(!text.includes("Cloudflare Tunnel"), "ohne KI vom Laptop kein Tunnel");
+  });
+
+  it("lassen danach nur offen, was noch gebaut wird: Speicherfristen (B4, B6), Lieferdienst (B5), Einwilligung (B6, B7)", () => {
+    // V0.1 Teil 2 löscht automatisch nach 12 Monaten (B4, B6), Teil 3 blendet den Demo-Lieferdienst aus (B5 entfällt),
+    // V0.2 fragt vor Sicherung und Abgleich nach der Einwilligung (B6, B7). Danach entfällt der Hinweis oben in Teil B.
+    const open = datenschutz({ withServer: true }, COMPLETE)
+      .filter((s) => s.blocks.some((b) => b.includes("[[")))
+      .map((s) => s.title);
+    assert.deepEqual(open, [
+      "Teil B – Funktionen mit Server",
+      "B4. Community, Fotos, Bewertungen und Meldungen",
+      "B5. Lieferdienst",
+      "B6. Sicherung der Ernährungshistorie",
+      "B7. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)",
+    ]);
   });
   const VARIANTEN: Betrieb[] = [
     OFFEN,
@@ -382,16 +446,30 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
     assert.ok(!b3.includes("Anthropic"));
   });
 
-  it("Weg b: Render und Neon in Frankfurt, mit den Angaben aus deren Verträgen und Prüfpunkten für Neon und das Protokoll", () => {
+  it("Weg b: Render und Neon in Frankfurt, mit den Angaben aus deren Verträgen und dem Protokoll bei Render – ohne Prüfpunkte", () => {
     const b1 = section({ weg: "b", ki: "claude" }, "B1. Server");
-    for (const expected of ["Render Services, Inc.", "Region Frankfurt am Main", "Neon, LLC, ein Unternehmen der Databricks, Inc.", "Art. 28 DSGVO", "hauptsächlich in den USA", "seit 6. Jänner 2025 zertifiziert", "Standardvertragsklauseln"]) {
+    for (const expected of [
+      "Render Services, Inc.",
+      "Region Frankfurt am Main",
+      "Neon, LLC, ein Unternehmen der Databricks, Inc.",
+      "Art. 28 DSGVO",
+      "hauptsächlich in den USA",
+      "seit 6. Jänner 2025 zertifiziert",
+      // Neon (Benjamins Antwort 7 vom 10.12.2026, nachgeprüft am 11.12.2026 auf den Seiten von Neon):
+      "Vertragspartner für Neon ist die Databricks, Inc.",
+      "Stand 14. Oktober 2026",
+      "Master Cloud Services Agreement",
+      "Standardvertragsklauseln",
+      "Grafana Labs (USA)",
+      // Protokoll bei Render (render.com/docs/logging): 7 Tage im Tarif Hobby, Zugriffsprotokolle erst ab Pro.
+      "im Tarif Hobby 7 Tage",
+      "erst ab dem Tarif Pro",
+    ]) {
       assert.ok(b1.includes(expected), `fehlt: ${expected}`);
     }
     assert.ok(!b1.includes("Cloudflare Tunnel"), "ohne KI vom Laptop kein Tunnel");
     const missing = missingLabels({ weg: "b", ki: "claude" });
-    assert.ok(missing.some((m) => m.startsWith("PRÜFEN: Vertrag zur Auftragsverarbeitung, Unterauftragsverarbeiter und Grundlage der Übermittlung in die USA bei Neon")));
-    assert.ok(missing.some((m) => m.startsWith("PRÜFEN: Wie lange Render das Protokoll aufbewahrt")));
-    assert.ok(!missing.some((m) => m.includes("Cloudflare")), missing.join("\n"));
+    assert.ok(!missing.some((m) => /Neon|Render|Cloudflare/.test(m)), missing.join("\n"));
   });
 
   it("Claude: Anthropic Ireland als Vertragspartner, Auftragsverarbeitungsvertrag und Standardvertragsklauseln – ohne Platzhalter", () => {
@@ -467,7 +545,11 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
         .flatMap((seg) => (seg.kind === "link" ? [seg.url] : []));
     assert.ok(links({ weg: "a", ki: "ollama" }).includes("https://www.cloudflare.com/cloudflare-customer-dpa/"));
     assert.ok(links({ weg: "b", ki: "claude" }).includes("https://render.com/dpa"));
+    assert.ok(links({ weg: "b", ki: "claude" }).includes("https://www.databricks.com/legal/dpa"));
+    assert.ok(links({ weg: "b", ki: "claude" }).includes("https://www.databricks.com/legal/databricks-subprocessors"));
     assert.ok(links({ weg: "b", ki: "claude" }).includes("https://www.anthropic.com/legal/data-processing-addendum"));
+    assert.ok(links({ weg: "b", ki: "keine", mail: "brevo" }).includes("https://www.brevo.com/legal/termsofuse/#appendix-3-data-processing-agreement-dpa"));
+    assert.ok(!links({ weg: "b", ki: "keine" }).some((url) => url.includes("brevo")), "Brevo nur mit mail: brevo");
   });
 
   it("haben in jeder Variante eindeutige Überschriften und keine leeren Platzhalter", () => {

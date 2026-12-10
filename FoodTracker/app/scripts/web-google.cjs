@@ -241,7 +241,9 @@ async function main() {
 
     // 1. Nichts von Google vor dem Tippen; gesperrtes Skript, dann neuer Versuch.
     await openLogin();
-    await see("Erst wenn du tippst, lädt die App das Anmeldefenster von Google.", "Hinweis unter dem Knopf");
+    // Das Tippen ist die Einwilligung ins Laden (Datenschutzerklärung B2): vorher steht da, was dabei passiert.
+    await see("Erst wenn du tippst, lädt die App das Anmeldefenster von Google. Google erfährt dabei deine IP-Adresse.", "Hinweis unter dem Knopf");
+    if (!(await page.getByRole("link", { name: "Datenschutzerklärung", exact: true }).count())) failures.push("Hinweis unter dem Knopf ohne Link zur Datenschutzerklärung");
     await page.waitForTimeout(1500);
     if (outside.length) failures.push(`Anfragen nach draußen vor dem Tippen: ${outside.join(", ")}`);
     step("Anmeldeseite mit „Mit Google anmelden“, vorher keine Anfrage an Google oder sonst nach draußen");

@@ -47,7 +47,7 @@ export const ANGABEN: Angaben = {
   ort: "Wien",
   email: "tut.benjamin@gmail.com",
   zweiterKontakt: "+43 660 5551543",
-  stand: "4. Dezember 2026",
+  stand: "11. Dezember 2026",
   webAdresse: "bennitut.github.io",
 };
 
@@ -55,9 +55,10 @@ export const ANGABEN: Angaben = {
 // Betrieb des Servers – nur für Teil B der Datenschutzerklärung (erscheint nur, wenn die App einen Server kennt).
 //
 // Keine persönlichen Angaben, nur wie dein Server für andere läuft (docs/SERVER-HOSTING.md). Danach richten sich
-// „Kurz gesagt“, B1 (Server) und B3 (KI-Funktionen) in texte.ts. Leer heißt „noch nicht entschieden“: Dann steht dort
-// ein Platzhalter, und Teil B bleibt ein „Entwurf“ (mit fester Server-Adresse bricht `npm run web:pages` ab).
-// Ändert sich etwas (anderer Weg, andere KI), hier umstellen und `stand` oben neu setzen.
+// „Kurz gesagt“, B1 (Server), B3 (KI-Funktionen) sowie B2 und B8 (Mail-Dienst) in texte.ts. Leer heißt „noch nicht
+// entschieden“: Dann steht dort ein Platzhalter, und Teil B bleibt ein „Entwurf“ (mit fester Server-Adresse bricht
+// `npm run web:pages` ab). Ändert sich etwas (anderer Weg, andere KI, anderer Mail-Dienst), hier umstellen und `stand`
+// oben neu setzen.
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface Betrieb {
@@ -73,11 +74,20 @@ export interface Betrieb {
    * KI-Anfragen über Cloudflare Tunnel an Ollama auf deinem Laptop; "keine" = keine KI-Funktionen.
    */
   ki: "" | "claude" | "ollama" | "ollama-laptop" | "keine";
+  /**
+   * Über welchen Mail-Dienst der Server E-Mails verschickt (Codes für „Passwort vergessen?“, Nachrichten aus dem
+   * Kontaktformular; `SMTP_*` in server/.env bzw. bei Render): "brevo" = Brevo (Brevo SAS, Paris). Fehlt die Angabe,
+   * steht in B2 und B8 ein Platzhalter. Ein anderer Dienst braucht eigene Texte in texte.ts.
+   */
+  mail?: "" | "brevo";
 }
 
-// Benjamins Antwort vom 04.12.2026: erst Weg a (Laptop mit Cloudflare Tunnel, KI über Ollama auf dem Laptop), später
-// für echte Tester:innen Weg b – beim Umzug hier umstellen.
+// Benjamins Antworten vom 10.12.2026: Testversion für das Testteam auf Weg b (Render mit Neon, beides Frankfurt),
+// vorerst ohne KI, E-Mails über Brevo (bei Render eingerichtet). Vorher (04.12.2026) Weg a mit Ollama auf dem Laptop.
+// `zweiterKontakt` oben stellt die Nachtschicht erst auf KONTAKTFORMULAR um, wenn Teil B keinen Platzhalter mehr hat:
+// Vorher baute `npm run web:pages` weder ohne Server-Adresse (Formular erreicht niemanden) noch mit (Teil B fehlt).
 export const BETRIEB: Betrieb = {
-  weg: "a",
-  ki: "ollama",
+  weg: "b",
+  ki: "keine",
+  mail: "brevo",
 };

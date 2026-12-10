@@ -8,9 +8,10 @@
 // Rezeptfotos: Benjamin hat am 24.11.2026 „selbst ausliefern“ gewählt (Variante a). Seit 04.12.2026 kommen alle
 // Katalogfotos verkleinert aus dem eigenen Projekt (app/assets/recipes, lib/recipePhotos.ts) – Abschnitt 4 sagt das.
 // Deine Angaben kommen aus angaben.ts; fehlt eine, steht dort ein Platzhalter [[ANGABE: …]]. Wie der Server läuft
-// (Weg a oder b aus docs/SERVER-HOSTING.md, welche KI), steht dort unter BETRIEB – danach richten sich „Kurz gesagt“
-// mit Server, B1 und B3. Angaben zu Cloudflare, Render, Neon und Anthropic: Stand laut deren Seiten, abgerufen am
-// 27.11.2026 (Quellen in docs/recht/README.md).
+// (Weg a oder b aus docs/SERVER-HOSTING.md, welche KI, welcher Mail-Dienst), steht dort unter BETRIEB – danach richten
+// sich „Kurz gesagt“ mit Server, B1, B3 und der Mail-Dienst in B2 und B8. Angaben zu Cloudflare, Render und Anthropic:
+// Stand laut deren Seiten, abgerufen am 27.11.2026; zu Neon (Verträge), dem Protokoll bei Render und Brevo am
+// 11.12.2026 nach Benjamins Antworten vom 10.12.2026 (Quellen in docs/recht/README.md).
 import { contactLine, missingIn, orPlaceholder, type LegalSection, type Placeholder } from "../lib/legal";
 import { ANGABEN, BETRIEB, type Angaben, type Betrieb } from "./angaben";
 
@@ -128,13 +129,17 @@ function hostingBlocks(b: Betrieb): string[] {
         "Ergänzung der Nutzungsbedingungen. Laut diesem Vertrag verarbeitet Render Daten hauptsächlich in den USA; Übermittlungen " +
         "dorthin stützt Render auf das EU-U.S. Data Privacy Framework (Render ist seit 6. Jänner 2025 zertifiziert), " +
         "andernfalls auf die Standardvertragsklauseln der EU-Kommission.",
-      "[[PRÜFEN: Vertrag zur Auftragsverarbeitung, Unterauftragsverarbeiter und Grundlage der Übermittlung in die USA bei " +
-        "Neon – laut den Produktbedingungen von Neon vom 14. Oktober 2026 gelten die Verträge der Databricks, Inc.; deren " +
-        "Auftragsverarbeitungsvertrag und Liste der Unterauftragsverarbeiter waren aus der Cloud nicht lesbar.]]",
+      "Vertragspartner für Neon ist die Databricks, Inc.: Laut den " +
+        "[Produktbedingungen von Neon](https://neon.com/platform-terms) (Stand 14. Oktober 2026) gilt deren Master Cloud " +
+        "Services Agreement und damit der [Auftragsverarbeitungsvertrag von Databricks](https://www.databricks.com/legal/dpa). " +
+        "Für Übermittlungen in Länder außerhalb des EWR sieht dieser Vertrag die Standardvertragsklauseln der " +
+        "EU-Kommission vor. Neon setzt die " +
+        "[Unterauftragsverarbeiter von Databricks](https://www.databricks.com/legal/databricks-subprocessors) ein und " +
+        "zusätzlich Grafana Labs (USA) für die Infrastruktur.",
       ...(aiViaTunnel(b) ? cloudflareBlocks("Für die KI-Funktionen (B3) erreicht der Server meinen Rechner", false) : []),
-      `${noAccessLog} Diese Meldungen landen im Protokoll bei Render. [[PRÜFEN: Wie lange Render das Protokoll ` +
-        "aufbewahrt und ob Render selbst Zugriffe mit IP-Adressen protokolliert – im Render-Konto bzw. in der Doku " +
-        "nachsehen.]]",
+      `${noAccessLog} Diese Meldungen landen im Protokoll bei Render, das Render im Tarif Hobby 7 Tage aufbewahrt – ` +
+        "in diesem Tarif läuft der Server. Ein Zugriffsprotokoll mit jeder Anfrage aus dem Internet samt IP-Adresse " +
+        "(HTTP-Request-Logs) erstellt Render erst ab dem Tarif Pro, für diesen Server also nicht.",
     ];
   }
   return [
@@ -212,11 +217,56 @@ const GOOGLE_BLOCKS = [
     "verknüpft deine Kennung bei Google mit diesem Konto – oder legt auf deinen ausdrücklichen Wunsch ein eigenes an. Die " +
     "Verknüpfung steht in „Meine Daten exportieren“ und endet mit dem Konto. Google führt FoodTracker danach in deinem " +
     "Google-Konto unter den verknüpften Apps; trennst du die Verknüpfung dort, bleibt dein Konto bei FoodTracker bestehen.",
-  "Rechtsgrundlage für „Mit Google anmelden“: Bereitstellung der von dir gewählten Anmeldung (Art. 6 Abs. 1 lit. b " +
-    "DSGVO). [[PRÜFEN: Gemeinsame Verantwortung mit Google für das Laden des Anmeldefensters (Art. 26 DSGVO, EuGH C-40/17 " +
-    "„Fashion ID“) und ob dafür statt lit. b eine Einwilligung durch das Tippen (lit. a) die passende Grundlage ist – vor " +
-    "einem Server für andere klären.]]",
+  // Benjamins Antwort 6 vom 10.12.2026: fürs Laden Einwilligung durch das Tippen (lit. a) mit Hinweis auf die gemeinsame
+  // Verantwortung (Art. 26). Was beim Tippen passiert, steht unter dem Knopf (account.googleHint, components/GoogleSignIn.tsx).
+  "Rechtsgrundlage für das Laden des Anmeldefensters ist deine Einwilligung, die du mit dem Tippen auf „Mit Google " +
+    "anmelden“ gibst – was dabei passiert, steht direkt unter dem Knopf (Art. 6 Abs. 1 lit. a DSGVO). Für dieses Laden " +
+    "sind Google und ich gemeinsam verantwortlich (Art. 26 DSGVO, vgl. EuGH C-40/17 „Fashion ID“): Ich entscheide, dass " +
+    "FoodTracker das Fenster lädt; was Google mit den Daten weiter macht, verantwortet Google allein. Deine Rechte kannst " +
+    "du bei mir (Abschnitt 1) und bei Google geltend machen. Für die Anmeldung selbst und für das, was der Server danach " +
+    "speichert, ist die Rechtsgrundlage die Bereitstellung der von dir gewählten Anmeldung (Art. 6 Abs. 1 lit. b DSGVO).",
 ];
+
+// ── Mail-Dienst (BETRIEB.mail in angaben.ts) für B2 und B8 ──────────────────────────────────────────────────────────
+
+const MAIL_OFFEN = "[[ANGABE: Mail-Dienst, über den der Server sendet, z. B. Gmail]]";
+
+/**
+ * Brevo (Benjamins Antwort 4 vom 10.12.2026: bei Render eingerichtet und geprüft). Angaben laut den Nutzungsbedingungen
+ * von Brevo, Fassung vom 1. Oktober 2025, Anhang 3 (Auftragsverarbeitungsvertrag, Anhang 2 mit den Serverstandorten),
+ * abgerufen am 11.12.2026. Vertragspartner ist dort „Brevo“, eine SAS mit Sitz in Paris (früher Sendinblue).
+ */
+const BREVO_TEXT =
+  "E-Mails – die weitergeleiteten Nachrichten und die Codes für „Passwort vergessen?“ (B2) – verschickt der Server über " +
+  "den Mail-Dienst der Brevo SAS (früher Sendinblue), Paris, Frankreich. Brevo erhält dafür die Empfängeradresse und " +
+  "den Inhalt der E-Mail (bei einer Nachricht alles aus dem ersten Absatz) und verarbeitet beides in meinem Auftrag nach " +
+  "seinem [Auftragsverarbeitungsvertrag](https://www.brevo.com/legal/termsofuse/#appendix-3-data-processing-agreement-dpa) " +
+  "(Anhang 3 seiner Nutzungsbedingungen, Fassung vom 1. Oktober 2025). Laut diesem Vertrag liegen die Daten auf Servern " +
+  "in Frankreich und Belgien; verarbeiten Brevo oder seine Unterauftragsverarbeiter sie außerhalb des EWR, gelten die " +
+  "Standardvertragsklauseln der EU-Kommission, für die USA kann sich Brevo auch auf das EU-U.S. Data Privacy Framework " +
+  "stützen.";
+
+/** Wie der Code für „Passwort vergessen?“ zu dir kommt (B2), in einem Satzteil. */
+const resetCodeVia = (b: Betrieb) => (b.mail === "brevo" ? "– über den Mail-Dienst Brevo (B8) –" : MAIL_OFFEN);
+
+/** B8: Weiterleitung per E-Mail und was sonst mit der Nachricht passiert. */
+function contactForwardText(b: Betrieb): string {
+  const withAccount =
+    "Mit Konto gehört die Nachricht zu deinem Konto: „Meine Daten exportieren“ enthält sie, „Konto löschen“ löscht sie " +
+    "mit (B2).";
+  if (b.mail === "brevo") {
+    return (
+      "Der Server leitet die Nachricht per E-Mail an mich weiter und löscht sie danach auf dem Server. Klappt die " +
+      "Weiterleitung nicht, liegt sie dort, bis ich sie im Admin-Bereich gelesen und erledigt habe, höchstens 180 Tage. " +
+      withAccount
+    );
+  }
+  return (
+    `Ist auf dem Server ein Mail-Dienst eingerichtet, leitet er die Nachricht per E-Mail an mich weiter ${MAIL_OFFEN} und ` +
+    "löscht sie danach auf dem Server. Sonst liegt sie dort, bis ich sie im Admin-Bereich gelesen und erledigt habe, " +
+    `höchstens 180 Tage. ${withAccount}`
+  );
+}
 
 /**
  * B3, Rezept-Import aus einem gewählten Video (9.4 Teil 3, Einwilligung Fassung 3). Die Spracherkennung läuft auf dem
@@ -510,7 +560,7 @@ function partB(b: Betrieb): LegalSection[] {
           "Weiterleitungsadresse), bei Apple und Google deine Kennung beim Anbieter, deinen Namen, deine Rolle, ob das " +
           "Konto gesperrt ist, sowie Zeitpunkt der Registrierung und der letzten Anmeldung. Dein Passwort speichert er " +
           "nicht, nur einen Prüfwert (scrypt), mit dem er es bei der Anmeldung prüft. Für „Passwort vergessen?“ schickt " +
-          "er einen Code an deine E-Mail-Adresse [[ANGABE: Mail-Dienst, über den der Server sendet, z. B. Gmail]] und " +
+          `er einen Code an deine E-Mail-Adresse ${resetCodeVia(b)} und ` +
           "speichert davon höchstens 30 Minuten lang nur einen Prüfwert. Von Sitzungen speichert er nur einen Prüfwert " +
           "des Sitzungsschlüssels; eine Sitzung gilt 30 Tage. Auf deinem Gerät liegt die Anmeldung im Schlüsselbund bzw. " +
           "Keystore, im Browser in localStorage.",
@@ -581,15 +631,16 @@ function partB(b: Betrieb): LegalSection[] {
         "Du kannst eigene Fotos und geteilte Rezepte selbst löschen; der Server löscht dabei auch die Bilddateien. " +
           "Rechtsgrundlage: Bereitstellung der gewünschten Funktion (Art. 6 Abs. 1 lit. b DSGVO), bei Meldungen und " +
           "Moderation mein berechtigtes Interesse an richtigen Rezepten und an einer Community ohne Missbrauch (Art. 6 " +
-          "Abs. 1 lit. f DSGVO). [[ANGABE: Speicherdauer]]",
+          "Abs. 1 lit. f DSGVO). [[ANGABE: Speicherdauer – entschieden am 10.12.2026 (bis zum Löschen, erledigte Meldungen " +
+          "12 Monate), kommt mit dem automatischen Löschen]]",
       ],
     },
     {
       title: "B5. Lieferdienst",
       level: 3,
       blocks: [
-        "[[ANGABE: Anbieter und was übermittelt wird (Einkaufsliste, Lieferadresse …). Heute gibt es nur einen " +
-          "Demo-Lieferdienst ohne echte Lieferung.]]",
+        "[[ANGABE: Lieferdienst – entschieden am 10.12.2026: den Demo-Lieferdienst ohne echte Lieferung ausblenden, " +
+          "dann entfällt B5]]",
       ],
     },
     {
@@ -603,9 +654,11 @@ function partB(b: Betrieb): LegalSection[] {
           "Abschnitt 2. Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto (B2). Löschst du einen " +
           "Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des Eintrags und " +
           "Zeitpunkt, ohne Inhalt), damit er von deinen anderen Geräten nicht zurückkommt.",
-        "Rechtsgrundlage: [[ENTSCHEIDUNG: Bereitstellung der gewünschten Sicherung (Art. 6 Abs. 1 lit. b DSGVO) oder – " +
-          "wenn die Einträge als Gesundheitsdaten gelten – deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und " +
-          "Art. 9 Abs. 2 lit. a DSGVO).]] Speicherdauer: [[ANGABE: z. B. bis du dein Konto löschst]]",
+        "Rechtsgrundlage: [[PRÜFEN: Rechtsgrundlage – entschieden am 10.12.2026: deine ausdrückliche Einwilligung (Art. 6 " +
+          "Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO); der Satz kommt, sobald FoodTracker vor der Sicherung fragt]] " +
+          "Speicherdauer: [[ANGABE: Speicherdauer – entschieden am 10.12.2026 (bis du dein Konto löschst, ohne Konto bis " +
+          "zum Löschen der Sicherung im Profil oder 12 Monate ohne Anfrage dieses Geräts), kommt mit dem automatischen " +
+          "Löschen]]",
         "Unabhängig vom Server kannst du deine Historie im Profil jederzeit als Datei speichern und wieder importieren " +
           "(Abschnitt 2).",
       ],
@@ -632,12 +685,13 @@ function partB(b: Betrieb): LegalSection[] {
           "die Datei. Auf dem Gerät, auf dem du das Foto aufgenommen hast, bleibt es zusätzlich gespeichert. Von " +
           "öffentlichen Fotos merkt sich der Server nur, welches Foto der Galerie (B4) deines ist; das Foto selbst liegt " +
           "dort einmal.",
-        "[[PRÜFEN: Unverträglichkeiten und Körperdaten sind Gesundheitsdaten (Art. 9 DSGVO). Sicherer Weg wie bei B6: den " +
-          "Abgleich erst nach einer ausdrücklichen Einwilligung starten und im Profil abschaltbar machen. Heute beginnt " +
-          "er mit der Anmeldung – vor einem Server für andere klären.]]",
-        "Rechtsgrundlage: [[ENTSCHEIDUNG: Bereitstellung des gewünschten Abgleichs (Art. 6 Abs. 1 lit. b DSGVO), für die " +
-          "Gesundheitsdaten deine ausdrückliche Einwilligung (Art. 9 Abs. 2 lit. a DSGVO), siehe oben.]] Speicherdauer: " +
-          "bis du dein Konto löschst; „Meine Daten exportieren“ enthält diese Daten (B2).",
+        "[[PRÜFEN: Unverträglichkeiten und Körperdaten sind Gesundheitsdaten (Art. 9 DSGVO). Entschieden am 10.12.2026: " +
+          "den Abgleich erst nach deiner ausdrücklichen Einwilligung starten und im Profil abschaltbar machen – heute " +
+          "beginnt er noch mit der Anmeldung.]]",
+        "Rechtsgrundlage: [[PRÜFEN: Rechtsgrundlage – Bereitstellung des gewünschten Abgleichs (Art. 6 Abs. 1 lit. b " +
+          "DSGVO), für die Gesundheitsdaten deine ausdrückliche Einwilligung (Art. 9 Abs. 2 lit. a DSGVO); der Satz kommt " +
+          "mit der Einwilligung]] Speicherdauer: bis du dein Konto löschst; „Meine Daten exportieren“ enthält diese " +
+          "Daten (B2).",
       ],
     },
     {
@@ -648,11 +702,9 @@ function partB(b: Betrieb): LegalSection[] {
           "und eine E-Mail-Adresse für die Antwort, dazu die Sprache der App und ob du FoodTracker auf iOS, Android oder im " +
           "Browser nutzt; bist du angemeldet, auch dein Konto. Deine Geräte-Kennung und deine IP-Adresse speichert der " +
           "Server dazu nicht – gegen massenhafte Nachrichten zählt er sie nur kurz im Arbeitsspeicher (B1).",
-        "Ist auf dem Server ein Mail-Dienst eingerichtet, leitet er die Nachricht per E-Mail an mich weiter [[ANGABE: " +
-          "Mail-Dienst, über den der Server sendet, z. B. Gmail]] und löscht sie danach auf dem Server. Sonst liegt sie " +
-          "dort, bis ich sie im Admin-Bereich gelesen und erledigt habe, höchstens 180 Tage. Mit Konto gehört die " +
-          "Nachricht zu deinem Konto: „Meine Daten exportieren“ enthält sie, „Konto löschen“ löscht sie mit (B2).",
+        contactForwardText(b),
         "Rechtsgrundlage: wie bei E-Mails (Abschnitt 1).",
+        ...(b.mail === "brevo" ? [BREVO_TEXT] : []),
       ],
     },
   ];

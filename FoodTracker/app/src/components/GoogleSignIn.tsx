@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Text, View, useWindowDimensions } from "react-native";
 import { api } from "../lib/api";
@@ -127,7 +128,13 @@ function GoogleWebSignIn({ clientId, passwordReset, onDone, onForgot }: { client
       ) : (
         <>
           <Button label={`G  ${t("account.google")}`} variant="secondary" onPress={start} loading={phase === "loading"} />
-          <Muted>{t("account.googleHint")}</Muted>
+          {/* Das Tippen ist die Einwilligung ins Laden (Datenschutzerklärung B2) – deshalb vorher, was dabei passiert. */}
+          <Text style={styles.muted}>
+            {t("account.googleHint")}{" "}
+            <Text style={styles.link} accessibilityRole="link" onPress={() => router.push("/legal")}>
+              {t("account.privacyLink")}
+            </Text>
+          </Text>
         </>
       )}
       {/* Hier zeigt Google seinen Knopf (google.accounts.id.renderButton); im Browser ist der View ein <div>. */}
