@@ -99,7 +99,8 @@ neue Wünsche geschickt: **Vorrang 4** (Historie für immer, Tage einzeln änder
 was die Historie begrenzt; die Ansicht öffnet mit „Alles“ und merkt sich die Wahl; „Wird für immer gespeichert“), seit
 19 Uhr **Teil 2** (vergangene Plan-Tage bleiben nach einem neuen Plan unter „🕘 Verlauf“ im Plan, vorerst nur auf dem
 Gerät). Seit 10.12., 21 Uhr ist **V4.1 fertig** (Teil 3: der Verlauf gleicht sich mit dem Konto ab – je Tag ein
-Eintrag, ohne Löschmarken, im Export, mit dem Konto gelöscht). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+Eintrag, ohne Löschmarken, im Export, mit dem Konto gelöscht). Seit 11.12.2026, 3 Uhr ist **V0.1 Teil 1 fertig** (Rechtstexte auf Weg b ohne KI: Brevo, Neon, Protokoll bei
+Render, Google mit Einwilligung durch das Tippen; weiter mit V0.1 Teil 2). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4 und 5, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -148,7 +149,36 @@ Reihenfolge:
     ab Pro – also keine; Neon: es gelten der Auftragsverarbeitungsvertrag von Databricks (databricks.com/dpa, mit
     Standardvertragsklauseln) und die Unterauftragsverarbeiter unter databricks.com/legal/databricks-subprocessors plus
     Grafana Labs (USA) laut neon.com/msa – vor dem Eintragen beide Seiten selbst prüfen.
-- [ ] **V0.2 = Aufgabe 18** (Datenschutz, bevor andere den Server nutzen), Teilschritte wie dort.
+  - **Vorläufige Entscheidung der Nachtschicht (11.12.2026):** `zweiterKontakt` erst umstellen, wenn Teil B keinen
+    Platzhalter mehr hat (Schluss von V0.2). Vorher baute `npm run web:pages` – und damit der Pages-Workflow nach einem
+    Merge – weder ohne Server-Adresse (das Formular erreicht dann niemanden) noch mit `FOODTRACKER_API_URL` (Teil B
+    unfertig). So bleibt die Web-Version ohne Server baubar, bis Teil B fertig ist.
+- [x] **V0.1 Teil 1: Rechtstexte für Weg b ohne KI – Brevo, Neon, Protokoll bei Render, Google** – erledigt
+  11.12.2026: `BETRIEB` auf `weg: "b"`, `ki: "keine"` und neu `mail: "brevo"` (Mail-Dienst für B2 und B8, ohne Angabe
+  ein Platzhalter), `stand` 11. Dezember 2026. Nachgeprüft vor dem Eintragen (Antwort 7): Neon-FAQ vom 07.12.2026 und
+  Produktbedingungen vom 14.10.2026 – Vertrag mit der Databricks, Inc., deren Auftragsverarbeitungsvertrag über das
+  Master Cloud Services Agreement, Standardvertragsklauseln, Unterauftragsverarbeiter von Databricks plus Grafana Labs
+  (USA); render.com/docs/logging – Hobby 7 Tage, HTTP-Request-Logs erst ab Pro. Brevo (Antwort 4) laut Nutzungsbedingungen
+  vom 01.10.2025: Vertragspartner heißt jetzt „Brevo“ (SAS, Paris; früher Sendinblue), Auftragsverarbeitungsvertrag in
+  Anhang 3, Server in Frankreich und Belgien, Standardvertragsklauseln bzw. Data Privacy Framework – in B8 ein Absatz,
+  B2 verweist darauf. Google (Antwort 6): fürs Laden Einwilligung durch das Tippen (lit. a) und gemeinsame Verantwortung
+  (Art. 26), für die Anmeldung weiter lit. b; der Satz unter dem Knopf sagt jetzt in fünf Sprachen, dass Google dabei
+  die IP-Adresse erfährt, mit Link zur Datenschutzerklärung. Die übrigen Platzhalter (B4, B5, B6, B7) nennen Benjamins
+  Entscheidung und warten auf Teil 2, Teil 3 bzw. V0.2. `docs/recht/` nachgezogen (Quellen vom 11.12.2026). 3 neue und
+  5 angepasste App-Tests (407); Web-Rauchtest, `web:google`, `web:account`, `web:pages` ohne Server-Adresse und Bundles
+  für iOS und Android grün; mit `https://foodtracker-wxkk.onrender.com` bricht `web:pages` wie erwartet mit genau den
+  7 offenen Punkten ab.
+- [ ] **V0.1 Teil 2: Speicherfristen mit automatischem Löschen (Antworten 2 und 3):** Der Server löscht die
+  Tagebuch-Sicherung einer Geräte-Kennung, von der 12 Monate keine Anfrage kam, und erledigte Meldungen nach 12 Monaten
+  (beim Start und täglich wie beim Monatsdeckel; dafür „zuletzt gesehen“ je Geräte-Kennung bzw. „erledigt am“ je
+  Meldung, mit Migration), mit Tests auf SQLite und Postgres; im Profil „Sicherung auf dem Server löschen“ ohne Konto
+  (gibt es noch nicht). Dann die Speicherdauer in B4 und B6 statt der Platzhalter. Ggf. in zwei Schritten (Server, App).
+- [ ] **V0.1 Teil 3: Demo-Lieferdienst ausblenden (Antwort 5):** „Liefern lassen“ nur mit einem echten Anbieter (den
+  Demo-Anbieter nennt der Server z. B. nur noch mit einer Einstellung für Tests), Abschnitt B5 entfällt; mit Tests und
+  Web-Rauchtest.
+- [ ] **V0.2 = Aufgabe 18** (Datenschutz, bevor andere den Server nutzen), Teilschritte wie dort. **Zum Schluss**, sobald
+  Teil B keinen Platzhalter mehr hat: den Hinweis oben in Teil B entfernen und `zweiterKontakt` auf „Kontaktformular“
+  stellen (Benjamins Antwort vom 08.12.2026: Nummer raus) – ab dann braucht der Pages-Workflow `FOODTRACKER_API_URL`.
 - [ ] **V0.3 = Aufgabe 19** (Grenzen für einen Server für andere), Teilschritte wie dort.
 - [ ] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
   statt Platzhalter; kurze Anleitung `docs/TESTER.md` in Deutsch und Englisch: Web-Version öffnen, am iPhone „Zum
