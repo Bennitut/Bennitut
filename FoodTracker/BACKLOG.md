@@ -137,8 +137,9 @@ Reihenfolge:
     V0.2/Aufgabe 18. (2) Speicherdauer B6: **bis das Konto gelöscht wird**; ohne Konto bis die Sicherung im Profil
     gelöscht wird oder 12 Monate keine Anfrage dieses Geräts kam (automatisch löschen, mit Test). (3) B4: **bis
     gelöscht** – Fotos, geteilte Rezepte und Sterne bis du sie oder dein Konto löschst; erledigte Meldungen nach 12
-    Monaten löschen (automatisch, mit Test). (4) **Mail-Dienst Brevo** (SMTP Port 2525): Benjamin legt das Konto an,
-    Claude trägt `SMTP_*` und `CONTACT_EMAIL` im Chat bei Render ein; Text in B2 und B8: „über Brevo (Sendinblue SAS,
+    Monaten löschen (automatisch, mit Test). (4) **Mail-Dienst Brevo** (SMTP Port 2525): am 10.12.2026 gegen 22 Uhr
+    im Chat bei Render eingetragen und geprüft (Testnachricht des Kontaktformulars kam an; Absender erscheint als
+    `…@…brevosend.com`, weil Gmail-Adressen DMARC haben – später ggf. eigene Domain); Text in B2 und B8: „über Brevo (Sendinblue SAS,
     Paris)“ mit Verweis auf deren Auftragsverarbeitungsvertrag. (5) **Demo-Lieferdienst ausblenden**, solange es keinen
     echten Anbieter gibt; B5 entfällt dann. (6) **„Mit Google anmelden“: Fenster erst nach dem Tippen laden**, davor ein
     Satz zu Google; Grundlage im Text Einwilligung durch das Tippen (lit. a) mit Hinweis auf die gemeinsame
