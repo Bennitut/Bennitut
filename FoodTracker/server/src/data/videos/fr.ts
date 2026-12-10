@@ -3,7 +3,7 @@ import type { YoutubeVideo } from "../recipeVideos.js";
 /**
  * Französischsprachige Kochvideos (français) zu den Katalogrezepten, Schlüssel ist die Rezept-ID (siehe recipeVideos.ts),
  * sortiert wie der Katalog. Kandidaten über die Websuche, Verfügbarkeit, Originaltitel und Kanal per YouTube-oEmbed
- * geprüft (zuletzt am 09.12.2026); der Titel ist französisch und zeigt dasselbe Gericht.
+ * geprüft (zuletzt am 11.12.2026); der Titel ist französisch und zeigt dasselbe Gericht.
  */
 export const VIDEOS_FR: Record<string, YoutubeVideo> = {
   porridge_beeren: { youtubeId: "Vq26MEY2yfY", title: "Recette Porridge aux fruits rouges", channel: "TEL UN CHEF" },
@@ -138,4 +138,15 @@ export const VIDEOS_FR: Record<string, YoutubeVideo> = {
   vg_rahmspinat_spiegelei: { youtubeId: "usKrJj8itlo", title: "Épinards a la crème fraîche et aux œufs  - Simple et Rapide ( La Cuisine de Francine )", channel: "La Cuisine de Francine ( Hommage )" },
   vg_cacio_e_pepe: { youtubeId: "wKEyV99vuzc", title: "L’authentique recette des spaghetti cacio e pepe 🇮🇹", channel: "750g" },
   vg_pasta_alla_norma: { youtubeId: "5kH1Pa-ic18", title: "Les pasta alla norma : la recette idéale pour l'été 🇮🇹", channel: "Whoogy ́s" },
+  vg_risotto_primavera: { youtubeId: "Ek29OdfnOnI", title: "Recette du risotto primavera aux petits pois, Grana Padano AOP et herbes (Mamma italia #3) - 750g", channel: "750g" },
+  vg_gnocchi_sorrentina: { youtubeId: "pyAMfIxfSAM", title: "Recette des Gnocchi alla Sorrentina - bienvenus dans le sud de l'Italie", channel: "O'relia Dolce Vita" },
+  vg_parmigiana: { youtubeId: "pLOPwlV5v98", title: "Parmigiana d'aubergine la recette italienne classique", channel: "undejeunerdesoleil" },
+  vg_calzone_spinat: { youtubeId: "nsRwPHh3rqM", title: "Calzone aux légumes", channel: "Carrefour Belgium" },
+  vg_gefuellte_zucchini: { youtubeId: "q_676YBzoVg", title: "Recette Courgettes Farcies Végétariennes (Riz & Feta)", channel: "Sain & Délicieux" },
+  vg_auberginen_joghurt: { youtubeId: "WODnWemKj-E", title: "Aubergines rôties sauce yaourt et curry du chef Yotam Ottolenghi", channel: "Cuisine en Folie" },
+  vg_ofen_feta_pasta: { youtubeId: "4XaPWSbIxWI", title: "Recette De Pâtes A La Feta Au Four", channel: "Archzine FR" },
+  vg_palak_halloumi: { youtubeId: "Uw48R5rCpSw", title: "Recette Indienne de Palak Paneer | recette indienne épinard fromage | Cuisine Indienne", channel: "Maison Masala" },
+  vg_eier_curry: { youtubeId: "-rnw-FmeGxg", title: "Curry d'oeufs - Recette Sri Lankaise", channel: "Cuisinez Sri Lankais" },
+  vg_enchiladas: { youtubeId: "f9vyrrPuxVE", title: "Enchiladas grillées aux haricots rouges 🌮 | Sidney Lauwers | Sofie Dumont", channel: "Sofie Dumont Chef FR" },
+  vg_fajitas: { youtubeId: "pfOfQd8D7ow", title: "Comment faire des fajitas aux légumes - Fajita végétarien #fajitas #fagitas Mexicaine", channel: "Commentfait Ton" },
 };
