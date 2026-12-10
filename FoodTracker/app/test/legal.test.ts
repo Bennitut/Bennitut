@@ -376,6 +376,37 @@ describe("„Mit Google anmelden“ in der Datenschutzerklärung (Backlog V3.3 T
   });
 });
 
+describe("Speicherdauer der Tagebuch-Sicherung (B6, Backlog V0.1 Teil 2b)", () => {
+  const b6 = () => datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B6. Sicherung der Ernährungshistorie")?.blocks ?? [];
+
+  it("nennt die Fristen aus Benjamins Antwort 2 vom 10.12.2026 statt des Platzhalters", () => {
+    const text = b6().join("\n");
+    assert.ok(!text.includes("[[ANGABE: Speicherdauer"), text);
+    for (const expected of [
+      "mit Konto, bis du dein Konto löschst (B2)",
+      "ohne Konto, bis du die Sicherung im Profil löschst",
+      "12 Monate lang keine Anfrage von diesem Gerät",
+      "samt Löschmarken",
+      "den Tag der letzten Anfrage (ohne Uhrzeit)",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt, wie man die Sicherung ohne Konto löscht und dass sie danach aus bleibt", () => {
+    const text = b6().join("\n");
+    for (const expected of ["„Sicherung auf dem Server löschen“", "Auf dem Gerät bleibt dein Tagebuch", "bis du sie dort wieder einschaltest"]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    for (const block of b6()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+  });
+});
+
 describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
   const sections = (betrieb: Betrieb) => datenschutz({ withServer: true }, COMPLETE, betrieb);
   const section = (betrieb: Betrieb, title: string) => {

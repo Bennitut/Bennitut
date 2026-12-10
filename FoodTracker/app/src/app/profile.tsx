@@ -10,8 +10,10 @@ import type { TKey } from "../i18n";
 import { providerName } from "../lib/account";
 import { hasAiConsent } from "../lib/aiConsent";
 import { api, hasServer } from "../lib/api";
+import { confirmAction } from "../lib/confirmDialog";
 import type { DataKind } from "../lib/dataSync";
 import { formatDate, formatDay } from "../lib/dates";
+import { serverDeletesBackup } from "../lib/diaryBackup";
 import { HISTORY_RANGES, backupFileName, diaryCsv, diaryJson, historySummary, type HistoryRange } from "../lib/history";
 import { offerFile, pickBackupFile } from "../lib/historyFiles";
 import { useI18n } from "../lib/i18n";
@@ -45,6 +47,9 @@ export default function ProfileScreen() {
     diaryState,
     importDiary,
     diarySync,
+    diaryBackup,
+    deleteServerBackup,
+    setDiaryBackup,
     dataSyncStatus,
     refreshSync,
     auth,
@@ -60,6 +65,9 @@ export default function ProfileScreen() {
   const { t } = i18n;
   const [shownDays, setShownDays] = useState(DAYS_PAGE);
   const [backupMessage, setBackupMessage] = useState<{ text: string; error: boolean } | null>(null);
+  /** Ergebnis von „Sicherung auf dem Server löschen“; `deleting`, solange der Server löscht. */
+  const [serverBackupMessage, setServerBackupMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   /** Bestätigung nach „Konto löschen“ (dann ist man abgemeldet). */
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   /** Bestätigung nach „Erlaubnis widerrufen“ (KI-Funktionen). */
@@ -104,6 +112,8 @@ export default function ProfileScreen() {
     switch (diarySync.state) {
       case "off":
         return t("history.syncLocal");
+      case "disabled":
+        return t("history.syncDisabled");
       case "synced":
         return t("history.syncDone", { time: syncTime(diarySync.at) });
       case "syncing":
@@ -166,6 +176,27 @@ export default function ProfileScreen() {
     } catch {
       setBackupMessage({ text: t("history.exportFailed"), error: true });
     }
+  };
+
+  // Ohne Konto: Was der Server unter der Geräte-Kennung gesichert hat, löschen (lib/diaryBackup.ts). Die Sicherung bleibt
+  // danach auf diesem Gerät aus, bis man sie wieder einschaltet; auf dem Gerät bleibt alles.
+  const deleteBackup = async () => {
+    setServerBackupMessage(null);
+    const sure = await confirmAction({
+      title: t("history.deleteServerBackupTitle"),
+      message: t("history.deleteServerBackupText"),
+      confirm: t("common.delete"),
+      cancel: t("common.cancel"),
+    });
+    if (!sure) return;
+    setDeleting(true);
+    const result = await deleteServerBackup();
+    setDeleting(false);
+    setServerBackupMessage(
+      result === "deleted"
+        ? { text: t("history.deleteServerBackupDone"), error: false }
+        : { text: t(result === "offline" ? "history.deleteServerBackupOffline" : "history.deleteServerBackupFailed"), error: true },
+    );
   };
 
   const importHistory = async () => {
@@ -354,7 +385,21 @@ export default function ProfileScreen() {
 
       <Card title={t("history.backupTitle")} icon="💾">
         <Text style={styles.text}>{syncText}</Text>
-        {hasServer() ? <Muted>{t(auth ? "history.syncSignedIn" : "history.syncAccount")}</Muted> : null}
+        {hasServer() && diaryBackup.on ? <Muted>{t(auth ? "history.syncSignedIn" : "history.syncAccount")}</Muted> : null}
+        {/* Nur ohne Konto (die Sicherung eines Kontos geht mit dem Konto) und nur, wenn der Server es kennt. */}
+        {hasServer() && !auth && diaryBackup.on && serverDeletesBackup(health) ? (
+          <Button label={t("history.deleteServerBackup")} variant="secondary" loading={deleting} onPress={deleteBackup} />
+        ) : null}
+        {hasServer() && !diaryBackup.on ? (
+          <Button
+            label={t("history.backupOn")}
+            onPress={() => {
+              setServerBackupMessage(null);
+              setDiaryBackup(true);
+            }}
+          />
+        ) : null}
+        {serverBackupMessage ? <Text style={serverBackupMessage.error ? styles.error : styles.text}>{serverBackupMessage.text}</Text> : null}
         {dataText ? <Text style={styles.text}>{dataText}</Text> : null}
         <Button label={t("history.exportCsv")} variant="secondary" onPress={() => exportHistory("csv")} />
         <Button label={t("history.exportJson")} variant="secondary" onPress={() => exportHistory("json")} />

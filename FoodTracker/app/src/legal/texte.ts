@@ -654,11 +654,15 @@ function partB(b: Betrieb): LegalSection[] {
           "Abschnitt 2. Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto (B2). Löschst du einen " +
           "Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des Eintrags und " +
           "Zeitpunkt, ohne Inhalt), damit er von deinen anderen Geräten nicht zurückkommt.",
+        "Ohne Konto löschst du die Sicherung im Profil mit „Sicherung auf dem Server löschen“. Auf dem Gerät bleibt dein " +
+          "Tagebuch dabei erhalten; die automatische Sicherung ist danach auf diesem Gerät aus, bis du sie dort wieder " +
+          "einschaltest.",
         "Rechtsgrundlage: [[PRÜFEN: Rechtsgrundlage – entschieden am 10.12.2026: deine ausdrückliche Einwilligung (Art. 6 " +
           "Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO); der Satz kommt, sobald FoodTracker vor der Sicherung fragt]] " +
-          "Speicherdauer: [[ANGABE: Speicherdauer – entschieden am 10.12.2026 (bis du dein Konto löschst, ohne Konto bis " +
-          "zum Löschen der Sicherung im Profil oder 12 Monate ohne Anfrage dieses Geräts), kommt mit dem automatischen " +
-          "Löschen]]",
+          "Speicherdauer: mit Konto, bis du dein Konto löschst (B2); ohne Konto, bis du die Sicherung im Profil löschst " +
+          "oder 12 Monate lang keine Anfrage von diesem Gerät kam – dann löscht der Server sie samt Löschmarken von selbst. " +
+          "Dafür speichert er zu jeder Geräte-Kennung mit Sicherung den Tag der letzten Anfrage (ohne Uhrzeit) und löscht " +
+          "ihn zusammen mit der Sicherung.",
         "Unabhängig vom Server kannst du deine Historie im Profil jederzeit als Datei speichern und wieder importieren " +
           "(Abschnitt 2).",
       ],

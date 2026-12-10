@@ -263,6 +263,11 @@ export const api = {
 
   /** Tagebuch abgleichen (siehe lib/diary.ts, syncDiary). */
   diarySync: (body: DiarySyncRequest) => post<DiarySyncResponse>("/api/diary/sync", body),
+  /**
+   * „Sicherung auf dem Server löschen“ ohne Konto (lib/diaryBackup.ts): Der Server löscht, was unter der Geräte-Kennung
+   * liegt – nie die Sicherung eines Kontos.
+   */
+  deleteDeviceBackup: () => send<void>("DELETE", "/api/diary/device"),
 
   /** Einstellungen, Plan und Vorrat mit dem Konto abgleichen (siehe lib/dataSync.ts, syncData) – nur angemeldet. */
   dataSync: (body: DataSyncRequest) => post<DataSyncResponse>("/api/sync", body),

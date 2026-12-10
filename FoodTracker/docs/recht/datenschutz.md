@@ -449,16 +449,22 @@ du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto (B2).
 Löschst du einen Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des
 Eintrags und Zeitpunkt, ohne Inhalt), damit er von deinen anderen Geräten nicht zurückkommt.
 
+Ohne Konto löschst du die Sicherung im Profil mit „Sicherung auf dem Server löschen“. Auf dem Gerät bleibt dein
+Tagebuch dabei erhalten; die automatische Sicherung ist danach auf diesem Gerät aus, bis du sie dort wieder
+einschaltest.
+
 > **Für Benjamin:** Was und wie viel jemand isst, kann Rückschlüsse auf die Gesundheit zulassen (etwa bei einer Diät
 > oder Erkrankung) und dann als Gesundheitsdatum nach Art. 9 DSGVO gelten. Entschieden am 10.12.2026 (Antworten 1 und
 > 2): die Sicherung erst nach deiner ausdrücklichen Einwilligung starten, im Profil abschaltbar (Backlog V0.2), und
-> automatisch löschen, wenn 12 Monate keine Anfrage dieses Geräts kam (Backlog V0.1). Heute startet sie noch ohne
+> automatisch löschen, wenn 12 Monate keine Anfrage dieses Geräts kam. Das Löschen nach 12 Monaten und „Sicherung auf
+> dem Server löschen“ im Profil gibt es seit 11.12.2026 (Backlog V0.1 Teil 2). Heute startet die Sicherung noch ohne
 > Nachfrage, sobald ein Server erreichbar ist.
 
 Rechtsgrundlage: [[PRÜFEN: Rechtsgrundlage – entschieden am 10.12.2026: deine ausdrückliche Einwilligung (Art. 6 Abs. 1
-lit. a und Art. 9 Abs. 2 lit. a DSGVO); der Satz kommt, sobald FoodTracker vor der Sicherung fragt]] Speicherdauer:
-[[ANGABE: Speicherdauer – entschieden am 10.12.2026 (bis du dein Konto löschst, ohne Konto bis zum Löschen der
-Sicherung im Profil oder 12 Monate ohne Anfrage dieses Geräts), kommt mit dem automatischen Löschen]]
+lit. a und Art. 9 Abs. 2 lit. a DSGVO); der Satz kommt, sobald FoodTracker vor der Sicherung fragt]] Speicherdauer: mit
+Konto, bis du dein Konto löschst (B2); ohne Konto, bis du die Sicherung im Profil löschst oder 12 Monate lang keine
+Anfrage von diesem Gerät kam – dann löscht der Server sie samt Löschmarken von selbst. Dafür speichert er zu jeder
+Geräte-Kennung mit Sicherung den Tag der letzten Anfrage (ohne Uhrzeit) und löscht ihn zusammen mit der Sicherung.
 
 Unabhängig vom Server kannst du deine Historie im Profil jederzeit als Datei speichern und wieder importieren
 (Abschnitt 2).

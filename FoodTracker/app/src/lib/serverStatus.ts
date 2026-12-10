@@ -21,6 +21,8 @@ export interface ServerHealth {
   import?: { platforms?: string[]; video?: { maxBytes: number; maxSeconds: number; transcription: boolean } };
   /** Kontaktformular (lib/contact.ts): true, wenn der Server POST /api/contact kennt; ältere ohne. */
   contact?: boolean;
+  /** „Sicherung auf dem Server löschen“ (lib/diaryBackup.ts): `deleteDevice`, wenn der Server DELETE /api/diary/device kennt; ältere ohne. */
+  diary?: { deleteDevice?: boolean };
 }
 
 export type ServerLineKey =

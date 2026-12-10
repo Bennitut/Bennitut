@@ -185,6 +185,10 @@ describe("Sicherung des Geräts löschen (DELETE /api/diary/device)", () => {
     expect((await remove()).status).toBe(400);
     expect((await remove("user:123")).status).toBe(400);
   });
+
+  it("steht in /api/health – nur dann zeigt die App „Sicherung auf dem Server löschen“ (ältere Server kennen es nicht)", async () => {
+    expect(await (await local.request("/api/health")).json()).toMatchObject({ diary: { deleteDevice: true } });
+  });
 });
 
 describe.each(BACKENDS)("DiaryStore mit %s", (_name, open) => {

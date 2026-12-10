@@ -515,6 +515,9 @@ export function createApp({
       ai: await ai.status({ memory: true }),
       // Kontaktformular (POST /api/contact); ältere Server ohne Angabe kennen es nicht – dann bietet die App die E-Mail an.
       contact: true,
+      // „Sicherung auf dem Server löschen“ ohne Konto (DELETE /api/diary/device); ältere Server ohne Angabe kennen es
+      // nicht – dann zeigt die App den Knopf nicht.
+      diary: { deleteDevice: true },
       import: {
         platforms: IMPORT_PLATFORMS,
         ...(video ? { video: { maxBytes: video.maxBytes, maxSeconds: video.maxSeconds, transcription: video.whisper !== null } } : {}),

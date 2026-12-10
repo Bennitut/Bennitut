@@ -355,8 +355,9 @@ describe("KI-Endpunkte", () => {
   });
 
   it("melden in /api/health, welche KI aktiv ist und welche Links der Import liest", async () => {
-    // Dazu `contact`: Der Server hat das Kontaktformular (sonst bietet die App die E-Mail an).
-    const platforms = { import: { platforms: ["instagram", "tiktok", "youtube"] }, contact: true };
+    // Dazu `contact`: Der Server hat das Kontaktformular (sonst bietet die App die E-Mail an), und `diary`: Er kann die
+    // Sicherung eines Geräts löschen (sonst zeigt die App den Knopf nicht).
+    const platforms = { import: { platforms: ["instagram", "tiktok", "youtube"] }, contact: true, diary: { deleteDevice: true } };
     expect(await (await offline().request("/api/health")).json()).toEqual({ ok: true, ai: { provider: null, model: null, state: "not_configured" }, ...platforms });
     const app = createApp({ ai: new Ai(settings(), fakeOllama().fetchFn) });
     expect(await (await app.request("/api/health")).json()).toEqual({ ok: true, ai: { provider: "ollama", model: "gemma4:e4b", state: "ready" }, ...platforms });

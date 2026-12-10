@@ -21,6 +21,15 @@ import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syn
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
 import { addEntry, emptyDiary, loadDiary, removeEntry, saveDiary, syncDiary, type DiaryState } from "./diary";
+import {
+  DEFAULT_DIARY_BACKUP,
+  deleteServerBackup,
+  forgetServerBackup,
+  readDiaryBackup,
+  switchDiaryBackup,
+  type DeleteBackupResult,
+  type DiaryBackup,
+} from "./diaryBackup";
 import { DEFAULT_HISTORY_RANGE, importDiaryJson, readHistoryRange, type HistoryRange, type ImportResult } from "./history";
 import { addToPantry, consumeMeal, migrateStock, newId, nowTime, setPantryAmount, today, type StockItem } from "./pantry";
 import { keepPastDays, loadPlanHistory, savePlanHistory, type PlanHistory } from "./planHistory";
@@ -116,6 +125,11 @@ interface PersistedState {
   aiConsent: AiConsent | null;
   /** Zeitraum der Ernährungshistorie im Profil (lib/history.ts) – merkt sich nur dieses Gerät, kein Abgleich. */
   historyRange: HistoryRange;
+  /**
+   * Automatische Sicherung des Tagebuchs auf dem Server an oder aus (lib/diaryBackup.ts) – gilt nur für dieses Gerät,
+   * kein Abgleich. Aus nach „Sicherung auf dem Server löschen“, bis man sie im Profil wieder einschaltet.
+   */
+  diaryBackup: DiaryBackup;
   settings: Settings;
   /**
    * Abgleich von Einstellungen, Plan mit Einkaufsliste, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten, eigenen
@@ -181,6 +195,7 @@ function initialState(): PersistedState {
     claimedFor: null,
     aiConsent: null,
     historyRange: DEFAULT_HISTORY_RANGE,
+    diaryBackup: DEFAULT_DIARY_BACKUP,
     settings: defaultSettings(),
     dataSync: emptyDataSync(),
   };
@@ -222,6 +237,7 @@ async function loadState(): Promise<{ state: PersistedState; legacyDiary: unknow
       pantry: migrateStock(saved.pantry ?? []),
       aiConsent: readAiConsent(saved.aiConsent),
       historyRange: readHistoryRange(saved.historyRange),
+      diaryBackup: readDiaryBackup(saved.diaryBackup),
       settings: { ...base.settings, ...saved.settings },
       dataSync: base.dataSync,
     };
@@ -259,9 +275,12 @@ export interface StorageIssues {
   history: boolean;
 }
 
-/** Sicherung des Tagebuchs auf dem Server: aus (kein Server), gleich, läuft, erledigt oder Server nicht erreichbar. */
+/**
+ * Sicherung des Tagebuchs auf dem Server: aus (kein Server), auf diesem Gerät ausgeschaltet (`disabled`,
+ * lib/diaryBackup.ts), gleich, läuft, erledigt oder Server nicht erreichbar.
+ */
 export interface DiarySyncStatus {
-  state: "off" | "waiting" | "syncing" | "synced" | "offline";
+  state: "off" | "disabled" | "waiting" | "syncing" | "synced" | "offline";
   pending: number;
   /** Letzter erfolgreicher Abgleich (ISO). */
   at: string | null;
@@ -296,6 +315,13 @@ interface Store extends PersistedState {
   /** Zeitraum der Ernährungshistorie wählen; das Gerät merkt ihn sich. */
   setHistoryRange: (range: HistoryRange) => void;
   diarySync: DiarySyncStatus;
+  /**
+   * „Sicherung auf dem Server löschen“ ohne Konto (DELETE /api/diary/device): schaltet die automatische Sicherung auf
+   * diesem Gerät aus und löscht, was der Server unter der Geräte-Kennung hat; auf dem Gerät bleibt alles.
+   */
+  deleteServerBackup: () => Promise<DeleteBackupResult>;
+  /** Automatische Sicherung auf diesem Gerät ein- bzw. ausschalten (eingeschaltet gleicht die App von vorn ab). */
+  setDiaryBackup: (on: boolean) => void;
   /** Abgleich von Einstellungen, Plan, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten und eigenen Fotos mit dem Konto. */
   dataSyncStatus: DataSyncStatus;
   /** Jetzt mit dem Server abgleichen – Tagebuch und alle Daten des Kontos (z. B. beim Öffnen des Profils). */
@@ -405,7 +431,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     historyWritten: new Map<string, string>(),
     historyQueue: Promise.resolve(),
   });
-  const sync = useRef({ running: false, pulled: false, latest: emptyDiary() });
+  // Abgleich des Tagebuchs: läuft gerade, schon einmal geholt, neuester Stand; `paused` hält neue Abgleiche an, während
+  // die Sicherung auf dem Server gelöscht wird, `idle` wird fertig, wenn der laufende Abgleich fertig ist.
+  const sync = useRef({ running: false, pulled: false, latest: emptyDiary(), paused: false, idle: Promise.resolve() });
   // Abgleich von Einstellungen, Plan und Vorrat: läuft gerade, schon einmal geholt (für dieses Konto), neuester Zustand.
   const dataRef = useRef({ running: false, pulled: false, owner: "", latest: state });
   // Gerade abgehakte Mahlzeiten (Plan-Start und Mahlzeit), damit ein schneller Doppeltipp nicht zweimal einträgt.
@@ -559,19 +587,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [refreshSync, server.url]);
 
   // Sicherung auf dem Server: beim Start einmal abgleichen, danach kurz nach jeder Änderung und nach dem An- oder
-  // Abmelden (dann geht alles hoch und alles kommt zurück). Ohne Verbindung in einer Minute noch einmal.
+  // Abmelden (dann geht alles hoch und alles kommt zurück). Ohne Verbindung in einer Minute noch einmal. Nur, solange
+  // die automatische Sicherung auf diesem Gerät an ist (lib/diaryBackup.ts).
   const deviceId = knownDeviceId(serverSetting, state.deviceId);
   const owner = session ? `user:${session.user.id}` : `device:${deviceId}`;
   const pendingCount = diary.pending.length;
   const syncedOwner = diary.sync?.owner;
+  const backupOn = state.diaryBackup.on;
   useEffect(() => {
-    if (!ready || !server.url) return;
+    if (!ready || !server.url || !backupOn) return;
     const s = sync.current;
     if (s.running || (s.pulled && pendingCount === 0 && syncedOwner === owner)) return;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(
       async () => {
+        // Gerade wird die Sicherung auf dem Server gelöscht: keinen Abgleich beginnen, der sie wieder anlegt.
+        if (s.paused) return;
         s.running = true;
+        let finished = () => {};
+        s.idle = new Promise<void>((resolve) => (finished = resolve));
         setSyncState("syncing");
         try {
           const apply = await syncDiary(s.latest, owner, api.diarySync);
@@ -591,6 +625,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setSyncState("offline");
         } finally {
           s.running = false;
+          finished();
         }
       },
       pendingCount > 0 ? 1500 : 0,
@@ -599,7 +634,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       if (retry) clearTimeout(retry);
     };
-  }, [ready, owner, pendingCount, syncedOwner, syncRequest, server.url]);
+  }, [ready, owner, pendingCount, syncedOwner, syncRequest, server.url, backupOn]);
 
   // Abgleich von Einstellungen, Plan mit Einkaufsliste, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten und eigenen
   // Fotos – nur mit Konto (lib/dataSync.ts): beim Start bzw. nach der Anmeldung einmal, danach kurz nach jeder Änderung;
@@ -753,16 +788,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       // Ohne update: Die Wahl gilt nur auf diesem Gerät und geht nicht in den Abgleich (lib/dataSync.ts).
       setHistoryRange: (historyRange) => setState((s) => (s.historyRange === historyRange ? s : { ...s, historyRange })),
+      // Ohne update: Der Schalter gilt nur auf diesem Gerät und geht nicht in den Abgleich (lib/dataSync.ts).
+      deleteServerBackup: () => {
+        const previous = state.diaryBackup;
+        const s = sync.current;
+        return deleteServerBackup({
+          switchOff: () => {
+            s.paused = true;
+            setState((st) => ({ ...st, diaryBackup: switchDiaryBackup(false) }));
+          },
+          idle: () => s.idle,
+          remove: () => api.deleteDeviceBackup(),
+          deleted: () => {
+            s.paused = false;
+            setDiary((d) => forgetServerBackup(d, `device:${deviceId}`));
+          },
+          restore: () => {
+            s.paused = false;
+            setState((st) => ({ ...st, diaryBackup: previous }));
+            setSyncRequest((n) => n + 1);
+          },
+        });
+      },
+      setDiaryBackup: (on) => setState((s) => (s.diaryBackup.on === on ? s : { ...s, diaryBackup: switchDiaryBackup(on) })),
       diarySync: {
         state: !hasServer()
           ? "off"
-          : syncState === "syncing"
-            ? "syncing"
-            : syncState === "offline"
-              ? "offline"
-              : diary.pending.length > 0 || diary.sync?.owner !== owner
-                ? "waiting"
-                : "synced",
+          : !state.diaryBackup.on
+            ? "disabled"
+            : syncState === "syncing"
+              ? "syncing"
+              : syncState === "offline"
+                ? "offline"
+                : diary.pending.length > 0 || diary.sync?.owner !== owner
+                  ? "waiting"
+                  : "synced",
         pending: diary.pending.length,
         at: diary.sync?.at ?? null,
       },
@@ -981,7 +1041,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setDataSyncRequest((n) => n + 1);
       },
     };
-  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, owner, refreshSync, update, deviceClaim, serverSetting, server]);
+  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, owner, deviceId, refreshSync, update, deviceClaim, serverSetting, server]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
