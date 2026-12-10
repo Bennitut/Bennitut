@@ -101,7 +101,9 @@ was die Historie begrenzt; die Ansicht öffnet mit „Alles“ und merkt sich di
 Gerät). Seit 10.12., 21 Uhr ist **V4.1 fertig** (Teil 3: der Verlauf gleicht sich mit dem Konto ab – je Tag ein
 Eintrag, ohne Löschmarken, im Export, mit dem Konto gelöscht). Seit 11.12.2026, 3 Uhr ist **V0.1 Teil 1 fertig** (Rechtstexte auf Weg b ohne KI: Brevo, Neon, Protokoll bei
 Render, Google mit Einwilligung durch das Tippen), seit 5 Uhr **V0.1 Teil 2a** (der Server löscht die Sicherung ohne
-Konto nach 12 Monaten ohne Anfrage und Meldungen nach 12 Monaten; weiter mit Teil 2b in der App). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+Konto nach 12 Monaten ohne Anfrage und Meldungen nach 12 Monaten), seit 9 Uhr **Teil 2b, Schritt 1** („Sicherung auf
+dem Server löschen“ im Profil ohne Konto, danach bleibt die Sicherung auf dem Gerät aus, bis man sie einschaltet;
+Speicherdauer in B6; weiter mit Schritt 2: Sterne zurücknehmen, dann B4). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4 und 5, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -183,15 +185,29 @@ Reihenfolge:
   seit 27.11. sofort beim Erledigen (`resolveFlags`); die 12 Monate gelten jetzt für alle Meldungen, damit auch nie
   erledigte nicht ewig bleiben. 22 neue Server-Tests (590) in SQLite und Postgres; Start mit gefüllter Datenbank
   geprüft (löscht Sicherung und Meldung, merkt sich das aktive Gerät); `web:account` grün.
-- [ ] **V0.1 Teil 2b (App): „Sicherung auf dem Server löschen“, Sterne zurücknehmen, dann B4 und B6:** Im Profil ohne
-  Konto „Sicherung auf dem Server löschen“: ruft `DELETE /api/diary/device` und schaltet die automatische Sicherung auf
-  diesem Gerät ab, bis man sie wieder einschaltet (sonst lädt die App wegen `reset` sofort alles wieder hoch) – das ist
-  der Schalter aus V0.2 (Antwort 1), also hier schon so bauen, dass V0.2 ihn nur noch um die Einwilligung ergänzt.
-  Ohne Konto lassen sich Sterne heute nur ändern, nicht zurücknehmen; Antwort 3 sagt „bis du sie oder dein Konto
-  löschst“ – deshalb „Bewertung zurücknehmen“ für Rezepte und Fotos (Server und App). Danach B4 (Fotos, geteilte
-  Rezepte, Favoriten und Sterne, bis du sie oder dein Konto löschst; Meldungen, bis ein Admin sie erledigt, höchstens
-  12 Monate) und B6 (Speicherdauer samt dem Tag der letzten Anfrage, den der Server dafür speichert) statt der
-  Platzhalter, in App und `docs/recht/`. Ggf. in zwei Schritten (Sicherung löschen, Sterne).
+- [x] **V0.1 Teil 2b, Schritt 1 (App): „Sicherung auf dem Server löschen“ und Speicherdauer in B6 (Antwort 2)** – erledigt
+  11.12.2026: Im Profil unter 💾 Sicherung ohne Konto „🗑️ Sicherung auf dem Server löschen“ mit Rückfrage (auch im
+  Browser), nur wenn der Server es in `/api/health` nennt (neu `diary.deleteDevice`) – ein älterer Server, etwa Render
+  vor dem Mergen, zeigt keinen Knopf statt eines Fehlers. Neu `lib/diaryBackup.ts`: Schalter `diaryBackup` (an oder aus
+  mit Zeitpunkt, nur dieses Gerät, kein Abgleich; ohne Angabe an wie bisher, Unlesbares aus). Ablauf: erst aus, dann auf
+  einen laufenden Abgleich warten, dann `DELETE /api/diary/device` – sonst legte ein Abgleich, der gerade unterwegs ist,
+  die Sicherung gleich wieder an; klappt das Löschen nicht, gilt wieder der vorige Stand mit Meldung (ohne Verbindung
+  bzw. sonst). Danach vergisst die App die Marke des letzten Abgleichs; „☁️ Automatische Sicherung einschalten“ gleicht
+  von vorn ab (alles hoch, alles zurück). Aus gilt auch nach einer Anmeldung (kein Abgleich des Tagebuchs, bis man
+  einschaltet). Für V0.2 bleibt: Einwilligung vor dem Einschalten bzw. der ersten Sicherung, Ausschalten auch mit Konto,
+  nach „Konto löschen“ aus. B6 in App und `docs/recht/`: wie man ohne Konto löscht, Speicherdauer statt Platzhalter (mit
+  Konto bis zum Löschen des Kontos, ohne bis zum Löschen im Profil oder 12 Monate ohne Anfrage, dafür der Tag der
+  letzten Anfrage ohne Uhrzeit); mit `FOODTRACKER_API_URL` bricht `web:pages` jetzt mit 6 statt 7 offenen Punkten ab.
+  Texte in fünf Sprachen. 1 Server-Test (591), 12 App-Tests (419); `web:account` spielt es mit echtem Server durch
+  (Abbrechen, älterer Server ohne Knopf, gelöscht, nach dem Neuladen kein Abgleich, wieder einschalten) – ohne die
+  Sperre im Store rot (Sicherung wieder auf dem Server, ein Abgleich nach dem Neuladen); Web-Rauchtest, `web:pages`
+  mit Rauchtest und Bundles für iOS und Android grün.
+- [ ] **V0.1 Teil 2b, Schritt 2: Sterne zurücknehmen, dann B4 (Antwort 3):** Ohne Konto lassen sich Sterne heute nur
+  ändern, nicht zurücknehmen; Antwort 3 sagt „bis du sie oder dein Konto löschst“ – deshalb „Bewertung zurücknehmen“
+  für Rezepte und Fotos (Server und App; der Server nennt es wie `diary.deleteDevice` in `/api/health`, damit ein
+  älterer Server keinen Knopf bekommt). Danach B4 (Fotos, geteilte Rezepte, Favoriten und Sterne, bis du sie oder dein
+  Konto löschst; Meldungen höchstens 12 Monate, ein Admin kann sie vorher erledigen) statt des Platzhalters, in App und
+  `docs/recht/`.
 - [ ] **V0.1 Teil 3: Demo-Lieferdienst ausblenden (Antwort 5):** „Liefern lassen“ nur mit einem echten Anbieter (den
   Demo-Anbieter nennt der Server z. B. nur noch mit einer Einstellung für Tests), Abschnitt B5 entfällt; mit Tests und
   Web-Rauchtest.
