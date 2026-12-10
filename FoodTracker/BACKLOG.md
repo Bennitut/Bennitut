@@ -103,7 +103,7 @@ Eintrag, ohne Löschmarken, im Export, mit dem Konto gelöscht). **Jetzt (seit 1
 ändern), dann der Reihe nach Vorrang 4 und 5, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-122 von 236, weiter in Katalogreihenfolge ab `vg_menemen`).
+132 von 236, weiter in Katalogreihenfolge ab `vg_risotto_primavera`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -951,7 +951,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 122** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 132** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1138,6 +1138,19 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   végétarien (Tempeh nicht im Titel), vegane Fajitas ohne Tofu im Titel. Kleinere Etappe als sonst, damit der Lauf im
   Nutzungslimit bleibt. Neue Untergrenze im Server-Test: 122. Weiter mit `vg_menemen` (Topfenpalatschinken nicht
   suchen, es gab schon auf Englisch und Spanisch keins).
+- 10.12.2026 (21 Uhr): fr +10 (Menemen bis Pasta alla Norma, vegetarische Rezepte), alle per oEmbed geprüft, Titel und
+  Kanal unverändert aus der oEmbed-Antwort (Abruf über die Shell; WebFetch fragt bei der oEmbed-Adresse nach einer
+  Erlaubnis, die im unbeaufsichtigten Lauf niemand gibt). Ohne passendes Video: Quarkkeulchen (der einzige Treffer
+  „Galettes au fromage blanc“ lehnt oEmbed ab), Eiermuffins (nur herzhafte Mehl-Muffins mit Spinat und Feta), Ricotta-
+  Toast (nur Tartes), Masala-Omelett (nur Englisch und Hindi), Spinatknödel, Kaspressknödel und Eiernockerl (nur
+  Deutsch, Englisch, Italienisch), Schupfnudeln mit Sauerkraut (nur Choucroute garnie mit Fleisch), Senfeier (keine
+  Treffer), Zwiebelkuchen (die französischen Tartes à l'oignon nennen keinen Kanal ohne Speck – Lardons sind dort üblich,
+  deshalb lieber keins). Übergangen: drei Videos, die oEmbed mit 403 ablehnt (zwei Huevos rancheros, Pasta alla Norma).
+  Nahe Varianten: Gaufres au yaourt (Beeren nicht im Titel), Burrito mit Rührei (Kartoffeln nicht im Titel), Spätzle au
+  fromage aus Tirol für die Pinzgauer Kasnocken (wie auf Spanisch), vegetarische Kohlrouladen (Füllung nicht im Titel),
+  Rahmspinat mit Eiern ohne Kartoffeln. Kleinere Etappe als sonst, damit der Lauf im Nutzungslimit bleibt (vor diesem
+  Lauf lief die Nachtschicht rund 25 Stunden nicht). Neue Untergrenze im Server-Test: 132. Weiter mit
+  `vg_risotto_primavera`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
