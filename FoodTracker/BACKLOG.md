@@ -98,8 +98,9 @@ neue Wünsche geschickt: **Vorrang 4** (Historie für immer, Tage einzeln änder
 (Kochmodus bis Haushalt teilen) gehen deshalb Aufgabe 15 vor. Seit 09.12., 17 Uhr ist **V4.1 Teil 1 fertig** (geprüft,
 was die Historie begrenzt; die Ansicht öffnet mit „Alles“ und merkt sich die Wahl; „Wird für immer gespeichert“), seit
 19 Uhr **Teil 2** (vergangene Plan-Tage bleiben nach einem neuen Plan unter „🕘 Verlauf“ im Plan, vorerst nur auf dem
-Gerät). **Jetzt:** weiter mit **V4.1 Teil 3** (Verlauf mit dem Konto abgleichen), dann der Reihe nach Vorrang 4 und 5,
-danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+Gerät). Seit 10.12., 21 Uhr ist **V4.1 fertig** (Teil 3: der Verlauf gleicht sich mit dem Konto ab – je Tag ein
+Eintrag, ohne Löschmarken, im Export, mit dem Konto gelöscht). **Jetzt:** weiter mit **V4.2** (Gerichte einzelner Tage
+ändern), dann der Reihe nach Vorrang 4 und 5, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
 122 von 236, weiter in Katalogreihenfolge ab `vg_menemen`).
@@ -299,7 +300,7 @@ Videos, Plan unter dem Kalorienziel, integrierter Browser der Claude-App).
 Kommt direkt nach Vorrang 3 und geht den Daueraufgaben (Videos je Sprache) vor. Pro Lauf ein abgeschlossener, grüner
 Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, Web-Rauchtest; Screenshots in den Tagesbericht.
 
-- [ ] **V4.1 Historie standardmäßig für immer.** Benjamins Wunsch: Die Standard-Einstellung, wie lange die Historie der
+- [x] **V4.1 Historie standardmäßig für immer.** Benjamins Wunsch: Die Standard-Einstellung, wie lange die Historie der
   Speisen gespeichert wird, soll „für immer“ sein. Erst prüfen, wo die App oder der Server heute etwas begrenzt oder
   wegwirft: Tagebuch (`lib/diary.ts`, Sicherung auf dem Server), vergangene Tage und Monate im Plan (gehen sie beim
   Neuplanen oder bei einem neuen Monat verloren? `lib/replan.ts`, Store), Abgleich, Löschmarken. Gibt es eine
@@ -307,7 +308,8 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   Ernährungshistorie den Satz „Wird für immer gespeichert“ ergänzen. Die Ansicht der Ernährungshistorie öffnet standardmäßig
   mit „Alles“ statt „7 Tage“ (`app/profile.tsx`, `useState<HistoryRange>(7)`), die Wahl merkt sich das Gerät. Vergangene
   Plan-Tage bleiben als Verlauf sichtbar (was geplant und gegessen war). Im PR knapp schreiben, was vorher begrenzt war.
-  In drei Teilen (aufgeteilt am 09.12.2026):
+  In drei Teilen (aufgeteilt am 09.12.2026, unten) – erledigt 10.12.2026: Alle drei Teile fertig – Tagebuch und Verlauf
+  der Plan-Tage werden für immer gespeichert, die Ansicht öffnet mit „Alles“, mit Konto auf allen Geräten.
 - [x] **V4.1 Teil 1: Prüfen, Ansicht „Alles“, Satz „Wird für immer gespeichert“.** – erledigt 09.12.2026: Geprüft, was
   die Historie bisher begrenzte. (1) Die Ansicht öffnete mit „7 Tage“ und vergaß die Wahl: Jetzt öffnet sie mit „Alles“,
   die Wahl merkt sich das Gerät (`historyRange` im gespeicherten Zustand, ohne Abgleich; `readHistoryRange` nimmt
@@ -342,9 +344,21 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   Sprachen). 10 App-Tests (399); Web-Rauchtest: zwei Tage später „Neu planen“ → „🕘 Verlauf“ zeigt beide Tage, neueste
   zuerst, mit 1× „✓ Gegessen“, auch nach dem Neuladen, unter eigenen Schlüsseln, Kontrast hell und dunkel – gegen den alten
   Stand rot, jetzt grün; Screenshots 9 und 10 für den Tagesbericht. Bundles für iOS und Android grün.
-- [ ] **V4.1 Teil 3: Verlauf mit dem Konto abgleichen.** Neue Art „history“ in `POST /api/sync` (ein Eintrag je Tag,
+- [x] **V4.1 Teil 3: Verlauf mit dem Konto abgleichen.** Neue Art „history“ in `POST /api/sync` (ein Eintrag je Tag,
   ID = Datum) und in `lib/dataSync.ts`, im Export „Meine Daten exportieren“ und bei „Konto löschen“; ältere Server
   übergehen die Art (wie seit 9.3 Teil 6). Server- und App-Tests, `web:account` mit zwei Browsern. Danach ist V4.1 fertig.
+  – erledigt 10.12.2026: Je vergangenem Tag ein Eintrag (ID = Datum, `{ meals }` mit Rezept, Portionen, kcal, gegessen),
+  im Server bis 40.000 Tage (rund 109 Jahre); der Server prüft nur die Form, Mahlzeiten und Felder einer neueren App
+  bleiben. Über den Abgleich verschwindet nichts: Die App schickt keine Löschmarken und übernimmt keine, ein Tag, der auf
+  dem Gerät fehlt (z. B. Speicher unlesbar), bleibt im Konto. Kommt eine neuere Fassung eines Tages, behält die App die
+  Mahlzeiten, die nur sie an dem Tag kennt, und schickt den Tag zusammen wieder hoch. Ersetzt ein Abgleich den Plan,
+  kommen dessen vergangene Tage in den Verlauf und jetzt auch ins Konto (`withPastDaysKept` in `store.tsx`). Export
+  `planHistory` nach Datum, „Konto löschen“ löscht ihn. Im Profil sagen die Zeilen zum Abgleich „Plan mit Verlauf …“, ein
+  älterer Server nennt „Verlauf der Plan-Tage“ als wartend; „🕘 Verlauf“ im Plan: „Mit Konto hast du sie auf allen deinen
+  Geräten.“ (fünf Sprachen); Datenschutzerklärung B7 und README ergänzt. 4 Server-Tests (567), 5 App-Tests (404);
+  `web:account`: zwei Tage später „Neu planen“ in einer Kopie des Browsers → beide Tage im Konto, im frischen Browser
+  unter „🕘 Verlauf“ und im Export – gegen den alten Stand rot (0 statt 2 Tage), jetzt grün. Web-Rauchtest und Bundles
+  für iOS und Android grün.
 - [ ] **V4.2 Gerichte einzelner Tage ändern.** Benjamin will für einen bestimmten Tag die Speisen ändern können. Heute
   gibt es „Tauschen“ (`plan.swapHint`: fixiert das Gericht und rechnet ab dieser Woche neu). Ziel: Im Plan einen Tag
   antippen und dort jedes Gericht dieses Tages direkt ersetzen (aus allen Rezepten mit Suche, Favoriten, eigenen und
@@ -1421,6 +1435,14 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Verlauf: Rezeptnamen über 300 Zeichen:** Beim Laden kürzt der Verlauf Namen auf 300 Zeichen, beim Aufnehmen aus dem
+  Plan (`daysBefore` in `lib/planHistory.ts`) noch nicht; eigene Rezepte dürfen bis 500 Zeichen heißen. Bis zum nächsten
+  Start nähme der Server so einen Tag nicht an – die App lässt ihn dann auf dem Gerät, statt den ganzen Abgleich scheitern
+  zu lassen. Beim Aufnehmen gleich kürzen (mit Test). Gesehen beim Abgleich des Verlaufs (V4.1 Teil 3). (10.12.2026)
+- **„Daten auf diesem Gerät löschen“ (Aufgabe 15) und der Verlauf:** Seit V4.1 Teil 3 gehen keine Löschmarken für den
+  Verlauf hoch; leert die Aufgabe den Verlauf auf dem Gerät, bleibt er im Konto und kommt nach dem nächsten Anmelden
+  zurück – wie geplant („das Konto bleibt“). Beim Bau darauf achten, dass das Leeren nicht über `update` vor dem Abmelden
+  läuft (sonst gingen bei den anderen Arten Löschmarken ins Konto). (10.12.2026)
 - **Vergangene Plan-Tage lassen sich noch ändern:** „⇄ Tauschen“ ist nur bei Gegessenem gesperrt – ein vergangenes, nicht
   abgehaktes Gericht lässt sich also noch tauschen, und gibt es ein Rezept nicht mehr, plant Tauschen in derselben Woche
   dessen Platz neu, auch an einem vergangenen Tag (`prepareReplan`). Der Verlauf (V4.1 Teil 2) übernimmt dann das neue Gericht für diesen
