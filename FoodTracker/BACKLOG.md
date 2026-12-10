@@ -104,7 +104,7 @@ Render, Google mit Einwilligung durch das Tippen; weiter mit V0.1 Teil 2). **Jet
 ändern), dann der Reihe nach Vorrang 4 und 5, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-132 von 236, weiter in Katalogreihenfolge ab `vg_risotto_primavera`).
+143 von 236, weiter in Katalogreihenfolge ab `m_koenigsberger_klopse`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -998,7 +998,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 132** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 143** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1198,6 +1198,14 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   Rahmspinat mit Eiern ohne Kartoffeln. Kleinere Etappe als sonst, damit der Lauf im Nutzungslimit bleibt (vor diesem
   Lauf lief die Nachtschicht rund 25 Stunden nicht). Neue Untergrenze im Server-Test: 132. Weiter mit
   `vg_risotto_primavera`.
+- 11.12.2026 (3 Uhr): fr +11 (Risotto Primavera bis Gemüse-Fajitas, vegetarische Rezepte), alle per oEmbed geprüft,
+  Titel und Kanal unverändert aus der oEmbed-Antwort. Ohne passendes Video: Zucchini-Carbonara (Spaghetti mit Zucchini –
+  die französischen Treffer sind Zucchini-„Spaghetti“ ohne Nudeln oder nennen nicht, dass sie ohne Lardons auskommen;
+  die einzige „carbonara végétarienne“ lehnt oEmbed ab), Halloumi auf Tomaten-Bulgur (nur Englisch oder mit Reis).
+  Nahe Varianten: Calzone aux légumes für die Calzone mit Spinat und Ricotta, Ottolenghis geröstete Aubergine mit
+  Joghurt-Curry-Soße (ohne Kichererbsen im Titel), Palak Paneer statt Palak mit Halloumi, sri-lankisches Eier-Curry für
+  das Anda Curry (Kanal spricht Französisch). Kleinere Etappe als sonst, damit der Lauf im Nutzungslimit bleibt. Neue
+  Untergrenze im Server-Test: 143. Weiter mit `m_koenigsberger_klopse` (ab hier Fleisch und Fisch).
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
