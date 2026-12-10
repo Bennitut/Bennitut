@@ -17,7 +17,7 @@ import {
   setServer as setApiServer,
 } from "./api";
 import { INGREDIENTS, RECIPES, applyOverrides } from "./catalog";
-import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, type DataKind, type DataSync } from "./dataSync";
+import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, withPastDaysKept, type DataKind, type DataSync } from "./dataSync";
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
 import { addEntry, emptyDiary, loadDiary, removeEntry, saveDiary, syncDiary, type DiaryState } from "./diary";
@@ -118,9 +118,9 @@ interface PersistedState {
   historyRange: HistoryRange;
   settings: Settings;
   /**
-   * Abgleich von Einstellungen, Plan mit Einkaufsliste, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten und eigenen
-   * Fotos mit dem Konto (lib/dataSync.ts): Zeitpunkt jeder Änderung, was noch hoch muss, letzter Abgleich. Steht hier, damit er immer
-   * zusammen mit diesen Daten gespeichert wird.
+   * Abgleich von Einstellungen, Plan mit Einkaufsliste, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten, eigenen
+   * Fotos und dem Verlauf der Plan-Tage mit dem Konto (lib/dataSync.ts): Zeitpunkt jeder Änderung, was noch hoch muss,
+   * letzter Abgleich. Steht hier, damit er immer zusammen mit diesen Daten gespeichert wird.
    */
   dataSync: DataSync;
 }
@@ -628,8 +628,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const { apply, unknown } = await syncData(d.latest, owner, api.dataSync, { skip: serverLacks });
           d.pulled = true;
           // Ohne update: Was vom Server kommt, muss nicht wieder hoch. Ersetzt es den Plan, bleiben dessen vergangene
-          // Tage im Verlauf (lib/planHistory.ts).
-          setState((current) => keepPastDays(current, apply(current), today()));
+          // Tage im Verlauf (lib/planHistory.ts) – die gehen dann auch ins Konto.
+          setState((current) => withPastDaysKept(current, apply(current), today()));
           setServerLacks((lacks) => (sameKinds(lacks, unknown) ? lacks : unknown));
           setDataSyncState("idle");
           // Während des Abgleichs Geändertes gleich hinterherschicken.

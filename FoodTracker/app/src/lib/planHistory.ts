@@ -89,6 +89,38 @@ export function recordPastDays(history: PlanHistory, plan: MonthPlan | null, eat
   return next ?? history;
 }
 
+/**
+ * Ein Tag von einem anderen Gerät (Abgleich mit dem Konto, lib/dataSync.ts): Je Mahlzeit gilt dessen Fassung, was nur
+ * dieses Gerät an dem Tag kennt, bleibt. Ohne Änderung derselbe Verlauf.
+ */
+export function withPastDay(history: PlanHistory, date: string, meals: readonly PastMeal[]): PlanHistory {
+  const merged = mergeDay(history[date], meals);
+  return merged === history[date] ? history : { ...history, [date]: merged };
+}
+
+/** Ob das ein Tag ist, wie ihn der Verlauf speichert (YYYY-MM-DD). */
+export const isPastDate = (date: string) => DATE.test(date);
+
+/**
+ * Gerichte eines Tages von einem anderen Gerät, jedes für sich geprüft wie beim Laden: Unbrauchbares und Mahlzeiten, die
+ * diese App nicht kennt (aus einer neueren), fallen weg, unbekannte Felder auch; je Mahlzeit gilt das letzte Gericht.
+ * null, wenn nichts übrig bleibt.
+ */
+export function readPastDay(raw: unknown): PastMeal[] | null {
+  const meals = raw && typeof raw === "object" ? (raw as { meals?: unknown }).meals : undefined;
+  if (!Array.isArray(meals)) return null;
+  const byType = new Map<MealType, PastMeal>();
+  for (const m of meals as unknown[]) {
+    if (!m || typeof m !== "object") continue;
+    const { mealType, recipeId, recipeName, portions, kcalPerPortion, eaten } = m as Record<string, unknown>;
+    if (!MEAL_TYPES.includes(mealType as MealType) || typeof eaten !== "boolean") continue;
+    if (typeof recipeId !== "string" || recipeId.length === 0 || recipeId.length > 200 || typeof recipeName !== "string") continue;
+    if (!amount(portions, 1000) || !amount(kcalPerPortion, 100_000)) continue;
+    byType.set(mealType as MealType, { mealType: mealType as MealType, recipeId, recipeName: recipeName.slice(0, 300), portions, kcalPerPortion, eaten });
+  }
+  return byType.size > 0 ? [...byType.values()].sort((a, b) => order(a) - order(b)) : null;
+}
+
 /** Was der Verlauf vom Zustand der App braucht. */
 interface PlanState {
   plan: MonthPlan | null;

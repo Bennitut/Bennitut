@@ -19,7 +19,9 @@
 //                                     # Hinweis im Profil – nach dem Update des Servers kommt das Foto beim
 //                                     # nächsten Öffnen des Profils an; „Meine Daten
 //                                     # exportieren“ (mit Plan, Vorrat, Rezept samt Foto, Favorit und „Nur ich“-
-//                                     # Foto), Konto löschen (falsch/richtig, Fotos danach weg);
+//                                     # Foto), Verlauf vergangener Plan-Tage (zwei Tage später neu geplant: im
+//                                     # Konto, in einem frischen Browser und im Export), Konto löschen
+//                                     # (falsch/richtig, Fotos danach weg);
 //                                     # dabei die Sicherung des Tagebuchs in der Datenbank (Umzug einer Datei aus
 //                                     # data/diary/ beim Start, Eintrag vom Gerät landet im Konto, im Export und ist
 //                                     # nach dem Löschen weg); vorher der Umzug von Community-Rezepten, Fotos mit
@@ -457,7 +459,7 @@ async function main() {
       const res = await fetch(`${API}/api/sync`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearerToken}` },
-        body: JSON.stringify({ kinds: { settings: { since: 0 }, plan: { since: 0 }, pantry: { since: 0 }, recipes: { since: 0 }, favorites: { since: 0 }, texts: { since: 0 }, photos: { since: 0 } } }),
+        body: JSON.stringify({ kinds: { settings: { since: 0 }, plan: { since: 0 }, pantry: { since: 0 }, recipes: { since: 0 }, favorites: { since: 0 }, texts: { since: 0 }, photos: { since: 0 }, history: { since: 0 } } }),
       });
       return res.ok ? (await res.json()).kinds : {};
     };
@@ -725,6 +727,57 @@ async function main() {
     if (exportedPhoto?.public !== false || !exportedPhoto.uri?.startsWith("data:image/")) failures.push(`Export ohne „Nur ich“-Foto: ${JSON.stringify(exportedPhoto && { ...exportedPhoto, uri: exportedPhoto.uri?.slice(0, 30) })}`);
     await see("gespeichert (Downloads)", "Export");
     step("„Meine Daten exportieren“ als JSON ohne Passwort-Hash, mit Tagebuch, Essgewohnheiten, Plan, Vorrat, eigenem Rezept samt Foto, Favorit und „Nur ich“-Foto");
+
+    // Verlauf vergangener Plan-Tage mit dem Konto (V4.1 Teil 3): In einer Kopie dieses Browsers zwei Tage später
+    // (Playwrights Uhr) „Neu planen“ – die beiden vergangenen Tage des alten Plans kommen in den Verlauf und ins Konto.
+    // Ein frischer Browser, ebenfalls zwei Tage später, zeigt sie nach dem Anmelden unter „🕘 Verlauf“, und „Meine Daten
+    // exportieren“ enthält sie. Vorher blieb der Verlauf auf dem Gerät, auf dem neu geplant wurde.
+    const later = new Date(Date.now() + 2 * 86_400_000);
+    const historyOnServer = (k) => (k.history?.changes ?? []).filter((r) => r.data);
+    const pastContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+    const pastPage = await pastContext.newPage();
+    pastPage.on("pageerror", (e) => failures.push(`JavaScript-Fehler (zwei Tage später): ${e.message}`));
+    await pastPage.clock.setFixedTime(later);
+    await pastPage.goto(`${site}/plan`, { waitUntil: "networkidle" });
+    await pastPage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const oldPlan = await pastPage.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan);
+    const dayOfPlan = (d) => {
+      const [y, m, n] = oldPlan.startDate.split("-").map(Number);
+      const date = new Date(y, m - 1, n + d);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
+    const pastDays = [...new Set(oldPlan.weeks[0].meals.filter((m) => m.day < 2).map((m) => dayOfPlan(m.day)))].sort();
+    await pastPage.getByText("Neu planen", { exact: true }).last().click();
+    // Mit Wünschen (oben eingetragen) fragt die App vor der KI: „Nicht jetzt“ plant aus den vorhandenen Rezepten.
+    if (await pastPage.getByText("KI-Funktionen erlauben?", { exact: true }).waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
+      await pastPage.getByRole("button", { name: "Nicht jetzt", exact: true }).click();
+    }
+    await pastPage.waitForFunction((s) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.startDate !== s, oldPlan.startDate, { timeout: 60_000 });
+    const keptDays = historyOnServer(await waitForServer((k) => historyOnServer(k).length >= pastDays.length)).map((r) => r.id).sort();
+    if (pastDays.length !== 2 || JSON.stringify(keptDays) !== JSON.stringify(pastDays)) failures.push(`Verlauf im Konto: ${JSON.stringify(keptDays)} statt ${JSON.stringify(pastDays)}`);
+    await pastContext.close();
+
+    const laterContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    const laterPage = await laterContext.newPage();
+    laterPage.on("pageerror", (e) => failures.push(`JavaScript-Fehler (frischer Browser zwei Tage später): ${e.message}`));
+    await laterPage.clock.setFixedTime(later);
+    await laterPage.goto(`${site}/plan`, { waitUntil: "networkidle" });
+    await laterPage.getByText("Du nutzt FoodTracker schon auf einem anderen Gerät?", { exact: false }).first().waitFor({ timeout: 10_000 });
+    await laterPage.getByRole("button", { name: "Anmelden", exact: true }).click();
+    await laterPage.waitForURL(/\/login$/);
+    await laterPage.getByLabel("E-Mail", { exact: true }).fill(email);
+    await laterPage.getByLabel("Passwort", { exact: true }).fill(second);
+    await laterPage.getByRole("button", { name: "Anmelden", exact: true }).last().click();
+    await laterPage.getByText(/^Woche 1/).first().waitFor({ timeout: 15_000 });
+    await laterPage.getByRole("button", { name: "🕘 Verlauf", exact: true }).click();
+    const dayHeadings = laterPage.getByRole("heading").filter({ hasText: /^📅/ });
+    await dayHeadings.nth(Math.max(0, pastDays.length - 1)).waitFor({ timeout: 15_000 }).catch(() => {});
+    const shownDays = await dayHeadings.count();
+    if (shownDays !== pastDays.length) failures.push(`Frischer Browser zwei Tage später: „🕘 Verlauf“ zeigt ${shownDays} statt ${pastDays.length} Tage`);
+    const exportedHistory = (await (await fetch(`${API}/api/auth/export`, { headers: { Authorization: `Bearer ${await currentToken()}` } })).json()).planHistory ?? [];
+    if (JSON.stringify(exportedHistory.map((d) => d.date)) !== JSON.stringify(pastDays)) failures.push(`„Meine Daten exportieren“ ohne Verlauf: ${JSON.stringify(exportedHistory.map((d) => d.date))}`);
+    await laterContext.close();
+    step("Verlauf mit dem Konto: zwei Tage später neu geplant – beide vergangenen Tage im Konto, im frischen Browser unter „🕘 Verlauf“ und im Export");
 
     await button("🗑️ Konto löschen").click();
     await see("Das lässt sich nicht rückgängig machen.", "Rückfrage");

@@ -241,6 +241,97 @@ describe("Abgleich von Einstellungen, Plan und Vorrat (/api/sync)", () => {
 });
 
 // --------------------------------------------------------------------------------------------------------------
+// Verlauf vergangener Plan-Tage (V4.1 Teil 3)
+// --------------------------------------------------------------------------------------------------------------
+
+/** Ein vergangener Plan-Tag, wie ihn die App schickt (app/src/lib/planHistory.ts): je Mahlzeit, was geplant und gegessen war. */
+const pastDay = (recipeName = "Shakshuka", eaten = true) => ({
+  meals: [
+    { mealType: "lunch", recipeId: "shakshuka", recipeName, portions: 2, kcalPerPortion: 540, eaten },
+    { mealType: "dinner", recipeId: "linsen_dal", recipeName: "Linsen-Dal", portions: 2, kcalPerPortion: 610, eaten: false },
+  ],
+});
+
+describe("Abgleich des Verlaufs vergangener Plan-Tage (/api/sync)", () => {
+  it("bringt den Verlauf auf ein zweites Gerät, je Tag ein Eintrag, und die neuere Fassung eines Tages gewinnt", async () => {
+    const { token } = await devLogin("Verlauf");
+    const first = await sync(
+      {
+        kinds: {
+          history: {
+            since: 0,
+            changes: [
+              { id: "2026-12-07", updatedAt: T(1), data: pastDay() },
+              { id: "2026-12-08", updatedAt: T(1), data: pastDay("Shakshuka", false) },
+            ],
+          },
+        },
+      },
+      token,
+    );
+    expect(first.kinds.history).toEqual({ rev: 2, changes: [], more: false });
+    // Zweites Gerät (oder Browserdaten gelöscht): bekommt beide Tage.
+    const second = await sync({ kinds: { history: { since: 0 } } }, token);
+    expect(ids(second.kinds.history?.changes)).toEqual(["2026-12-07", "2026-12-08"]);
+    expect(second.kinds.history?.changes.find((r) => r.id === "2026-12-08")?.data).toEqual(pastDay("Shakshuka", false));
+    // Dort ist das Mittagessen am 8. doch gegessen – das erste Gerät bekommt genau diesen Tag.
+    await sync({ kinds: { history: { since: second.kinds.history!.rev, changes: [{ id: "2026-12-08", updatedAt: T(5), data: pastDay() }] } } }, token);
+    const again = await sync({ kinds: { history: { since: first.kinds.history!.rev } } }, token);
+    expect(again.kinds.history?.changes).toEqual([{ id: "2026-12-08", updatedAt: T(5), data: pastDay() }]);
+  });
+
+  it("hat Platz für mehr als 100 Jahre – ein Eintrag je Tag", () => {
+    expect(USER_DATA.history.maxRecords).toBeGreaterThanOrEqual(366 * 100);
+  });
+
+  it("lehnt Ungültiges beim Verlauf ab und behält, was eine neuere App mitschickt", async () => {
+    const { token } = await devLogin("Verlauf prüfen");
+    const status = async (id: string, data: unknown) => (await call({ kinds: { history: { since: 0, changes: [{ id, updatedAt: T(1), data }] } } }, token)).status;
+    const lunch = pastDay().meals[0]!;
+    expect(await status("8.12.2026", pastDay())).toBe(400);
+    expect(await status("2026-12-8", pastDay())).toBe(400);
+    expect(await status("plan", pastDay())).toBe(400);
+    expect(await status("2026-12-08", { meals: "Shakshuka" })).toBe(400);
+    expect(await status("2026-12-08", { meals: [{ ...lunch, portions: -1 }] })).toBe(400);
+    expect(await status("2026-12-08", { meals: [{ ...lunch, kcalPerPortion: "viel" }] })).toBe(400);
+    expect(await status("2026-12-08", { meals: [{ ...lunch, eaten: "ja" }] })).toBe(400);
+    expect(await status("2026-12-08", { meals: [{ ...lunch, recipeId: "" }] })).toBe(400);
+    expect(await status("2026-12-08", { meals: [{ ...lunch, recipeName: "x".repeat(301) }] })).toBe(400);
+    expect(await status("2026-12-08", { meals: Array.from({ length: 11 }, () => lunch) })).toBe(400);
+    // Weitere Mahlzeiten oder Felder einer neueren App (z. B. Gäste) bleiben erhalten.
+    expect(await status("2026-12-08", { meals: [{ ...lunch, mealType: "snack", guests: 4 }], water: 1500 })).toBe(200);
+    const stored = await sync({ kinds: { history: { since: 0 } } }, token);
+    expect(stored.kinds.history?.changes[0]?.data).toEqual({ meals: [{ ...lunch, mealType: "snack", guests: 4 }], water: 1500 });
+  });
+
+  it("gehört zu „Meine Daten exportieren“ (nach Datum) und verschwindet mit dem Konto", async () => {
+    const { token, user } = await devLogin("Verlauf exportieren");
+    await sync(
+      {
+        kinds: {
+          history: {
+            since: 0,
+            changes: [
+              { id: "2026-12-08", updatedAt: T(1), data: pastDay() },
+              { id: "2026-11-30", updatedAt: T(2), data: pastDay("Kaiserschmarrn") },
+              { id: "2026-12-01", updatedAt: T(3), data: null },
+            ],
+          },
+        },
+      },
+      token,
+    );
+    const exported = (await (await app.request("/api/auth/export", { headers: headers(token) })).json()) as Record<string, unknown>;
+    expect(exported.planHistory).toEqual([
+      { date: "2026-11-30", ...pastDay("Kaiserschmarrn") },
+      { date: "2026-12-08", ...pastDay() },
+    ]);
+    expect((await app.request("/api/auth/me", { method: "DELETE", body: "{}", headers: headers(token) })).status).toBe(204);
+    expect(await db.all("SELECT id FROM sync_records WHERE owner = ? AND kind = ?", [`user:${user.id}`, "history"])).toEqual([]);
+  });
+});
+
+// --------------------------------------------------------------------------------------------------------------
 // Eigene Rezepte mit Fotos, Favoriten und Rezepttexte (9.2 Teil 5)
 // --------------------------------------------------------------------------------------------------------------
 
@@ -705,7 +796,7 @@ describe.each(BACKENDS)("Abgleich der Kontodaten mit %s", (_name, open) => {
     const gone = await syncUserData(synced, "user:1", request({ pantry: { since: 1, changes: [{ id: "reis@2026-11-27", updatedAt: EPOCH, data: null }] } }), images);
     expect(gone.kinds.pantry?.changes).toEqual([]);
     expect(await synced.count(USER_DATA.pantry, "user:1")).toBe(0);
-    expect(await exportUserData(synced, "user:1", images)).toEqual({ settings: null, plan: null, pantry: [], recipes: [], favorites: [], texts: { translated: {}, improved: {} }, myPhotos: [] });
+    expect(await exportUserData(synced, "user:1", images)).toEqual({ settings: null, plan: null, pantry: [], recipes: [], favorites: [], texts: { translated: {}, improved: {} }, myPhotos: [], planHistory: [] });
   });
 
   it("speichert Fotos eigener Rezepte als Dateien und räumt neue wieder weg, wenn das Speichern scheitert", async () => {

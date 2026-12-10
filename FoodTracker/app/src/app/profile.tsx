@@ -31,6 +31,7 @@ const KIND_LABELS: Record<DataKind, TKey> = {
   favorites: "history.kindFavorites",
   texts: "history.kindTexts",
   photos: "history.kindPhotos",
+  history: "history.kindHistory",
 };
 /** Tage pro Seite in der Liste der vergangenen Tage. */
 const DAYS_PAGE = 30;

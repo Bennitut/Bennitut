@@ -733,6 +733,13 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
     löscht die der Galerie nie – die verschwindet mit dem Foto in der Galerie. So zeigen auch die anderen Geräte des
     Kontos das Foto (im Rezept und als Rezeptbild) und können es löschen; „Öffentlich machen“ geht nur auf dem Gerät,
     auf dem das Foto liegt.
+  - `history` – der Verlauf vergangener Plan-Tage („🕘 Verlauf“ im Plan, `app/src/lib/planHistory.ts`), ebenfalls nur
+    mit Konto: je Tag ein Eintrag mit dem Datum als ID (`2026-12-08`) und `{ meals }` – je Mahlzeit Rezept (ID und
+    Name), Portionen, kcal pro Portion und ob gegessen; höchstens 40.000 Tage (rund 109 Jahre). Über den Abgleich
+    verschwindet nichts daraus: Die App schickt keine Löschmarken und übernimmt keine. Kommt eine neuere Fassung eines
+    Tages, behält die App die Mahlzeiten, die nur sie an dem Tag kennt, und schickt den Tag zusammen wieder hoch. Ersetzt
+    ein Abgleich den Plan, kommen dessen vergangene Tage in den Verlauf und gehen ebenfalls ins Konto. Nur „Konto
+    löschen“ löscht den Verlauf auf dem Server; „Meine Daten exportieren“ enthält ihn (`planHistory`, nach Datum).
 - **Fotos** (Galerie der Rezepte, Foto eines geteilten bzw. eigenen Rezepts) speichert der Server als Bilddateien in
   `server/data/photos/` (anderer Ort mit `PHOTOS_DIR`), in der Datenbank steht nur ihr Schlüssel. Die App bekommt
   einen Pfad (`/api/images/<Schlüssel>`) statt der früheren data-URI und setzt erst beim Anzeigen die Adresse des

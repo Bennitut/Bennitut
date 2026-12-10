@@ -18,14 +18,18 @@
 //   sichtbar), daneben der Pfad (`server`) – den schickt die App künftig statt des Fotos. Andere Geräte zeigen das Foto
 //   über den Pfad vom Server. Genauso private eigene Fotos der Galerie („Nur ich“); öffentliche liegen schon in der
 //   Galerie – von ihnen geht nur die ID dort (`remoteId`) hoch, den Pfad trägt der Server ein.
+// - Der Verlauf vergangener Plan-Tage (lib/planHistory.ts, V4.1 Teil 3) geht je Tag hoch und verliert über den Abgleich
+//   nie etwas: keine Löschmarken, und kommt eine neuere Fassung eines Tages, bleiben die Mahlzeiten, die nur dieses
+//   Gerät an dem Tag kennt – der Tag geht dann zusammen wieder hoch.
 import { REGIONS, isUILanguage } from "../i18n";
 import { SyncResetError } from "./diary";
 import type { StockItem } from "./pantry";
+import { isPastDate, keepPastDays, readPastDay, withPastDay, type PlanHistory } from "./planHistory";
 import { SERVER_IMAGE_PATH } from "./serverImages";
 import { isThemePreference } from "./theme";
 import type { MonthPlan, MyPhoto, Recipe, RecipeText, Settings } from "./types";
 
-export const DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos"] as const;
+export const DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history"] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
 
 /** Was abgeglichen wird – ein Ausschnitt des Zustands der App (store.tsx). */
@@ -51,6 +55,8 @@ export interface SyncedData {
   textOverrides: Record<string, Record<string, RecipeText>>;
   /** Eigene Fotos aus der Galerie der Rezepte (privat oder zusätzlich öffentlich). */
   myPhotos: MyPhoto[];
+  /** Verlauf vergangener Plan-Tage: was geplant war und ob es gegessen wurde (lib/planHistory.ts). */
+  planHistory: PlanHistory;
 }
 
 /** Letzter erfolgreicher Abgleich einer Art: für welches Konto, bis zu welcher Revision des Servers und wann. */
@@ -117,12 +123,13 @@ export const SYNC_IDS: Record<DataKind, RegExp> = {
   favorites: new RegExp(`^${RECIPE_ID}$`),
   texts: TEXT_ID,
   photos: new RegExp(`^${RECIPE_ID}$`),
+  history: DATE,
 };
 /**
  * Höchstens so viele Zeichen JSON pro Eintrag (wie im Server; bei eigenen Rezepten und Fotos ohne das Foto); Größeres
  * bleibt auf dem Gerät.
  */
-export const MAX_JSON: Record<DataKind, number> = { settings: 20_000, plan: 1_000_000, pantry: 500, recipes: 100_000, favorites: 100_000, texts: 100_000, photos: 2000 };
+export const MAX_JSON: Record<DataKind, number> = { settings: 20_000, plan: 1_000_000, pantry: 500, recipes: 100_000, favorites: 100_000, texts: 100_000, photos: 2000, history: 10_000 };
 /**
  * Foto eines eigenen Rezepts bzw. eigenes Foto der Galerie als data-URI höchstens so lang (wie im Server, rund 1,5 MB);
  * größere bleiben auf dem Gerät.
@@ -257,6 +264,9 @@ export function recordsOf(kind: DataKind, data: SyncedData, fresh = false): Map<
     }
   } else if (kind === "photos") {
     for (const photo of data.myPhotos) records.set(photo.id, photoRecord(photo, fresh));
+  } else if (kind === "history") {
+    // Dieselbe Liste wie im Verlauf: Unveränderte Tage vergleicht trackChanges ohne JSON.
+    for (const [date, meals] of Object.entries(data.planHistory)) records.set(date, { meals });
   } else {
     for (const [prefix, field] of TEXTS) {
       for (const [recipeId, byLanguage] of Object.entries(data[field])) {
@@ -281,6 +291,7 @@ function touches(kind: DataKind, a: SyncedData, b: SyncedData): boolean {
   if (kind === "favorites") return a.favoriteIds !== b.favoriteIds || a.savedRecipes !== b.savedRecipes;
   if (kind === "texts") return a.translations !== b.translations || a.textOverrides !== b.textOverrides;
   if (kind === "photos") return a.myPhotos !== b.myPhotos;
+  if (kind === "history") return a.planHistory !== b.planHistory;
   return a.plan !== b.plan || a.planRecipes !== b.planRecipes || a.eatenMeals !== b.eatenMeals || a.shoppingChecked !== b.shoppingChecked || a.shoppingBooked !== b.shoppingBooked;
 }
 
@@ -315,7 +326,9 @@ export function trackChanges(sync: DataSync, before: SyncedData, after: SyncedDa
       if (!old.has(id)) changed.push(id);
       else if (!(planUnchanged && id === "plan") && !same(old.get(id), data)) changed.push(id);
     }
-    for (const id of old.keys()) if (!fresh.has(id)) changed.push(id);
+    // Ein Tag, der im Verlauf fehlt (z. B. weil der Speicher unlesbar war), bleibt im Konto – keine Löschmarke, und der
+    // Zeitpunkt bleibt, damit der Tag vom Server zurückkommen kann.
+    if (kind !== "history") for (const id of old.keys()) if (!fresh.has(id)) changed.push(id);
     const syncable = changed.filter((id) => SYNC_IDS[kind].test(id));
     if (syncable.length === 0) continue;
     const k = next[kind];
@@ -456,10 +469,16 @@ export function applyRemote<S extends SyncedState>(state: S, kind: DataKind, rec
     data = next;
     k.at[record.id] = time;
     k.pending.delete(record.id);
+    // Verlauf: Sind an dem Tag Mahlzeiten geblieben, die nur dieses Gerät kennt, muss der Tag zusammen wieder hoch –
+    // eine Millisekunde neuer als die Fassung vom Server.
+    if (kind === "history" && (next.planHistory[record.id]?.length ?? 0) > (readPastDay(record.data)?.length ?? 0)) {
+      k.at[record.id] = time + 1;
+      k.pending.add(record.id);
+    }
     changed = true;
   }
   if (!changed) return state;
-  const { settings, plan, planRecipes, eatenMeals, shoppingChecked, shoppingBooked, pantry, myRecipes, shared, favoriteIds, savedRecipes, translations, textOverrides, myPhotos } = data;
+  const { settings, plan, planRecipes, eatenMeals, shoppingChecked, shoppingBooked, pantry, myRecipes, shared, favoriteIds, savedRecipes, translations, textOverrides, myPhotos, planHistory } = data;
   return {
     ...state,
     settings,
@@ -476,6 +495,7 @@ export function applyRemote<S extends SyncedState>(state: S, kind: DataKind, rec
     translations,
     textOverrides,
     myPhotos,
+    planHistory,
     dataSync: { ...state.dataSync, [kind]: { ...state.dataSync[kind], at: k.at, pending: [...k.pending] } },
   };
 }
@@ -624,6 +644,17 @@ function applyText(data: SyncedData, record: RemoteRecord): SyncedData | null {
 }
 
 /**
+ * Ein Tag des Verlaufs vom Server, zusammen mit dem, was dieses Gerät an dem Tag kennt (lib/planHistory.ts). Löschmarken
+ * und Unbrauchbares: null (der Verlauf verliert über den Abgleich nichts).
+ */
+function applyPastDay(data: SyncedData, record: RemoteRecord): SyncedData | null {
+  const meals = isPastDate(record.id) ? readPastDay(record.data) : null;
+  if (!meals) return null;
+  const planHistory = withPastDay(data.planHistory, record.id, meals);
+  return planHistory === data.planHistory ? data : { ...data, planHistory };
+}
+
+/**
  * Ein Eintrag vom Server im Zustand; null, wenn er nicht passt (dann bleibt alles, wie es ist). `sameVersion`: Das
  * Gerät kennt diese Fassung schon (gleicher Zeitpunkt), z. B. weil der Server beim Speichern ein Foto in den
  * Bildspeicher gelegt hat.
@@ -633,6 +664,7 @@ function applyRecord(kind: DataKind, data: SyncedData, record: RemoteRecord, k: 
   if (kind === "favorites") return applyFavorite(data, record, sameVersion);
   if (kind === "texts") return applyText(data, record);
   if (kind === "photos") return applyPhoto(data, record, sameVersion);
+  if (kind === "history") return applyPastDay(data, record);
   if (kind === "settings") {
     // Einstellungen werden nie gelöscht – eine Löschmarke ändert nichts.
     return record.id === "settings" && isObject(record.data) ? { ...data, settings: readSettings(record.data, data.settings) } : null;
@@ -698,10 +730,24 @@ function photoAcceptable(raw: unknown): boolean {
   return JSON.stringify(rest).length <= MAX_JSON.photos;
 }
 
-/** Ob der Server einen Eintrag annimmt (ID, Form, Größe) – sonst bleibt er auf dem Gerät, statt den Abgleich scheitern zu lassen. */
+/** Ob der Server einen Tag des Verlaufs annimmt (wie in server/src/sync/userData.ts). */
+function pastDayAcceptable(raw: unknown): boolean {
+  if (!isObject(raw) || !Array.isArray(raw.meals) || raw.meals.length > 10) return false;
+  const within = (v: unknown, max: number) => isNumber(v) && v >= 0 && v <= max;
+  const text = (v: unknown, min: number, max: number) => typeof v === "string" && v.length >= min && v.length <= max;
+  return raw.meals.every(
+    (m) => isObject(m) && text(m.mealType, 1, 30) && text(m.recipeId, 1, 200) && text(m.recipeName, 0, 300) && within(m.portions, 1000) && within(m.kcalPerPortion, 100_000) && typeof m.eaten === "boolean",
+  );
+}
+
+/**
+ * Ob der Server einen Eintrag annimmt (ID, Form, Größe) – sonst bleibt er auf dem Gerät, statt den Abgleich scheitern zu
+ * lassen. Löschmarken für den Verlauf gehen nie hoch (er verliert über den Abgleich nichts).
+ */
 function acceptable(kind: DataKind, id: string, data: unknown): boolean {
   if (!SYNC_IDS[kind].test(id)) return false;
-  if (data === null) return true;
+  if (data === null) return kind !== "history";
+  if (kind === "history" && !pastDayAcceptable(data)) return false;
   if (kind === "photos") return photoAcceptable(data);
   if (kind === "pantry" && (!isObject(data) || !isNumber(data.amount) || data.amount > MAX_AMOUNT)) return false;
   if (kind === "recipes") return isObject(data) && recipeAcceptable(data.recipe, id) && (data.sharedAs === undefined || (typeof data.sharedAs === "string" && data.sharedAs.length >= 1 && data.sharedAs.length <= 100));
@@ -902,6 +948,16 @@ export async function syncData<S extends SyncedState>(
     return next;
   };
   return { apply, unknown: DATA_KINDS.filter((kind) => unknown.has(kind)) };
+}
+
+/**
+ * Nach dem Übernehmen vom Server (store.tsx): Ersetzt es Plan oder Gegessenes, kommen die vergangenen Tage des bisherigen
+ * Stands in den Verlauf (lib/planHistory.ts) – und was dabei neu in den Verlauf kommt, muss auch ins Konto. Sonst
+ * unverändert `applied`.
+ */
+export function withPastDaysKept<S extends SyncedState>(before: S, applied: S, today: string, now = Date.now()): S {
+  const next = keepPastDays(before, applied, today);
+  return next === applied ? applied : { ...next, dataSync: trackChanges(next.dataSync, applied, next, now) };
 }
 
 // Die folgenden Auswertungen lassen Arten aus, die der Server nicht kennt (`except`, siehe DataSyncOutcome.unknown) –

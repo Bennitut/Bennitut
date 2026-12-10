@@ -27,6 +27,9 @@ import { SyncStore, type SyncKind, type SyncRecord, type SyncResult } from "../s
 //    Bildspeicher (eigene Datei je Eintrag) und speichert den Pfad. Öffentliche liegen schon in der Galerie
 //    (recipe_photos, `remoteId`): Der Server trägt deren Pfad ein, legt keine eigene Datei an und löscht die der Galerie
 //    nie – so sehen auch die anderen Geräte das Foto und können es löschen.
+//  - „history“: Verlauf vergangener Plan-Tage (V4.1 Teil 3, in der App lib/planHistory.ts) – je Tag ein Eintrag mit dem
+//    Datum als ID („2026-12-08“) und `{ meals }`: je Mahlzeit Rezept (ID und Name), Portionen, kcal pro Portion und ob
+//    gegessen. Für immer: Die App schickt keine Löschmarken, nur „Konto löschen“ entfernt den Verlauf.
 // Der Server prüft nur die Form (IDs, Größe, ein paar Pflichtfelder), nicht den ganzen Inhalt: Die Daten sieht nur das
 // Konto selbst, und eine neuere App mit zusätzlichen Feldern soll mit einem älteren Server weiter abgleichen können.
 
@@ -40,7 +43,7 @@ export const IsoTime = z
 /** Höchstens die größte Revision, die Postgres speichern kann (INTEGER, storage/sync.ts). */
 const Rev = z.number().int().min(0).max(2_147_483_647).default(0);
 
-export const USER_DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos"] as const;
+export const USER_DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history"] as const;
 
 /** Ein Foto als data-URI (vom Gerät, noch nicht im Bildspeicher). */
 const isDataImage = (uri: unknown) => typeof uri === "string" && /^data:image\//i.test(uri);
@@ -64,6 +67,8 @@ const DATE = "\\d{4}-\\d{2}-\\d{2}";
 const INGREDIENT = "[a-z0-9_]{1,60}";
 const MARK = new RegExp(`^(?:e:${DATE}:\\d{1,2}:(?:breakfast|lunch|dinner)|[cb]:${DATE}:\\d:${INGREDIENT})$`);
 const POST = new RegExp(`^${INGREDIENT}@${DATE}$`);
+/** Ein Tag im Verlauf vergangener Plan-Tage. */
+const DAY = new RegExp(`^${DATE}$`);
 /** IDs von Rezepten: Katalog („linsen_dal“), eigene („eigen_…“), importierte („import_…“), Community („community_<UUID>“). */
 const RECIPE_ID = "[A-Za-z0-9_-]{1,100}";
 const RECIPE = new RegExp(`^${RECIPE_ID}$`);
@@ -157,6 +162,22 @@ const OwnPhoto = z
 type OwnPhotoData = z.infer<typeof OwnPhoto>;
 
 /**
+ * Ein Gericht an einem vergangenen Plan-Tag, mit denselben Grenzen wie in der App (lib/planHistory.ts). Die Mahlzeit nur
+ * als Text: Eine neuere App mit weiteren Mahlzeiten soll weiter abgleichen können.
+ */
+const PastMeal = z
+  .object({
+    mealType: z.string().min(1).max(30),
+    recipeId: z.string().min(1).max(200),
+    recipeName: z.string().max(300),
+    portions: z.number().min(0).max(1000),
+    kcalPerPortion: z.number().min(0).max(100_000),
+    eaten: z.boolean(),
+  })
+  .passthrough();
+const PastDay = z.object({ meals: z.array(PastMeal).max(10) }).passthrough();
+
+/**
  * Nach Änderungen am Plan: Häkchen, die nicht zum aktuellen Plan des Kontos gehören, entfernen – ohne Löschmarke, die
  * Geräte verwerfen sie ohnehin, sobald sie den neuen Plan haben. So wächst die Tabelle nicht mit jedem Monat.
  */
@@ -219,6 +240,8 @@ export const USER_DATA: Record<UserDataKindName, UserDataKind> = {
     validId: (id) => RECIPE.test(id),
     schema: () => OwnPhoto,
   },
+  // Ein Eintrag je Tag, meist drei Gerichte mit rund 150 Zeichen; 40.000 Tage sind rund 109 Jahre („für immer“).
+  history: { name: "history", pageSize: 1000, maxRecords: 40_000, serverWinsTies: true, maxJson: 10_000, validId: (id) => DAY.test(id), schema: () => PastDay },
 };
 
 const changeFor = (kind: UserDataKind) =>
@@ -265,6 +288,7 @@ export const UserDataSyncBody = z.object({
     favorites: kindBody(USER_DATA.favorites).optional(),
     texts: kindBody(USER_DATA.texts).optional(),
     photos: kindBody(USER_DATA.photos).optional(),
+    history: kindBody(USER_DATA.history).optional(),
   }),
 });
 export type UserDataSyncRequest = z.infer<typeof UserDataSyncBody>;
@@ -454,12 +478,12 @@ export async function removeUserData(store: SyncStore, owner: string, images: Im
 
 /**
  * Für „Meine Daten exportieren“: Einstellungen, Plan mit Häkchen, Vorrat, eigene Rezepte (Fotos als data-URI, damit
- * die Datei auch ohne Server vollständig ist), Favoriten, Rezepttexte und eigene Fotos der Galerie (private als
- * data-URI; öffentliche stehen mit dem Foto unter „photos“, `remoteId` ist dort die ID), wie der Server sie zum Konto
- * hat.
+ * die Datei auch ohne Server vollständig ist), Favoriten, Rezepttexte, eigene Fotos der Galerie (private als
+ * data-URI; öffentliche stehen mit dem Foto unter „photos“, `remoteId` ist dort die ID) und den Verlauf vergangener
+ * Plan-Tage (nach Datum), wie der Server sie zum Konto hat.
  */
 export async function exportUserData(store: SyncStore, owner: string, images: ImageStore) {
-  const [settings, plan, pantry, recipes, favorites, texts, photos] = await Promise.all(USER_DATA_KINDS.map((name) => store.records(USER_DATA[name], owner)));
+  const [settings, plan, pantry, recipes, favorites, texts, photos, history] = await Promise.all(USER_DATA_KINDS.map((name) => store.records(USER_DATA[name], owner)));
   const current = plan!.find((r) => r.id === "plan")?.data as Record<string, unknown> | undefined;
   // „c:2026-11-27:0:reis“ → „0:reis“ (Woche und Zutat), wie die App die Häkchen speichert.
   const marks = (type: string) => plan!.filter((r) => r.id.startsWith(`${type}:`)).map((r) => r.id.slice(13));
@@ -501,5 +525,8 @@ export async function exportUserData(store: SyncStore, owner: string, images: Im
     }),
     texts: { translated: textsOf("t"), improved: textsOf("o") },
     myPhotos,
+    planHistory: history!
+      .map((r) => ({ date: r.id, ...(r.data as Record<string, unknown>) }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
   };
 }

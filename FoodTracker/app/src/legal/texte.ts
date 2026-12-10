@@ -620,10 +620,12 @@ function partB(b: Betrieb): LegalSection[] {
           "eingekauft und in den Vorrat gebucht abgehakt hast, deinen Vorrat (Zutat, Einkaufstag, Menge), deine eigenen " +
           "und importierten Rezepte samt Foto (und ob du sie in der Community geteilt hast), deine Favoriten (bei " +
           "Community-Rezepten mit der gespeicherten Kopie), die Rezepttexte, die die KI für dich übersetzt oder " +
-          "verbessert hat, und deine eigenen Fotos aus der Galerie eines Rezepts (zu welchem Rezept, wann aufgenommen, " +
-          "ob öffentlich). Der Server speichert sie zu deinem Konto, je Eintrag mit dem Zeitpunkt der letzten Änderung; " +
-          "Gelöschtes bleibt als Löschmarke ohne Inhalt, damit es von anderen Geräten nicht zurückkommt. Häkchen eines " +
-          "abgelösten Plans löscht er. Ohne Konto bleiben diese Daten auf deinem Gerät.",
+          "verbessert hat, deine eigenen Fotos aus der Galerie eines Rezepts (zu welchem Rezept, wann aufgenommen, " +
+          "ob öffentlich) und den Verlauf vergangener Plan-Tage (je Tag und Mahlzeit Rezept, Portionen, Kalorien und ob " +
+          "du es gegessen hast). Der Server speichert sie zu deinem Konto, je Eintrag mit dem Zeitpunkt der letzten " +
+          "Änderung; Gelöschtes bleibt als Löschmarke ohne Inhalt, damit es von anderen Geräten nicht zurückkommt. " +
+          "Häkchen eines abgelösten Plans löscht er; was an dessen vergangenen Tagen geplant und gegessen war, bleibt im " +
+          "Verlauf. Ohne Konto bleiben diese Daten auf deinem Gerät.",
         "Fotos eigener Rezepte und Fotos aus der Galerie, die du mit „Nur ich“ gespeichert hast, legt der Server als " +
           "Bilddatei zu deinem Konto ab, nicht in der Datenbank. Abrufbar sind sie über eine zufällige, nicht erratbare " +
           "Adresse, die nur deine Geräte bekommen; löschst du das Rezept bzw. das Foto oder ersetzt es, löscht der Server " +

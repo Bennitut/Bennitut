@@ -819,8 +819,8 @@ export function createApp({
   });
 
   // Abgleich von Einstellungen (Profil und Fragebogen), Plan mit Einkaufsliste, Vorrat, eigenen Rezepten (Fotos in den
-  // Bildspeicher), Favoriten, Rezepttexten und eigenen Fotos der Galerie zwischen den Geräten eines Kontos
-  // (sync/userData.ts, in der App lib/dataSync.ts) – nur mit Konto, ohne bleiben diese Daten auf dem Gerät.
+  // Bildspeicher), Favoriten, Rezepttexten, eigenen Fotos der Galerie und dem Verlauf vergangener Plan-Tage zwischen den
+  // Geräten eines Kontos (sync/userData.ts, in der App lib/dataSync.ts) – nur mit Konto, ohne bleiben diese Daten auf dem Gerät.
   app.post("/api/sync", async (c) => {
     const user = await currentUser(c);
     if (!user) throw new AuthError(bearer(c) ? "invalid_token" : "unauthorized");

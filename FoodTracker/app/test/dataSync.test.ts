@@ -24,6 +24,7 @@ import {
   trackChanges,
   unknownKindsIn,
   uploadRecords,
+  withPastDaysKept,
   type DataSyncRequest,
   type DataSyncResponse,
   type SyncedData,
@@ -31,7 +32,8 @@ import {
 } from "../src/lib/dataSync";
 import { SyncResetError } from "../src/lib/diary";
 import type { StockItem } from "../src/lib/pantry";
-import type { MonthPlan, MyPhoto, Recipe, ShoppingItem } from "../src/lib/types";
+import type { PastMeal } from "../src/lib/planHistory";
+import type { MealType, MonthPlan, MyPhoto, Recipe, ShoppingItem } from "../src/lib/types";
 import { meal, recipe, settings } from "./fixtures";
 
 // Abgleich von Einstellungen, Plan mit Einkaufsliste und Vorrat (Vorrang 1, 9.2 Teil 4), eigenen Rezepten mit Fotos,
@@ -86,6 +88,7 @@ class Device {
       translations: {},
       textOverrides: {},
       myPhotos: [],
+      planHistory: {},
       ...data,
     };
     // Daten von vor dem Abgleich tragen den Zeitpunkt 0; ein neues Gerät hat noch nichts.
@@ -159,6 +162,7 @@ describe("Abgleich: Einträge aus dem Zustand", () => {
       translations: {},
       textOverrides: {},
       myPhotos: [],
+      planHistory: {},
     };
     assert.deepEqual([...recordsOf("settings", d).keys()], ["settings"]);
     const plan = recordsOf("plan", d);
@@ -181,7 +185,9 @@ describe("Abgleich: Einträge aus dem Zustand", () => {
       favorites: ["linsen_dal", "community_3f9c2a10-1111-4222-8333-444455556666", "eigen_ä", "a/b"],
       texts: ["t:en:linsen_dal", "o:de:eigen_lr8x2k9abc12", "t:de-AT:linsen_dal", "x:en:linsen_dal", "t:english:linsen_dal", "t:en:", "t:EN:linsen_dal", "o:de:eigen:1"],
       photos: ["mi8x2k3fa1b2c3", "lr8x2k9abc12", "p_1", "p:1", "foto 1", "x".repeat(101), ""],
+      history: ["2026-12-08", "2026-12-8", "08.12.2026", "2026-12-08x", "plan", ""],
     };
+    assert.deepEqual([...DATA_KINDS].sort(), Object.keys(samples).sort());
     for (const kind of DATA_KINDS) {
       for (const id of samples[kind]) assert.equal(SYNC_IDS[kind].test(id), USER_DATA[kind].validId(id), `${kind}: ${id}`);
     }
@@ -1036,5 +1042,114 @@ describe("Abgleich: neuere App, älterer Server", () => {
     assert.deepEqual(unknownKindsIn(new HttpError("network")), []);
     assert.deepEqual(unknownKindsIn(new Error("network")), []);
     assert.deepEqual(unknownKindsIn(null), []);
+  });
+});
+
+// --------------------------------------------------------------------------------------------------------------
+// Verlauf vergangener Plan-Tage (V4.1 Teil 3)
+// --------------------------------------------------------------------------------------------------------------
+
+const past = (mealType: MealType, recipeId: string, eaten = false): PastMeal => ({ mealType, recipeId, recipeName: recipeId, portions: 2, kcalPerPortion: 500, eaten });
+/** Der 8.12. mit diesen Gerichten. */
+const day8 =
+  (...meals: PastMeal[]) =>
+  (s: SyncedState) => ({ planHistory: { ...s.planHistory, "2026-12-08": meals } });
+
+describe("Abgleich des Verlaufs vergangener Plan-Tage (V4.1 Teil 3)", () => {
+  it("leitet je Tag einen Eintrag ab und merkt neue und geänderte Tage – ein fehlender Tag wird keine Löschmarke", () => {
+    const d = new Device({ planHistory: { "2026-12-07": [past("lunch", "shakshuka", true)] } }, true);
+    assert.deepEqual(Object.fromEntries(recordsOf("history", d.state)), { "2026-12-07": { meals: [past("lunch", "shakshuka", true)] } });
+    assert.deepEqual({ ...d.state.dataSync.history.at }, { "2026-12-07": 0 });
+    d.change(day8(past("dinner", "linsen_dal")), 1000);
+    assert.deepEqual(d.pending(), ["2026-12-08"]);
+    // Fehlt ein Tag auf dem Gerät (z. B. Speicher unlesbar), bleibt er im Konto: keine Löschmarke, nichts zum Hochladen.
+    d.change({ planHistory: {} }, 2000);
+    assert.deepEqual(d.pending(), ["2026-12-08"]);
+    assert.equal(d.state.dataSync.history.at["2026-12-08"], 1000);
+    const upload = uploadRecords("history", d.state);
+    assert.deepEqual(upload.records, []);
+    assert.deepEqual(upload.skipped.sort(), ["2026-12-07", "2026-12-08"]);
+  });
+
+  it("prüft Tage von anderen Geräten und übergeht Löschmarken – über den Abgleich verschwindet nichts", () => {
+    const d = new Device({ planHistory: { "2026-12-07": [past("lunch", "shakshuka", true)] } }, true);
+    const at = new Date(Date.UTC(2026, 11, 9)).toISOString();
+    assert.equal(applyRemote(d.state, "history", [{ id: "2026-12-07", updatedAt: at, data: null }]), d.state, "Löschmarke");
+    const bad = [{ meals: "x" }, { meals: [] }, { meals: [{ ...past("lunch", "x"), portions: -1 }] }, { meals: [{ ...past("lunch", "x"), mealType: "snack" }] }, { meals: [{ ...past("lunch", "x"), eaten: "ja" }] }, "x"];
+    for (const data of bad) assert.equal(applyRemote(d.state, "history", [{ id: "2026-12-08", updatedAt: at, data }]), d.state, JSON.stringify(data));
+    assert.equal(applyRemote(d.state, "history", [{ id: "2026-13-01", updatedAt: at, data: { meals: [past("lunch", "x")] } }]), d.state, "kein Datum");
+    // Was eine neuere App mehr hat (eine weitere Mahlzeit, weitere Felder), fällt weg; der Rest kommt an.
+    const next = applyRemote(d.state, "history", [{ id: "2026-12-08", updatedAt: at, data: { meals: [{ ...past("dinner", "linsen_dal"), guests: 4 }, { ...past("lunch", "x"), mealType: "snack" }] } }]);
+    assert.deepEqual(next.planHistory, { "2026-12-07": [past("lunch", "shakshuka", true)], "2026-12-08": [past("dinner", "linsen_dal")] });
+    assert.equal(next.dataSync.history.at["2026-12-08"], Date.parse(at));
+    assert.deepEqual(next.dataSync.history.pending, []);
+  });
+
+  it("bringt den Verlauf auf ein neues Gerät; ändern zwei Geräte denselben Tag, bleiben die Mahlzeiten beider", async () => {
+    const { run } = await server();
+    const phone = new Device({ planHistory: { "2026-12-07": [past("lunch", "shakshuka", true)], "2026-12-08": [past("breakfast", "porridge", true)] } }, true);
+    await run(phone);
+    assert.deepEqual(phone.pending(), []);
+    const browser = new Device();
+    await run(browser);
+    assert.deepEqual(browser.state.planHistory, phone.state.planHistory);
+    assert.deepEqual(browser.pending(), []);
+
+    // Im Browser kommt am 8. das Abendessen dazu, am Handy (etwas früher, noch ohne Verbindung) das Mittagessen.
+    phone.change(day8(past("breakfast", "porridge", true), past("lunch", "shakshuka")), Date.UTC(2026, 11, 9, 7));
+    browser.change(day8(past("breakfast", "porridge", true), past("dinner", "linsen_dal", true)), Date.UTC(2026, 11, 9, 8));
+    await run(browser);
+    await run(phone);
+    const both = [past("breakfast", "porridge", true), past("lunch", "shakshuka"), past("dinner", "linsen_dal", true)];
+    assert.deepEqual(phone.state.planHistory["2026-12-08"], both, "das Handy behält sein Mittagessen neben dem neueren Abendessen");
+    assert.deepEqual(phone.pending(), ["2026-12-08"], "… und schickt den Tag zusammen wieder hoch");
+    await run(phone);
+    await run(browser);
+    assert.deepEqual(browser.state.planHistory, phone.state.planHistory);
+    assert.deepEqual(phone.pending(), []);
+    assert.deepEqual(browser.pending(), []);
+  });
+
+  it("schreibt Tage, die beim Übernehmen eines Plans von einem anderen Gerät in den Verlauf kommen, auch ins Konto", async () => {
+    const { run, call } = await server();
+    const phone = new Device({ settings: settings(), plan: monthPlan("2026-12-01"), eatenMeals: ["0:lunch"] }, true);
+    await run(phone);
+    const browser = new Device();
+    await run(browser);
+    // Am 9. plant der Browser neu; das Handy übernimmt den neuen Plan wie store.tsx (withPastDaysKept).
+    browser.change({ plan: monthPlan("2026-12-09", "kaiserschmarrn"), eatenMeals: [] }, Date.UTC(2026, 11, 9, 8));
+    await run(browser);
+    const outcome = await syncData(phone.state, "user:1", call("user:1"));
+    phone.state = withPastDaysKept(phone.state, outcome.apply(phone.state), "2026-12-09", Date.UTC(2026, 11, 9, 9));
+    assert.equal(phone.state.plan?.startDate, "2026-12-09");
+    assert.deepEqual(Object.keys(phone.state.planHistory).sort(), ["2026-12-01", "2026-12-02"]);
+    assert.equal(phone.state.planHistory["2026-12-01"]?.[0]?.eaten, true);
+    assert.deepEqual(phone.pending(), ["2026-12-01", "2026-12-02"]);
+    await run(phone);
+    await run(browser);
+    assert.deepEqual(browser.state.planHistory, phone.state.planHistory);
+    assert.deepEqual(phone.pending(), []);
+    // Ohne neuen Plan ändert sich nichts.
+    const quiet = (await syncData(phone.state, "user:1", call("user:1"))).apply(phone.state);
+    assert.equal(withPastDaysKept(phone.state, quiet, "2026-12-09"), quiet);
+  });
+
+  it("gleicht mit einem Server von vor dem Verlauf alles andere ab – der Verlauf wartet auf dem Gerät", async () => {
+    const { call, store } = await server();
+    const withoutHistory = (request: DataSyncRequest): DataSyncRequest => {
+      const { history: _history, ...kinds } = request.kinds;
+      return { ...request, kinds };
+    };
+    const d = new Device({ pantry: [post("reis", 500)], planHistory: { "2026-12-07": [past("lunch", "shakshuka", true)] } }, true);
+    const older = await syncData(d.state, "user:1", async (request) => call("user:1")(withoutHistory(request)));
+    d.state = older.apply(d.state);
+    assert.deepEqual(older.unknown, ["history"]);
+    assert.equal(await store.count(USER_DATA.pantry, "user:1"), 1);
+    assert.equal(await store.count(USER_DATA.history, "user:1"), 0);
+    assert.equal(d.state.dataSync.history.mark, null);
+    // Server aktualisiert: Jetzt kommt der Verlauf ins Konto.
+    d.state = (await syncData(d.state, "user:1", call("user:1"))).apply(d.state);
+    assert.equal(await store.count(USER_DATA.history, "user:1"), 1);
+    assert.equal(syncedWith(d.state.dataSync, "user:1"), true);
   });
 });
