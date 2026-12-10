@@ -99,7 +99,7 @@ neue Wünsche geschickt: **Vorrang 4** (Historie für immer, Tage einzeln änder
 was die Historie begrenzt; die Ansicht öffnet mit „Alles“ und merkt sich die Wahl; „Wird für immer gespeichert“), seit
 19 Uhr **Teil 2** (vergangene Plan-Tage bleiben nach einem neuen Plan unter „🕘 Verlauf“ im Plan, vorerst nur auf dem
 Gerät). Seit 10.12., 21 Uhr ist **V4.1 fertig** (Teil 3: der Verlauf gleicht sich mit dem Konto ab – je Tag ein
-Eintrag, ohne Löschmarken, im Export, mit dem Konto gelöscht). **Jetzt:** weiter mit **V4.2** (Gerichte einzelner Tage
+Eintrag, ohne Löschmarken, im Export, mit dem Konto gelöscht). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4 und 5, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -115,6 +115,28 @@ prüfen. (2) Rezeptfotos **Variante (a), selbst ausliefern** (fertig seit 04.12.
 auch Konto und KI-Funktionen; keine Altersgrenze und keine Altersprüfung, aber der Hinweis zur Zustimmung eines
 Elternteils. (4) „Löschen geht in der Web-Version nicht“: nicht dringend, nicht vorziehen. (5) `start-test.cmd` holt
 den neuesten Stand selbst (erledigt). (6) **Kontaktformular** (fertig seit 04.12.). Einzelheiten: Vorrang 2.
+
+## Vorrang 0: Testversion für das Testteam (Benjamins Antworten vom 10.12.2026, gegen 21 Uhr, im Chat per Auswahlmenü)
+
+Benjamin will eine erste Testversion für ein Testteam. Seine Antworten: (1) **Aufgaben 18 und 19 vor Vorrang 4 und 5**;
+(2) **Server mit fester Adresse jetzt** – Claude hat ihn im Chat eingerichtet: Render-Dienst `foodtracker` (Frankfurt,
+Gratis-Tarif, Docker aus `FoodTracker/server`, Branch `feature/food-tracker-app`, Auto-Deploy) unter
+**https://foodtracker-wxkk.onrender.com**, Datenbank bei Neon (Projekt `foodtracker`, Frankfurt) mit Bucket
+`foodtracker-fotos`; Zugangsdaten nur bei Render, nie ins Repository; (3) **vorerst ohne KI** (kein `ANTHROPIC_API_KEY`,
+keine Weiterleitung). Damit gilt Weg (b) mit KI „keine“. Pro Lauf ein abgeschlossener, grüner Teilschritt, in dieser
+Reihenfolge:
+
+- [ ] **V0.1 Rechtstexte auf Weg (b) ohne KI:** `BETRIEB` in `app/src/legal/angaben.ts` auf `weg: "b"`, `ki: "keine"`;
+  `zweiterKontakt` auf „Kontaktformular“ (Benjamins Antwort vom 08.12.: Nummer raus, sobald der Server eine feste
+  Adresse hat). Alle `[[PRÜFEN]]`/Platzhalter in Teil B auflisten, die nur Benjamin klären kann (z. B. Verträge zur
+  Auftragsverarbeitung mit Render und Neon), und per Auswahlmenü fragen. Die Repository-Variable
+  `FOODTRACKER_API_URL` für den Pages-Workflow legt Benjamin bzw. Claude im Chat an – nicht die Nachtschicht.
+- [ ] **V0.2 = Aufgabe 18** (Datenschutz, bevor andere den Server nutzen), Teilschritte wie dort.
+- [ ] **V0.3 = Aufgabe 19** (Grenzen für einen Server für andere), Teilschritte wie dort.
+- [ ] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
+  statt Platzhalter; kurze Anleitung `docs/TESTER.md` in Deutsch und Englisch: Web-Version öffnen, am iPhone „Zum
+  Home-Bildschirm“, Konto anlegen, erste Anfrage kann bis zu einer Minute dauern (Render schläft), KI-Funktionen sind
+  vorerst aus, Fehler über 👤 Profil → ✉️ Kontakt melden. Danach weiter mit V4.2.
 
 ## Vorrang 3: Benjamins Wünsche vom 08.12.2026 (nach dem gemeinsamen Test mit Claude im Chat)
 
