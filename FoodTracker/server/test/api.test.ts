@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Ai } from "../src/ai/provider.js";
-import { createApp } from "../src/app.js";
+import { createApp, DEFAULT_WEB_APP_URL } from "../src/app.js";
 
 /** Ohne KI, egal ob auf dem Rechner ein Claude-Schlüssel gesetzt ist oder Ollama läuft (KI-Tests: ai.test.ts). */
 const noAi = new Ai({ hasAnthropicKey: false, ollama: { url: "http://ollama.test", model: "gemma4:e4b", numCtx: 1024, timeoutMs: 1000 } }, async () => {
@@ -265,5 +265,13 @@ describe("Lieferdienst", () => {
       items: [{ ingredientId: "reis", unit: "g", needed: 1, fromPantry: 0, packs: 1, packSize: 500, price: 1, leftover: 0, durable: true }],
     });
     expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /", () => {
+  it("leitet zur Web-Version weiter statt 404", async () => {
+    const res = await app.request("/");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(DEFAULT_WEB_APP_URL);
   });
 });
