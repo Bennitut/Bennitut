@@ -131,6 +131,22 @@ Reihenfolge:
   Adresse hat). Alle `[[PRÜFEN]]`/Platzhalter in Teil B auflisten, die nur Benjamin klären kann (z. B. Verträge zur
   Auftragsverarbeitung mit Render und Neon), und per Auswahlmenü fragen. Die Repository-Variable
   `FOODTRACKER_API_URL` für den Pages-Workflow legt Benjamin bzw. Claude im Chat an – nicht die Nachtschicht.
+  - **Benjamins Antworten zu Teil B (10.12.2026, gegen 21:40 Uhr, im Chat per Auswahlmenü):** (1) Tagebuch-Sicherung
+    (B6) und Abgleich von Fragebogen-Daten mit Unverträglichkeiten und Körperdaten (B7): **ausdrückliche Einwilligung**
+    (Art. 6 Abs. 1 lit. a, Art. 9 Abs. 2 lit. a DSGVO), Abgleich erst nach dem Ja, im Profil abschaltbar – das baut
+    V0.2/Aufgabe 18. (2) Speicherdauer B6: **bis das Konto gelöscht wird**; ohne Konto bis die Sicherung im Profil
+    gelöscht wird oder 12 Monate keine Anfrage dieses Geräts kam (automatisch löschen, mit Test). (3) B4: **bis
+    gelöscht** – Fotos, geteilte Rezepte und Sterne bis du sie oder dein Konto löschst; erledigte Meldungen nach 12
+    Monaten löschen (automatisch, mit Test). (4) **Mail-Dienst Brevo** (SMTP Port 2525): Benjamin legt das Konto an,
+    Claude trägt `SMTP_*` und `CONTACT_EMAIL` im Chat bei Render ein; Text in B2 und B8: „über Brevo (Sendinblue SAS,
+    Paris)“ mit Verweis auf deren Auftragsverarbeitungsvertrag. (5) **Demo-Lieferdienst ausblenden**, solange es keinen
+    echten Anbieter gibt; B5 entfällt dann. (6) **„Mit Google anmelden“: Fenster erst nach dem Tippen laden**, davor ein
+    Satz zu Google; Grundlage im Text Einwilligung durch das Tippen (lit. a) mit Hinweis auf die gemeinsame
+    Verantwortung für das Laden (Art. 26 DSGVO). (7) Von Claude recherchiert, keine Frage nötig: Render hält
+    Protokolle im Gratis-/Hobby-Tarif **7 Tage** (render.com/docs/logging), HTTP-Zugriffsprotokolle mit IP gibt es erst
+    ab Pro – also keine; Neon: es gelten der Auftragsverarbeitungsvertrag von Databricks (databricks.com/dpa, mit
+    Standardvertragsklauseln) und die Unterauftragsverarbeiter unter databricks.com/legal/databricks-subprocessors plus
+    Grafana Labs (USA) laut neon.com/msa – vor dem Eintragen beide Seiten selbst prüfen.
 - [ ] **V0.2 = Aufgabe 18** (Datenschutz, bevor andere den Server nutzen), Teilschritte wie dort.
 - [ ] **V0.3 = Aufgabe 19** (Grenzen für einen Server für andere), Teilschritte wie dort.
 - [ ] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
