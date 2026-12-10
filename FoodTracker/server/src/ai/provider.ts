@@ -1,0 +1,250 @@
+import type { z } from "zod";
+import { displayUrl } from "../urls.js";
+import { redact } from "../log.js";
+import type { AiBudget } from "./budget.js";
+import { AiCache, CACHED_TASKS, aiCacheSettingsFromEnv, aiRequestKey, type AiCacheSettings } from "./cache.js";
+import { claudeGenerate } from "./claude.js";
+import {
+  AI_TASK_LABELS,
+  DEFAULT_CLAUDE_MODELS,
+  HIGHEST_CLAUDE_PRICE,
+  claudeModelsFromEnv,
+  describeClaudeModels,
+  estimateClaudeCost,
+  formatBudgetUsd,
+  formatUsd,
+  type AiTask,
+} from "./models.js";
+import { ollamaConfigProblem, ollamaGenerate, probeOllama, type FetchLike, type OllamaSettings } from "./ollama.js";
+import { AiError, AnalysisError, type AiRequest, type AiResult, type AiUsage } from "./types.js";
+
+// Die eine Stelle, über die alle KI-Funktionen laufen (Foto, Kassenbon, Import, Übersetzen, Verbessern, KI-Wünsche):
+// Claude (ANTHROPIC_API_KEY, kostet API-Guthaben) oder Ollama (kostenlos, lokal). Auswahl über AI_PROVIDER;
+// ohne Angabe Claude, wenn ein Schlüssel gesetzt ist, sonst Ollama, wenn es unter OLLAMA_URL antwortet.
+
+export type AiProviderName = "claude" | "ollama";
+
+export interface AiSettings {
+  /** Fest gewählter Anbieter; undefined = automatisch. */
+  provider?: AiProviderName;
+  hasAnthropicKey: boolean;
+  /** Claude-Modell je Funktion (ai/models.ts); ohne Angabe DEFAULT_CLAUDE_MODELS. */
+  claudeModels?: Record<AiTask, string>;
+  ollama: OllamaSettings;
+  /** Zwischenspeicher für gleiche Anfragen (ai/cache.ts); ohne Angabe oder mit ttlMs 0 keiner. */
+  cache?: AiCacheSettings;
+}
+
+export const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
+export const DEFAULT_OLLAMA_MODEL = "gemma4:e4b";
+
+const positiveInt = (value: string | undefined, fallback: number) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+};
+
+/** Einstellungen aus der Umgebung bzw. server/.env (siehe .env.example). */
+export function aiSettingsFromEnv(env: NodeJS.ProcessEnv = process.env): AiSettings {
+  const provider = env.AI_PROVIDER?.trim().toLowerCase() || undefined;
+  if (provider && provider !== "claude" && provider !== "ollama") {
+    console.warn(`AI_PROVIDER="${env.AI_PROVIDER}" ist unbekannt (erlaubt: claude oder ollama) – wähle automatisch.`);
+  }
+  return {
+    provider: provider === "claude" || provider === "ollama" ? provider : undefined,
+    hasAnthropicKey: Boolean(env.ANTHROPIC_API_KEY?.trim()),
+    claudeModels: claudeModelsFromEnv(env),
+    ollama: {
+      url: (env.OLLAMA_URL?.trim() || DEFAULT_OLLAMA_URL).replace(/\/+$/, ""),
+      model: env.OLLAMA_MODEL?.trim() || DEFAULT_OLLAMA_MODEL,
+      numCtx: positiveInt(env.OLLAMA_NUM_CTX, 16384),
+      timeoutMs: positiveInt(env.OLLAMA_TIMEOUT_SECONDS, 240) * 1000,
+      apiKey: env.OLLAMA_API_KEY?.trim() || undefined,
+    },
+    cache: aiCacheSettingsFromEnv(env),
+  };
+}
+
+/** Ob der Server Ollama fragt: fest gewählt oder automatisch ohne Claude-Schlüssel. */
+export const usesOllama = (settings: AiSettings) => settings.provider === "ollama" || (!settings.provider && !settings.hasAnthropicKey);
+
+/**
+ * Was an den KI-Einstellungen so falsch ist, dass der Server lieber nicht startet (z. B. ein Schlüssel für Ollama, der
+ * unverschlüsselt durchs Internet ginge) – sonst null. Nur, wenn Ollama überhaupt gefragt wird.
+ */
+export function aiConfigProblem(settings: AiSettings): string | null {
+  return usesOllama(settings) ? ollamaConfigProblem(settings.ollama) : null;
+}
+
+/**
+ * Zustand für /api/health und die Profilzeile der App: ready – nutzbar; not_configured – keine KI eingerichtet;
+ * unreachable – Ollama fest gewählt, antwortet aber nicht; model_missing – Ollama läuft, das Modell fehlt.
+ * `reason: "unauthorized"` (bei unreachable): Die Weiterleitung vor Ollama lehnt OLLAMA_API_KEY ab.
+ */
+export interface AiStatus {
+  provider: AiProviderName | null;
+  model: string | null;
+  state: "ready" | "not_configured" | "unreachable" | "model_missing";
+  reason?: "unauthorized";
+}
+
+type ClaudeGenerate = <T extends z.ZodType>(req: AiRequest<T>, model: string) => Promise<AiResult<z.infer<T>>>;
+
+/** Wer Anfragen an Claude bezahlt (Monatsdeckel, ai/budget.ts): ein Konto – oder null für alle ohne Konto zusammen. */
+export interface AiBilling {
+  budget: AiBudget;
+  account: string | null;
+}
+
+/** Was KI-Funktionen und Routen von der KI brauchen: `Ai` selbst (ohne Monatsdeckel) oder `ai.billedTo(…)`. */
+export interface AiClient {
+  generate<T extends z.ZodType>(req: AiRequest<T>): Promise<z.infer<T>>;
+  require(): Promise<AiStatus & { provider: AiProviderName }>;
+}
+
+export class Ai {
+  /** Antworten auf gleiche Anfragen (ai/cache.ts); null = aus. */
+  private readonly cache: AiCache | null;
+  /** Anfragen, die gerade an der KI laufen, nach Prüfsumme – eine gleiche Anfrage wartet darauf statt neu zu fragen. */
+  private readonly running = new Map<string, Promise<unknown>>();
+
+  constructor(
+    readonly settings: AiSettings,
+    private readonly fetchFn: FetchLike = (input, init) => fetch(input, init),
+    private readonly claude: ClaudeGenerate = claudeGenerate,
+  ) {
+    this.cache = settings.cache && settings.cache.ttlMs > 0 ? new AiCache(settings.cache) : null;
+  }
+
+  /** Claude-Modell je Funktion. */
+  private get claudeModels(): Record<AiTask, string> {
+    return this.settings.claudeModels ?? DEFAULT_CLAUDE_MODELS;
+  }
+
+  /**
+   * Welche KI gerade nutzbar ist. Fragt Ollama jedes Mal kurz an – wer es später startet, muss nichts neu starten.
+   * Bei Claude steht in `model`, welches Modell welche Funktionen übernimmt (describeClaudeModels).
+   */
+  async status(): Promise<AiStatus> {
+    const { provider, hasAnthropicKey, ollama } = this.settings;
+    if (provider === "claude" || (!provider && hasAnthropicKey)) {
+      return { provider: "claude", model: describeClaudeModels(this.claudeModels), state: hasAnthropicKey ? "ready" : "not_configured" };
+    }
+    const state = await probeOllama(ollama, this.fetchFn);
+    // Ein abgelehnter Schlüssel heißt: Da ist eine Weiterleitung eingerichtet, sie passt nur nicht – nicht „keine KI“.
+    if (state === "unauthorized") return { provider: "ollama", model: ollama.model, state: "unreachable", reason: "unauthorized" };
+    if (!provider && state === "unreachable") return { provider: null, model: null, state: "not_configured" };
+    return { provider: "ollama", model: ollama.model, state };
+  }
+
+  /**
+   * Dieselbe KI, deren Anfragen an Claude auf `billing` gehen: vorher den Monatsdeckel prüfen, danach die geschätzten
+   * Kosten zählen (ai/budget.ts). Ollama kostet nichts und zählt nicht.
+   */
+  billedTo(billing: AiBilling): AiClient {
+    return {
+      generate: <T extends z.ZodType>(req: AiRequest<T>) => this.generate(req, billing),
+      require: () => this.require(billing),
+    };
+  }
+
+  /**
+   * Wirft AiError, wenn keine KI nutzbar ist – damit KI-Endpunkte früh und verständlich abbrechen; mit `billing` und
+   * Claude auch AiBudgetError, wenn der Monatsdeckel erreicht ist (z. B. bevor ein Beitrag oder Video geladen wird).
+   */
+  async require(billing?: AiBilling): Promise<AiStatus & { provider: AiProviderName }> {
+    const status = await this.status();
+    if (status.state === "ready" && status.provider) {
+      if (billing && status.provider === "claude") await billing.budget.check(billing.account);
+      return { ...status, provider: status.provider };
+    }
+    if (status.state === "model_missing") throw new AiError("model_missing", `${status.model} fehlt – „ollama pull ${status.model}“`);
+    const where = displayUrl(this.settings.ollama.url);
+    if (status.reason === "unauthorized") throw new AiError("unavailable", `Ollama unter ${where} lehnt den Schlüssel ab – stimmt OLLAMA_API_KEY?`);
+    if (status.state === "unreachable") throw new AiError("unavailable", `Ollama unter ${where} antwortet nicht`);
+    throw new AiError("not_configured");
+  }
+
+  /**
+   * Strukturierte Antwort von der gerade nutzbaren KI – bei Claude mit dem Modell der Funktion. Protokolliert Dauer,
+   * Tokens und die geschätzten Kosten im Serverfenster (Ollama ist kostenlos). Gleiche Anfragen beantwortet der
+   * Zwischenspeicher (ai/cache.ts, nur für CACHED_TASKS); läuft dieselbe Anfrage gerade, wartet sie darauf. Mit
+   * `billing` gilt der Monatsdeckel (ai/budget.ts) – nur für Anfragen, die wirklich an Claude gehen.
+   */
+  async generate<T extends z.ZodType>(req: AiRequest<T>, billing?: AiBilling): Promise<z.infer<T>> {
+    const { provider } = await this.require();
+    const model = provider === "claude" ? this.claudeModels[req.task] : this.settings.ollama.model;
+    const label = `KI ${provider === "claude" ? "Claude" : "Ollama"} (${model}), ${AI_TASK_LABELS[req.task]}`;
+    // Nur Claude kostet Geld; Antworten aus dem Zwischenspeicher und das Warten auf eine laufende Anfrage kosten nichts.
+    const metered = provider === "claude" ? billing : undefined;
+    const cache = CACHED_TASKS.has(req.task) ? this.cache : null;
+    if (!cache) return this.ask(provider, model, req, label, metered);
+    const key = aiRequestKey(provider, model, req);
+    const cached = cache.get(key);
+    if (cached !== undefined) {
+      console.log(`${label}: aus dem Zwischenspeicher – keine neue Anfrage an die KI, kostenlos`);
+      return cached as z.infer<T>;
+    }
+    let running = this.running.get(key);
+    if (running) {
+      console.log(`${label}: dieselbe Anfrage läuft schon – wartet auf deren Antwort statt neu zu fragen`);
+    } else {
+      running = this.ask(provider, model, req, label, metered)
+        .then((data) => {
+          cache.set(key, data);
+          return data;
+        })
+        .finally(() => this.running.delete(key));
+      this.running.set(key, running);
+    }
+    // Jede wartende Anfrage bekommt ihre eigene Kopie.
+    return structuredClone(await running) as z.infer<T>;
+  }
+
+  /**
+   * Eine Anfrage an die KI, mit Dauer, Tokens und Kosten im Serverfenster. Mit `billing` (nur bei Claude) vorher den
+   * Monatsdeckel prüfen und danach die Kosten zählen – auch die einer unbrauchbaren Antwort.
+   */
+  private async ask<T extends z.ZodType>(provider: AiProviderName, model: string, req: AiRequest<T>, label: string, billing?: AiBilling): Promise<z.infer<T>> {
+    if (billing) await billing.budget.check(billing.account);
+    const started = Date.now();
+    const seconds = () => ((Date.now() - started) / 1000).toFixed(1);
+    try {
+      const { data, usage } = provider === "claude" ? await this.claude(req, model) : await ollamaGenerate(this.settings.ollama, req, this.fetchFn);
+      const tokens = `${usage.inputTokens ?? "?"} Tokens rein, ${usage.outputTokens ?? "?"} raus`;
+      const month = billing ? await charge(billing, usage, model) : "";
+      console.log(`${label}: ${seconds()} s, ${tokens}, ${provider === "claude" ? claudeCost(usage, model) : "kostenlos"}${month}`);
+      return data;
+    } catch (err) {
+      if (billing && err instanceof AnalysisError && err.usage) await charge(billing, err.usage, model);
+      console.warn(`${label}: fehlgeschlagen nach ${seconds()} s – ${redact(err instanceof Error ? err.message : String(err))}`);
+      throw err;
+    }
+  }
+}
+
+/**
+ * Kosten einer Anfrage zum Monatsdeckel zählen (ai/budget.ts) – ein Modell ohne bekannten Preis zum höchsten bekannten,
+ * lieber zu viel als gar nichts. Liefert „ – diesen Monat 0,42 $ von 5 $“ fürs Serverfenster. Scheitert die Datenbank,
+ * nur ein Hinweis: Die Antwort ist schon da und bezahlt.
+ */
+async function charge(billing: AiBilling, usage: AiUsage, model: string): Promise<string> {
+  try {
+    const spent = await billing.budget.add(billing.account, estimateClaudeCost(usage, model, HIGHEST_CLAUDE_PRICE) ?? 0);
+    const { totalUsd } = billing.budget.settings;
+    return ` – diesen Monat ${formatBudgetUsd(spent.usd)}${totalUsd > 0 ? ` von ${formatBudgetUsd(totalUsd)}` : ""}`;
+  } catch (err) {
+    console.warn(`KI-Kosten nicht zum Monatsdeckel gezählt – ${redact(err instanceof Error ? err.message : String(err))}`);
+    return "";
+  }
+}
+
+/**
+ * „rund 0,0078 $“ – oder warum es keine Schätzung gibt; nach einem serverseitigen Fallback dazu, welches Modell
+ * geantwortet hat (dieselbe Fassung mit Datum dahinter ist kein Fallback).
+ */
+function claudeCost(usage: AiResult<unknown>["usage"], model: string): string {
+  const cost = estimateClaudeCost(usage, model);
+  const text = cost === null ? "Kosten unbekannt (Preis des Modells fehlt in ai/models.ts)" : `rund ${formatUsd(cost)}`;
+  const answered = usage.model;
+  return answered && answered !== model && !answered.startsWith(`${model}-`) ? `${text} – geantwortet hat ${answered} (Fallback)` : text;
+}
