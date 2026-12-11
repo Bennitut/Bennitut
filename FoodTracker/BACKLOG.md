@@ -536,6 +536,15 @@ ein grüner Teilschritt, in dieser Reihenfolge. Wie immer: fünf Sprachen, Abgle
 Heute kennt die App je Zutat nur `[kcal, Eiweiß, Kohlenhydrate, Fett]` (`Nutrients` in `server/src/types.ts`, 125 Zutaten
 in `server/src/data/ingredients.ts`, ohne Quellenangabe).
 
+**Benjamins Antworten vorab (11.12.2026, gegen 12 Uhr, im Chat per Auswahlmenü – vor den Fragen, die sonst später kämen):**
+(1) Reihenfolge bleibt: Vorrang 6 erst nach Vorrang 4 und 5. (2) Quelle der Nährwerte (V6.2): **BLS zuerst, Lücken aus
+USDA FoodData Central** (Lizenz beider prüfen und nennen). (3) Findet sich für V6.9 kein Bildmodell mit Lizenz für
+kommerzielle Nutzung: **selbst trainieren** – kleines Modell aus frei lizenzierten Fotos, Training per Doppelklick-Skript
+auf Benjamins Laptop (RTX 4070, einmalig etwa 1–3 Stunden; Anleitung und Skript vorbereiten, dann Benjamin per Bericht
+Bescheid geben). (4) Eiweißziel bei „Muskelaufbau“ (V6.4): Standard **1,8 g je kg** Körpergewicht, im Profil änderbar.
+(5) Mikronährstoffe (V6.6): **ja, standardmäßig zugeklappt**, Hinweise zu B12 und Eisen bei vegetarischen und veganen
+Plänen. Außerdem für Aufgabe 19: **50 MB Fotos je Konto** (statt der Beispielzahl 200 MB).
+
 - [ ] **V6.1 Nährwerte erweitern (Datenmodell).** `Nutrients` um die Angaben der EU-Nährwerttabelle ergänzen:
   **Ballaststoffe, Zucker, gesättigte Fettsäuren, Salz** (g). Alle neuen Felder optional, damit alte Tagebuch-,
   Verlaufs- und Server-Einträge gültig bleiben (Migration bzw. Standard „unbekannt“, nicht 0). `recipeNutrients`,
@@ -1689,7 +1698,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   Nutzerverzeichnis nur Konten, die zustimmen. Teil B der Datenschutzerklärung nachziehen. In Teilschritten. Ideen
   „Sicherung der Historie startet ohne Nachfrage“, „Nach „Konto löschen“ geht die Historie wieder in die Sicherung pro
   Gerät“, „Einwilligung nachweisen“, „Einwilligung gilt pro Gerät“, „Nutzerverzeichnis nur mit Zustimmung“.
-- [ ] **19. Grenzen für einen Server für andere:** Speicherplatz je Konto (z. B. 200 MB Fotos, `413 sync_full`),
+- [ ] **19. Grenzen für einen Server für andere:** Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026, `413 sync_full`),
   öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung vorher auf etwa 1600 px verkleinern,
   fremde Bildadressen in Admin-Änderungen ablehnen, „Abbrechen“ beendet auch die laufende KI-Anfrage. Ideen
   „Speicherplatz je Konto begrenzen“, „Fotos ohne Konto“, „Fotos für die Erkennung verkleinern“, „Katalogfotos nur über
