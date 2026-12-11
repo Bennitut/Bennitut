@@ -110,8 +110,10 @@ Anbieter nennt, den Demo-Lieferdienst nur mit `DELIVERY_DEMO=1`; der Abschnitt z
 fertig** (Server: Einwilligungen je Konto bzw. Gerät mit Fassung, Zeitpunkt und Widerruf nachweisbar, `/api/consents`;
 ein Widerruf löscht die Sicherung bzw. das Abgeglichene). Seit 21 Uhr ist **V0.2 Teil 2a fertig** (App: das Tagebuch geht
 erst nach „Ja, sichern“ auf den Server – Frage auf „Heute“ und im Profil, „Sicherung ausschalten“ widerruft und löscht,
-mit Konto gilt die Einwilligung des Kontos; B5 ohne Platzhalter); weiter mit V0.2 Teil 2b (Server: Sicherung nur mit
-Einwilligung). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+mit Konto gilt die Einwilligung des Kontos; B5 ohne Platzhalter). Seit 23 Uhr ist **V0.2 Teil 2b fertig** (Server: das
+Tagebuch nur mit Einwilligung, sonst 403 `consent_required` – die App fragt dann neu bzw. bleibt nach einem Widerruf aus,
+auch wenn der mitten in einen Abgleich fällt; beim Anmelden kommt die Sicherung des Geräts nur mit Einwilligung ins
+Konto, sonst löscht der Server sie); weiter mit V0.2 Teil 3 (Einwilligung vor dem Abgleich mit dem Konto). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -298,13 +300,24 @@ Reihenfolge:
   Ja mit Tagebuch im Konto; nach „Konto löschen“ keine Sicherung unter der Geräte-Kennung; Server-Wechsel fragt neu),
   `web:e2e` antwortet auf „Heute“ mit „Ja, sichern“ und bekommt das Tagebuch nach dem Löschen der Browserdaten zurück.
   Vorläufige Entscheidung: Teil 2 geteilt – die Pflicht im Server kommt mit Teil 2b, damit jeder Stand für sich läuft.
-- [ ] **V0.2 Teil 2b (Server): Sicherung nur mit Einwilligung.** `/api/diary/sync` nur mit geltender Einwilligung
-  (403 `consent_required` mit dem letzten Ereignis; die App fragt dann neu bzw. bleibt nach einem Widerruf aus – auch
-  gegen einen Abgleich, der beim Widerruf auf einem anderen Gerät gerade lief). Die Übernahme beim Anmelden nimmt die
-  Sicherung des Geräts nur mit, wenn danach im Konto eine Einwilligung gilt, sonst löscht sie sie (das Gerät hat ja
-  alles). Zieht der Server auf eine leere Datenbank um, fehlt dort die Einwilligung – die App fragt dann neu (Test im
-  Server-Wechsel von `web:account`). Direkte Abgleiche in `web:account` stimmen vorher zu. Idee „Sicherung der Historie
-  startet ohne Nachfrage“ (Teil Tagebuch) danach abhaken.
+- [x] **V0.2 Teil 2b (Server): Sicherung nur mit Einwilligung** – erledigt 11.12.2026: `/api/diary/sync` nimmt das
+  Tagebuch nur noch mit geltender Einwilligung an (mit Konto die des Kontos, sonst die des Geräts), sonst 403
+  `consent_required` mit `kind` und dem letzten Ereignis (null, wenn es keins gibt). Neu `ConsentStore.whileConsented`:
+  prüft vor und nach dem Schreiben – fällt ein Widerruf mitten in einen Abgleich (etwa am Laptop, während das Handy
+  abgleicht), löscht der Server, was der Abgleich danach noch geschrieben hat, und antwortet ebenfalls mit 403 (Teil 3
+  nimmt dasselbe für `/api/sync`). Die Übernahme beim Anmelden (`claim-device`) nimmt die Sicherung des Geräts nur mit,
+  wenn danach im Konto eine Einwilligung gilt (neu `ConsentStore.merged`: je Art das neueste Ereignis aus Gerät und
+  Konto), sonst löscht sie sie samt Tag der letzten Anfrage; die Einwilligungen kommen wie bisher ins Konto. App: Auf
+  `consent_required` fragt sie neu (der Server kennt keine Einwilligung, z. B. nach dem Umzug auf eine leere Datenbank
+  oder weil ein älterer Server sie nicht speichern konnte) bzw. bleibt nach einem Widerruf aus und vergisst die Marke
+  des Abgleichs (`consentRequired` und `afterConsentRequired` in `lib/diaryBackup.ts`); ohne Ja kein neuer Versuch. B2
+  und B5 in App und `docs/recht/`: beim Anmelden nur mit Einwilligung ins Konto, sonst gelöscht; ein Widerruf gilt auch
+  für das, was ein anderes Gerät gerade noch hochlädt. 20 neue Server-Tests (652) in SQLite und Postgres (13 ältere
+  stimmen jetzt vor dem Abgleich zu), 5 neue App-Tests (458); `web:account` spielt den Umzug auf eine leere Datenbank
+  durch (die App fragt neu, nach dem Ja ist das Tagebuch wieder da), direkte Abgleiche im Skript stimmen vorher zu.
+  Vorläufige Entscheidungen: Jede Fassung der Einwilligung genügt dem Server (welche sie braucht, prüft die App selbst);
+  Apps von vor Teil 2a sichern nicht mehr, bis sie aktualisiert sind – Render und GitHub Pages kommen mit demselben
+  Merge, Expo Go lädt vom Laptop.
 - [ ] **V0.2 Teil 3 (App und Server): Einwilligung vor dem Abgleich mit dem Konto (B6, Antwort 1).** Abgleich von
   Fragebogen (mit Unverträglichkeiten und Körperdaten), Plan, Vorrat, Rezepten und Fotos erst nach dem Ja: Frage nach
   der Anmeldung bzw. vor dem ersten Abgleich mit dem Kern von B6, `PUT /api/consents/sync`; ohne Ja bleibt alles auf dem
@@ -2556,8 +2569,8 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   KI-Funktionen fragen und im Profil abschaltbar machen – Ernährungsdaten können Gesundheitsdaten sein (Art. 9 DSGVO,
   im Datenschutz-Entwurf B5, bis 11.12.2026 B6, als `[[PRÜFEN]]`). (24.11.2026) Seit 27.11.2026 gilt dasselbe für den
   Abgleich von Essgewohnheiten (Unverträglichkeiten, Körperdaten), Plan und Vorrat mit dem Konto (B6, bis 11.12.2026
-  B7) – beides zusammen lösen. Stand 11.12.2026: Das Tagebuch fragt die App seit V0.2 Teil 2a vorher, der Server
-  verlangt die Einwilligung mit Teil 2b; der Abgleich mit dem Konto folgt mit Teil 3.
+  B7) – beides zusammen lösen. Stand 11.12.2026: Teil Tagebuch erledigt – die App fragt seit V0.2 Teil 2a vorher, der
+  Server verlangt die Einwilligung seit Teil 2b (23 Uhr); offen bleibt der Abgleich mit dem Konto (V0.2 Teil 3).
 - **Eigene Fotos füllen den Speicher:** Eigene Rezeptfotos stehen als data-URI (je etwa 60–120 KB) im übrigen Zustand;
   im Browser (localStorage, meist etwa 5 MB pro Adresse) ist nach einigen Dutzend Fotos Schluss. Seit 8.2 erscheint
   dann ein Hinweis, und das Tagebuch ist nicht betroffen, aber Plan und Vorrat werden nicht mehr gespeichert. Lösung:
