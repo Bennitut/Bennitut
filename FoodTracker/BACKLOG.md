@@ -103,7 +103,8 @@ Eintrag, ohne Löschmarken, im Export, mit dem Konto gelöscht). Seit 11.12.2026
 Render, Google mit Einwilligung durch das Tippen), seit 5 Uhr **V0.1 Teil 2a** (der Server löscht die Sicherung ohne
 Konto nach 12 Monaten ohne Anfrage und Meldungen nach 12 Monaten), seit 9 Uhr **Teil 2b, Schritt 1** („Sicherung auf
 dem Server löschen“ im Profil ohne Konto, danach bleibt die Sicherung auf dem Gerät aus, bis man sie einschaltet;
-Speicherdauer in B6; weiter mit Schritt 2: Sterne zurücknehmen, dann B4). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+Speicherdauer in B6), seit 11 Uhr **Schritt 2** („Bewertung zurücknehmen“ für Rezepte und Fotos, Speicherdauer in B4)
+– damit ist V0.1 Teil 2 fertig; weiter mit Teil 3 (Demo-Lieferdienst ausblenden). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4 und 5, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -202,12 +203,18 @@ Reihenfolge:
   (Abbrechen, älterer Server ohne Knopf, gelöscht, nach dem Neuladen kein Abgleich, wieder einschalten) – ohne die
   Sperre im Store rot (Sicherung wieder auf dem Server, ein Abgleich nach dem Neuladen); Web-Rauchtest, `web:pages`
   mit Rauchtest und Bundles für iOS und Android grün.
-- [ ] **V0.1 Teil 2b, Schritt 2: Sterne zurücknehmen, dann B4 (Antwort 3):** Ohne Konto lassen sich Sterne heute nur
-  ändern, nicht zurücknehmen; Antwort 3 sagt „bis du sie oder dein Konto löschst“ – deshalb „Bewertung zurücknehmen“
-  für Rezepte und Fotos (Server und App; der Server nennt es wie `diary.deleteDevice` in `/api/health`, damit ein
-  älterer Server keinen Knopf bekommt). Danach B4 (Fotos, geteilte Rezepte, Favoriten und Sterne, bis du sie oder dein
-  Konto löschst; Meldungen höchstens 12 Monate, ein Admin kann sie vorher erledigen) statt des Platzhalters, in App und
-  `docs/recht/`.
+- [x] **V0.1 Teil 2b, Schritt 2: „Bewertung zurücknehmen“ und Speicherdauer in B4 (Antwort 3)** – erledigt
+  11.12.2026: Server: `DELETE /api/recipes/:id/rating` und `DELETE /api/photos/:id/rating` löschen nur die eigenen
+  Sterne (ohne eigene ändert sich nichts) und liefern den neuen Schnitt; `/api/health` nennt es unter `ratings.remove`.
+  App: „Bewertung zurücknehmen“ unter den eigenen Sternen beim Rezept und bei fremden Fotos der Galerie, nur wenn der
+  Server es nennt (neu `lib/ratings.ts` und `lib/useServerHealth.ts`, eine Abfrage je Rezeptseite) – ein älterer
+  Server, etwa Render vor dem Mergen, zeigt keinen Knopf. Texte in fünf Sprachen. B4 in App und `docs/recht/`: wie man
+  Sterne und Favoriten zurücknimmt (ohne Konto nur auf dem Gerät bzw. im Browser, von dem sie stammen), Speicherdauer
+  statt Platzhalter (Fotos, geteilte Rezepte, Favoriten und Sterne, bis man sie oder das Konto löscht; Meldungen
+  höchstens 12 Monate, ein Admin kann sie vorher erledigen); mit `FOODTRACKER_API_URL` bricht `web:pages` jetzt mit 5
+  statt 6 offenen Punkten ab. 6 Server-Tests (597) in SQLite und Postgres, 6 App-Tests (425); `web:account` spielt es
+  mit echtem Server durch (Rezept und Foto bewerten, älterer Server ohne Knopf, zurücknehmen, fremde Sterne bleiben);
+  Web-Rauchtest, `web:pages` mit Rauchtest und Bundles für iOS und Android grün. Damit ist V0.1 Teil 2 fertig.
 - [ ] **V0.1 Teil 3: Demo-Lieferdienst ausblenden (Antwort 5):** „Liefern lassen“ nur mit einem echten Anbieter (den
   Demo-Anbieter nennt der Server z. B. nur noch mit einer Einstellung für Tests), Abschnitt B5 entfällt; mit Tests und
   Web-Rauchtest.
@@ -1602,7 +1609,8 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   deshalb nicht ungefragt beim Start). (09.12.2026)
 - **„1 Einträge“ in der Ernährungshistorie:** Die Liste der Tage zeigt bei einem Eintrag „650 kcal · 1 Einträge“
   (Englisch „1 entries“), weil `profile.entries` keine Einzahl kennt. Gesehen auf den Screenshots für V4.1. Eine Form für
-  1 in allen fünf Sprachen (oder `Intl.PluralRules`), mit Test. (09.12.2026)
+  1 in allen fünf Sprachen (oder `Intl.PluralRules`), mit Test. (09.12.2026) Dasselbe bei den Sternen: „4 ★ · 1
+  Bewertungen“ (`feedback.avg`), gesehen beim Bau von „Bewertung zurücknehmen“ (11.12.2026).
 - **Gegessenes von heute kann nach dem Neuplanen andere Portionen zeigen:** Seit Aufgabe 14 bleibt Gegessenes beim
   Tauschen und Neuplanen mit Rezept und Haken. Die Portionsgröße gilt im Planer aber je Tag (er passt sie an den
   Kalorienbedarf aller Gerichte des Tages an): Werden Mittag- und Abendessen neu geplant, kann das gegessene Frühstück
