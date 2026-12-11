@@ -115,8 +115,8 @@ Einwilligung). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversi
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 11.12., 17 Uhr: 79 von 236, weiter in Katalogreihenfolge ab
-`v_bananenbrot`).
+seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 11.12., 21 Uhr: 104 von 236, weiter in Katalogreihenfolge ab
+`vg_eiermuffins`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -1265,7 +1265,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 79**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 104**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1541,6 +1541,19 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   Kichererbsen-Burger (ohne Joghurtsoße im Titel), Gnocchi mit Kirschtomaten (ohne Mozzarella im Titel), kalter
   Nudelsalat mit Kochschinken, Erbsen und Käse; „Kartoffelpuffer – Frittelle di patate tedesche IT & EN“ eines
   italienischen Kanals mit englischen Untertiteln. Neue Untergrenze im Server-Test: 79. Weiter mit `v_bananenbrot`.
+- 11.12.2026 (21 Uhr): it +25 (Veganes Bananenbrot bis Çılbır, vegane und vegetarische Rezepte), alle per oEmbed geprüft,
+  Titel und Kanal aus der oEmbed-Antwort (per Skript gegengeprüft, ohne Fleisch und Fisch im Titel). Ohne passendes Video:
+  Frühstücks-Burrito mit Tofu, veganes englisches Frühstück (italienischer Treffer mit Eiern), Masala-Haferflocken,
+  Räuchertofu-Brötchen, Frühstückspolenta mit Beeren, Tofu-Geschnetzeltes (einziger cremiger Treffer mit „pollo“),
+  Polenta mit Auberginen-Ragout (Treffer mit Fleischragù), Fasolada, Bún chay (italienische Treffer mit Rind), Nasi
+  Goreng mit Tempeh, Süßkartoffel-Enchiladas (italienischer Treffer mit Hähnchen), Tofu-Fajitas, Topfenpalatschinken
+  und Quarkkeulchen (Treffer nur auf Englisch, Deutsch, Spanisch bzw. Polnisch). Übergangen: „Riso biryani“ ohne Angabe,
+  ob mit Fleisch – Biryani ist oft mit Huhn oder Lamm, ansehen lässt es sich aus der Cloud nicht. Nahe Varianten: vegane
+  Vollkorn-Pancakes ohne Blaubeeren, Congee mit Ingwer ohne Tofu, Quinoa-Porridge, Kartoffelgulasch ohne Räuchertofu,
+  Wirsingrouladen mit Reis und Kichererbsen (vegan, statt Linsen), Tofu-Cotoletta mit Süßkartoffeln, Spaghetti aglio,
+  olio e peperoncino mit Brokkoli ohne Mandeln, Erbsenrisotto ohne Zitrone, gefüllte Auberginen mit Seitan, Tajine mit
+  Basmatireis statt Couscous, Mapo Tofu mit pflanzlichem Hack, Burger aus Quinoa und schwarzen Bohnen. Neue Untergrenze
+  im Server-Test: 104. Weiter mit `vg_eiermuffins`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
