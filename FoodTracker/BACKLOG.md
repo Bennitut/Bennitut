@@ -569,6 +569,26 @@ in `server/src/data/ingredients.ts`, ohne Quellenangabe).
   Heilversprechen, kein Ersatz für ärztlichen Rat. Fehlt ein Wert für eine Zutat, „unvollständig“ zeigen statt zu
   rechnen.
 
+- [ ] **V6.7 Snacks und Süßigkeiten tracken** (Benjamins Ergänzung vom 11.12.2026, 11:41 Uhr). Neben Frühstück,
+  Mittag- und Abendessen eine Mahlzeit „🍫 Snacks“ (`MealType` um `snack` erweitern, alte Daten bleiben gültig), beliebig
+  viele Einträge pro Tag, mit Uhrzeit. Schnell eintragen ohne KI: (a) **Produktsuche bzw. Strichcode** über Open Food
+  Facts (offene Datenbank mit Nährwerten verpackter Produkte, Lizenz ODbL prüfen und nennen; Strichcode mit der Kamera,
+  sofern Expo Go das kann, sonst Nummer eintippen), Menge in g oder Stück; (b) **zuletzt und häufig gegessen** als Liste
+  zum Antippen; (c) **eigene Snacks** mit Nährwerten speichern (z. B. „Proteinriegel XY“). Zählt in Tagessummen,
+  Zielbalken (V6.3), Historie und Export.
+- [ ] **V6.8 Auswärts essen und Bestelltes per Foto oder kurzer Beschreibung.** Auf „Heute“ bzw. im Tagebuch
+  „🍽️ Auswärts / bestellt“: Foto machen **oder** ein, zwei Sätze tippen („große Pizza Margherita vom Italiener, halb
+  gegessen“, „Döner mit allem und eine Cola“), optional beides. Die KI schätzt Gerichte, Mengen und alle Werte aus V6.1;
+  vor dem Speichern zeigt die App die Schätzung zum Anpassen (Menge per Schieber, Einträge löschen oder ergänzen) und
+  markiert sie sichtbar als „geschätzt“. Baut auf der vorhandenen Foto-Analyse (`scan.tsx`, Aufgabe `photo` in
+  `server/src/ai/tasks.ts`) auf; neu ist die Textbeschreibung (eigene Aufgabe oder Zusatzfeld, Schema mit Tests,
+  Antwort in der gewählten Sprache). **KI-Grenze:** Der Server auf Render läuft vorerst ohne KI (Vorrang 0). Ohne KI
+  ehrlich sagen „Schätzung braucht die KI (Laptop mit Ollama oder später Premium)“ und als Ausweg anbieten: Gericht aus
+  einer Liste typischer Auswärtsgerichte mit Richtwerten wählen (Pizza, Döner, Burger, Sushi, Pad Thai, Schnitzel mit
+  Pommes, Salat …, Werte aus der Quelle von V6.2 bzw. Open Food Facts, Portion klein/mittel/groß) oder Werte selbst
+  eintragen. KI-Aufrufe zählen gegen die Grenzen je Nutzer (Aufgabe 19). Fotos nur für die Analyse senden, nicht
+  dauerhaft speichern, außer die Person will das; Datenschutzerklärung prüfen.
+
 ## Offene Fragen
 
 Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gilt. Kommt eine Antwort, hier
