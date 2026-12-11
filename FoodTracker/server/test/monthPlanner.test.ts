@@ -184,7 +184,7 @@ describe("Katalog-Medien", () => {
     expect(Object.keys(RECIPE_VIDEOS.en).length).toBeGreaterThanOrEqual(231);
     // Stand 09.12.2026, 11 Uhr: 201 spanische Videos (Katalog einmal ganz durchgesehen).
     expect(Object.keys(RECIPE_VIDEOS.es).length).toBeGreaterThanOrEqual(201);
-    // Stand 11.12.2026, 9 Uhr: 172 französische Videos (Porridge mit Beeren bis Japanisches Frühstück).
-    expect(Object.keys(RECIPE_VIDEOS.fr).length).toBeGreaterThanOrEqual(172);
+    // Stand 11.12.2026, 11 Uhr: 200 französische Videos – alle Katalogrezepte durchgesehen (Porridge mit Beeren bis Jerk Chicken).
+    expect(Object.keys(RECIPE_VIDEOS.fr).length).toBeGreaterThanOrEqual(200);
   });
 });
