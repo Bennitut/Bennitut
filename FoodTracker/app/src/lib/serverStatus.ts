@@ -23,6 +23,8 @@ export interface ServerHealth {
   contact?: boolean;
   /** „Sicherung auf dem Server löschen“ (lib/diaryBackup.ts): `deleteDevice`, wenn der Server DELETE /api/diary/device kennt; ältere ohne. */
   diary?: { deleteDevice?: boolean };
+  /** „Bewertung zurücknehmen“ (lib/ratings.ts): `remove`, wenn der Server DELETE …/rating kennt; ältere ohne. */
+  ratings?: { remove?: boolean };
 }
 
 export type ServerLineKey =

@@ -500,6 +500,7 @@ export const es: Dictionary = {
     rateHint: "¿Qué te parece esta receta?",
     avg: "{avg} ★ · {n} valoraciones",
     noRatings: "Aún sin valoraciones",
+    removeRating: "Quitar mi valoración",
     gallery: "Fotos",
     galleryEmpty: "Aún no hay fotos. ¡Enseña cómo te ha quedado!",
     addPhoto: "📷 Añadir tu foto",

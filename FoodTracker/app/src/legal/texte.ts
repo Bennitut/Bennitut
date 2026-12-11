@@ -629,10 +629,14 @@ function partB(b: Betrieb): LegalSection[] {
         "- **„Problem melden“:** gespeichert werden Rezept, Grund, deine Notiz und die Geräte-Kennung bzw. das Konto.",
         "- Admins können Fotos, geteilte Rezepte und Meldungen sehen und löschen sowie Konten sperren.",
         "Du kannst eigene Fotos und geteilte Rezepte selbst löschen; der Server löscht dabei auch die Bilddateien. " +
-          "Rechtsgrundlage: Bereitstellung der gewünschten Funktion (Art. 6 Abs. 1 lit. b DSGVO), bei Meldungen und " +
+          "Deine Sterne für ein Rezept oder ein Foto nimmst du mit „Bewertung zurücknehmen“ zurück, einen Favoriten mit " +
+          "einem weiteren Tipp auf „♥ Favorit“. Ohne Konto geht das nur auf dem Gerät bzw. im Browser, von dem sie " +
+          "stammen (Geräte-Kennung, B1).",
+        "Rechtsgrundlage: Bereitstellung der gewünschten Funktion (Art. 6 Abs. 1 lit. b DSGVO), bei Meldungen und " +
           "Moderation mein berechtigtes Interesse an richtigen Rezepten und an einer Community ohne Missbrauch (Art. 6 " +
-          "Abs. 1 lit. f DSGVO). [[ANGABE: Speicherdauer – entschieden am 10.12.2026 (bis zum Löschen, erledigte Meldungen " +
-          "12 Monate), kommt mit dem automatischen Löschen]]",
+          "Abs. 1 lit. f DSGVO). Speicherdauer: Fotos, geteilte Rezepte, Favoriten und Sterne, bis du sie oder dein Konto " +
+          "löschst (B2); Meldungen höchstens 12 Monate – dann löscht der Server sie von selbst, ein Admin kann sie vorher " +
+          "als erledigt löschen.",
       ],
     },
     {

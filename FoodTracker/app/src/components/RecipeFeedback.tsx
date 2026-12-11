@@ -5,6 +5,7 @@ import { confirmAction } from "../lib/confirmDialog";
 import { useI18n } from "../lib/i18n";
 import { newId } from "../lib/pantry";
 import { CameraDeniedError, pickRecipePhoto } from "../lib/photos";
+import { canRemoveRating } from "../lib/ratings";
 import { useStore } from "../lib/store";
 import { FLAG_REASONS, type FlagReason, type ImprovedRecipe, type Recipe, type RecipePhoto } from "../lib/types";
 import { useAiConsent } from "./AiConsent";
@@ -26,12 +27,17 @@ export function StarRating({ value, onChange, size = 24 }: { value: number; onCh
   );
 }
 
-export function RatingCard({ recipe }: { recipe: Recipe }) {
+/**
+ * Sterne für das Rezept. `removable`: Der Server kann eigene Sterne zurücknehmen (lib/ratings.ts) – dann gibt es mit
+ * eigenen Sternen „Bewertung zurücknehmen“.
+ */
+export function RatingCard({ recipe, removable = false }: { recipe: Recipe; removable?: boolean }) {
   const { colors, styles } = useAppTheme();
   const { ratings, setRating } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
   const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   const rating = ratings[recipe.id];
 
   const rate = async (stars: number) => {
@@ -40,6 +46,18 @@ export function RatingCard({ recipe }: { recipe: Recipe }) {
       setRating(recipe.id, await api.rateRecipe(recipe.id, stars));
     } catch (e) {
       setError(i18n.error(e));
+    }
+  };
+
+  const unrate = async () => {
+    setError(null);
+    setRemoving(true);
+    try {
+      setRating(recipe.id, await api.unrateRecipe(recipe.id));
+    } catch (e) {
+      setError(i18n.error(e));
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -55,6 +73,11 @@ export function RatingCard({ recipe }: { recipe: Recipe }) {
       </View>
       <Muted>{t("feedback.rateHint")}</Muted>
       <StarRating value={rating?.mine ?? 0} onChange={rate} size={34} />
+      {canRemoveRating(removable, rating?.mine) ? (
+        <ChipRow>
+          <Chip label={t("feedback.removeRating")} onPress={unrate} disabled={removing} />
+        </ChipRow>
+      ) : null}
       <ErrorText message={error} />
     </Card>
   );
@@ -77,7 +100,8 @@ interface GalleryItem {
 /** Ob das Foto auf diesem Gerät liegt (data-URI) – nur dann lässt es sich von hier aus öffentlich machen. */
 const onDevice = (uri: string) => /^data:image\//i.test(uri);
 
-export function PhotoGallery({ recipe }: { recipe: Recipe }) {
+/** Galerie des Rezepts; `removable` wie bei RatingCard: „Bewertung zurücknehmen“ für eigene Sterne an fremden Fotos. */
+export function PhotoGallery({ recipe, removable = false }: { recipe: Recipe; removable?: boolean }) {
   const { colors, styles } = useAppTheme();
   const { myPhotos, addMyPhoto, updateMyPhoto, removeMyPhoto, settings, ready } = useStore();
   const i18n = useI18n();
@@ -159,14 +183,18 @@ export function PhotoGallery({ recipe }: { recipe: Recipe }) {
     setBusy(false);
   };
 
-  const ratePhoto = async (photoId: string, stars: number) => {
+  /** Sterne setzen bzw. zurücknehmen: Das Foto kommt mit dem neuen Schnitt zurück. */
+  const updatePhoto = async (photoId: string, change: () => Promise<RecipePhoto>) => {
+    setError(null);
     try {
-      const updated = await api.ratePhoto(photoId, stars);
+      const updated = await change();
       setRemote((list) => list.map((p) => (p.id === photoId ? updated : p)));
     } catch (e) {
       setError(i18n.error(e));
     }
   };
+  const ratePhoto = (photoId: string, stars: number) => updatePhoto(photoId, () => api.ratePhoto(photoId, stars));
+  const unratePhoto = (photoId: string) => updatePhoto(photoId, () => api.unratePhoto(photoId));
 
   const remove = async (item: GalleryItem) => {
     if (!(await confirmAction({ title: t("feedback.deletePhoto"), confirm: t("common.delete"), cancel: t("common.cancel") }))) return;
@@ -207,7 +235,14 @@ export function PhotoGallery({ recipe }: { recipe: Recipe }) {
                 {item.own ? <Badge label={item.own.public ? t("feedback.public") : t("feedback.private")} /> : null}
               </View>
               {item.rateId ? (
-                <StarRating value={item.myRating ?? 0} onChange={(stars) => ratePhoto(item.rateId!, stars)} size={20} />
+                <>
+                  <StarRating value={item.myRating ?? 0} onChange={(stars) => ratePhoto(item.rateId!, stars)} size={20} />
+                  {canRemoveRating(removable, item.myRating) ? (
+                    <View style={{ flexDirection: "row" }}>
+                      <Chip label={t("feedback.removeRating")} onPress={() => unratePhoto(item.rateId!)} />
+                    </View>
+                  ) : null}
+                </>
               ) : item.count > 0 ? (
                 <Muted>{t("feedback.avg", { avg: i18n.number(item.avg), n: item.count })}</Muted>
               ) : null}

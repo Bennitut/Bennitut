@@ -4,7 +4,8 @@
 //   npm run web:account               # baut die Web-Version für diesen Server (dist-account/), startet ihn und
 //                                     # spielt durch: „Sicherung auf dem Server löschen“ ohne Konto (Abbrechen,
 //                                     # älterer Server ohne Knopf, bleibt nach dem Neuladen aus, wieder einschalten);
-//                                     # Umzug der Anmeldung aus einer älteren Version (Token danach
+//                                     # „Bewertung zurücknehmen“ für Rezept und Foto (älterer Server ohne Knopf,
+//                                     # fremde Sterne bleiben); Umzug der Anmeldung aus einer älteren Version (Token danach
 //                                     # nicht mehr im übrigen Zustand), Fehler vor dem Absenden (Adresse, kurzes Passwort), Hinweis zur
 //                                     # Zustimmung eines Elternteils, Registrieren (Sterne, die das Gerät ohne Konto
 //                                     # vergeben hat, gehören danach dem Konto), Anmeldung bleibt nach dem Neuladen
@@ -420,6 +421,71 @@ async function main() {
       await bpSee("Automatisch auf dem Server gesichert", "Sicherung nach dem Einschalten");
       await backupContext.close();
       step("„Sicherung auf dem Server löschen“ ohne Konto: Abbrechen, älterer Server ohne Knopf, gelöscht, bleibt aus, wieder einschalten");
+    }
+
+    // „Bewertung zurücknehmen“ (Backlog V0.1 Teil 2b, Benjamins Antwort 3): Sterne für das Rezept und für das Foto aus
+    // der alten Datei vergeben und zurücknehmen – fremde Sterne bleiben; ein älterer Server ohne `ratings.remove` in
+    // /api/health zeigt keinen Knopf.
+    {
+      const starsContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+      const sp = await starsContext.newPage();
+      sp.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Bewertung zurücknehmen): ${e.message}`));
+      const device = "e2e-sterne-000001";
+      await sp.addInitScript((id) => {
+        if (!localStorage.getItem("foodtracker/state/v2")) localStorage.setItem("foodtracker/state/v2", JSON.stringify({ deviceId: id }));
+      }, device);
+      const asDevice = { headers: { "X-Device-Id": device } };
+      const recipeRating = async () => (await (await fetch(`${API}/api/recipes/ratings`, asDevice)).json()).shakshuka;
+      const legacyPhoto = async () => (await (await fetch(`${API}/api/recipes/shakshuka/photos`, asDevice)).json()).find((p) => p.id === "e2e-foto-1");
+      // Antippbare Sterne: zuerst die des Rezepts, dann die des Fotos (die Sterne des Schnitts sind nicht antippbar).
+      const star = (n) => sp.getByRole("button", { name: `${n} ★`, exact: true, disabled: false });
+      const removeButtons = () => sp.getByRole("button", { name: "Bewertung zurücknehmen", exact: true });
+      const healthAfter = (load) => Promise.all([sp.waitForResponse((r) => r.url() === `${API}/api/health`), load()]);
+      const starsUntil = async (check, what) => {
+        for (let i = 0; i < 50; i++) {
+          if (await check()) return;
+          await sp.waitForTimeout(200);
+        }
+        throw new Error(what);
+      };
+
+      await healthAfter(() => sp.goto(`${site}/recipe/shakshuka`, { waitUntil: "networkidle" }));
+      await sp.getByText("von Alte Fassung", { exact: false }).first().waitFor({ timeout: 10_000 });
+      if ((await removeButtons().count()) !== 0) failures.push("„Bewertung zurücknehmen“ ohne eigene Sterne");
+      await star(4).nth(0).click();
+      await starsUntil(async () => (await recipeRating())?.mine === 4, "Sterne für das Rezept nicht auf dem Server");
+      await star(2).nth(1).click();
+      await starsUntil(async () => (await legacyPhoto())?.myRating === 2, "Sterne für das Foto nicht auf dem Server");
+      await starsUntil(async () => (await removeButtons().count()) === 2, "„Bewertung zurücknehmen“ fehlt beim Rezept oder beim Foto");
+
+      // Älterer Server: kennt DELETE …/rating nicht und nennt es nicht in /api/health – dann keine Knöpfe.
+      await starsContext.route(`${API}/api/health`, async (route) => {
+        const response = await route.fetch();
+        const { ratings: _ratings, ...older } = await response.json();
+        await route.fulfill({ response, json: older });
+      });
+      await healthAfter(() => sp.reload({ waitUntil: "networkidle" }));
+      await sp.getByText("von Alte Fassung", { exact: false }).first().waitFor({ timeout: 10_000 });
+      await sp.waitForTimeout(300);
+      if ((await removeButtons().count()) !== 0) failures.push("„Bewertung zurücknehmen“ bei einem Server, der es nicht kennt");
+      await starsContext.unroute(`${API}/api/health`);
+      await healthAfter(() => sp.reload({ waitUntil: "networkidle" }));
+      await starsUntil(async () => (await removeButtons().count()) === 2, "Nach dem Neuladen fehlt „Bewertung zurücknehmen“");
+
+      // Zurücknehmen: zuerst beim Rezept (steht oben), dann beim Foto. Die Sterne aus der alten Datei bleiben.
+      await removeButtons().nth(0).click();
+      await starsUntil(async () => (await recipeRating())?.mine === null, "Sterne für das Rezept nicht zurückgenommen");
+      await starsUntil(async () => (await removeButtons().count()) === 1, "„Bewertung zurücknehmen“ beim Rezept nach dem Zurücknehmen noch da");
+      await removeButtons().nth(0).click();
+      await starsUntil(async () => (await legacyPhoto())?.myRating === null, "Sterne für das Foto nicht zurückgenommen");
+      await starsUntil(async () => (await removeButtons().count()) === 0, "„Bewertung zurücknehmen“ beim Foto nach dem Zurücknehmen noch da");
+      const recipeAfter = await recipeRating();
+      const photoAfter = await legacyPhoto();
+      if (recipeAfter?.count !== 1 || recipeAfter.avg !== 5) failures.push(`Sterne anderer für das Rezept: ${JSON.stringify(recipeAfter)}`);
+      if (photoAfter?.count !== 1 || photoAfter.avg !== 5) failures.push(`Sterne anderer für das Foto: ${JSON.stringify(photoAfter)}`);
+      await sp.getByText("5 ★ · 1 Bewertungen", { exact: false }).first().waitFor({ timeout: 10_000 }).catch(() => failures.push("Schnitt nach dem Zurücknehmen nicht angezeigt"));
+      await starsContext.close();
+      step("„Bewertung zurücknehmen“ für Rezept und Foto: älterer Server ohne Knopf, fremde Sterne bleiben");
     }
 
     // Umzug: Eine ältere Version speicherte die Anmeldung im übrigen Zustand – sie muss erhalten bleiben und in den

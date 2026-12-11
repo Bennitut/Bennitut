@@ -301,6 +301,8 @@ export const api = {
     Object.fromEntries(Object.entries(await request<Record<string, RecipePhoto>>("/api/recipes/top-photos")).map(([id, p]) => [id, withImageUrl(p)])),
 
   rateRecipe: (recipeId: string, stars: number) => post<RatingSummary>(`/api/recipes/${encodeURIComponent(recipeId)}/rating`, { stars }),
+  /** „Bewertung zurücknehmen“ (lib/ratings.ts): eigene Sterne löschen; liefert den neuen Schnitt. */
+  unrateRecipe: (recipeId: string) => send<RatingSummary>("DELETE", `/api/recipes/${encodeURIComponent(recipeId)}/rating`),
 
   photos: async (recipeId: string) => withImageUrls(await request<RecipePhoto[]>(`/api/recipes/${encodeURIComponent(recipeId)}/photos`)),
 
@@ -308,6 +310,8 @@ export const api = {
     withImageUrl(await post<RecipePhoto>(`/api/recipes/${encodeURIComponent(recipeId)}/photos`, { authorName, uri })),
 
   ratePhoto: async (photoId: string, stars: number) => withImageUrl(await post<RecipePhoto>(`/api/photos/${photoId}/rating`, { stars })),
+  /** „Bewertung zurücknehmen“ für ein Foto: eigene Sterne löschen; liefert das Foto mit dem neuen Schnitt. */
+  unratePhoto: async (photoId: string) => withImageUrl(await send<RecipePhoto>("DELETE", `/api/photos/${encodeURIComponent(photoId)}/rating`)),
 
   deletePhoto: (photoId: string) => request<void>(`/api/photos/${photoId}`, { method: "DELETE" }),
 

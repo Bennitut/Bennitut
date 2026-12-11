@@ -274,6 +274,30 @@ describe.each(BACKENDS)("Community, Fotos, Sterne und Meldungen mit %s", (name, 
       expect((await feedback.flagSummary()).map((s) => s.recipeId)).toEqual(["shakshuka"]);
     });
 
+    it("nimmt eigene Sterne für Rezepte zurück – nur die eigenen, auch ein zweites Mal ohne Fehler", async () => {
+      // Benjamins Antwort 3 vom 10.12.2026: Sterne bleiben, bis man sie oder das Konto löscht (Backlog V0.1 Teil 2b).
+      const { db, feedback } = await setup();
+      await feedback.rateRecipe("lena0001", "kaiserschmarrn", 5);
+      await feedback.rateRecipe("tom00001", "kaiserschmarrn", 2);
+      expect(await feedback.unrateRecipe("lena0001", "kaiserschmarrn")).toEqual({ avg: 2, count: 1, mine: null });
+      expect(await feedback.unrateRecipe("lena0001", "kaiserschmarrn")).toEqual({ avg: 2, count: 1, mine: null });
+      expect(await feedback.unrateRecipe("lena0001", "shakshuka")).toEqual({ avg: 0, count: 0, mine: null });
+      expect(await feedback.recipeRatings("tom00001")).toEqual({ kaiserschmarrn: { avg: 2, count: 1, mine: 2 } });
+      expect(await db.all("SELECT recipe_id, actor FROM recipe_ratings")).toEqual([{ recipe_id: "kaiserschmarrn", actor: "tom00001" }]);
+    });
+
+    it("nimmt eigene Sterne für ein Foto zurück – fremde bleiben, unbekannte Fotos gibt es nicht", async () => {
+      const { db, feedback } = await setup();
+      const photo = await feedback.addPhoto("tom00001", "shakshuka", "Tom", JPEG());
+      if (typeof photo === "string") throw new Error("Foto nicht angenommen");
+      await feedback.ratePhoto("lena0001", photo.id, 4);
+      await feedback.ratePhoto("fan00001", photo.id, 2);
+      expect(await feedback.unratePhoto("lena0001", photo.id)).toMatchObject({ id: photo.id, count: 1, avg: 2, myRating: null, mine: false });
+      expect(await feedback.unratePhoto("lena0001", photo.id)).toMatchObject({ count: 1, myRating: null });
+      expect(await feedback.unratePhoto("lena0001", "gibt-es-nicht")).toBeUndefined();
+      expect(await db.all("SELECT photo_id, actor FROM photo_ratings")).toEqual([{ photo_id: photo.id, actor: "fan00001" }]);
+    });
+
     it("übernimmt beim Anmelden Fotos, Sterne und Meldungen des Geräts, ohne Doppeltes", async () => {
       const { feedback } = await setup();
       const theirs = await feedback.addPhoto("andere01", "linsen_dal", "Andere", JPEG(1));

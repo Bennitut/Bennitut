@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { de } from "../src/i18n/de";
 import { bulletText, contactLine, describePlaceholder, isMissing, missingIn, orPlaceholder, parseInline, placeholdersIn } from "../src/lib/legal";
 import { ANGABEN, BETRIEB, type Angaben, type Betrieb } from "../src/legal/angaben";
 import { datenschutz, impressum, legalDocuments, missingLegalInfo } from "../src/legal/texte";
@@ -407,6 +408,36 @@ describe("Speicherdauer der Tagebuch-Sicherung (B6, Backlog V0.1 Teil 2b)", () =
   });
 });
 
+describe("Speicherdauer in B4 (Community, Fotos, Bewertungen und Meldungen, Backlog V0.1 Teil 2b)", () => {
+  const b4 = () =>
+    datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B4. Community, Fotos, Bewertungen und Meldungen")?.blocks ?? [];
+
+  it("nennt die Fristen aus Benjamins Antwort 3 vom 10.12.2026 statt des Platzhalters", () => {
+    const text = b4().join("\n");
+    assert.ok(!text.includes("[["), text);
+    for (const expected of [
+      "Speicherdauer: Fotos, geteilte Rezepte, Favoriten und Sterne, bis du sie oder dein Konto löschst (B2)",
+      "Meldungen höchstens 12 Monate",
+      "ein Admin kann sie vorher als erledigt löschen",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt mit den Wörtern der App, wie man Sterne und Favoriten zurücknimmt – ohne Konto nur am selben Gerät", () => {
+    const text = b4().join("\n");
+    for (const expected of [`„${de.feedback.removeRating}“`, `„${de.recipes.unfavorite}“`, "Ohne Konto geht das nur auf dem Gerät bzw. im Browser"]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    for (const block of b4()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+  });
+});
+
 describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
   const sections = (betrieb: Betrieb) => datenschutz({ withServer: true }, COMPLETE, betrieb);
   const section = (betrieb: Betrieb, title: string) => {
@@ -430,15 +461,14 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
     assert.ok(!text.includes("Cloudflare Tunnel"), "ohne KI vom Laptop kein Tunnel");
   });
 
-  it("lassen danach nur offen, was noch gebaut wird: Speicherfristen (B4, B6), Lieferdienst (B5), Einwilligung (B6, B7)", () => {
-    // V0.1 Teil 2 löscht automatisch nach 12 Monaten (B4, B6), Teil 3 blendet den Demo-Lieferdienst aus (B5 entfällt),
+  it("lassen danach nur offen, was noch gebaut wird: Lieferdienst (B5), Einwilligung (B6, B7)", () => {
+    // Die Speicherfristen in B4 und B6 stehen seit V0.1 Teil 2b. Teil 3 blendet den Demo-Lieferdienst aus (B5 entfällt),
     // V0.2 fragt vor Sicherung und Abgleich nach der Einwilligung (B6, B7). Danach entfällt der Hinweis oben in Teil B.
     const open = datenschutz({ withServer: true }, COMPLETE)
       .filter((s) => s.blocks.some((b) => b.includes("[[")))
       .map((s) => s.title);
     assert.deepEqual(open, [
       "Teil B – Funktionen mit Server",
-      "B4. Community, Fotos, Bewertungen und Meldungen",
       "B5. Lieferdienst",
       "B6. Sicherung der Ernährungshistorie",
       "B7. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)",

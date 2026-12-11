@@ -500,6 +500,7 @@ export const de = {
     rateHint: "Wie gefällt dir das Rezept?",
     avg: "{avg} ★ · {n} Bewertungen",
     noRatings: "Noch keine Bewertungen",
+    removeRating: "Bewertung zurücknehmen",
     gallery: "Fotos",
     galleryEmpty: "Noch keine Fotos. Zeig, wie dein Gericht geworden ist!",
     addPhoto: "📷 Eigenes Foto hinzufügen",

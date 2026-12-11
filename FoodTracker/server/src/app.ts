@@ -518,6 +518,9 @@ export function createApp({
       // „Sicherung auf dem Server löschen“ ohne Konto (DELETE /api/diary/device); ältere Server ohne Angabe kennen es
       // nicht – dann zeigt die App den Knopf nicht.
       diary: { deleteDevice: true },
+      // „Bewertung zurücknehmen“ für Rezepte und Fotos (DELETE …/rating); ältere Server ohne Angabe kennen es nicht –
+      // dann zeigt die App den Knopf nicht.
+      ratings: { remove: true },
       import: {
         platforms: IMPORT_PLATFORMS,
         ...(video ? { video: { maxBytes: video.maxBytes, maxSeconds: video.maxSeconds, transcription: video.whisper !== null } } : {}),
@@ -792,6 +795,11 @@ export function createApp({
     return c.json(await feedback.rateRecipe(await actorId(c), RecipeIdParam.parse(c.req.param("id")), stars));
   });
 
+  // „Bewertung zurücknehmen“ (Backlog V0.1 Teil 2b): nur die eigenen Sterne; ohne eigene ändert sich nichts.
+  app.delete("/api/recipes/:id/rating", async (c) =>
+    c.json(await feedback.unrateRecipe(await actorId(c), RecipeIdParam.parse(c.req.param("id")))),
+  );
+
   app.get("/api/recipes/:id/photos", async (c) => c.json(await feedback.photos(RecipeIdParam.parse(c.req.param("id")), await actorId(c))));
 
   app.post("/api/recipes/:id/photos", async (c) => {
@@ -809,6 +817,11 @@ export function createApp({
   app.post("/api/photos/:id/rating", async (c) => {
     const { stars } = Stars.parse(await readJson(c));
     const photo = await feedback.ratePhoto(await actorId(c), c.req.param("id"), stars);
+    return photo ? c.json(photo) : c.json({ error: "not_found" }, 404);
+  });
+
+  app.delete("/api/photos/:id/rating", async (c) => {
+    const photo = await feedback.unratePhoto(await actorId(c), c.req.param("id"));
     return photo ? c.json(photo) : c.json({ error: "not_found" }, 404);
   });
 

@@ -159,6 +159,28 @@ describe("Bewertungen, Fotos und Meldungen", () => {
     expect((await request("DELETE", `/api/photos/${a.id}`)).status).toBe(204);
   });
 
+  it("nimmt eigene Sterne zurück – für Rezepte und Fotos (DELETE …/rating)", async () => {
+    await post("/api/recipes/shakshuka/rating", { stars: 4 });
+    await post("/api/recipes/shakshuka/rating", { stars: 2 }, DEVICE_B);
+    const back = await request("DELETE", "/api/recipes/shakshuka/rating");
+    expect(back.status).toBe(200);
+    expect(await back.json()).toEqual({ avg: 2, count: 1, mine: null });
+    expect((await (await request("GET", "/api/recipes/ratings")).json()).shakshuka).toEqual({ avg: 2, count: 1, mine: null });
+    expect((await (await request("GET", "/api/recipes/ratings", undefined, DEVICE_B)).json()).shakshuka).toEqual({ avg: 2, count: 1, mine: 2 });
+    expect((await request("DELETE", `/api/recipes/${"x".repeat(201)}/rating`)).status).toBe(400);
+
+    const theirs = await (await post("/api/recipes/linsen_dal/photos", { authorName: "Tom", uri: photo }, DEVICE_B)).json();
+    await post(`/api/photos/${theirs.id}/rating`, { stars: 5 });
+    const unrated = await request("DELETE", `/api/photos/${theirs.id}/rating`);
+    expect(unrated.status).toBe(200);
+    expect(await unrated.json()).toMatchObject({ id: theirs.id, count: 0, myRating: null });
+    expect((await request("DELETE", "/api/photos/gibt-es-nicht/rating")).status).toBe(404);
+  });
+
+  it("nennt „Bewertung zurücknehmen“ in /api/health – nur dann zeigt die App den Knopf (ältere Server kennen es nicht)", async () => {
+    expect(await (await request("GET", "/api/health")).json()).toMatchObject({ ratings: { remove: true } });
+  });
+
   it("nimmt nur Bilder als data-URI an", async () => {
     expect((await post("/api/recipes/shakshuka/photos", { uri: "https://example.com/x.jpg" })).status).toBe(400);
   });

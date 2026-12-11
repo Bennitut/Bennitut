@@ -14,10 +14,12 @@ import { ingredientEmoji } from "../../lib/emoji";
 import { useI18n } from "../../lib/i18n";
 import { recipeNutrients } from "../../lib/nutrition";
 import { newId } from "../../lib/pantry";
+import { serverRemovesRatings } from "../../lib/ratings";
 import { photoSource } from "../../lib/recipePhotos";
 import { needsTranslation } from "../../lib/recipeText";
 import { useStore } from "../../lib/store";
 import type { Recipe } from "../../lib/types";
+import { useServerHealth } from "../../lib/useServerHealth";
 import { videosForLanguage, youtubeSearchUrl } from "../../lib/videos";
 
 const OWN_KINDS: Recipe["source"]["kind"][] = ["eigen", "import"];
@@ -44,6 +46,8 @@ export default function RecipeDetailScreen() {
   const [busy, setBusy] = useState<"translate" | "share" | "favorite" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const consent = useAiConsent();
+  // „Bewertung zurücknehmen“ (Sterne und Galerie) nur bei einem Server, der es kann – ältere kennen es nicht.
+  const removableRatings = serverRemovesRatings(useServerHealth());
 
   const cached = communityCache.get(id);
   const recipe = recipes.get(id) ?? cached?.recipe;
@@ -196,7 +200,7 @@ export default function RecipeDetailScreen() {
         </View>
       </Card>
 
-      <RatingCard recipe={recipe} />
+      <RatingCard recipe={recipe} removable={removableRatings} />
 
       <Card title={t("recipes.ingredients")} icon="🧺">
         {recipe.ingredients.map((ri) => {
@@ -231,7 +235,7 @@ export default function RecipeDetailScreen() {
         </Card>
       ) : null}
 
-      <PhotoGallery recipe={recipe} />
+      <PhotoGallery recipe={recipe} removable={removableRatings} />
       <ImproveCard recipe={recipe} />
 
       <Card>

@@ -500,6 +500,7 @@ export const it: Dictionary = {
     rateHint: "Ti piace questa ricetta?",
     avg: "{avg} ★ · {n} valutazioni",
     noRatings: "Ancora nessuna valutazione",
+    removeRating: "Ritira la valutazione",
     gallery: "Foto",
     galleryEmpty: "Ancora nessuna foto. Mostra il tuo piatto!",
     addPhoto: "📷 Aggiungi la tua foto",

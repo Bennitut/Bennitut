@@ -82,9 +82,10 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    Einwilligung durch das Tippen mit Hinweis auf die gemeinsame Verantwortung (Antwort 6, dazu der Satz unter dem Knopf),
    Neon und das Protokoll bei Render in B1 (Antwort 7), dazu die Speicherdauer der Tagebuch-Sicherung in B6 (Antwort 2:
    mit Konto bis zum Löschen des Kontos, ohne Konto bis „Sicherung auf dem Server löschen“ im Profil oder 12 Monate ohne
-   Anfrage dieses Geräts; der Server löscht dann selbst). Noch zu bauen, bis dahin Platzhalter: die Speicherdauer in B4
-   (Antwort 3, erst kommt „Bewertung zurücknehmen“), das Ausblenden des Demo-Lieferdienstes, dann entfällt B5 (Antwort 5),
-   und die ausdrückliche Einwilligung vor Sicherung und Abgleich in B6 und B7 (Antwort 1, Backlog V0.2).
+   Anfrage dieses Geräts; der Server löscht dann selbst) und in B4 (Antwort 3: Fotos, geteilte Rezepte, Favoriten und
+   Sterne, bis man sie oder das Konto löscht – Sterne mit „Bewertung zurücknehmen“ –, Meldungen höchstens 12 Monate).
+   Noch zu bauen, bis dahin Platzhalter: das Ausblenden des Demo-Lieferdienstes, dann entfällt B5 (Antwort 5), und die
+   ausdrückliche Einwilligung vor Sicherung und Abgleich in B6 und B7 (Antwort 1, Backlog V0.2).
 5. ✅ **Betrieb des Servers: Weg (b) ohne KI** (entschieden am 10.12.2026, vorher seit 04.12.2026 Weg a): Für das
    Testteam läuft der Server bei Render, Datenbank und Fotos bei Neon, beides in Frankfurt
    ([`../SERVER-HOSTING.md`](../SERVER-HOSTING.md)), vorerst ohne KI; E-Mails gehen über Brevo. Eingetragen in
