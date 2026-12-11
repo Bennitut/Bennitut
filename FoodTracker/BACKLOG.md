@@ -108,7 +108,7 @@ Speicherdauer in B6), seit 11 Uhr **Schritt 2** („Bewertung zurücknehmen“ f
 ändern), dann der Reihe nach Vorrang 4 und 5, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-172 von 236, weiter in Katalogreihenfolge ab `w_butter_chicken`).
+seit 11.12., 11 Uhr fertig: 200 von 236; als Nächstes Italienisch, in Katalogreihenfolge ab `porridge_beeren`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -1040,7 +1040,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 172** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1267,6 +1267,20 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   Frischkäse statt Brötchen, Tortilla mit Kartoffeln und Schinken für das Bauernfrühstück, ein japanisches Frühstück
   mit Natto und Misosuppe (Lachs und Tamagoyaki nicht im Titel). Neue Untergrenze im Server-Test: 172. Weiter mit
   `w_butter_chicken`.
+- 11.12.2026 (11 Uhr): fr +28 (Butter Chicken bis Jerk Chicken, Fleisch und Fisch), alle per oEmbed geprüft, Titel und
+  Kanal unverändert aus der oEmbed-Antwort – damit ist der Katalog auf Französisch einmal ganz durchgesehen (200 von
+  236; für die übrigen 36 gab es kein passendes französisches Video, Gründe in den Einträgen oben). Ohne passendes
+  Video: Camarones a la diabla (französische Treffer zeigen Garnelen in scharfer Soße nach asiatischer Art, das Gericht
+  selbst nur auf Englisch und Spanisch), Picadillo (nur Englisch; die französischen Treffer sind Hackfleisch mit
+  Kartoffeln ohne Bezug zum Gericht). Übergangen: sechs Videos, die oEmbed mit 403 ablehnt (u. a. Fischcurry, Tajine,
+  Char Siu, Kung Pao), ein Fischtaco-Video, dessen Titel laut oEmbed anders lautet als in der Websuche, und ein
+  Madras-Curry mit englischem Titel vor dem französischen. Nahe Varianten: indisches Rindfleisch-Curry ohne „Madras“ im
+  Titel, Fischcurry mit Kokosmilch ohne „Kerala“ im Titel, Kefta aus dem Ofen ohne Bulgur und Tahinisauce, Fisch-Tajine
+  mit Chermoula und Gemüse für den Kabeljau mit Chermoula und Ofenkartoffeln, Bibimbap mit Fleisch (Hack und Spiegelei
+  nicht im Titel), Pad Kra Pao ohne Spiegelei im Titel, Hähnchen-Enchiladas ohne Bohnen im Titel, Fischtacos „style
+  Ensenada“ (Krautsalat und Limettencreme nicht im Titel), Arroz con pollo aus der Rezeptreihe von Picard, Jerk Chicken
+  ohne Reis und Bohnen im Titel. Neue Untergrenze im Server-Test: 200. Als Nächstes Italienisch (it: 1 von 236) ab
+  `porridge_beeren`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
