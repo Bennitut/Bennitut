@@ -106,7 +106,10 @@ dem Server löschen“ im Profil ohne Konto, danach bleibt die Sicherung auf dem
 Speicherdauer in B6), seit 11 Uhr **Schritt 2** („Bewertung zurücknehmen“ für Rezepte und Fotos, Speicherdauer in B4)
 – damit ist V0.1 Teil 2 fertig. Seit 15 Uhr ist **V0.1 fertig** (Teil 3: „Liefern lassen“ nur, wenn der Server einen
 Anbieter nennt, den Demo-Lieferdienst nur mit `DELIVERY_DEMO=1`; der Abschnitt zum Lieferdienst in Teil B ist entfallen,
-**seitdem heißen B6–B8 jetzt B5–B7** – ältere Einträge hier nennen die alten Nummern); weiter mit V0.2. **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+**seitdem heißen B6–B8 jetzt B5–B7** – ältere Einträge hier nennen die alten Nummern). Seit 17 Uhr ist **V0.2 Teil 1
+fertig** (Server: Einwilligungen je Konto bzw. Gerät mit Fassung, Zeitpunkt und Widerruf nachweisbar, `/api/consents`;
+ein Widerruf löscht die Sicherung bzw. das Abgeglichene); weiter mit V0.2 Teil 2 (App: Einwilligung vor der Sicherung
+des Tagebuchs). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -238,9 +241,67 @@ Reihenfolge:
   ohne Lieferdienst und ohne Lücke in der Nummerierung, 1 entfallen mit dem Hinweis); der Web-Rauchtest prüft den Einkauf
   ohne Server ohne „Liefern lassen“ (mit dem alten Stand rot), `web:account` mit echtem Server ohne Anbieter keine Karte
   und mit nachgestelltem Anbieter die Karte samt „Einkauf bestellen“. Damit ist V0.1 fertig.
-- [ ] **V0.2 = Aufgabe 18** (Datenschutz, bevor andere den Server nutzen), Teilschritte wie dort. **Zum Schluss**, sobald
-  Teil B keinen Platzhalter mehr hat: den Hinweis oben in Teil B entfernen und `zweiterKontakt` auf „Kontaktformular“
-  stellen (Benjamins Antwort vom 08.12.2026: Nummer raus) – ab dann braucht der Pages-Workflow `FOODTRACKER_API_URL`.
+- [ ] **V0.2 = Aufgabe 18** (Datenschutz, bevor andere den Server nutzen), am 11.12.2026 in die Teilschritte unten
+  zerlegt. Es gilt Benjamins Antwort (1) zu Teil B: ausdrückliche Einwilligung vor der Sicherung des Tagebuchs (B5) und
+  vor dem Abgleich mit dem Konto (B6), erst nach dem Ja, im Profil abschaltbar. **Zum Schluss**, sobald Teil B keinen
+  Platzhalter mehr hat: den Hinweis oben in Teil B entfernen und `zweiterKontakt` auf „Kontaktformular“ stellen
+  (Benjamins Antwort vom 08.12.2026: Nummer raus) – ab dann braucht der Pages-Workflow `FOODTRACKER_API_URL`.
+  - **Vorläufige Entscheidungen der Nachtschicht (11.12.2026):** Die Einwilligungen liegen zum Nachweis auf dem Server
+    (Art. 7 Abs. 1 DSGVO – Aufgabe 18 b gleich für alle Arten), je Konto, ohne Konto je Gerät. Mit Konto gilt die des
+    Kontos, damit ein Widerruf auf einem Gerät auch die anderen anhält. Ein Widerruf löscht auf dem Server, was darauf
+    beruht (Art. 17 Abs. 1 lit. b), auf den Geräten bleibt alles. Die Einwilligungen eines Geräts löscht der Server wie
+    dessen Sicherung nach 12 Monaten ohne Anfrage, die eines Kontos mit dem Konto – keine längere Aufbewahrung als Beleg.
+- [x] **V0.2 Teil 1 (Server): Einwilligungen nachweisen und widerrufen** – erledigt 11.12.2026: Neu
+  `server/src/consent/store.ts` mit Tabelle `consent_events` (Migration 8): je Besitzer (Konto bzw. Gerät) und Art –
+  `diary` (Sicherung des Tagebuchs, B5), `sync` (Abgleich mit dem Konto, B6, nur mit Konto), `ai` (KI-Funktionen, B3) –
+  jedes Zustimmen und jeden Widerruf mit Fassung und Zeitpunkt, ohne Inhalte; es gilt das neueste Ereignis je Art, je Art
+  höchstens 50 (gegen endloses Ein- und Ausschalten), jedes mindestens 1 ms nach dem vorigen (Reihenfolge auch bei
+  gleicher Uhrzeit). `GET /api/consents`, `PUT /api/consents/:kind` mit `{ version }` (dieselbe oder ältere Fassung
+  noch einmal schreibt nichts), `DELETE /api/consents/:kind`; abgelaufene Sitzung 401 statt still beim Gerät. Ein
+  Widerruf löscht gleich mit: beim Tagebuch die Sicherung (auch ohne gespeicherte Einwilligung – Sicherungen von vor V0.2
+  haben keine), beim Abgleich alles Abgeglichene samt Fotos (neu `removeSyncedData`; Tagebuch und Konto bleiben).
+  `DELETE /api/diary/device` zählt jetzt auch als Widerruf. Beim Anmelden kommen die Einwilligungen des Geräts ins Konto
+  (je Art gilt das neueste Ereignis aus beiden, ein späterer Widerruf im Konto also auch gegen eine frühere Zustimmung
+  auf dem Gerät); mit dem Konto gelöscht, im Export; die eines Geräts löscht die Speicherfrist nach 12 Monaten ohne
+  Anfrage, auch ohne Sicherung (`device_activity` gilt jetzt für Geräte mit Sicherung oder Einwilligung, Startmeldung
+  angepasst). `/api/health` nennt die Arten unter `consents`. Noch prüft der Server keine Einwilligung vor Sicherung
+  und Abgleich – das kommt mit der App (Teile 2 und 3), sonst bräche die heutige App. Die Datenschutzerklärung beschreibt
+  den Nachweis ab Teil 2, sobald die App ihn nutzt. 32 Server-Tests (632) in SQLite und Postgres; Server kurz mit
+  frischer Datei gestartet und die Schnittstelle von Hand durchgespielt; `web:account` grün.
+- [ ] **V0.2 Teil 2 (App und Server): Einwilligung vor der Sicherung des Tagebuchs (B5, Benjamins Antwort 1).** Ohne Ja
+  keine Sicherung: `diaryBackup` bekommt die Fassung der Einwilligung, Voreinstellung „noch nicht gefragt“ statt an – das
+  gilt auch für alle, die bisher automatisch sicherten (deren Sicherung bleibt auf dem Server, bis sie Nein sagen). Frage
+  mit dem Kern von B5 (was gesichert wird, Gesundheitsdaten nach Art. 9, Widerruf jederzeit, Eltern-Hinweis aus
+  „Mindestalter“) als Karte auf „Heute“ nach dem ersten Eintrag, sobald ein Server eingestellt ist, und im Profil unter
+  💾 Sicherung; „Ja, sichern“ → `PUT /api/consents/diary`, „Nein“ merkt sich die Antwort (die Karte kommt nicht wieder,
+  im Profil bleibt „Einschalten“). Mit Konto gilt die des Kontos (`GET /api/consents` nach der Anmeldung und beim
+  Öffnen des Profils; ein Widerruf auf einem anderen Gerät hält die Sicherung hier an). Im Profil mit und ohne Konto
+  „Sicherung ausschalten“ mit Rückfrage → `DELETE /api/consents/diary` (löscht die Sicherung auf dem Server; ersetzt
+  „Sicherung auf dem Server löschen“). Nach „Konto löschen“ aus (Idee „Nach „Konto löschen“ geht die Historie wieder in
+  die Sicherung pro Gerät“). Server: `/api/diary/sync` nur mit geltender Einwilligung (403 `consent_required`, die App
+  fragt dann neu); die Übernahme beim Anmelden nimmt die Sicherung des Geräts nur mit, wenn danach im Konto eine
+  Einwilligung gilt, sonst löscht sie sie (das Gerät hat ja alles). Älterer Server ohne `consents` in `/api/health`:
+  Einwilligung nur auf dem Gerät, die App fragt trotzdem. B5: „Rechtsgrundlage“ statt Platzhalter, Absatz zum Nachweis
+  (was der Server zu jeder Einwilligung speichert, wie lange), B1 „Tag der letzten Anfrage“ auch bei Einwilligung.
+  `web:account` und `web:e2e` stimmen vorher zu; Texte in fünf Sprachen; Idee „Sicherung der Historie startet ohne
+  Nachfrage“ (Teil Tagebuch).
+- [ ] **V0.2 Teil 3 (App und Server): Einwilligung vor dem Abgleich mit dem Konto (B6, Antwort 1).** Abgleich von
+  Fragebogen (mit Unverträglichkeiten und Körperdaten), Plan, Vorrat, Rezepten und Fotos erst nach dem Ja: Frage nach
+  der Anmeldung bzw. vor dem ersten Abgleich mit dem Kern von B6, `PUT /api/consents/sync`; ohne Ja bleibt alles auf dem
+  Gerät (Profil: „Nur auf diesem Gerät“). Im Profil abschaltbar mit Rückfrage → `DELETE /api/consents/sync` (löscht das
+  Abgeglichene auf dem Server). Server: `/api/sync` nur mit geltender Einwilligung (403 `consent_required`). Achtung:
+  Nach dem Löschen hat der Server die Revisionen nicht mehr – wie beim Tagebuch braucht `/api/sync` dann `reset` (Kennung
+  der Datenbank bzw. `since` über der Revision), sonst ginge schon Hochgeladenes nach dem Wiedereinschalten nie wieder
+  hoch. B6: beide Platzhalter ersetzen. Idee „Sicherung der Historie startet ohne Nachfrage“ (Teil Abgleich).
+- [ ] **V0.2 Teil 4 (App): Einwilligung in die KI-Funktionen auf dem Server und mit dem Konto (B3).** Zustimmung und
+  Widerruf gehen an `PUT`/`DELETE /api/consents/ai` (eine schon gegebene Zustimmung einmal nachträglich); nach der
+  Anmeldung gilt die des Kontos, wer sich auf einem fremden Gerät anmeldet, wird gefragt. B3 um den Nachweis ergänzen.
+  Ideen „Einwilligung nachweisen“, „Einwilligung gilt pro Gerät“.
+- [ ] **V0.2 Teil 5: Nutzerverzeichnis nur mit Zustimmung (B2).** Neue Art `directory` (nur Konto): `/api/users` zeigt
+  nur Konten, die zustimmen; Schalter im Profil (Standard aus) und bei der Registrierung; B2 anpassen. Idee
+  „Nutzerverzeichnis nur mit Zustimmung“.
+- [ ] **V0.2 Schluss:** Hinweis oben in Teil B entfernen, `zweiterKontakt` auf „Kontaktformular“; `web:pages` mit
+  `FOODTRACKER_API_URL` ohne offene Punkte. Aufgabe 18 abhaken.
 - [ ] **V0.3 = Aufgabe 19** (Grenzen für einen Server für andere), Teilschritte wie dort.
 - [ ] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
   statt Platzhalter; kurze Anleitung `docs/TESTER.md` in Deutsch und Englisch: Web-Version öffnen, am iPhone „Zum
@@ -664,8 +725,16 @@ Plänen. Außerdem für Aufgabe 19: **50 MB Fotos je Konto** (statt der Beispiel
 
 ## Offene Fragen
 
-Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gilt. Kommt eine Antwort, hier
-„beantwortet TT.MM.JJJJ HH:MM: …“ ergänzen und die Reihenfolge anpassen.
+Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gilt. Seit 11.12.2026 (Benjamins
+Entscheidung gegen 12 Uhr, im Chat per Auswahlmenü) fragt die Nachtschicht nicht mehr selbst: Der „FoodTracker
+4-Stunden-Bericht“ liest die offenen Fragen hier und stellt sie Benjamin gesammelt per Auswahlmenü; seine Antworten
+kommen als Lauf mit „Benjamins Antworten aus dem Bericht“ (oder von Claude aus dem Chat). Deshalb jede Frage für sich
+verständlich und in einfacher Sprache (worum es geht, warum es wichtig ist – der Bericht übernimmt sie fast wörtlich),
+mit 2 bis 4 Antworten und je einem Satz, was daraus folgt – die empfohlene zuerst und mit „(Empfohlen)“ am Ende –,
+dazu „**Bis zur Antwort:** …“ und „gefragt TT.MM.JJJJ HH:MM“. Vorher nachsehen, ob Benjamin es schon beantwortet hat
+(auch Antworten vorab, etwa vom 11.12.2026 zu Vorrang 6 und Aufgabe 19). Kommt eine Antwort, hier „beantwortet
+TT.MM.JJJJ HH:MM: …“ ergänzen (Freitext wörtlich) und die Reihenfolge anpassen. Persönliche Angaben aus Antworten nur in
+`app/src/legal/angaben.ts`, nie hier.
 
 - **Hosting-Weg für den Server im Internet (9.5)** – gefragt 04.12.2026 06:51: Welchen Weg aus `docs/SERVER-HOSTING.md`
   nimmst du? (1) **Erst Laptop mit Cloudflare Tunnel (a), später Render mit Neon (b)** – empfohlen: kein Konto nötig,
@@ -1734,7 +1803,8 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - [ ] **17. Checks bei jedem Push:** GitHub-Actions-Workflow für Pushes auf `claude/nightly` und PRs mit `npm run check`
   in `app/` und `server/` (für öffentliche Repositories kostenlos) – Benjamin sieht im PR ein grünes Häkchen; später
   auch `web:smoke`. Idee „Checks bei jedem Push (GitHub Actions)“.
-- [ ] **18. Datenschutz, bevor andere den Server nutzen:** (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
+- [ ] **18. Datenschutz, bevor andere den Server nutzen** (= V0.2, Teilschritte unter „Vorrang 0“; Teil 1 seit 11.12.2026
+  fertig): (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
   im Profil abschaltbar, nach „Konto löschen“ aus; (b) Einwilligung in die KI-Funktionen auf dem Server nachweisen
   (Fassung, Zeitpunkt, Widerruf je Konto bzw. Gerät, ohne Inhalte) und mit dem Konto verbinden; (c) im
   Nutzerverzeichnis nur Konten, die zustimmen. Teil B der Datenschutzerklärung nachziehen. In Teilschritten. Ideen
