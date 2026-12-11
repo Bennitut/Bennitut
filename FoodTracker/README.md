@@ -777,8 +777,8 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   einem SQLite-Werkzeug (der Server legt beim nächsten Abgleich eine neue an).
 - **Speicherfristen** (`src/storage/retention.ts`, Datenschutzerklärung B4 und B5): Die Sicherung des Tagebuchs eines
   Geräts ohne Konto löscht der Server samt Löschmarken und Revision, wenn 12 Monate keine Anfrage dieses Geräts kam.
-  Dafür merkt er sich je Gerät mit Sicherung den Tag der letzten Anfrage (Tabelle `device_activity`, Migration 7; je
-  Gerät höchstens ein Schreiben am Tag, für Geräte ohne Sicherung nichts). Meldungen („Problem melden“) löscht er beim
+  Dafür merkt er sich je Gerät mit Sicherung bzw. Einwilligung den Tag der letzten Anfrage (Tabelle `device_activity`,
+  Migration 7; je Gerät höchstens ein Schreiben am Tag, für andere Geräte nichts). Meldungen („Problem melden“) löscht er beim
   Erledigen, spätestens nach 12 Monaten. Beides beim Start und einmal am Tag; die Startmeldung nennt, was gelöscht
   wurde. `DELETE /api/diary/device` löscht die Sicherung unter der Geräte-Kennung sofort (nie die eines Kontos). Gleicht
   ein Gerät danach mit einer Revision ab, die der Server nicht mehr hat, antwortet er mit `reset`, und die App lädt
@@ -786,6 +786,18 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   in `/api/health` als `diary.deleteDevice` nennt, `app/src/lib/diaryBackup.ts`): Sie schaltet die automatische
   Sicherung auf dem Gerät erst aus, wartet auf einen laufenden Abgleich und löscht dann; aus bleibt sie, bis man sie im
   Profil wieder einschaltet (dann gleicht die App von vorn ab).
+- **Einwilligungen nachweisen** (`src/consent/store.ts`, Tabelle `consent_events`, Migration 8; Art. 7 Abs. 1 DSGVO):
+  Je Konto, ohne Konto je Gerät, und je Art – `diary` (Sicherung des Tagebuchs, Datenschutzerklärung B5), `sync`
+  (Abgleich mit dem Konto, B6, nur mit Konto), `ai` (KI-Funktionen, B3) – speichert der Server jedes Zustimmen und jeden
+  Widerruf mit der Fassung des Texts und dem Zeitpunkt, ohne Inhalte und ohne IP-Adresse; es gilt das neueste Ereignis
+  je Art, höchstens 50 bleiben je Art. Schnittstelle: `GET /api/consents`, `PUT /api/consents/:kind` mit
+  `{ "version": 1 }` (dieselbe oder eine ältere Fassung noch einmal ändert nichts), `DELETE /api/consents/:kind`. Ein
+  Widerruf löscht gleich, was darauf beruht: beim Tagebuch die Sicherung (`DELETE /api/diary/device` zählt jetzt auch
+  als Widerruf), beim Abgleich alles Abgeglichene samt Fotos – Tagebuch und Konto bleiben, auf den Geräten alles. Beim
+  Anmelden kommen die Einwilligungen des Geräts ins Konto (je Art gilt danach das neueste Ereignis aus beiden); mit dem
+  Konto werden sie gelöscht, die eines Geräts wie dessen Sicherung nach 12 Monaten ohne Anfrage. „Meine Daten
+  exportieren“ enthält sie, `/api/health` nennt die Arten unter `consents`. Die App fragt damit ab V0.2 Teil 2 (bis
+  dahin liegt die Einwilligung in die KI-Funktionen nur auf dem Gerät).
 - **Neuere App, älterer Server:** Bringt eine App eine Art mit, die der Server noch nicht kennt (z. B. `photos` an ein
   noch offenes älteres Server-Fenster oder einen Server im Internet, der noch nicht neu gebaut ist), übergeht er sie und
   antwortet nur zu den übrigen; Server bis 03.12.2026 lehnten so eine Anfrage ganz ab (400 mit `unrecognized_keys`) –

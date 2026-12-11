@@ -194,13 +194,16 @@ const purgeSpending = () =>
 await purgeSpending();
 setInterval(purgeSpending, 24 * 60 * 60_000).unref();
 
-// Speicherfristen (storage/retention.ts, Datenschutzerklärung B4 und B5): die Sicherung des Tagebuchs von Geräten ohne
-// Konto nach 12 Monaten ohne Anfrage, Meldungen nach 12 Monaten – beim Start und einmal am Tag.
+// Speicherfristen (storage/retention.ts, Datenschutzerklärung B4 und B5): die Sicherung des Tagebuchs und die
+// Einwilligungen von Geräten ohne Konto nach 12 Monaten ohne Anfrage, Meldungen nach 12 Monaten – beim Start und einmal
+// am Tag.
 const purgeExpiredData = () =>
   purgeExpired(db)
     .then(({ devices, flags }) => {
       const parts = [
-        ...(devices ? [`Sicherung des Tagebuchs von ${n(devices, "Gerät", "Geräten")} ohne Konto (${DEVICE_BACKUP_KEEP_MONTHS} Monate ohne Anfrage)`] : []),
+        ...(devices
+          ? [`Sicherung des Tagebuchs bzw. Einwilligungen von ${n(devices, "Gerät", "Geräten")} ohne Konto (${DEVICE_BACKUP_KEEP_MONTHS} Monate ohne Anfrage)`]
+          : []),
         ...(flags ? [`${n(flags, "Meldung", "Meldungen")} älter als ${FLAG_KEEP_MONTHS} Monate`] : []),
       ];
       if (parts.length) console.log(`Speicherfristen: gelöscht – ${parts.join(", ")}.`);

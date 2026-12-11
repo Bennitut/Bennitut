@@ -216,6 +216,24 @@ export const MIGRATIONS: readonly Migration[] = [
       "CREATE INDEX device_activity_by_last_seen ON device_activity (last_seen)",
     ],
   },
+  {
+    version: 8,
+    name: "Einwilligungen mit Fassung, Zeitpunkt und Widerruf (Nachweis)",
+    // Nachweis der Einwilligungen (Art. 7 Abs. 1 DSGVO, consent/store.ts): je Besitzer („user:<id>“ bzw.
+    // „device:<Geräte-Kennung>“) und Art (diary, sync, ai) jedes Zustimmen und jeder Widerruf mit der Fassung des Texts
+    // und dem Zeitpunkt – ohne Inhalte. `at` ist je Besitzer und Art streng steigend (ISO mit Millisekunden, Textvergleich
+    // = Zeitvergleich). Geht mit dem Konto; die eines Geräts löscht die Speicherfrist (storage/retention.ts).
+    up: [
+      `CREATE TABLE consent_events (
+        owner TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        at TEXT NOT NULL,
+        action TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        PRIMARY KEY (owner, kind, at)
+      )`,
+    ],
+  },
 ];
 
 /** Die Datenbank wurde schon von einer neueren Server-Fassung umgebaut – lieber nicht starten als Daten verderben. */

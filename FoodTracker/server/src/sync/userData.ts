@@ -468,12 +468,28 @@ export async function syncUserData(store: SyncStore, owner: string, request: Use
 
 /** Beim Löschen des Kontos: alle abgeglichenen Daten (auch das Tagebuch) samt den eigenen Dateien im Bildspeicher. */
 export async function removeUserData(store: SyncStore, owner: string, images: ImageStore): Promise<void> {
-  const keys = [
+  const keys = await syncedImageKeys(store, owner);
+  await store.remove(owner);
+  await deleteImages(images, keys);
+}
+
+/**
+ * Widerruf der Einwilligung in den Abgleich (Datenschutzerklärung B6, consent/store.ts): alle Arten aus USER_DATA samt
+ * Fotos im Bildspeicher löschen – nicht die Sicherung des Tagebuchs (eigene Einwilligung, B5) und nicht das Konto. Die
+ * Revisionen sind danach weg, wie nach dem Löschen der Sicherung eines Geräts.
+ */
+export async function removeSyncedData(store: SyncStore, owner: string, images: ImageStore): Promise<void> {
+  const keys = await syncedImageKeys(store, owner);
+  for (const name of USER_DATA_KINDS) await store.remove(owner, USER_DATA[name]);
+  await deleteImages(images, keys);
+}
+
+/** Bilder im Bildspeicher, die zu abgeglichenen Rezepten und privaten Fotos eines Besitzers gehören. */
+async function syncedImageKeys(store: SyncStore, owner: string): Promise<string[]> {
+  return [
     ...(await store.records(USER_DATA.recipes, owner)).map((r) => recipeImageKey(r.data)),
     ...(await store.records(USER_DATA.photos, owner)).map((r) => photoImageKey(r.data)),
   ].filter((k): k is string => k !== null);
-  await store.remove(owner);
-  await deleteImages(images, keys);
 }
 
 /**

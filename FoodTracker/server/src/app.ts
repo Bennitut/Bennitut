@@ -23,6 +23,7 @@ import {
   type ContactMessage,
 } from "./contact/messages.js";
 import { CommunityStore } from "./community/store.js";
+import { CONSENT_KINDS, ConsentStore, type ConsentKind } from "./consent/store.js";
 import { DiaryFullError, DiaryStore } from "./diary/store.js";
 import { INGREDIENTS, RECIPES, ingredientById } from "./data/catalog.js";
 import { linesFromShoppingList, pantryFromOrder, type DeliveryProvider } from "./delivery/providers.js";
@@ -41,7 +42,7 @@ import { MemoryImageStore, isImageKey, type ImageStore } from "./storage/images.
 import { migrate } from "./storage/migrations.js";
 import { DeviceActivity } from "./storage/retention.js";
 import { SyncFullError, SyncStore } from "./storage/sync.js";
-import { DatabaseIdField, IsoTime, UserDataSyncBody, exportUserData, removeUserData, syncUserData } from "./sync/userData.js";
+import { DatabaseIdField, IsoTime, UserDataSyncBody, exportUserData, removeSyncedData, removeUserData, syncUserData } from "./sync/userData.js";
 import { ALLERGENS, CUISINES, FOOD_RULES, type Recipe } from "./types.js";
 import { VideoJobs } from "./video/jobs.js";
 import { recipeFromVideo, videoJobFailure, type VideoImportInput, type VideoImportResult, type VideoImportSettings } from "./video/pipeline.js";
@@ -198,6 +199,11 @@ const DiarySyncBody = z.object({
     .max(5000)
     .default([]),
 });
+
+/** Art einer Einwilligung (consent/store.ts) in /api/consents/:kind. */
+const ConsentKindParam = z.enum(CONSENT_KINDS);
+/** Fassung des Texts, dem zugestimmt wurde (wie im Header X-AI-Consent eine ganze Zahl ab 1). */
+const ConsentBody = z.object({ version: z.number().int().min(1).max(999_999) });
 
 /** Nachricht aus dem Kontaktformular (contact/messages.ts); Länge der Nachricht nach dem Entfernen von Leerraum. */
 const ContactBody = z.object({
@@ -371,8 +377,10 @@ export function createApp({
   const synced = new SyncStore(db);
   /** Geschätzte Kosten der Anfragen an Claude je Monat, für alle und je Konto (Monatsdeckel, ai/budget.ts). */
   const spending = new AiBudget(aiBudget, db);
-  /** Tag der letzten Anfrage je Gerät mit Sicherung des Tagebuchs – für die Speicherfrist (storage/retention.ts). */
+  /** Tag der letzten Anfrage je Gerät mit Sicherung des Tagebuchs bzw. Einwilligung – für die Speicherfrist (storage/retention.ts). */
   const activity = new DeviceActivity(db);
+  /** Nachweis der Einwilligungen je Konto bzw. Gerät: Fassung, Zeitpunkt, Widerruf (consent/store.ts). */
+  const consents = new ConsentStore(db);
   /** Katalog inklusive Änderungen der Admins. */
   const catalogRecipes = () => overrides.apply(RECIPES);
   const findProvider = (id: string) => delivery.find((p) => p.id === id);
@@ -528,6 +536,9 @@ export function createApp({
       // „Bewertung zurücknehmen“ für Rezepte und Fotos (DELETE …/rating); ältere Server ohne Angabe kennen es nicht –
       // dann zeigt die App den Knopf nicht.
       ratings: { remove: true },
+      // Arten von Einwilligungen, die der Server zum Nachweis speichert (/api/consents, consent/store.ts); ältere Server
+      // ohne Angabe kennen sie nicht – dann bleibt die Einwilligung nur auf dem Gerät.
+      consents: CONSENT_KINDS,
       import: {
         platforms: IMPORT_PLATFORMS,
         ...(video ? { video: { maxBytes: video.maxBytes, maxSeconds: video.maxSeconds, transcription: video.whisper !== null } } : {}),
@@ -871,9 +882,54 @@ export function createApp({
   // Konto). Gleicht die App danach mit ihrer alten Revision ab, sagt der Server reset (diary/store.ts).
   app.delete("/api/diary/device", async (c) => {
     const device = deviceId(c);
+    await consents.withdraw(`device:${device}`, "diary");
     await diary.remove(`device:${device}`);
     await activity.forget(device);
     return c.body(null, 204);
+  });
+
+  /**
+   * Einwilligungen nachweisen (Art. 7 Abs. 1 DSGVO, consent/store.ts): je Konto, ohne Konto je Gerät. Mit abgelaufener
+   * Sitzung nicht still beim Gerät speichern, sondern melden (wie beim Tagebuch) – die App meldet dann ab. Den Abgleich
+   * mit dem Konto (`sync`) gibt es nur mit Konto.
+   */
+  const consentOwner = async (c: Context, kind?: ConsentKind): Promise<string> => {
+    const user = await currentUser(c);
+    if (bearer(c) && !user) throw new AuthError("invalid_token");
+    if (!user && kind === "sync") throw new AuthError("unauthorized");
+    return user ? `user:${user.id}` : `device:${deviceId(c)}`;
+  };
+
+  /** Was je Art gilt (das neueste Zustimmen bzw. der neueste Widerruf), z. B. nach der Anmeldung auf einem neuen Gerät. */
+  app.get("/api/consents", async (c) => {
+    const owner = await consentOwner(c);
+    return c.json({ owner, consents: await consents.current(owner) });
+  });
+
+  /** Zustimmung zur Fassung `version` des Texts in der App; dieselbe oder eine ältere Fassung noch einmal ändert nichts. */
+  app.put("/api/consents/:kind", async (c) => {
+    const kind = ConsentKindParam.parse(c.req.param("kind"));
+    const owner = await consentOwner(c, kind);
+    const { version } = ConsentBody.parse(await readJson(c));
+    return c.json(await consents.give(owner, kind, version));
+  });
+
+  /**
+   * Widerruf – mit Wirkung für die Zukunft, und was darauf beruht, löscht der Server gleich mit (Art. 17 Abs. 1 lit. b
+   * DSGVO): beim Tagebuch die Sicherung (B5), beim Abgleich alles Abgeglichene samt Fotos (B6; Tagebuch und Konto
+   * bleiben). Das auch ohne gespeicherte Einwilligung – Sicherungen von vor dem Nachweis (bis V0.2) haben keine. Auf den
+   * Geräten bleibt alles. Bei der KI speichert der Server nichts, was darauf beruht.
+   */
+  app.delete("/api/consents/:kind", async (c) => {
+    const kind = ConsentKindParam.parse(c.req.param("kind"));
+    const owner = await consentOwner(c, kind);
+    const result = await consents.withdraw(owner, kind);
+    if (kind === "diary") {
+      await diary.remove(owner);
+      if (owner.startsWith("device:")) await activity.forget(owner.slice("device:".length));
+    }
+    if (kind === "sync") await removeSyncedData(synced, owner, images);
+    return c.json(result);
   });
 
   // Abgleich von Einstellungen (Profil und Fragebogen), Plan mit Einkaufsliste, Vorrat, eigenen Rezepten (Fotos in den
@@ -1033,13 +1089,15 @@ export function createApp({
       if (e instanceof DiaryFullError) return c.json({ error: "diary_full" }, 413);
       throw e;
     }
+    // Mit der Sicherung kommen die Einwilligungen des Geräts ins Konto; je Art gilt das neueste Ereignis (consent/store.ts).
+    await consents.transfer(`device:${device}`, actor);
     return c.json({ ...(await community.transferActor(device, actor)), ...(await feedback.transferActor(device, actor)), diary: diaryEntries });
   });
 
   /**
    * Konto löschen (Art. 17 DSGVO) – mit allen Daten auf dem Server: Sicherung des Tagebuchs, Einstellungen, Plan,
-   * Vorrat, eigene Rezepte mit Fotos, Favoriten, Rezepttexte, geteilte Rezepte, Fotos, Sterne, Meldungen und die
-   * gezählten KI-Kosten. Konten mit Passwort bestätigen mit dem Passwort.
+   * Vorrat, eigene Rezepte mit Fotos, Favoriten, Rezepttexte, geteilte Rezepte, Fotos, Sterne, Meldungen, die
+   * gezählten KI-Kosten und die Einwilligungen. Konten mit Passwort bestätigen mit dem Passwort.
    */
   app.delete("/api/auth/me", async (c) => {
     const user = await requireUser(c);
@@ -1054,6 +1112,7 @@ export function createApp({
     await community.removeActor(actor);
     await feedback.removeActor(actor);
     await removeUserData(synced, actor, images);
+    await consents.remove(actor);
     await spending.removeAccount(user.id);
     if (user.role === "admin") await overrides.anonymize(user.name);
     await users.delete(user.id);
@@ -1085,6 +1144,8 @@ export function createApp({
       contact: await contacts.forAccount(user.id),
       // Gezählte Kosten der Anfragen an Claude je Monat (Monatsdeckel, ai/budget.ts).
       aiSpend: await spending.exportFor(user.id),
+      // Einwilligungen mit Fassung, Zeitpunkt und Widerruf (consent/store.ts), älteste zuerst.
+      consents: await consents.history(actor),
     });
   });
 

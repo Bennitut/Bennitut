@@ -1,0 +1,124 @@
+import { batches, type Db, type Queryable } from "../storage/db.js";
+
+// Einwilligungen nachweisen (Backlog V0.2, Aufgabe 18 b; Art. 7 Abs. 1 DSGVO): Beruht eine Verarbeitung auf einer
+// Einwilligung, muss der Verantwortliche sie belegen können – und auch den Widerruf. Der Server speichert dafür je
+// Besitzer (Konto „user:<id>“, ohne Konto „device:<Geräte-Kennung>“) und Art jedes Zustimmen und jeden Widerruf mit der
+// Fassung des Texts, dem zugestimmt wurde, und dem Zeitpunkt – keine Inhalte, keine IP-Adressen (Tabelle
+// consent_events, Migration 8). Es gilt das neueste Ereignis je Art. Die Arten (Datenschutzerklärung Teil B):
+//  - diary: Sicherung des Tagebuchs auf dem Server (B5) – mit und ohne Konto.
+//  - sync:  Abgleich von Fragebogen (mit Unverträglichkeiten und Körperdaten), Plan, Vorrat, Rezepten und Fotos mit dem
+//           Konto (B6) – nur mit Konto.
+//  - ai:    KI-Funktionen (B3) – die App fragt auf dem Gerät (app/src/lib/aiConsent.ts) und nennt die Fassung bei jeder
+//           KI-Anfrage (ai/consent.ts); hier steht sie zum Nachweis.
+// Was ein Widerruf außerdem auslöst (die Sicherung bzw. den Abgleich auf dem Server löschen), macht app.ts.
+
+export const CONSENT_KINDS = ["diary", "sync", "ai"] as const;
+export type ConsentKind = (typeof CONSENT_KINDS)[number];
+export type ConsentAction = "given" | "withdrawn";
+
+/** Ein Zustimmen oder ein Widerruf. Beim Widerruf ist `version` die Fassung, der bis dahin zugestimmt war. */
+export interface ConsentEvent {
+  kind: ConsentKind;
+  action: ConsentAction;
+  version: number;
+  /** ISO-Zeitpunkt mit Millisekunden – je Besitzer und Art streng steigend. */
+  at: string;
+}
+
+/** Was je Art gilt: das neueste Ereignis. Fehlt eine Art, gab es dazu nie eine Einwilligung. */
+export type ConsentState = Partial<Record<ConsentKind, ConsentEvent>>;
+
+/** So viele Ereignisse je Besitzer und Art bleiben höchstens (die neuesten) – gegen endloses Ein- und Ausschalten. */
+export const MAX_CONSENT_EVENTS = 50;
+
+interface EventRow {
+  kind: string;
+  action: string;
+  version: number | string;
+  at: string;
+}
+const toEvent = (r: EventRow): ConsentEvent => ({ kind: r.kind as ConsentKind, action: r.action as ConsentAction, version: Number(r.version), at: r.at });
+
+async function latest(tx: Queryable, owner: string, kind: ConsentKind): Promise<ConsentEvent | undefined> {
+  const row = await tx.get<EventRow>("SELECT kind, action, version, at FROM consent_events WHERE owner = ? AND kind = ? ORDER BY at DESC LIMIT 1", [owner, kind]);
+  return row ? toEvent(row) : undefined;
+}
+
+/** Nur die neuesten `max` Ereignisse dieser Art behalten. */
+async function trim(tx: Queryable, owner: string, kind: string, max: number): Promise<void> {
+  const oldestKept = await tx.get<{ at: string }>("SELECT at FROM consent_events WHERE owner = ? AND kind = ? ORDER BY at DESC LIMIT 1 OFFSET ?", [owner, kind, max - 1]);
+  if (oldestKept) await tx.run("DELETE FROM consent_events WHERE owner = ? AND kind = ? AND at < ?", [owner, kind, oldestKept.at]);
+}
+
+export class ConsentStore {
+  constructor(
+    private readonly db: Db,
+    private readonly now: () => number = Date.now,
+    private readonly maxEvents = MAX_CONSENT_EVENTS,
+  ) {}
+
+  /** Alle Ereignisse eines Besitzers, älteste zuerst – für „Meine Daten exportieren“. */
+  async history(owner: string): Promise<ConsentEvent[]> {
+    return (await this.db.all<EventRow>("SELECT kind, action, version, at FROM consent_events WHERE owner = ? ORDER BY at, kind", [owner])).map(toEvent);
+  }
+
+  /** Was je Art gilt. */
+  async current(owner: string): Promise<ConsentState> {
+    const state: ConsentState = {};
+    for (const event of await this.history(owner)) state[event.kind] = event;
+    return state;
+  }
+
+  /**
+   * Zustimmung zur Fassung `version`. Gilt schon eine Zustimmung zu dieser oder einer neueren Fassung, ändert sich
+   * nichts (`changed: false`) – so schreibt eine App, die bei jedem Start nachfragt, nicht jedes Mal ein Ereignis.
+   */
+  give(owner: string, kind: ConsentKind, version: number): Promise<{ changed: boolean; consent: ConsentEvent }> {
+    return this.db.transaction(async (tx) => {
+      const before = await latest(tx, owner, kind);
+      if (before?.action === "given" && before.version >= version) return { changed: false, consent: before };
+      return { changed: true, consent: await this.append(tx, owner, kind, "given", version, before) };
+    });
+  }
+
+  /** Widerruf. Ohne geltende Zustimmung ändert sich nichts (`consent` ist dann der letzte Widerruf bzw. null). */
+  withdraw(owner: string, kind: ConsentKind): Promise<{ changed: boolean; consent: ConsentEvent | null }> {
+    return this.db.transaction(async (tx) => {
+      const before = await latest(tx, owner, kind);
+      if (before?.action !== "given") return { changed: false, consent: before ?? null };
+      return { changed: true, consent: await this.append(tx, owner, kind, "withdrawn", before.version, before) };
+    });
+  }
+
+  /**
+   * Nach der Anmeldung: Die Einwilligungen des Geräts (`from`, „device:<id>“) gehören danach dem Konto (`to`) – wie die
+   * Sicherung des Tagebuchs, die dabei mitkommt. Beide Verläufe bleiben; je Art gilt das neueste Ereignis, ein späterer
+   * Widerruf im Konto also auch gegen eine frühere Zustimmung auf dem Gerät. Danach hat `from` keine mehr.
+   */
+  async transfer(from: string, to: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const rows = await tx.all<EventRow>("SELECT kind, action, version, at FROM consent_events WHERE owner = ?", [from]);
+      for (const batch of batches(rows)) {
+        await tx.run(
+          `INSERT INTO consent_events (owner, kind, at, action, version) VALUES ${batch.map(() => "(?, ?, ?, ?, ?)").join(", ")} ON CONFLICT (owner, kind, at) DO NOTHING`,
+          batch.flatMap((r) => [to, r.kind, r.at, r.action, Number(r.version)]),
+        );
+      }
+      await tx.run("DELETE FROM consent_events WHERE owner = ?", [from]);
+      for (const kind of new Set(rows.map((r) => r.kind))) await trim(tx, to, kind, this.maxEvents);
+    });
+  }
+
+  /** Alle Ereignisse eines Besitzers löschen – mit dem Konto bzw. nach der Speicherfrist des Geräts. */
+  async remove(owner: string): Promise<void> {
+    await this.db.run("DELETE FROM consent_events WHERE owner = ?", [owner]);
+  }
+
+  /** Neues Ereignis, mindestens eine Millisekunde nach dem vorigen dieser Art (auch wenn die Uhr zurückgeht). */
+  private async append(tx: Queryable, owner: string, kind: ConsentKind, action: ConsentAction, version: number, before: ConsentEvent | undefined): Promise<ConsentEvent> {
+    const at = new Date(Math.max(this.now(), before ? Date.parse(before.at) + 1 : Number.NEGATIVE_INFINITY)).toISOString();
+    await tx.run("INSERT INTO consent_events (owner, kind, at, action, version) VALUES (?, ?, ?, ?, ?)", [owner, kind, at, action, version]);
+    await trim(tx, owner, kind, this.maxEvents);
+    return { kind, action, version, at };
+  }
+}
