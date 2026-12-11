@@ -119,8 +119,8 @@ Teil 3b (Einwilligung vor dem Abgleich mit dem Konto in der App). **Jetzt (seit 
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 11.12., 23 Uhr: 117 von 236, weiter in Katalogreihenfolge ab
-`m_koenigsberger_klopse`).
+seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 12.12., 3 Uhr: 151 von 236, weiter in Katalogreihenfolge ab
+`w_japanisches_curry_rind`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -1304,7 +1304,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 117**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 151**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1607,6 +1607,20 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   (rund statt gepresst) für die Kaspressknödel, Wirsingrouladen mit Reis ohne Pilze im Titel für die Krautwickel,
   Zucchine ripiene con riso ohne Feta im Titel, Aubergine mit gewürztem Joghurt ohne Kichererbsen, Palak/Saag Paneer
   für Palak mit Halloumi. Neue Untergrenze im Server-Test: 117. Weiter mit `m_koenigsberger_klopse`.
+- 12.12.2026 (3 Uhr): it +34 (Tafelspitz bis Oyakodon, Rezepte mit Fleisch und Fisch), alle per oEmbed geprüft, Titel und
+  Kanal per Skript aus der oEmbed-Antwort (Tippfehler der Originaltitel wie „Chiken  Biryani“ bleiben). Ohne passendes
+  Video: Königsberger Klopse (nur „Polpette in bianco“ ohne Kapern), Labskaus, Szegediner Gulasch, Hachis Parmentier,
+  Rinder-Madras-Curry, Keema Matar, Kerala-Fischcurry, Rinder-Kofta, Kabsa und Char Siu (nur in anderen Sprachen bzw.
+  „Char Siu Bao“, ein anderes Gericht), Lachs-Kartoffel-Gratin (nur Lachs mit Spinat-Kartoffel-Püree), Hähnchen-Souvlaki
+  (den einzigen italienischen Treffer lehnt oEmbed mit 403 ab), Coq au Vin (Kanal mit englischem Titel), Strammer Max
+  (nur Toast mit Spiegelei ohne Schinken bzw. ein deutscher Kanal), Bauernfrühstück (Frittata mit Käse gefüllt bzw. ohne
+  Eier), Japanisches Frühstück (nur Tamagoyaki), Kabeljau mit Chermoula (nur Kabeljau mit Kartoffeln ohne Chermoula).
+  Übergangen: „Pollo alla paprika super croccante“ (paniert statt Paprikasoße), ein spanischer Kanal für Kung Pao. Nahe
+  Varianten: Il lesso di manzo für den Tafelspitz, knusprig frittiertes Hähnchen für das Backhendl, Wirsingrouladen mit
+  Fleisch ohne Tomatensoße im Titel, Putensteaks aus der Pfanne ohne Beilagen, Rindereintopf mit Kartoffeln für den
+  Pichelsteiner, Lachs-Spinat-Nudeln ohne Sahne im Titel, Lachs mit Ofengemüse ohne Couscous, Rührei mit Räucherlachs
+  ohne Brot, Thunfischcreme für Tartine, Congee ohne Hähnchen im Titel. Neue Untergrenze im Server-Test: 151. Weiter
+  mit `w_japanisches_curry_rind`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
