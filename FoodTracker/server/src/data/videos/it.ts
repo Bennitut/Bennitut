@@ -1,6 +1,48 @@
 import type { YoutubeVideo } from "../recipeVideos.js";
 
-/** Italienischsprachige Kochvideos (italiano) zu den Katalogrezepten, Schlüssel ist die Rezept-ID (siehe recipeVideos.ts). */
+/**
+ * Italienischsprachige Kochvideos (italiano) zu den Katalogrezepten, Schlüssel ist die Rezept-ID (siehe recipeVideos.ts),
+ * sortiert wie der Katalog. Kandidaten über die Websuche, Verfügbarkeit, Originaltitel und Kanal per YouTube-oEmbed
+ * geprüft (zuletzt am 11.12.2026); der Titel ist italienisch und zeigt dasselbe Gericht.
+ */
 export const VIDEOS_IT: Record<string, YoutubeVideo> = {
+  porridge_beeren: { youtubeId: "Q-F4QznKATA", title: "PORRIDGE PROTEICO AI FRUTTI DI BOSCO", channel: "TrainToSmileTV" },
+  porridge_banane: { youtubeId: "GxGQM-HNYPM", title: "PORRIDGE BANANA E BURRO DI ARACHIDI| Cotto al Dente", channel: "Cotto al Dente" },
+  overnight_oats: { youtubeId: "kUec7aTl2OM", title: "PORRIDGE OVERNIGHT con MIRTILLI - la colazione di domani è servita💜#Shorts", channel: "GialloZafferano" },
+  pancakes: { youtubeId: "dxyvZeVbAN4", title: "Pancake fit albumi e avena dolcificati con banana ricetta facile bimby", channel: "Serena_ricettebimby" },
+  avocado_brot: { youtubeId: "LM2-1D6LYa8", title: "AVOCADO TOAST CON UOVA | La colazione che mi fa impazzire! Ricetta di Chef Max Mariola", channel: "Chef Max Mariola" },
+  ruehrei_brot: { youtubeId: "BnD9KKTx_Zk", title: "SPINACI E UOVA | Cotto al Dente", channel: "Cotto al Dente" },
+  tofu_scramble: { youtubeId: "FXSR9MfHGpM", title: "Tofu strapazzato! Un alternativa vegana alle classiche uova strapazzate 😍 super facile e buonissimo", channel: "Amica Vegetariana" },
+  omelett_gemuese: { youtubeId: "uHbjCWw0tEU", title: "Omelette con verdurine e ricotta salata / Ricetta", channel: "CookAroundTv" },
+  chia_pudding: { youtubeId: "V1e6o7AfsfY", title: "Budino di semi di Chia - “Chia pudding”", channel: "Diletta Secco" },
+  bratkartoffeln_ei: { youtubeId: "uPl9KT9cNRk", title: "Uova e patate in padella", channel: "MoltoFood" },
+  linsen_dal: { youtubeId: "pAIgFREpyfQ", title: "DAHL DI LENTICCHIE ROSSE - Ricetta Indiana Facile", channel: "Luca in his kitchen" },
+  kichererbsen_curry: { youtubeId: "zS-AP2114Dk", title: "Curry di ceci al pomodoro all'indiana (ricetta vegana)", channel: "Meraviglie domestiche" },
+  nudeln_tomate: { youtubeId: "bmH6uanBgBg", title: "🥒🍅Pasta con zucchine e pomodori ciliegino (ricetta facile e veloce)🥒🍅", channel: "Albachiara" },
+  haehnchen_reis: { youtubeId: "K3p64CM-CbA", title: "Pollo al curry con riso basmati e broccoletti 🥦al vapore", channel: "Eulalia: mangi giusto sano e con gusto" },
+  haehnchen_paprika: { youtubeId: "cl4KuxwEByg", title: "Cucina il pollo con peperoni e patate #ricetta #ricettafacile #pollo #food #patate #peperoni", channel: "CiboDOC" },
+  wraps_haehnchen: { youtubeId: "fNxZD0FxJ5U", title: "Chicken Wrap  fatto in casa: Piadina con il pollo", channel: "Le ricette di Mary Zero glutine 100% Bontà" },
+  lachs_kartoffeln: { youtubeId: "J3_vFDaRjLM", title: "Salmone con patate al forno: il piatto facile e saporito per una cena da leccarsi i baffi", channel: "Cookist" },
+  kabeljau_ofen: { youtubeId: "7pYx6zlHQ8k", title: "MERLUZZO AL FORNO CON PATATE", channel: "Mangia Bevi Godi" },
+  thunfisch_salat: { youtubeId: "DmpwDFQMIOw", title: "INSALATA CALDO-FREDDA DI FAGIOLI E TONNO IN 7 MINUTI? #LaRicettaDiFretta", channel: "Marcello Murgia" },
+  thai_curry_garnelen: { youtubeId: "mM7tbsWb7Q4", title: "Gamberi al curry e latte di cocco - ricetta esotica, tutorial PetitChef.it", channel: "PetitChef.it" },
+  spaghetti_bolognese: { youtubeId: "qGVA_5eOvvc", title: "Spaghetti alla bolognese", channel: "Ricettando" },
+  linsen_bolognese: { youtubeId: "JWkpq-AiNsg", title: "Ragù di lenticchie / Ricetta per fare la pasta al ragù vegetale", channel: "Sara Canneva" },
+  chili_sin_carne: { youtubeId: "6WmzYSgy56k", title: "Chili senza carne – Ricetta Migusto", channel: "Migros Migusto IT" },
+  chili_con_carne: { youtubeId: "WtSNFWJ6WyI", title: "Chili con carne: ricetta messicana e tex-mex", channel: "Cibo360 TV" },
+  tofu_gemuese: { youtubeId: "SrxAxIuEJWU", title: "Tofu saltato con verdure", channel: "In cucina con Koji" },
+  gebratener_reis: { youtubeId: "5n6GRtFxt78", title: "(Ricetta Facile): Riso Saltato Cinese Con Uova e Verdure | CUCINA RISTORANTE CINESE", channel: "CUCINA TRADIZIONALE CINESE" },
+  couscous_salat: { youtubeId: "_gCuihq86MU", title: "INSALATA DI COUS COUS", channel: "Allacciate il grembiule" },
+  pesto_nudeln: { youtubeId: "ElYVA__UHfo", title: "Pasta fredda al pesto con pomodorini e mozzarella", channel: "Francesca Maria Battilana" },
+  gnocchi_spinat: { youtubeId: "OqItABRFrc8", title: "💚 GNOCCHETTI con CREMA di SPINACI...un'esplosione di colore💚 #Shorts", channel: "GialloZafferano" },
+  polenta_pilze: { youtubeId: "C7gsGT-GD-s", title: "Polenta e Funghi 🍄", channel: "Mammafusa_maveg" },
+  putengeschnetzeltes: { youtubeId: "g2HwxlfPR9s", title: "Spezzatino di tacchino con panna e funghi", channel: "basilicoeprezzemolo" },
+  schweinefilet_bohnen: { youtubeId: "ijBupd1cfRQ", title: "Filetto di maiale al forno con patate", channel: "giangent chef" },
+  linseneintopf: { youtubeId: "WnV2-qTlRKg", title: "Zuppa di lenticchie e pancetta con patate #ilcaldosaporedelsud", channel: "Il caldo sapore del sud" },
+  linsensuppe: { youtubeId: "3G5j6hn1hkc", title: "Zuppa di lenticchie rosse", channel: "Le ricette di Zia Grazia" },
+  kuerbissuppe: { youtubeId: "XVjDf_Q78v0", title: "Crema di zucca con latte di cocco e curry - vellutata di zucca - Ricetta veloce per l'autunno", channel: "CappuccinoBrioche" },
+  kartoffel_lauch_suppe: { youtubeId: "-fOGC936Tz8", title: "Un vero comfort food per l'inverno: la zuppa di porri e patate", channel: "Cucina Sincera - Ballabee57" },
+  blumenkohl_curry: { youtubeId: "emxn8j36yos", title: "Aloo gobi ricetta indiana vegana", channel: "Oltre il Curry" },
+  rote_bete_salat: { youtubeId: "t1PDPSbA9Po", title: "Insolito e freschissimo: ll carpaccio di barbabietole, feta e noci", channel: "Cucina Sincera - Ballabee57" },
   vg_gnocchi_sorrentina: { youtubeId: "bbay082qGZc", title: "GNOCCHI ALLA SORRENTINA: RICETTA ORIGINALE", channel: "GialloZafferano" },
 };
