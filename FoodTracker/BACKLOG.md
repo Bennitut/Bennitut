@@ -113,8 +113,8 @@ des Tagebuchs). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testvers
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 11.12., 15 Uhr: 39 von 236, weiter in Katalogreihenfolge ab
-`kaiserschmarrn`).
+seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 11.12., 17 Uhr: 79 von 236, weiter in Katalogreihenfolge ab
+`v_bananenbrot`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -1245,7 +1245,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 39**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 79**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1506,6 +1506,21 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   Pilzen, Schweinefilet mit Ofenkartoffeln (Bohnen nicht im Titel), Linsensuppe mit Pancetta und Kartoffeln, rote
   Linsensuppe (Karotten nicht im Titel), Rote-Bete-Carpaccio mit Feta und Walnüssen. Neue Untergrenze im Server-Test:
   39. Weiter mit `kaiserschmarrn`.
+- 11.12.2026 (17 Uhr): it +40 (Kaiserschmarrn bis Smoothie-Bowl), alle per oEmbed geprüft, Titel und Kanal unverändert
+  aus der oEmbed-Antwort (per Skript übernommen). Ohne passendes Video: Zürcher Geschnetzeltes (nur „sminuzzato alla
+  zurighese 1“, der erste Teil einer Reihe), Linsen mit Spätzle, Frikadellen mit Rotkohl, Älplermagronen und Flammkuchen
+  (Treffer nur auf Deutsch, Englisch, Französisch bzw. Spanisch), Kabeljau auf Rahmspinat (italienische Treffer ohne
+  Spinat), Bergkäsebrot mit Apfel (nicht gesucht, wie auf Englisch und Französisch ein belegtes Brot), Thai-Kokossuppe
+  mit Hähnchen (nur „Zuppa di pollo thailandese“ – ob mit Kokosmilch, sagt der Titel nicht). Übergangen: vier Videos,
+  die oEmbed mit 401, 403 oder 404 ablehnt (Spiegeleier auf Kartoffeln, Gratin, zweimal Kichererbsen-Bratlinge), Rösti
+  mit Speck (Rezept vegetarisch), eine Thai-Suppe eines spanischen Kanals, Lachs teriyaki von einem Kanal, der Folgen
+  einer Kochsendung hochlädt, ein Thermomix-Video für die Pfannkuchen. Nahe Varianten: Rösti ohne Spiegelei (wie auf
+  Französisch), Crêpes für die Pfannkuchen (ohne Konfitüre im Titel, wie auf Französisch), Pasta mit cremigem Weißkohl
+  für die Krautfleckerl, Canederli mit Pilzen und Gorgonzola für die Semmelknödel mit Pilzrahm, French Toast mit
+  Waldbeeren für die Armen Ritter, Bohnensuppe mit Kartoffeln und Pancetta (ohne grüne Bohnen im Titel),
+  Kichererbsen-Burger (ohne Joghurtsoße im Titel), Gnocchi mit Kirschtomaten (ohne Mozzarella im Titel), kalter
+  Nudelsalat mit Kochschinken, Erbsen und Käse; „Kartoffelpuffer – Frittelle di patate tedesche IT & EN“ eines
+  italienischen Kanals mit englischen Untertiteln. Neue Untergrenze im Server-Test: 79. Weiter mit `v_bananenbrot`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
