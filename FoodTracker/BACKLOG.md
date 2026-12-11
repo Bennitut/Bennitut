@@ -121,8 +121,8 @@ Profil, „Abgleich ausschalten“ widerruft und löscht; B6 ohne Platzhalter); 
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 12.12., 3 Uhr: 151 von 236, weiter in Katalogreihenfolge ab
-`w_japanisches_curry_rind`).
+seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 12.12., 5 Uhr fertig: 161 von 236; als Nächstes Deutsch, wo es
+fehlt – 193 von 236, weiter in Katalogreihenfolge ab `tofu_scramble`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -1331,7 +1331,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 151**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 161**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1648,6 +1648,16 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   Pichelsteiner, Lachs-Spinat-Nudeln ohne Sahne im Titel, Lachs mit Ofengemüse ohne Couscous, Rührei mit Räucherlachs
   ohne Brot, Thunfischcreme für Tartine, Congee ohne Hähnchen im Titel. Neue Untergrenze im Server-Test: 151. Weiter
   mit `w_japanisches_curry_rind`.
+- 12.12.2026 (5 Uhr): it +10 (Japanisches Rindfleisch-Curry bis Fischtacos, Rezepte mit Fleisch und Fisch), alle per
+  oEmbed geprüft, Titel und Kanal per Skript aus der oEmbed-Antwort; kleinere Etappe nach V0.2 Teil 3b, damit der Lauf
+  im Nutzungslimit bleibt. Ohne passendes Video: Pad Kra Pao, Camarones a la diabla und Arroz con pollo (Treffer nur
+  auf Englisch, Spanisch bzw. Französisch; „Gamberi piccanti“ ohne Bezug zu Mexiko), Picadillo (italienische Treffer
+  nur allgemein „carne macinata e patate“), Jerk Chicken (nur „Cucina con Ramsay“, ein Kanal, der Folgen einer
+  Kochsendung hochlädt). Übergangen: ein Curry-Video mit „チキンカレー“
+  (Hähnchen) im Titel, ein nicht mehr verfügbares Satay-Video (oEmbed 404). Nahe Varianten: japanisches Curry ohne Rind
+  im Titel, Pho mit „Brodo di Carne“ statt ausdrücklich Rind, Fischtacos als Short von GialloZafferano (wie die
+  Overnight Oats). Neue Untergrenze im Server-Test: 161. **Damit ist Italienisch fertig: 161 von 236.** Als Nächstes
+  Deutsch, wo es fehlt (193 von 236, 43 ohne Video), in Katalogreihenfolge ab `tofu_scramble`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
