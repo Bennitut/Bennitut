@@ -113,7 +113,9 @@ erst nach „Ja, sichern“ auf den Server – Frage auf „Heute“ und im Prof
 mit Konto gilt die Einwilligung des Kontos; B5 ohne Platzhalter). Seit 23 Uhr ist **V0.2 Teil 2b fertig** (Server: das
 Tagebuch nur mit Einwilligung, sonst 403 `consent_required` – die App fragt dann neu bzw. bleibt nach einem Widerruf aus,
 auch wenn der mitten in einen Abgleich fällt; beim Anmelden kommt die Sicherung des Geräts nur mit Einwilligung ins
-Konto, sonst löscht der Server sie); weiter mit V0.2 Teil 3 (Einwilligung vor dem Abgleich mit dem Konto). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+Konto, sonst löscht der Server sie). Seit 12.12.2026, 3 Uhr ist **V0.2 Teil 3a fertig** (Server: Nach einem Widerruf mit
+Konto gleichen die anderen Geräte des Kontos von vorn ab – der Zähler bleibt als Grenze, Migration 9); weiter mit V0.2
+Teil 3b (Einwilligung vor dem Abgleich mit dem Konto in der App). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -322,10 +324,34 @@ Reihenfolge:
   Fragebogen (mit Unverträglichkeiten und Körperdaten), Plan, Vorrat, Rezepten und Fotos erst nach dem Ja: Frage nach
   der Anmeldung bzw. vor dem ersten Abgleich mit dem Kern von B6, `PUT /api/consents/sync`; ohne Ja bleibt alles auf dem
   Gerät (Profil: „Nur auf diesem Gerät“). Im Profil abschaltbar mit Rückfrage → `DELETE /api/consents/sync` (löscht das
-  Abgeglichene auf dem Server). Server: `/api/sync` nur mit geltender Einwilligung (403 `consent_required`). Achtung:
-  Nach dem Löschen hat der Server die Revisionen nicht mehr – wie beim Tagebuch braucht `/api/sync` dann `reset` (Kennung
-  der Datenbank bzw. `since` über der Revision), sonst ginge schon Hochgeladenes nach dem Wiedereinschalten nie wieder
-  hoch. B6: beide Platzhalter ersetzen. Idee „Sicherung der Historie startet ohne Nachfrage“ (Teil Abgleich).
+  Abgeglichene auf dem Server). Server: `/api/sync` nur mit geltender Einwilligung (403 `consent_required`). B6: beide
+  Platzhalter ersetzen. Idee „Sicherung der Historie startet ohne Nachfrage“ (Teil Abgleich). Am 12.12.2026 in die
+  Teilschritte 3a bis 3c zerlegt (vorläufige Entscheidung wie bei Teil 2: erst was der Server danach braucht, dann die
+  App, zuletzt die Pflicht im Server – so läuft jeder Stand für sich).
+- [x] **V0.2 Teil 3a (Server): Nach dem Löschen von vorn abgleichen** – erledigt 12.12.2026: Ein Widerruf mit Konto
+  (`DELETE /api/consents/sync`, beim Tagebuch auch `DELETE /api/consents/diary`) löscht weiter alles Abgeglichene, behält
+  aber den Zähler: Neu `SyncStore.clear` – die Revision springt um eins weiter und gilt als Grenze (Spalte `cleared_rev`
+  in `sync_revisions`, Migration 9). Neu `SyncStore.stale`: Kennt eine App bei einer Art eine Revision vor dieser Grenze
+  oder über der des Servers, antworten `/api/sync` und `/api/diary/sync` mit `reset`, ohne etwas zu übernehmen, und die App
+  gleicht von vorn ab (alles hoch, alles zurück; das kann sie schon). Warum nicht wie im Plan nur „`since` über der
+  Revision“: Hätte ein Gerät nach dem erneuten Ja schon mehr hochgeladen, als ein anderes kannte, bekäme das andere nur
+  einen Teil davon, und was es selbst hochgeladen hatte, ginge nie wieder hoch – das betraf auch schon „Sicherung
+  ausschalten“ mit Konto (seit Teil 2a), jetzt behoben. Durch den Sprung um eins gleicht ein Konto ohne neue Daten nach dem
+  Löschen nur einmal von vorn ab, nicht bei jedem Abgleich. Ohne Konto bleibt es beim Löschen samt Zähler (nur ein Gerät,
+  das seinen Stand selbst vergisst). B5 in App und `docs/recht/`: „Mit Konto behält er nur eine Zahl ohne Inhalt – den
+  Zählerstand des Abgleichs –“, geht mit dem Konto. 13 neue Server-Tests (665) in SQLite und Postgres – gegen den alten
+  Stand rot (kein `reset`), ein Gegentest mit Grenze ohne Sprung rot (`reset` bei jedem Abgleich) –, darunter der Umbau
+  einer bestehenden Datenbank auf Migration 9 (Zähler bleiben, Grenze 0); 1 App-Test (455). Server mit frischer Datei
+  gestartet (Migration 9), Web-Export, Web-Rauchtest und `web:account` grün.
+- [ ] **V0.2 Teil 3b (App): Einwilligung vor dem Abgleich mit dem Konto (B6).** Frage nach der Anmeldung bzw. vor dem
+  ersten Abgleich mit dem Kern von B6 (wie `components/DiaryConsent.tsx`, Art `sync`, eigene Fassung), `PUT
+  /api/consents/sync`, erst danach `POST /api/sync`; ohne Ja „Nur auf diesem Gerät“ im Profil. Im Profil „Abgleich
+  ausschalten“ mit Rückfrage → `DELETE /api/consents/sync` (der Server löscht das Abgeglichene, die App vergisst ihre
+  Marken). Mit Konto gilt die Einwilligung des Kontos (`GET /api/consents`, wie beim Tagebuch). B6: beide Platzhalter
+  ersetzen. `web:account` und `web:e2e` beantworten die Frage.
+- [ ] **V0.2 Teil 3c (Server): Abgleich nur mit Einwilligung.** `/api/sync` nur mit geltender Einwilligung des Kontos,
+  sonst 403 `consent_required` (wie `/api/diary/sync`, `whileConsented` mit `removeSyncedData` als Rückgängig); die App
+  fragt dann neu bzw. bleibt nach einem Widerruf aus.
 - [ ] **V0.2 Teil 4 (App): Einwilligung in die KI-Funktionen auf dem Server und mit dem Konto (B3).** Zustimmung und
   Widerruf gehen an `PUT`/`DELETE /api/consents/ai` (eine schon gegebene Zustimmung einmal nachträglich); nach der
   Anmeldung gilt die des Kontos, wer sich auf einem fremden Gerät anmeldet, wird gefragt. B3 um den Nachweis ergänzen.
