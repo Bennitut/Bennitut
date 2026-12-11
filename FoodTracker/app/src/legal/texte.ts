@@ -657,7 +657,8 @@ function partB(b: Betrieb): LegalSection[] {
           "zurückkommt.",
         "Im Profil unter 💾 Sicherung schaltest du die Sicherung mit „Sicherung ausschalten“ jederzeit aus und widerrufst " +
           "damit deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte, auch was ein anderes " +
-          "Gerät gerade noch hochlädt. Auf dem Gerät bleibt dein " +
+          "Gerät gerade noch hochlädt. Mit Konto behält er nur eine Zahl ohne Inhalt – den Zählerstand des Abgleichs –, " +
+          "damit deine anderen Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2). Auf dem Gerät bleibt dein " +
           "Tagebuch dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie wieder einschaltest.",
         "Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn " +
           "was du isst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin " +

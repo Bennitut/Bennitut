@@ -75,15 +75,15 @@ export class DiaryStore {
    * Übernommene, dafür mit der Fassung des Servers, wo die geschickte älter war. Wirft DiaryFullError, ohne etwas zu
    * ändern, wenn der Besitzer zu viele Einträge hätte. `database`: Kennung der Datenbank, mit der die App zuletzt
    * abgeglichen hat (ältere Apps schicken keine) – passt sie nicht, ändert sich nichts und die Antwort sagt `reset`.
-   * Ebenso, wenn `since` über der Revision des Servers liegt: Dann war die Sicherung gelöscht, und ohne `reset` ginge,
-   * was die App schon hochgeladen hatte, nie wieder hoch. Ältere Apps kennen `reset` nicht – für sie wie bisher.
+   * Ebenso, wenn `since` über der Revision des Servers liegt (die Sicherung war gelöscht) oder vor dem letzten Löschen mit
+   * Konto (`clear`): Ohne `reset` ginge, was die App schon hochgeladen hatte, nie wieder hoch. Ältere Apps kennen
+   * `reset` nicht – für sie wie bisher.
    */
   async sync(owner: string, since: number, changes: readonly DiaryRecord[], database?: string): Promise<DiarySyncResult> {
     const id = await this.store.databaseId();
     const reset = (): DiarySyncResult => ({ rev: 0, changes: [], more: false, database: id, reset: true });
     if (database !== undefined && database !== id) return reset();
-    // Bei `since` 0 (erster Abgleich) gibt es nichts zu prüfen – eine Abfrage gespart.
-    if (database !== undefined && since > 0 && since > (await this.store.revision(this.kind, owner))) return reset();
+    if (database !== undefined && (await this.store.stale(owner, { [this.kind.name]: since }))) return reset();
     const result = await this.store.sync(this.kind, owner, since, changes.map(toSync));
     return { ...result, changes: result.changes.map(fromSync), database: id };
   }
@@ -109,8 +109,16 @@ export class DiaryStore {
       .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`) || a.id.localeCompare(b.id));
   }
 
-  /** Die ganze Sicherung eines Besitzers entfernen. */
+  /** Die ganze Sicherung eines Besitzers entfernen – samt Zähler (ohne Konto: nur ein Gerät, das seinen Stand vergisst). */
   remove(owner: string): Promise<void> {
     return this.store.remove(owner, this.kind);
+  }
+
+  /**
+   * Die Sicherung eines Kontos löschen, den Zähler aber behalten (SyncStore.clear): Andere Geräte des Kontos, die vorher
+   * abgeglichen haben, gleichen danach von vorn ab.
+   */
+  clear(owner: string): Promise<void> {
+    return this.store.clear(owner, this.kind);
   }
 }

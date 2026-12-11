@@ -8,6 +8,8 @@ import { databaseId } from "./identity.js";
 // Zeitpunkt der letzten Änderung und Inhalt – oder einer Löschmarke (Inhalt NULL), damit Gelöschtes von anderen
 // Geräten nicht zurückkommt. Die Revision zählt pro Besitzer und Art hoch
 // (sync_revisions); die App merkt sich, bis zu welcher sie alles kennt, und fragt beim nächsten Mal nur nach Neuerem.
+// Löscht ein Widerruf mit Konto alles einer Art (`clear`), bleibt der Zähler als Grenze stehen (cleared_rev): Wer nur
+// Revisionen davor kennt, gleicht von vorn ab (`stale`, die Antwort sagt dann reset).
 // Gleichzeitige Abgleiche desselben Besitzers laufen nacheinander: SQLite schreibt ohnehin nur in einer Transaktion
 // gleichzeitig, bei Postgres sperrt die Zeile in sync_revisions bis zum Ende der Transaktion.
 
@@ -291,6 +293,42 @@ export class SyncStore {
   /** Zuletzt vergebene Revision des Besitzers für diese Art (0: noch keine oder gelöscht). */
   revision(kind: SyncKind, owner: string): Promise<number> {
     return readRevision(this.db, owner, kind.name);
+  }
+
+  /**
+   * Ob eine App, die je Art (Name → `since`) bis zu dieser Revision alles kennt, von vorn abgleichen muss: Sie kennt eine
+   * Revision, die der Server nicht hat (größer als seine – etwa nach dem Zurückspielen einer älteren Sicherung der
+   * Datenbank oder wenn die Zeile gelöscht ist), oder eine von vor dem letzten `clear`. `since` 0 heißt ohnehin von vorn.
+   */
+  async stale(owner: string, since: Readonly<Record<string, number>>): Promise<boolean> {
+    const asked = Object.entries(since).filter(([, rev]) => rev > 0);
+    if (asked.length === 0) return false;
+    const rows = await this.db.all<{ kind: string; rev: number | string; cleared_rev: number | string }>("SELECT kind, rev, cleared_rev FROM sync_revisions WHERE owner = ?", [owner]);
+    const byKind = new Map(rows.map((r) => [r.kind, { rev: Number(r.rev), cleared: Number(r.cleared_rev) }]));
+    return asked.some(([kind, rev]) => {
+      const row = byKind.get(kind);
+      return !row || rev > row.rev || rev < row.cleared;
+    });
+  }
+
+  /**
+   * Alle Datensätze dieser Art löschen, den Zähler aber behalten – beim Widerruf mit Konto (sync/userData.ts bzw. die
+   * Sicherung des Tagebuchs, app.ts): Die Revision springt um eins weiter und gilt als Grenze (`cleared_rev`, Migration
+   * 9). Andere Geräte des Kontos kennen nur Revisionen davor; `stale` sagt ihnen, dass sie von vorn abgleichen müssen.
+   * Mit `remove` zählte die Revision wieder ab 0, und hätte ein Gerät nach einem erneuten Ja schon mehr hochgeladen, als
+   * ein anderes kannte, bekäme das andere nur einen Teil davon, und was es selbst hochgeladen hatte, ginge nie wieder
+   * hoch. Ohne Zeile (nie abgeglichen) bleibt es dabei.
+   */
+  async clear(owner: string, kind: SyncKind): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      // Sperren wie beim Abgleich (lockRevision, ohne eine Zeile anzulegen).
+      await tx.run("UPDATE sync_revisions SET rev = rev WHERE owner = ? AND kind = ?", [owner, kind.name]);
+      const row = await tx.get<{ rev: number | string }>("SELECT rev FROM sync_revisions WHERE owner = ? AND kind = ?", [owner, kind.name]);
+      await tx.run("DELETE FROM sync_records WHERE owner = ? AND kind = ?", [owner, kind.name]);
+      if (!row) return;
+      const boundary = Number(row.rev) + 1;
+      await tx.run("UPDATE sync_revisions SET rev = ?, cleared_rev = ? WHERE owner = ? AND kind = ?", [boundary, boundary, owner, kind.name]);
+    });
   }
 
   /** Anzahl gespeicherter Einträge (ohne Löschmarken). */

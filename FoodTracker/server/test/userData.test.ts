@@ -6,7 +6,7 @@ import { openSqlite, postgresFromPool, type Db, type PgPoolLike } from "../src/s
 import { migrate } from "../src/storage/migrations.js";
 import { MemoryImageStore, imageKeyOf, type StoredImage } from "../src/storage/images.js";
 import { SyncFullError, SyncStore, type SyncRecord } from "../src/storage/sync.js";
-import { MAX_IMAGE_URI, USER_DATA, UserDataSyncBody, exportUserData, syncUserData, type UserDataSyncResponse } from "../src/sync/userData.js";
+import { MAX_IMAGE_URI, USER_DATA, UserDataSyncBody, exportUserData, removeSyncedData, syncUserData, type UserDataSyncResponse } from "../src/sync/userData.js";
 
 // Abgleich von Einstellungen, Plan mit Häkchen und Vorrat (Vorrang 1, 9.2 Teil 4), eigenen Rezepten mit Fotos,
 // Favoriten und Rezepttexten (Teil 5) zwischen den Geräten eines Kontos.
@@ -853,5 +853,73 @@ describe.each(BACKENDS)("Abgleich der Kontodaten mit %s", (_name, open) => {
     await synced.sync(kind, "user:1", 0, [{ id: "settings", updatedAt: T(1), data: { onboarded: true } }]);
     await expect(synced.sync(kind, "user:1", 1, [{ id: "settings-2", updatedAt: T(2), data: {} }])).rejects.toBeInstanceOf(SyncFullError);
     expect((await synced.records(kind, "user:1")).map((r) => r.id)).toEqual(["settings"]);
+  });
+
+  // V0.2 Teil 3a: Nach dem Widerruf löscht der Server das Abgeglichene (removeSyncedData). Ein Gerät, das vorher
+  // abgeglichen hat, muss danach von vorn abgleichen – auch wenn ein anderes Gerät inzwischen mehr hochgeladen hat, als es
+  // kannte; sonst ginge, was es schon hochgeladen hatte, nie wieder hoch, und vom anderen bekäme es nur einen Teil.
+  const post = (ingredient: string, minute: number) => ({ id: `${ingredient}@2026-12-01`, updatedAt: T(minute), data: { amount: 100 + minute } });
+  const withDatabase = (database: string, kinds: unknown) => UserDataSyncBody.parse({ database, kinds });
+
+  it("sagt nach dem Löschen reset, auch wenn ein anderes Gerät inzwischen mehr hochgeladen hat", async () => {
+    const synced = await ready();
+    const database = await synced.databaseId();
+    const laptop = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1), post("linsen", 2)] } }), images);
+    expect(laptop.kinds.pantry?.rev).toBe(2);
+    await removeSyncedData(synced, "user:1", images);
+    expect(await synced.count(USER_DATA.pantry, "user:1")).toBe(0);
+    // Nach dem erneuten Ja lädt das Handy von vorn hoch – drei Posten, mehr als der Laptop kannte.
+    const phone = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1), post("hafer", 3), post("tofu", 4)] } }), images);
+    expect(phone).not.toHaveProperty("reset");
+    // Der Laptop mit seinem alten Stand: nichts übernommen, von vorn.
+    const stale = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: laptop.kinds.pantry!.rev, changes: [post("nudeln", 5)] } }), images);
+    expect(stale).toEqual({ owner: "user:1", database, reset: true, kinds: {} });
+    expect(await synced.count(USER_DATA.pantry, "user:1")).toBe(3);
+    // Von vorn: Er lädt alles hoch und bekommt alles, was der Server vorher hatte.
+    const fresh = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1), post("linsen", 2), post("nudeln", 5)] } }), images);
+    expect(fresh).not.toHaveProperty("reset");
+    expect(ids(fresh.kinds.pantry?.changes)).toEqual(["hafer@2026-12-01", "reis@2026-12-01", "tofu@2026-12-01"]);
+    expect(await synced.count(USER_DATA.pantry, "user:1")).toBe(5);
+    // Danach gilt sein neuer Stand.
+    const next = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: fresh.kinds.pantry!.rev } }), images);
+    expect(next).not.toHaveProperty("reset");
+    expect(next.kinds.pantry?.changes).toEqual([]);
+  });
+
+  it("gleicht nach dem Löschen nur einmal von vorn ab – auch ohne Daten", async () => {
+    const synced = await ready();
+    const database = await synced.databaseId();
+    await syncUserData(synced, "user:1", withDatabase(database, { settings: { since: 0, changes: [{ id: "settings", updatedAt: T(1), data: { onboarded: true } }] } }), images);
+    await removeSyncedData(synced, "user:1", images);
+    const fresh = await syncUserData(synced, "user:1", withDatabase(database, { settings: { since: 0 }, pantry: { since: 0 } }), images);
+    expect(fresh).not.toHaveProperty("reset");
+    expect(fresh.kinds.settings?.changes).toEqual([]);
+    const again = await syncUserData(synced, "user:1", withDatabase(database, { settings: { since: fresh.kinds.settings!.rev }, pantry: { since: fresh.kinds.pantry!.rev } }), images);
+    expect(again).not.toHaveProperty("reset");
+  });
+
+  it("sagt reset, wenn die App eine Revision kennt, die der Server nicht hat – ältere Apps ohne Kennung wie bisher", async () => {
+    const synced = await ready();
+    const database = await synced.databaseId();
+    const first = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1), post("linsen", 2)] } }), images);
+    // Etwa nach dem Zurückspielen einer älteren Sicherung der Datenbank.
+    await synced.remove("user:1", USER_DATA.pantry);
+    expect(await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: first.kinds.pantry!.rev } }), images)).toEqual({ owner: "user:1", database, reset: true, kinds: {} });
+    // Ältere Apps ohne Kennung der Datenbank kennen reset nicht.
+    await syncUserData(synced, "user:2", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1)] } }), images);
+    await removeSyncedData(synced, "user:2", images);
+    expect(await syncUserData(synced, "user:2", request({ pantry: { since: 1, changes: [post("hafer", 3)] } }), images)).not.toHaveProperty("reset");
+    expect(await synced.count(USER_DATA.pantry, "user:2")).toBe(1);
+  });
+
+  it("löscht nur das Konto, das widerruft, und Arten, die es nie abgeglichen hat, bleiben bei 0", async () => {
+    const synced = await ready();
+    const database = await synced.databaseId();
+    await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1)] } }), images);
+    const other = await syncUserData(synced, "user:2", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1)] } }), images);
+    await removeSyncedData(synced, "user:1", images);
+    expect(await synced.count(USER_DATA.pantry, "user:2")).toBe(1);
+    expect(await syncUserData(synced, "user:2", withDatabase(database, { pantry: { since: other.kinds.pantry!.rev } }), images)).not.toHaveProperty("reset");
+    expect(await synced.revision(USER_DATA.settings, "user:1")).toBe(0);
   });
 });

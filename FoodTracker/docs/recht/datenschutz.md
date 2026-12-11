@@ -452,7 +452,9 @@ damit er von deinen anderen Geräten nicht zurückkommt.
 
 Im Profil unter 💾 Sicherung schaltest du die Sicherung mit „Sicherung ausschalten“ jederzeit aus und widerrufst damit
 deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte, auch was ein anderes Gerät gerade
-noch hochlädt. Auf dem Gerät bleibt dein Tagebuch dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie wieder einschaltest.
+noch hochlädt. Mit Konto behält er nur eine Zahl ohne Inhalt – den Zählerstand des Abgleichs –, damit deine anderen
+Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2). Auf dem Gerät bleibt dein Tagebuch
+dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie wieder einschaltest.
 
 > **Für Benjamin:** Was und wie viel jemand isst, kann Rückschlüsse auf die Gesundheit zulassen (etwa bei einer Diät
 > oder Erkrankung) und dann als Gesundheitsdatum nach Art. 9 DSGVO gelten. Entschieden am 10.12.2026 (Antworten 1 und
@@ -461,7 +463,9 @@ noch hochlädt. Auf dem Gerät bleibt dein Tagebuch dabei erhalten. Nach „Kont
 > wer schon vorher mit einem Server sicherte, wird ebenfalls gefragt – diese ältere Sicherung bleibt auf dem Server,
 > bis die Person antwortet, und „Nein“ löscht sie dort. Seit V0.2 Teil 2b (11.12.2026) nimmt auch der Server ohne
 > Einwilligung keine Sicherung mehr an (403 `consent_required`, die App fragt dann neu), und beim Anmelden löscht er
-> eine ältere Sicherung des Geräts, wenn im Konto danach keine Einwilligung gilt.
+> eine ältere Sicherung des Geräts, wenn im Konto danach keine Einwilligung gilt. Seit V0.2 Teil 3a (12.12.2026) behält
+> er beim Ausschalten mit Konto den Zählerstand (eine Zahl je Art, ohne Inhalt) als Grenze: Ein anderes Gerät des
+> Kontos, das vorher abgeglichen hat, gleicht nach erneutem Einschalten von vorn ab, statt nur einen Teil zu bekommen.
 
 Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn was du
 isst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin geschah, bleibt

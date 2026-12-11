@@ -234,6 +234,32 @@ describe.each(BACKENDS)("DiaryStore mit %s", (_name, open) => {
     });
   });
 
+  it("sagt nach dem Löschen mit Konto reset, auch wenn ein anderes Gerät inzwischen mehr hochgeladen hat", async () => {
+    // V0.2 Teil 3a: „Sicherung ausschalten“ mit Konto löscht die Sicherung, behält aber den Zähler (clear). Der Laptop
+    // kannte Revision 2; nach dem erneuten Ja lädt das Handy vier Einträge hoch – mit dem bisherigen Vergleich (nur
+    // „größer als die Revision des Servers“) bekäme der Laptop davon nur die letzten und lüde seine nie wieder hoch.
+    const store = new DiaryStore(await ready(open));
+    const z = (id: string, day: string) => entry(id, `2026-12-${day}T08:00:00.000Z`) as DiaryRecord;
+    const laptop = await store.sync("user:zwei", 0, [z("z1", "01"), z("z2", "02")], undefined);
+    await store.clear("user:zwei");
+    expect(await store.count("user:zwei")).toBe(0);
+    const phone = await store.sync("user:zwei", 0, [z("z1", "01"), z("z2", "02"), z("z3", "03"), z("z4", "04")], laptop.database);
+    expect(phone).not.toHaveProperty("reset");
+    expect(await store.sync("user:zwei", laptop.rev, [z("z5", "05")], laptop.database)).toEqual({ rev: 0, changes: [], more: false, database: laptop.database, reset: true });
+    expect(await store.count("user:zwei")).toBe(4);
+    // Von vorn bekommt er alles, was der Server vorher hatte; danach gilt sein neuer Stand – auch ohne neue Einträge kein
+    // zweites reset.
+    const fresh = await store.sync("user:zwei", 0, [z("z1", "01"), z("z2", "02"), z("z5", "05")], laptop.database);
+    expect(fresh.changes.map((r) => r.id).sort()).toEqual(["z1", "z2", "z3", "z4"]);
+    expect(await store.count("user:zwei")).toBe(5);
+    expect(await store.sync("user:zwei", fresh.rev, [], laptop.database)).toEqual({ rev: fresh.rev, changes: [], more: false, database: laptop.database });
+    // Nach dem Löschen ohne Einträge: einmal von vorn, danach nicht wieder.
+    await store.clear("user:zwei");
+    const empty = await store.sync("user:zwei", 0, [], laptop.database);
+    expect(empty).not.toHaveProperty("reset");
+    expect(await store.sync("user:zwei", empty.rev, [], laptop.database)).not.toHaveProperty("reset");
+  });
+
   it("liefert in Seiten und schickt bei älteren Fassungen die eigene zurück", async () => {
     const store = new DiaryStore(await ready(open), 3);
     const records = Array.from({ length: 7 }, (_, i) => entry(`p${i}`, `2026-11-0${i + 1}T08:00:00.000Z`));

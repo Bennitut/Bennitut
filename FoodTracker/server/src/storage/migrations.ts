@@ -234,6 +234,15 @@ export const MIGRATIONS: readonly Migration[] = [
       )`,
     ],
   },
+  {
+    version: 9,
+    name: "Nach dem Löschen von vorn abgleichen (Grenze je Besitzer und Art)",
+    // Widerruf mit Konto (storage/sync.ts, clear): Der Server löscht die Datensätze, behält aber den Zähler – er springt
+    // um eins weiter, und cleared_rev merkt sich diese Grenze. Kennt eine App nur Revisionen davor, hat sie vor dem
+    // Löschen abgeglichen und gleicht von vorn ab (reset); sonst ginge, was sie schon hochgeladen hatte, nie wieder hoch.
+    // 0 = nie gelöscht.
+    up: ["ALTER TABLE sync_revisions ADD COLUMN cleared_rev INTEGER NOT NULL DEFAULT 0"],
+  },
 ];
 
 /** Die Datenbank wurde schon von einer neueren Server-Fassung umgebaut – lieber nicht starten als Daten verderben. */

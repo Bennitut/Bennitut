@@ -854,10 +854,15 @@ export function createApp({
     return c.body(null, 204);
   });
 
-  /** Die Sicherung des Tagebuchs eines Besitzers löschen – bei einem Gerät samt dem Tag der letzten Anfrage. */
+  /**
+   * Die Sicherung des Tagebuchs eines Besitzers löschen – bei einem Gerät samt Zähler und Tag der letzten Anfrage. Bei
+   * einem Konto bleibt der Zähler als Grenze (DiaryStore.clear): Seine anderen Geräte gleichen nach einem erneuten Ja
+   * von vorn ab, statt nur einen Teil zu bekommen.
+   */
   const removeDiaryBackup = async (owner: string): Promise<void> => {
+    if (!owner.startsWith("device:")) return diary.clear(owner);
     await diary.remove(owner);
-    if (owner.startsWith("device:")) await activity.forget(owner.slice("device:".length));
+    await activity.forget(owner.slice("device:".length));
   };
 
   // Sicherung der Ernährungshistorie: Die App schickt Neues, Geändertes und Gelöschtes und bekommt, was sie noch nicht

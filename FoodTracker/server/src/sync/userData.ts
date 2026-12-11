@@ -454,7 +454,15 @@ async function syncPhotos(store: SyncStore, images: ImageStore, gallery: Gallery
  */
 export async function syncUserData(store: SyncStore, owner: string, request: UserDataSyncRequest, images: ImageStore, gallery?: GalleryLookup): Promise<UserDataSyncResponse> {
   const database = await store.databaseId();
-  if (request.database !== undefined && request.database !== database) return { owner, database, reset: true, kinds: {} };
+  const reset: UserDataSyncResponse = { owner, database, reset: true, kinds: {} };
+  if (request.database !== undefined && request.database !== database) return reset;
+  // Kennt die App bei einer Art eine Revision von vor dem Löschen (Widerruf, removeSyncedData) oder eine, die der Server
+  // nicht hat: ebenfalls nichts übernehmen, alle Arten von vorn (storage/sync.ts, stale). Ältere Apps ohne Kennung der
+  // Datenbank kennen reset nicht – für sie wie bisher.
+  if (request.database !== undefined) {
+    const since = Object.fromEntries(USER_DATA_KINDS.flatMap((name) => (request.kinds[name] ? [[name, request.kinds[name].since]] : [])));
+    if (await store.stale(owner, since)) return reset;
+  }
   const kinds: UserDataSyncResponse["kinds"] = {};
   for (const name of USER_DATA_KINDS) {
     const body = request.kinds[name];
@@ -476,11 +484,11 @@ export async function removeUserData(store: SyncStore, owner: string, images: Im
 /**
  * Widerruf der Einwilligung in den Abgleich (Datenschutzerklärung B6, consent/store.ts): alle Arten aus USER_DATA samt
  * Fotos im Bildspeicher löschen – nicht die Sicherung des Tagebuchs (eigene Einwilligung, B5) und nicht das Konto. Die
- * Revisionen sind danach weg, wie nach dem Löschen der Sicherung eines Geräts.
+ * Zähler bleiben als Grenze (SyncStore.clear): Geräte, die vorher abgeglichen haben, gleichen danach von vorn ab.
  */
 export async function removeSyncedData(store: SyncStore, owner: string, images: ImageStore): Promise<void> {
   const keys = await syncedImageKeys(store, owner);
-  for (const name of USER_DATA_KINDS) await store.remove(owner, USER_DATA[name]);
+  for (const name of USER_DATA_KINDS) await store.clear(owner, USER_DATA[name]);
   await deleteImages(images, keys);
 }
 

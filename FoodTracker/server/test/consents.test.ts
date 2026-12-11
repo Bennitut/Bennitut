@@ -550,7 +550,34 @@ describe("Sicherung des Tagebuchs nur mit Einwilligung (/api/diary/sync)", () =>
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ error: "consent_required", consent: { action: "withdrawn" } });
     expect(await new DiaryStore(s.db).count(`user:${user.id}`)).toBe(0);
-    expect(await s.db.all("SELECT owner FROM sync_revisions WHERE owner = ?", [`user:${user.id}`])).toEqual([]);
+    // Vom Konto bleibt nur der Zähler ohne Inhalt (V0.2 Teil 3a, storage/sync.ts clear) – andere Geräte des Kontos
+    // gleichen damit nach einem erneuten Ja von vorn ab.
+    expect(await s.db.all("SELECT owner FROM sync_records WHERE owner = ?", [`user:${user.id}`])).toEqual([]);
+    const counters = await s.db.all<{ rev: number; cleared_rev: number }>("SELECT rev, cleared_rev FROM sync_revisions WHERE owner = ?", [`user:${user.id}`]);
+    expect(counters).toHaveLength(1);
+    expect(Number(counters[0]!.cleared_rev)).toBe(Number(counters[0]!.rev));
+  });
+
+  it("lässt nach Widerruf und erneutem Ja ein Gerät des Kontos mit altem Stand von vorn abgleichen", async () => {
+    const s = server();
+    const { token, user } = await s.login("Laptop und Handy", "device-laptop001");
+    await s.give("diary", "device-laptop001", token);
+    const sync = async (device: string, body: unknown) => (await s.request("POST", "/api/diary/sync", device, token, body)).json() as Promise<Record<string, unknown>>;
+    const laptop = (await sync("device-laptop001", { since: 0, changes: [diaryEntry("e1")] })) as { rev: number; database: string };
+    expect(laptop.rev).toBe(1);
+    // Am Handy: ausschalten (der Server löscht die Sicherung des Kontos), später wieder ein – und es lädt mehr hoch.
+    expect((await s.withdraw("diary", "device-handy0001", token)).status).toBe(200);
+    expect(await new DiaryStore(s.db).count(`user:${user.id}`)).toBe(0);
+    await s.give("diary", "device-handy0001", token);
+    const phoneEntries = [diaryEntry("e1"), diaryEntry("e2", "2026-12-11T08:00:00.000Z"), diaryEntry("e3", "2026-12-12T08:00:00.000Z")];
+    expect(await sync("device-handy0001", { since: 0, database: laptop.database, changes: phoneEntries })).not.toHaveProperty("reset");
+    // Der Laptop mit seinem Stand von vor dem Ausschalten: von vorn.
+    expect(await sync("device-laptop001", { since: laptop.rev, database: laptop.database, changes: [] })).toMatchObject({ reset: true, changes: [] });
+    // Ohne Konto bleibt es beim Löschen samt Zähler (nur ein Gerät, das seinen Stand selbst vergisst).
+    await s.give("diary", "device-ohnekonto");
+    expect((await s.diarySync("device-ohnekonto", undefined, [diaryEntry("e1")])).status).toBe(200);
+    await s.withdraw("diary", "device-ohnekonto");
+    expect(await s.db.all("SELECT owner FROM sync_revisions WHERE owner = ?", ["device:device-ohnekonto"])).toEqual([]);
   });
 });
 
