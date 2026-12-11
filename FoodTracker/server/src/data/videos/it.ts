@@ -3,7 +3,7 @@ import type { YoutubeVideo } from "../recipeVideos.js";
 /**
  * Italienischsprachige Kochvideos (italiano) zu den Katalogrezepten, Schlüssel ist die Rezept-ID (siehe recipeVideos.ts),
  * sortiert wie der Katalog. Kandidaten über die Websuche, Verfügbarkeit, Originaltitel und Kanal per YouTube-oEmbed
- * geprüft (zuletzt am 11.12.2026); der Titel ist italienisch und zeigt dasselbe Gericht.
+ * geprüft (zuletzt am 12.12.2026); der Titel ist italienisch und zeigt dasselbe Gericht.
  */
 export const VIDEOS_IT: Record<string, YoutubeVideo> = {
   porridge_beeren: { youtubeId: "Q-F4QznKATA", title: "PORRIDGE PROTEICO AI FRUTTI DI BOSCO", channel: "TrainToSmileTV" },
@@ -123,4 +123,38 @@ export const VIDEOS_IT: Record<string, YoutubeVideo> = {
   vg_auberginen_joghurt: { youtubeId: "koXDdWM8l4Q", title: "Melanzane arrostite con yogurt speziato", channel: "Cucinare con Anna" },
   vg_ofen_feta_pasta: { youtubeId: "v2QBnNc5iFk", title: "Pasta feta e pomodorini al forno o Baked feta pasta, facilissima e saporita", channel: "Le Ricette di Simo e Cicci" },
   vg_palak_halloumi: { youtubeId: "DIQwY4LWezA", title: "come preparare il PALAK/SAAG PANEER: ricetta a base di SPINACI", channel: "Nehal Uddin" },
+  m_tafelspitz: { youtubeId: "-4KH8bybMbQ", title: "Il Lesso di Manzo - Metodo e Trucchi per ottenerlo come al ristorante.", channel: "Cucina con Simone" },
+  m_backhendl: { youtubeId: "f0nrBoayRG4", title: "Pollo fritto CROCCANTE | Saporito.TV", channel: "Saporito.TV" },
+  m_fischstaebchen: { youtubeId: "G5D-66xuffw", title: "BASTONCINI DI PESCE fatti in casa con Panatura Croccante | Ricetta Chef Max Mariola", channel: "Chef Max Mariola" },
+  m_kohlrouladen: { youtubeId: "gQKgiLEdTjI", title: "Involtini di verza ripieni di carne", channel: "Tapenda- ricette di cucina" },
+  m_paprikahendl: { youtubeId: "EzwmEUQFOkc", title: "POLLO ALLA PAPRIKA", channel: "Le Ricette di Monia & Le Piccole Perle" },
+  m_putenschnitzel_natur: { youtubeId: "VSt3GDuIAgM", title: "Bistecche di tacchino in padella", channel: "Le Ricette Sicure" },
+  m_huehnerfrikassee: { youtubeId: "WcA5qT62We0", title: "Fricassea di Pollo", channel: "Le Ricette di Vale e Orry" },
+  m_pichelsteiner: { youtubeId: "hu6P68x2ABY", title: "Spezzatino di manzo con patate", channel: "Luigi Scotti Chef in Famiglia" },
+  m_hackbraten: { youtubeId: "JhEvxGnd94U", title: "Polpettone di carne al forno con patate", channel: "Ricette Testate" },
+  m_haehnchen_cacciatore: { youtubeId: "W-fegS1g8EA", title: "Pollo alla cacciatora", channel: "Mastercheffa" },
+  m_haehnchen_saltimbocca: { youtubeId: "wG7LpMcWWFA", title: "Saltimbocca di pollo", channel: "Tapenda- ricette di cucina" },
+  m_spaghetti_carbonara: { youtubeId: "zXWGhFXH-Ss", title: "Spaghetti alla Carbonara ricetta ORIGINALE", channel: "Chef Stefano Barbato" },
+  m_lachs_sahne_nudeln: { youtubeId: "Jrzsgj1WQlw", title: "Pasta con Salmone e Spinaci - Pronta in 5 minuti!", channel: "In cucina con Manuela" },
+  m_spaghetti_thunfisch: { youtubeId: "d5veFsTY-OU", title: "SPAGHETTI AL TONNO E POMODORO - Semplici ma BUONISSIMI !!! - Ricetta di Chef Max Mariola", channel: "Chef Max Mariola" },
+  m_risotto_garnelen: { youtubeId: "2R9yVHDIt5Y", title: "Risotto gamberetti e limone - le ricette di Marco Bianchi", channel: "Fondazione Veronesi" },
+  m_paella: { youtubeId: "6IzHO77ePyY", title: "PAELLA CASALINGA CON POLLO E GAMBERETTI", channel: "La cucina di casa Krizia" },
+  m_cevapcici: { youtubeId: "mMQGlzQvxyQ", title: "Videoricetta Cevapcici alla brace", channel: "Selene Coccato" },
+  m_moussaka: { youtubeId: "4uiseIvG9Do", title: "Mussacà o moussaka greca: ricetta tradizionale sformato di melanzane con patate, carne e besciamella", channel: "Il chicco di mais video" },
+  m_fischtopf_provence: { youtubeId: "ZhQjZD8esHI", title: "Bouillabaisse ricetta: capolavoro provenzale che celebra i sapori del mare 🍜", channel: "Spunti di Bontà" },
+  m_lachs_ofengemuese: { youtubeId: "JKaanvDwJ2w", title: "Se fai il salmone, solo con questa ricetta - con le verdure, al forno!", channel: "Cookrate - Italia" },
+  m_boeuf_stroganoff: { youtubeId: "M5rUpB4-sBk", title: "Il famoso manzo Stroganoff, con panna, in padella", channel: "Saporito.TV" },
+  m_koettbullar: { youtubeId: "lHpce09IYFY", title: "Polpette svedesi: come farle cremose e saporite", channel: "Cookist" },
+  m_lachssuppe: { youtubeId: "TJQVxtbRVHo", title: "Cucina con Alice & Emma - LOHIKEITTO zuppa finlandese SORPRENDENTE!!", channel: "Il Rifugio del Funghetto" },
+  m_lachs_ruehrei_brot: { youtubeId: "E_hl7DM40Wc", title: "Ricette proteiche- Uova strapazzate al salmone affumicato", channel: "Christian Baroni" },
+  m_thunfisch_broetchen: { youtubeId: "LeY_YTAUnJk", title: "Crema spalmabile al tonno - mousse per farcire tartine o stuzzichini - Ricetta.it", channel: "Ricetta.it" },
+  w_congee_haehnchen: { youtubeId: "SUI6iy3TX2w", title: "CONGEE: LA ZUPPA DI RISO MILLENARIA 🍚", channel: "Mandorleyes" },
+  w_butter_chicken: { youtubeId: "7jBeqGxijRM", title: "cucino il BUTTER CHICKEN: la RICETTA INDIANA che devi assolutamente provare", channel: "Nehal Uddin" },
+  w_haehnchen_biryani: { youtubeId: "oo8fJsuavRc", title: "Riso con pollo : Chiken  Biryani", channel: "India in cucina" },
+  w_tajine_haehnchen: { youtubeId: "Oxbd-SwRlF8", title: "Tajine di pollo ricetta marocchina", channel: "Cibo360 TV" },
+  w_shawarma_teller: { youtubeId: "AaoJO4l2A10", title: "Shawarma di pollo in salsa d`aglio", channel: "Tapenda- ricette di cucina" },
+  w_kung_pao_haehnchen: { youtubeId: "NtoFUin9lKM", title: "Pollo Gong Bao: cubetti di pollo e verdure saltati", channel: "Sasha - Cina in Tavola Blog" },
+  w_rind_brokkoli: { youtubeId: "oo8B_qQB_ds", title: "3 modi diversi per il \"beef and broccoli\" | ricetta stracotti  di manzo con broccoli | VELOCISSIMA", channel: "Cucina Origami" },
+  w_suesssauer_haehnchen: { youtubeId: "9bQaejqHEho", title: "POLLO in SALSA AGRODOLCE, con Ananas e Peperoni", channel: "Troppo Gusto" },
+  w_oyakodon: { youtubeId: "12JinlKNjUs", title: "Ricetta di Oyakodon (Pollo e uova sul riso): cucina giapponese  fatta da giapponese 親子丼の作り方", channel: "Kana Design" },
 };
