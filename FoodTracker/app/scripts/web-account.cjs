@@ -10,7 +10,9 @@
 //                                     # fremde Sterne bleiben); Umzug der Anmeldung aus einer älteren Version (Token danach
 //                                     # nicht mehr im übrigen Zustand), Fehler vor dem Absenden (Adresse, kurzes Passwort), Hinweis zur
 //                                     # Zustimmung eines Elternteils, Registrieren (Sterne, die das Gerät ohne Konto
-//                                     # vergeben hat, gehören danach dem Konto), Anmeldung bleibt nach dem Neuladen
+//                                     # vergeben hat, gehören danach dem Konto), Abgleich mit dem Konto erst nach
+//                                     # „Ja, abgleichen“ (Frage oben im Profil, in frischen Browsern gilt das Ja des
+//                                     # Kontos), Anmeldung bleibt nach dem Neuladen
 //                                     # (eigener Schlüssel, nicht im übrigen Zustand), Passwort ändern (falsch/richtig),
 //                                     # Abmelden, Anmelden mit altem und neuem Passwort, „Passwort vergessen?“ bis zum
 //                                     # falschen Code; „Liefern lassen“ nur, wenn der Server einen Anbieter nennt (ohne
@@ -26,7 +28,9 @@
 //                                     # nächsten Öffnen des Profils an; „Meine Daten
 //                                     # exportieren“ (mit Plan, Vorrat, Rezept samt Foto, Favorit und „Nur ich“-
 //                                     # Foto), Verlauf vergangener Plan-Tage (zwei Tage später neu geplant: im
-//                                     # Konto, in einem frischen Browser und im Export), Konto löschen
+//                                     # Konto, in einem frischen Browser und im Export), „Abgleich ausschalten“ (der
+//                                     # Server löscht alles Abgeglichene samt Fotos, wieder einschalten gleicht von
+//                                     # vorn ab), Konto löschen
 //                                     # (falsch/richtig, Fotos danach weg, die Sicherung bleibt danach aus);
 //                                     # dabei die Sicherung des Tagebuchs in der Datenbank (Umzug einer Datei aus
 //                                     # data/diary/ beim Start, Eintrag vom Gerät landet im Konto, im Export und ist
@@ -143,6 +147,20 @@ function recordsOf(file, owner) {
   const db = new DatabaseSync(file, { readOnly: true });
   try {
     return Number(db.prepare("SELECT COUNT(*) AS n FROM sync_records WHERE owner = ?").get(owner).n);
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Wie viele Datensätze des Abgleichs mit dem Konto (Plan, Vorrat, Rezepte, Fotos … – ohne Tagebuch und ohne Löschmarken)
+ * ein Besitzer in der Datenbank des Test-Servers hat (nur lesend).
+ */
+function accountDataOf(file, owner) {
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    return Number(db.prepare("SELECT COUNT(*) AS n FROM sync_records WHERE owner = ? AND kind <> 'diary' AND data IS NOT NULL").get(owner).n);
   } finally {
     db.close();
   }
@@ -581,6 +599,9 @@ async function main() {
     });
     if (!rated.ok) failures.push(`Bewerten ohne Konto: HTTP ${rated.status}`);
 
+    // Jeder Abgleich mit dem Konto aus diesem Browser (POST /api/sync) – vor „Ja, abgleichen“ darf keiner kommen.
+    let dataSyncs = 0;
+    page.on("request", (r) => r.url().endsWith("/api/sync") && r.method() === "POST" && dataSyncs++);
     await field("Passwort").fill(first);
     await button("Konto anlegen").click();
     await see("Angemeldet als Nachtschicht", "nach der Registrierung");
@@ -595,6 +616,27 @@ async function main() {
     const account = await (await fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
     if (!account.id) failures.push(`Konto nicht abrufbar: ${JSON.stringify(account)}`);
     if (recordsOf(path.join(dataDir, "foodtracker.db"), `user:${account.id}`) !== 0) failures.push("Tagebuch ohne Einwilligung im Konto");
+
+    // Abgleich mit dem Konto erst nach „Ja, abgleichen“ (Backlog V0.2 Teil 3b): Die Frage steht nach dem Registrieren oben
+    // im Profil; bis zur Antwort geht nichts an /api/sync, im Profil steht „nur auf diesem Gerät“. Das Ja weist der Server
+    // beim Konto nach – in den frischen Browsern weiter unten gilt es ohne neue Frage.
+    const syncConsentOf = async (bearerToken) =>
+      (await (await fetch(`${API}/api/consents`, { headers: { Authorization: `Bearer ${bearerToken}` } })).json()).consents?.sync ?? null;
+    await see("Mit deinem Konto abgleichen?", "Frage nach dem Abgleich nach dem Registrieren");
+    await see("Unverträglichkeiten und Körperdaten verraten etwas über deine Gesundheit", "Gesundheitsdaten in der Frage nach dem Abgleich");
+    await see("Mit deinem Konto gleicht FoodTracker sie erst ab, wenn du zustimmst", "Profil vor der Antwort zum Abgleich");
+    if (dataSyncs !== 0) failures.push(`Vor „Ja, abgleichen“: ${dataSyncs} Abgleich(e) mit dem Konto`);
+    if (accountDataOf(path.join(dataDir, "foodtracker.db"), `user:${account.id}`) !== 0) failures.push("Daten ohne Einwilligung im Konto");
+    if ((await syncConsentOf(token)) !== null) failures.push("Einwilligung in den Abgleich vor der Antwort");
+    await button("🔄 Ja, abgleichen").click();
+    await page.getByText("Mit deinem Konto abgleichen?", { exact: true }).waitFor({ state: "detached", timeout: 10_000 });
+    await see("sind auf allen deinen Geräten gleich", "Abgleich nach „Ja, abgleichen“");
+    const syncGiven = await syncConsentOf(token);
+    if (syncGiven?.action !== "given" || syncGiven?.version !== 1) failures.push(`Einwilligung in den Abgleich nicht beim Konto: ${JSON.stringify(syncGiven)}`);
+    // Noch ohne Fragebogen hat das Gerät nichts hochzuladen (Voreinstellungen gehen erst danach, lib/dataSync.ts) – Plan
+    // und Essgewohnheiten kommen weiter unten ins Konto.
+    if (dataSyncs === 0) failures.push("Nach „Ja, abgleichen“ kein Abgleich mit dem Konto");
+    step("Abgleich mit dem Konto erst nach „Ja, abgleichen“: Frage oben im Profil, vorher kein /api/sync, danach Abgleich und Einwilligung beim Konto");
     await see("Deine Historie liegt nur auf diesem Gerät", "Sicherung vor der Einwilligung");
     await button("☁️ Automatische Sicherung einschalten").click();
     await button("☁️ Ja, sichern").click();
@@ -734,6 +776,8 @@ async function main() {
     await other.getByLabel("Passwort", { exact: true }).fill(second);
     await other.getByRole("button", { name: "Anmelden", exact: true }).last().click();
     await other.getByText(/^Woche 1/).first().waitFor({ timeout: 15_000 });
+    // Das Konto hat dem Abgleich schon zugestimmt (erster Browser): keine neue Frage, Plan und Essgewohnheiten kommen gleich.
+    if (await other.getByText("Mit deinem Konto abgleichen?", { exact: true }).count()) failures.push("Frage nach dem Abgleich im zweiten Browser, obwohl das Konto zugestimmt hat");
     await tapOn(other, "Einkauf");
     await other.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });
     const otherRows = other.getByRole("checkbox");
@@ -802,7 +846,7 @@ async function main() {
       failures.push("Im zweiten Browser abgehakte Zeile fehlt im ersten");
     }
     if (!(await page.getByRole("checkbox").nth(2).isChecked())) failures.push("Dritte Zeile im ersten Browser nicht als angehakt markiert");
-    step("Frischer Browser: Hinweis „Anmelden“ im Plan, danach Plan, Häkchen und Vorrat da; Häkchen von dort kommt im ersten an");
+    step("Frischer Browser: Hinweis „Anmelden“ im Plan, danach ohne neue Frage (Einwilligung des Kontos) Plan, Häkchen und Vorrat da; Häkchen von dort kommt im ersten an");
 
     // Eigene Rezepte mit Foto und Favoriten mit dem Konto (9.2 Teil 5): hier ein Katalogrezept favorisieren und als
     // eigenes Rezept mit eigenem Foto speichern, dann in einem frischen Browser anmelden – beides ist da, das Foto kommt
@@ -823,7 +867,7 @@ async function main() {
     const ownId = decodeURIComponent(new URL(page.url()).pathname.split("/").pop());
     const ownOnServer = (k) => (k.recipes?.changes ?? []).find((r) => r.id === ownId && r.data);
     const withRecipe = await waitForServer((k) => ownOnServer(k)?.data.recipe.media?.image?.uri?.startsWith("/api/images/") && (k.favorites?.changes ?? []).some((r) => r.id === "kaiserschmarrn" && r.data));
-    const ownPath = ownOnServer(withRecipe)?.data.recipe.media?.image?.uri;
+    let ownPath = ownOnServer(withRecipe)?.data.recipe.media?.image?.uri;
     if (ownOnServer(withRecipe)?.data.recipe.name !== "Nachtschicht-Schmarrn") failures.push(`Eigenes Rezept nicht im Konto: ${JSON.stringify(ownOnServer(withRecipe))}`);
     if (!ownPath?.startsWith("/api/images/")) failures.push(`Foto des eigenen Rezepts nicht im Bildspeicher: ${ownPath}`);
     if (JSON.stringify(withRecipe.recipes ?? {}).includes("base64")) failures.push("Foto als data-URI in der Datenbank");
@@ -846,7 +890,7 @@ async function main() {
     await button("Speichern").last().click();
     const galleryOnServer = (k) => (k.photos?.changes ?? []).find((r) => r.data?.recipeId === "kaiserschmarrn");
     const withGallery = await waitForServer((k) => galleryOnServer(k)?.data.uri?.startsWith("/api/images/"));
-    const galleryPath = galleryOnServer(withGallery)?.data.uri;
+    let galleryPath = galleryOnServer(withGallery)?.data.uri;
     if (!galleryPath?.startsWith("/api/images/") || galleryOnServer(withGallery)?.data.public !== false) failures.push(`Privates Galerie-Foto nicht im Konto: ${JSON.stringify(galleryOnServer(withGallery))}`);
     if (JSON.stringify(withGallery.photos ?? {}).includes("base64")) failures.push("Galerie-Foto als data-URI in der Datenbank");
     const galleryHere = async () => page.evaluate(() => (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").myPhotos ?? [])[0] ?? null);
@@ -1008,6 +1052,67 @@ async function main() {
     if (JSON.stringify(exportedHistory.map((d) => d.date)) !== JSON.stringify(pastDays)) failures.push(`„Meine Daten exportieren“ ohne Verlauf: ${JSON.stringify(exportedHistory.map((d) => d.date))}`);
     await laterContext.close();
     step("Verlauf mit dem Konto: zwei Tage später neu geplant – beide vergangenen Tage im Konto, im frischen Browser unter „🕘 Verlauf“ und im Export");
+
+    // „Abgleich ausschalten“ (V0.2 Teil 3b): „Abbrechen“ in der Rückfrage löscht nichts; „Ausschalten“ widerruft – der
+    // Server löscht alles Abgeglichene samt Fotos, auf dem Gerät bleibt alles, und nichts geht mehr hoch, auch nicht nach
+    // dem Neuladen. „Abgleich mit dem Konto einschalten“ fragt wieder (mit „Abbrechen“); nach dem Ja gleicht die App von
+    // vorn ab – alles ist wieder im Konto, die Fotos unter neuen Pfaden.
+    {
+      const owner = `user:${account.id}`;
+      const dbFile = path.join(dataDir, "foodtracker.db");
+      const photoFileOf = (uri) => path.join(dataDir, "photos", uri.slice("/api/images/".length));
+      await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await see("sind auf allen deinen Geräten gleich", "Abgleich vor dem Ausschalten");
+      const before = accountDataOf(dbFile, owner);
+      if (before === 0) failures.push("Vor dem Ausschalten keine Daten im Konto");
+      page.once("dialog", (dialog) => dialog.dismiss());
+      await button("Abgleich ausschalten").click();
+      await page.waitForTimeout(500);
+      if (accountDataOf(dbFile, owner) !== before) failures.push("„Abbrechen“ hat Abgeglichenes gelöscht");
+      let question = "";
+      page.once("dialog", (dialog) => {
+        question = dialog.message();
+        dialog.accept();
+      });
+      await button("Abgleich ausschalten").click();
+      await see("Abgleich ausgeschaltet und auf dem Server gelöscht", "Bestätigung nach dem Ausschalten des Abgleichs");
+      if (!question.includes("Abgleich ausschalten?") || !question.includes("Auf diesem Gerät bleibt alles")) failures.push(`Rückfrage beim Abgleich: ${question}`);
+      if (accountDataOf(dbFile, owner) !== 0) failures.push(`Nach dem Ausschalten noch ${accountDataOf(dbFile, owner)} Datensätze im Konto`);
+      if (fs.existsSync(photoFileOf(ownPath)) || fs.existsSync(photoFileOf(galleryPath))) failures.push("Fotos nach dem Ausschalten noch im Bildspeicher");
+      if ((await syncConsentOf(await currentToken()))?.action !== "withdrawn") failures.push(`Widerruf des Abgleichs nicht beim Konto: ${JSON.stringify(await syncConsentOf(await currentToken()))}`);
+      await page.reload({ waitUntil: "networkidle" });
+      await see("der Abgleich mit deinem Konto ist ausgeschaltet", "Hinweis „aus“ nach dem Neuladen");
+      if (await page.getByText("Mit deinem Konto abgleichen?", { exact: true }).count()) failures.push("Frage nach dem Abgleich nach „Abgleich ausschalten“ wieder da");
+      const local = await page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+      if (!local.plan || !(local.myRecipes ?? []).some((r) => r.id === ownId)) failures.push("Plan oder eigenes Rezept nach dem Ausschalten nicht mehr auf dem Gerät");
+      dataSyncs = 0;
+      await page.goto(`${site}/recipe/linsen_dal`, { waitUntil: "networkidle" });
+      await button("♡ Favorit").click();
+      await button("♥ Favorit").waitFor({ timeout: 5_000 });
+      await page.waitForTimeout(2500);
+      if (dataSyncs !== 0 || accountDataOf(dbFile, owner) !== 0) failures.push(`Nach dem Ausschalten ging etwas zum Konto (${dataSyncs} Abgleich(e))`);
+      await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await button("🔄 Abgleich mit dem Konto einschalten").click();
+      await button("Abbrechen").click();
+      await button("🔄 Abgleich mit dem Konto einschalten").waitFor({ timeout: 10_000 });
+      if ((await syncConsentOf(await currentToken()))?.action !== "withdrawn" || dataSyncs !== 0) failures.push("„Abbrechen“ hat den Abgleich eingeschaltet");
+      await button("🔄 Abgleich mit dem Konto einschalten").click();
+      await button("🔄 Ja, abgleichen").click();
+      await see("sind auf allen deinen Geräten gleich", "Abgleich nach dem erneuten Einschalten");
+      const again = await waitForServer(
+        (k) =>
+          (k.favorites?.changes ?? []).some((r) => r.id === "linsen_dal" && r.data) &&
+          ownOnServer(k)?.data.recipe.media?.image?.uri?.startsWith("/api/images/") &&
+          galleryOnServer(k)?.data.uri?.startsWith("/api/images/"),
+      );
+      if (!(again.favorites?.changes ?? []).some((r) => r.id === "linsen_dal" && r.data)) failures.push("Nach dem erneuten Einschalten: neuer Favorit nicht im Konto");
+      if (!(again.plan?.changes ?? []).some((r) => r.id === "plan" && r.data)) failures.push("Nach dem erneuten Einschalten: Plan nicht im Konto");
+      ownPath = ownOnServer(again)?.data.recipe.media?.image?.uri;
+      galleryPath = galleryOnServer(again)?.data.uri;
+      if (!ownPath?.startsWith("/api/images/") || !galleryPath?.startsWith("/api/images/")) failures.push(`Nach dem erneuten Einschalten: Fotos nicht im Bildspeicher (${ownPath}, ${galleryPath})`);
+      if ((await syncConsentOf(await currentToken()))?.action !== "given") failures.push("Nach dem erneuten Einschalten: keine Einwilligung beim Konto");
+      step("„Abgleich ausschalten“: Rückfrage, der Server löscht alles Abgeglichene samt Fotos, auf dem Gerät bleibt es, nichts geht mehr hoch; wieder eingeschaltet (nach „Abbrechen“) gleicht die App von vorn ab");
+    }
 
     await button("🗑️ Konto löschen").click();
     await see("Das lässt sich nicht rückgängig machen.", "Rückfrage");

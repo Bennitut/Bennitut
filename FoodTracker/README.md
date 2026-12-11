@@ -16,7 +16,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Historie sichern** | Das Tagebuch wird für immer gespeichert – nichts löscht Einträge automatisch – und liegt in einem eigenen Speicher (auch wenn Fotos den übrigen Speicher füllen; scheitert das Speichern, erscheint ein Hinweis). Mit Server sichert die App es automatisch, sobald man zustimmt („Ja, sichern“ – gefragt wird auf „Heute“ nach dem ersten Eintrag und im Profil unter 💾 Sicherung) – mit Konto kommt es auf einem neuen Gerät oder nach dem Löschen der Browserdaten zurück; „Sicherung ausschalten“ im Profil widerruft die Einwilligung, der Server löscht die Sicherung (mit Konto für alle Geräte), danach bleibt sie aus, bis man sie wieder einschaltet. Ohne Server und Konto: Export als Tabelle (CSV) oder Sicherung (JSON) und Import ohne Duplikate. |
 | **Bilder & Videos** | Katalogrezepte haben frei lizenzierte Fotos (mit Urheber und Lizenz) und Links zu passenden YouTube-Kochvideos – je Sprache eines; die App zeigt nur Videos in der gewählten Sprache und sucht sonst auf YouTube in dieser Sprache. Dazu Suchlinks zu YouTube, TikTok und Instagram. Eigene Rezepte bekommen ein Foto (Kamera/Galerie) und einen Video-Link; importierte Rezepte behalten Vorschaubild und Originalbeitrag. |
 | **Fotos & Bewertungen** | Zu jedem Rezept eigene Fotos hinzufügen – privat oder öffentlich, mit Konto auf allen eigenen Geräten. Öffentliche Fotos landen in der Galerie des Rezepts und können bewertet werden; das bestbewertete wird allen als Rezeptbild gezeigt. Rezepte lassen sich mit 1–5 Sternen bewerten: gut bewertete stehen in „Entdecken“ oben und werden im Plan öfter eingeplant. Eigene Sterne für Rezepte und Fotos nimmt „Bewertung zurücknehmen“ wieder zurück (`DELETE /api/recipes/<id>/rating` bzw. `/api/photos/<id>/rating`; die App zeigt den Knopf nur, wenn der Server es in `/api/health` unter `ratings` nennt). |
-| **Konten & Rollen** | Konto mit E-Mail und Passwort oder Anmeldung mit Apple bzw. Google (optional – die App funktioniert auch anonym); Passwort ändern, Konto mit allen Daten löschen, Daten exportieren (im Profil unter „Konto verwalten“). Was das Gerät vorher ohne Konto auf dem Server hatte (Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen, Sicherung des Tagebuchs), gehört nach dem Anmelden dem Konto – ohne Doppeltes. Mit Konto sind **Plan, Einkaufsliste (mit Häkchen), Vorrat und Essgewohnheiten auf allen Geräten gleich** – auch nach dem Löschen der Browserdaten; ohne Konto bleiben sie auf dem Gerät. Nutzerverzeichnis aller Konten. **Admins** verwalten im Admin-Bereich Nutzer (Rollen vergeben, sperren), erledigen Meldungen, löschen Fotos und Community-Rezepte und können jedes Katalogrezept bearbeiten oder ausblenden – die Änderungen gelten für alle. |
+| **Konten & Rollen** | Konto mit E-Mail und Passwort oder Anmeldung mit Apple bzw. Google (optional – die App funktioniert auch anonym); Passwort ändern, Konto mit allen Daten löschen, Daten exportieren (im Profil unter „Konto verwalten“). Was das Gerät vorher ohne Konto auf dem Server hatte (Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen, Sicherung des Tagebuchs), gehört nach dem Anmelden dem Konto – ohne Doppeltes. Mit Konto sind **Plan, Einkaufsliste (mit Häkchen), Vorrat und Essgewohnheiten auf allen Geräten gleich** – auch nach dem Löschen der Browserdaten –, sobald man zustimmt („Ja, abgleichen“ – gefragt wird nach der Anmeldung auf „Heute“, im Plan und oben im Profil; das Ja gilt für das Konto auf allen Geräten); „Abgleich ausschalten“ im Profil widerruft, der Server löscht alles Abgeglichene. Ohne Konto bzw. ohne Ja bleiben sie auf dem Gerät. Nutzerverzeichnis aller Konten. **Admins** verwalten im Admin-Bereich Nutzer (Rollen vergeben, sperren), erledigen Meldungen, löschen Fotos und Community-Rezepte und können jedes Katalogrezept bearbeiten oder ausblenden – die Änderungen gelten für alle. |
 | **Rezepte verbessern** | „Problem melden“ markiert ein Rezept (Text, Mengen, Foto) zum späteren Verbessern (`GET /api/recipes/flags` listet die Meldungen). „Text mit KI verbessern“ lässt Claude Name, Schritte und Gewürze an Zutaten und Mengen anpassen; der neue Text kann übernommen oder verworfen werden. |
 | **Plan anpassen** | Einzelne Gerichte 🔒 fixieren oder ⇄ gegen ein passendes anderes Rezept tauschen; der Rest wird neu verteilt, damit trotzdem nichts übrig bleibt. Vergangene Tage und Gegessenes bleiben dabei, wie sie waren. Lieblingsrezepte werden bevorzugt eingeplant. |
 | **Rezepte** | Eigene Rezepte anlegen und bearbeiten, Katalog- und Community-Rezepte als eigene Kopie anpassen, Favoriten markieren. |
@@ -538,8 +538,12 @@ nach „Ja, sichern“ (Frage auf „Heute“, „Nein“ löscht eine ältere S
 nach dem Neuladen kein Abgleich, älterer Server ohne Einwilligungen), Umzug von Community-Rezepten, Fotos mit
 Sternen und Admin-Änderungen aus den JSON-Dateien (die App zeigt die Fotos danach vom Server: Galerie, Foto eines
 geteilten Rezepts, geändertes Katalogrezept), Umzug der Anmeldung aus einer älteren Version, Fehler vor dem Absenden, Hinweis zur Zustimmung eines Elternteils, Registrieren (Sterne, die das
-Gerät vorher ohne Konto vergeben hat, und sein Tagebuch gehören danach dem Konto), Anmeldung nach dem Neuladen, Passwort ändern, Abmelden, altes und neues Passwort, „Passwort vergessen?“ bis zum (falschen) Code, „Meine
-Daten exportieren“ (mit Tagebuch) und Konto löschen (danach ist auch das Tagebuch des Kontos weg); dazwischen Fragebogen, Monatsplan und zwei
+Gerät vorher ohne Konto vergeben hat, und sein Tagebuch gehören danach dem Konto), der Abgleich mit dem Konto erst nach
+„Ja, abgleichen“ (Frage oben im Profil, vorher kein `/api/sync`; in frischen Browsern gilt das Ja des Kontos ohne neue
+Frage), Anmeldung nach dem Neuladen, Passwort ändern, Abmelden, altes und neues Passwort, „Passwort vergessen?“ bis zum (falschen) Code, „Meine
+Daten exportieren“ (mit Tagebuch), „Abgleich ausschalten“ (Rückfrage, der Server löscht alles Abgeglichene samt Fotos,
+danach geht nichts mehr hoch; wieder eingeschaltet gleicht die App von vorn ab) und Konto löschen (danach ist auch das
+Tagebuch des Kontos weg); dazwischen Fragebogen, Monatsplan und zwei
 gebuchte Zeilen, die in einem frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurückkommen, und eine dort
 abgehakte Zeile, die im ersten Browser ankommt; ein älterer Server ohne `photos` (nachgestellt: lehnt ab wie bis
 03.12.2026) – ein Favorit kommt an, ein neues Foto wartet, keine Anfragen in Schleife, Hinweis im Profil, nach dem
@@ -805,8 +809,16 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   consent_required` mit `kind` und dem letzten Ereignis; fällt ein Widerruf mitten in einen Abgleich, löscht der Server,
   was der Abgleich danach noch schrieb. Die App fragt darauf neu (keine Einwilligung, z. B. leere Datenbank) bzw. bleibt
   nach einem Widerruf aus. Beim Anmelden kommt die Sicherung des Geräts nur ins Konto, wenn dort danach eine
-  Einwilligung gilt (`merged`), sonst löscht der Server sie. Die Einwilligung in die KI-Funktionen liegt bis V0.2 Teil 4
-  nur auf dem Gerät.
+  Einwilligung gilt (`merged`), sonst löscht der Server sie. Seit V0.2 Teil 3b fragt die App auch vor dem Abgleich mit
+  dem Konto (`app/src/lib/syncConsent.ts`, `app/src/components/SyncConsent.tsx`; gemeinsame Teile in
+  `app/src/lib/consent.ts`): Nach der Anmeldung steht die Frage auf „Heute“, im Plan (neues Gerät) und oben im Profil –
+  erst, wenn die App die Einwilligung des Kontos kennt (`GET /api/consents` beim Start, nach der Anmeldung, beim Öffnen
+  des Profils und beim Zurückkehren in die App). „Ja, abgleichen“ → `PUT /api/consents/sync`, erst dann `POST
+  /api/sync`; „Nein“ bzw. „Abgleich ausschalten“ → `DELETE /api/consents/sync` (erst aus, dann auf einen laufenden
+  Abgleich warten, dann widerrufen; der Server löscht alles Abgeglichene, die App vergisst ihre Marken und gleicht nach
+  dem nächsten Ja von vorn ab). Wer vor Teil 3b ohne Frage abglich, wird gefragt; bis zur Antwort gleicht die App nichts
+  mehr ab. Teil 3c lässt den Server `/api/sync` nur noch mit Einwilligung annehmen. Die Einwilligung in die
+  KI-Funktionen liegt bis V0.2 Teil 4 nur auf dem Gerät.
 - **Neuere App, älterer Server:** Bringt eine App eine Art mit, die der Server noch nicht kennt (z. B. `photos` an ein
   noch offenes älteres Server-Fenster oder einen Server im Internet, der noch nicht neu gebaut ist), übergeht er sie und
   antwortet nur zu den übrigen; Server bis 03.12.2026 lehnten so eine Anfrage ganz ab (400 mit `unrecognized_keys`) –
@@ -912,7 +924,7 @@ die Datenschutzerklärung wieder einen Abschnitt dazu.
 - Alles, was der Server speichert, liegt in der Datenbank (SQLite oder Postgres), Fotos als Dateien in
   `data/photos/` bzw. auf Cloud-Diensten ohne dauerhafte Dateien in einem Objektspeicher (`S3_*`). Plan,
   Einkaufsliste, Vorrat, eigene Rezepte (mit Foto), Favoriten, Rezepttexte, eigene Fotos der Galerie und
-  Essgewohnheiten gleicht die App mit Konto ab. Ohne Anmeldung zählt weiter eine anonyme Geräte-ID.
+  Essgewohnheiten gleicht die App mit Konto ab, sobald man zustimmt. Ohne Anmeldung zählt weiter eine anonyme Geräte-ID.
 - Ein privates Foto der Galerie lässt sich nur auf dem Gerät öffentlich machen, auf dem es aufgenommen wurde.
 - Abgleich: Kocht man auf zwei Geräten ohne Verbindung aus demselben Vorratsposten, gilt danach die zuletzt geänderte
   Menge (der andere Abzug fehlt); plant man auf zwei Geräten gleichzeitig neu, gilt der neuere Plan.

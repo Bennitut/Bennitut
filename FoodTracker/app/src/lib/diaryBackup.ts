@@ -7,6 +7,22 @@
 // Geräten, GET /api/consents), sonst für die Geräte-Kennung des Servers – ein anderes Konto oder ein anderer Server
 // fragt neu. Ohne native Module, damit es in test/ läuft.
 
+import {
+  UNASKED,
+  answerConsent,
+  applyServerConsent,
+  consentStatus,
+  isTime,
+  recordConsent,
+  switchOffConsent,
+  unknownRoute,
+  type ConsentAnswer,
+  type ConsentEvent,
+  type ConsentStatus,
+} from "./consent";
+
+export { consentRequired, type ConsentEvent, type SwitchOffResult, type SwitchOffSteps } from "./consent";
+
 /**
  * Fassung des Einwilligungstexts (Datenschutzerklärung B5, i18n „diaryConsent.*“). Erhöhen, wenn sich wesentlich
  * ändert, was gesichert wird oder wer es bekommt – dann fragt die App neu.
@@ -15,37 +31,23 @@
  */
 export const DIARY_CONSENT_VERSION = 1;
 
-export interface DiaryBackup {
-  /** true: „Ja, sichern“ – das Tagebuch geht automatisch auf den Server. */
-  on: boolean;
-  /** Fassung des Texts, dem zugestimmt wurde; null ohne Zustimmung. */
-  version: number | null;
-  /** Wann geantwortet bzw. umgeschaltet (ISO); null = noch nicht gefragt. */
-  at: string | null;
-  /**
-   * Für wen die Antwort gilt: „user:<id>“ bzw. „device:<Geräte-Kennung>“; null nur bei „aus“ aus der Zeit vor V0.2
-   * (damals galt der Schalter für jeden Besitzer auf diesem Gerät).
-   */
-  owner: string | null;
-}
+/** Antwort auf die Frage nach der Sicherung (lib/consent.ts): an mit Fassung, aus oder noch nicht gefragt, je Besitzer. */
+export type DiaryBackup = ConsentAnswer;
 
 /** Voreinstellung: noch nicht gefragt – ohne Ja sichert die App nichts. */
-export const DEFAULT_DIARY_BACKUP: DiaryBackup = { on: false, version: null, at: null, owner: null };
+export const DEFAULT_DIARY_BACKUP: DiaryBackup = UNASKED;
 
 /** Was für den Besitzer gilt: noch nicht gefragt, an (Einwilligung) oder aus (Nein bzw. widerrufen). */
-export type DiaryBackupStatus = "unasked" | "on" | "off";
+export type DiaryBackupStatus = ConsentStatus;
 
 export function diaryBackupStatus(backup: DiaryBackup, owner: string, current = DIARY_CONSENT_VERSION): DiaryBackupStatus {
-  if (backup.on) return backup.owner === owner && (backup.version ?? 0) >= current ? "on" : "unasked";
-  return backup.at !== null && (backup.owner === owner || backup.owner === null) ? "off" : "unasked";
+  return consentStatus(backup, owner, current);
 }
 
 /** Antwort auf die Frage bzw. „Sicherung ausschalten“, jetzt, für diesen Besitzer. */
 export function answerDiaryBackup(yes: boolean, owner: string, now = new Date()): DiaryBackup {
-  return { on: yes, version: yes ? DIARY_CONSENT_VERSION : null, at: now.toISOString(), owner };
+  return answerConsent(yes, owner, DIARY_CONSENT_VERSION, now);
 }
-
-const isTime = (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value));
 
 /**
  * Gespeicherten Wert prüfen. Ältere Fassungen der App kennen ihn nicht bzw. speicherten nur { on, at }: Wer bisher
@@ -65,44 +67,13 @@ export function readDiaryBackup(raw: unknown): DiaryBackup {
   return version === null ? { on, version, at, owner } : DEFAULT_DIARY_BACKUP;
 }
 
-/** Ein Ereignis aus GET /api/consents (server/src/consent/store.ts). */
-export interface ConsentEvent {
-  kind: string;
-  action: "given" | "withdrawn";
-  version: number;
-  at: string;
-}
-
 /**
  * Was der Server für diesen Besitzer zuletzt gespeichert hat, gilt – mit Konto die Einwilligung des Kontos, auch wenn
  * sie auf einem anderen Gerät gegeben bzw. widerrufen wurde. Ohne Ereignis oder bei einer älteren Fassung bleibt die
  * Antwort auf dem Gerät.
  */
 export function fromServerConsent(backup: DiaryBackup, owner: string, consent: ConsentEvent | undefined, current = DIARY_CONSENT_VERSION): DiaryBackup {
-  if (!consent) return backup;
-  const status = diaryBackupStatus(backup, owner, current);
-  if (consent.action === "given") {
-    if (consent.version < current || status === "on") return backup;
-    return { on: true, version: consent.version, at: consent.at, owner };
-  }
-  return status === "off" && backup.owner === owner ? backup : { on: false, version: null, at: consent.at, owner };
-}
-
-const isConsentEvent = (value: unknown): value is ConsentEvent => {
-  if (!value || typeof value !== "object") return false;
-  const { kind, action, version, at } = value as Record<string, unknown>;
-  return typeof kind === "string" && (action === "given" || action === "withdrawn") && typeof version === "number" && Number.isInteger(version) && isTime(at);
-};
-
-/**
- * Seit V0.2 Teil 2b nimmt der Server das Tagebuch nur mit Einwilligung an (server/src/consent/store.ts,
- * whileConsented). Fehlt sie, antwortet er mit 403 „consent_required“ und dem letzten Ereignis – das liefert diese
- * Funktion (null, wenn es keins gibt oder es unlesbar ist); bei anderen Fehlern undefined.
- */
-export function consentRequired(e: unknown): { consent: ConsentEvent | null } | undefined {
-  if ((e as { code?: unknown } | null)?.code !== "consent_required") return undefined;
-  const consent = ((e as { details?: { consent?: unknown } }).details ?? {}).consent;
-  return { consent: isConsentEvent(consent) ? consent : null };
+  return applyServerConsent(backup, owner, consent, current);
 }
 
 /**
@@ -123,22 +94,11 @@ export function showDiaryQuestion(p: { server: boolean; entries: number; status:
   return p.server && p.entries > 0 && p.status === "unasked" && (!p.signedIn || p.claimed);
 }
 
-/** Fehler eines älteren Servers, der die Schnittstelle nicht kennt. */
-const unknownRoute = (e: unknown) => (e as { status?: unknown } | null)?.status === 404;
-
 /**
  * „Ja, sichern“ auf dem Server nachweisen (PUT /api/consents/diary). Ein älterer Server ohne Einwilligungen antwortet
  * mit 404 – dann gilt die Einwilligung nur auf dem Gerät („local“), die App fragt trotzdem. Andere Fehler gehen weiter.
  */
-export async function recordDiaryConsent(give: () => Promise<void>): Promise<"recorded" | "local"> {
-  try {
-    await give();
-    return "recorded";
-  } catch (e) {
-    if (unknownRoute(e)) return "local";
-    throw e;
-  }
-}
+export const recordDiaryConsent = recordConsent;
 
 /**
  * Die Sicherung auf dem Server löschen: die Einwilligung widerrufen (DELETE /api/consents/diary, der Server löscht
@@ -172,41 +132,8 @@ export function forgetServerBackup<T extends { sync: { owner: string } | null }>
 }
 
 /**
- * „deleted“: aus und auf dem Server gelöscht; „local“: aus, aber der Server kann (noch) nicht löschen; „offline“ bzw.
- * „failed“: nicht geklappt, es gilt der vorige Stand.
- */
-export type SwitchOffResult = "deleted" | "local" | "offline" | "failed";
-
-/** Die Schritte, die der Store (lib/store.tsx) dafür ausführt. */
-export interface SwitchOffSteps {
-  /** Sicherung für diesen Besitzer ausschalten – ab jetzt beginnt kein Abgleich des Tagebuchs mehr. */
-  switchOff: () => void;
-  /** Wartet, bis ein gerade laufender Abgleich fertig ist. */
-  idle: () => Promise<void>;
-  /** Sicherung auf dem Server löschen (`removeServerBackup`). */
-  remove: () => Promise<"deleted" | "unsupported">;
-  /** Gelöscht: die Marke des letzten Abgleichs vergessen (`forgetServerBackup`). */
-  deleted: () => void;
-  /** Nicht gelöscht: den vorigen Stand wiederherstellen – der Server hat die Sicherung ja noch. */
-  restore: () => void;
-}
-
-/**
  * „Sicherung ausschalten“ (und „Nein“, wenn es schon eine Sicherung geben kann): erst aus, dann warten, bis ein
  * laufender Abgleich fertig ist, und erst dann löschen – sonst legte ein Abgleich, der gerade unterwegs ist, die
- * Sicherung gleich wieder an. Klappt das Löschen nicht, gilt wieder der vorige Stand.
+ * Sicherung gleich wieder an. Klappt das Löschen nicht, gilt wieder der vorige Stand (lib/consent.ts).
  */
-export async function switchOffDiaryBackup(steps: SwitchOffSteps): Promise<SwitchOffResult> {
-  steps.switchOff();
-  let removed: "deleted" | "unsupported";
-  try {
-    await steps.idle();
-    removed = await steps.remove();
-  } catch (e) {
-    steps.restore();
-    return (e as { code?: unknown } | null)?.code === "network" ? "offline" : "failed";
-  }
-  if (removed === "unsupported") return "local";
-  steps.deleted();
-  return "deleted";
-}
+export const switchOffDiaryBackup = switchOffConsent;

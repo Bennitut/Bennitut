@@ -23,7 +23,8 @@ Stand: [[ANGABE: Datum]]
   Ernährungstagebuch sichert FoodTracker nur mit deiner Einwilligung auf dem Server (B5), geteilte Rezepte,
   öffentliche Fotos, Bewertungen und Meldungen liegen dort (B4).
 - Mit einem Konto gleicht FoodTracker deine Daten über den Server zwischen deinen Geräten ab, auch Gesundheitsangaben
-  wie Unverträglichkeiten (B2, B6). Im Profil kannst du sie exportieren und mit dem Konto löschen.
+  wie Unverträglichkeiten – nur mit deiner Einwilligung (B2, B6). Im Profil kannst du den Abgleich ausschalten, deine
+  Daten exportieren und mit dem Konto löschen.
 - Für „Mit Google anmelden“ in der Web-Version lädt FoodTracker das Anmeldefenster von Google erst, wenn du darauf
   tippst (B2).
 - KI-Funktionen schicken Daten nur mit deiner Einwilligung an [[ENTSCHEIDUNG: je nach KI des Servers „Claude von
@@ -485,7 +486,8 @@ Unabhängig vom Server kannst du deine Historie im Profil jederzeit als Datei sp
 
 ### B6. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)
 
-Bist du angemeldet, gleicht FoodTracker diese Daten zwischen deinen Geräten ab, damit du überall denselben Stand hast:
+Bist du angemeldet und stimmst du zu, gleicht FoodTracker diese Daten zwischen deinen Geräten ab, damit du überall
+denselben Stand hast:
 deine Antworten aus dem Fragebogen (Abschnitt 2, auch Unverträglichkeiten und Körperdaten), Sprache, Region und
 Anzeigename, den Monatsplan mit den Rezepten, die nur darin vorkommen, was du darin als gegessen, eingekauft und in den
 Vorrat gebucht abgehakt hast, deinen Vorrat (Zutat, Einkaufstag, Menge), deine eigenen und importierten Rezepte samt
@@ -507,13 +509,22 @@ Foto der Galerie (B4) deines ist; das Foto selbst liegt dort einmal.
 > Pfad kennt, bekommt das Bild ohne Anmeldung – wie bei den Fotos der Galerie. Der Server schickt die Pfade eigener Fotos
 > nur an das Konto selbst und bittet, sie unterwegs nicht zwischenzuspeichern („Cache-Control: private“).
 
-[[PRÜFEN: Unverträglichkeiten und Körperdaten sind Gesundheitsdaten (Art. 9 DSGVO). Entschieden am 10.12.2026: den
-Abgleich erst nach deiner ausdrücklichen Einwilligung starten und im Profil abschaltbar machen – heute beginnt er noch
-mit der Anmeldung.]]
+Den Abgleich beginnt FoodTracker erst, wenn du zustimmst: Nach der Anmeldung fragt FoodTracker dich danach, im Profil
+unter 💾 Sicherung kannst du ihn auch selbst einschalten. Erst nach „Ja, abgleichen“ gehen diese Daten auf den Server;
+ohne deine Zustimmung bleiben sie auf deinem Gerät. Deine Antwort gilt für dein Konto – auf deinen anderen Geräten
+fragt FoodTracker dann nicht noch einmal.
 
-Rechtsgrundlage: [[PRÜFEN: Rechtsgrundlage – Bereitstellung des gewünschten Abgleichs (Art. 6 Abs. 1 lit. b DSGVO), für
-die Gesundheitsdaten deine ausdrückliche Einwilligung (Art. 9 Abs. 2 lit. a DSGVO); der Satz kommt mit der
-Einwilligung]] Speicherdauer: bis du dein Konto löschst; „Meine Daten exportieren“ enthält diese Daten (B2).
+Im Profil unter 💾 Sicherung schaltest du den Abgleich mit „Abgleich ausschalten“ jederzeit aus und widerrufst damit
+deine Einwilligung; der Server löscht dann alles, was er davon zu deinem Konto gespeichert hat, samt der Bilddateien –
+für alle deine Geräte. Er behält je Art nur eine Zahl ohne Inhalt – den Zählerstand des Abgleichs –, damit deine
+anderen Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2). Auf deinen Geräten bleibt
+alles erhalten.
+
+Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn
+Unverträglichkeiten und Körperdaten sind Gesundheitsdaten. Der Widerruf gilt für die Zukunft; was bis dahin geschah,
+bleibt rechtmäßig (Art. 7 Abs. 3 DSGVO). Deine Zustimmung und jeden Widerruf weist der Server nach, wie in B5
+beschrieben (Art: Abgleich mit dem Konto); er löscht diese Angaben mit dem Konto. Speicherdauer: bis du den Abgleich
+ausschaltest, spätestens bis du dein Konto löschst; „Meine Daten exportieren“ enthält diese Daten (B2).
 
 ### B7. Kontaktformular
 

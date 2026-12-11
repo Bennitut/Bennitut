@@ -90,8 +90,11 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    App vor der Sicherung des Tagebuchs (Antwort 1, Backlog V0.2 Teil 2): B5 nennt die ausdrückliche Einwilligung als
    Rechtsgrundlage, was der Server zum Nachweis speichert (Art, Fassung, Zeitpunkt) und wie man mit „Sicherung
    ausschalten“ widerruft; die Speicherdauer heißt jetzt „bis du die Sicherung ausschaltest“ (der Knopf „Sicherung auf
-   dem Server löschen“ ist darin aufgegangen). Noch zu bauen, bis dahin Platzhalter: die Einwilligung vor dem Abgleich
-   in B6 (Backlog V0.2 Teil 3).
+   dem Server löschen“ ist darin aufgegangen). Seit 12.12.2026 fragt die App auch vor dem Abgleich mit dem Konto
+   (Antwort 1, Backlog V0.2 Teil 3b): B6 nennt die ausdrückliche Einwilligung als Rechtsgrundlage für den ganzen Abgleich
+   (der Fragebogen enthält Unverträglichkeiten und Körperdaten, ein Schalter gilt für alles), den Nachweis wie in B5 und
+   wie man mit „Abgleich ausschalten“ widerruft; die Speicherdauer heißt „bis du den Abgleich ausschaltest, spätestens
+   bis du dein Konto löschst“. Als Platzhalter bleibt nur der Hinweis oben in Teil B (Schluss von V0.2).
 5. ✅ **Betrieb des Servers: Weg (b) ohne KI** (entschieden am 10.12.2026, vorher seit 04.12.2026 Weg a): Für das
    Testteam läuft der Server bei Render, Datenbank und Fotos bei Neon, beides in Frankfurt
    ([`../SERVER-HOSTING.md`](../SERVER-HOSTING.md)), vorerst ohne KI; E-Mails gehen über Brevo. Eingetragen in

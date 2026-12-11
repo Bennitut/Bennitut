@@ -465,6 +465,60 @@ describe("Sicherung des Tagebuchs (B5, Backlog V0.1 Teil 2b und V0.2 Teil 2)", (
   });
 });
 
+describe("Abgleich mit dem Konto (B6, Backlog V0.2 Teil 3b)", () => {
+  const B6 = "B6. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)";
+  const b6 = () => datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === B6)?.blocks ?? [];
+
+  it("fragt vorher – Rechtsgrundlage ist die ausdrückliche Einwilligung (Benjamins Antwort 1 vom 10.12.2026)", () => {
+    const text = b6().join("\n");
+    assert.ok(!text.includes("[["), text);
+    assert.ok(de.syncConsent.accept.endsWith("Ja, abgleichen"), de.syncConsent.accept);
+    for (const expected of [
+      "Bist du angemeldet und stimmst du zu",
+      "Nach der Anmeldung fragt FoodTracker dich danach",
+      `„${de.syncConsent.accept.replace(/^\S+ /, "")}“`,
+      "ohne deine Zustimmung bleiben sie auf deinem Gerät",
+      "Deine Antwort gilt für dein Konto",
+      "Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO)",
+      "Unverträglichkeiten und Körperdaten sind Gesundheitsdaten",
+      "Art. 7 Abs. 3 DSGVO",
+      "wie in B5 beschrieben (Art: Abgleich mit dem Konto)",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+    assert.ok(!text.includes("heute beginnt er noch mit der Anmeldung"), "beginnt nicht mehr ohne Nachfrage");
+  });
+
+  it("sagt mit den Wörtern der App, wie man den Abgleich ausschaltet und was der Server dann löscht", () => {
+    const text = b6().join("\n");
+    for (const expected of [
+      `„${de.syncConsent.switchOff}“`,
+      "der Server löscht dann alles, was er davon zu deinem Konto gespeichert hat, samt der Bilddateien",
+      "für alle deine Geräte",
+      "den Zählerstand des Abgleichs",
+      "Auf deinen Geräten bleibt alles erhalten",
+      "Speicherdauer: bis du den Abgleich ausschaltest, spätestens bis du dein Konto löschst",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt in „Kurz gesagt“, dass der Abgleich nur mit Einwilligung läuft und sich ausschalten lässt", () => {
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks.join("\n") ?? "";
+    assert.ok(summary.includes("nur mit deiner Einwilligung (B2, B6)"), summary);
+    assert.ok(summary.includes("Im Profil kannst du den Abgleich ausschalten"), summary);
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    for (const block of b6()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks ?? [];
+    const line = summary.find((b) => b.includes("(B2, B6)"));
+    assert.ok(line && md.includes(flat(line)), `„Kurz gesagt“ nicht im Entwurf: ${line}`);
+  });
+});
+
 describe("Speicherdauer in B4 (Community, Fotos, Bewertungen und Meldungen, Backlog V0.1 Teil 2b)", () => {
   const b4 = () =>
     datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B4. Community, Fotos, Bewertungen und Meldungen")?.blocks ?? [];
@@ -518,14 +572,14 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
     assert.ok(!text.includes("Cloudflare Tunnel"), "ohne KI vom Laptop kein Tunnel");
   });
 
-  it("lassen danach nur offen, was noch gebaut wird: Einwilligung vor dem Abgleich (B6)", () => {
+  it("lassen danach nur den Hinweis oben in Teil B offen (Schluss von V0.2)", () => {
     // Die Speicherfristen in B4 und B5 stehen seit V0.1 Teil 2b, seit Teil 3 gibt es keinen Abschnitt zum Lieferdienst
-    // mehr, seit V0.2 Teil 2 fragt die App vor der Sicherung des Tagebuchs (B5). V0.2 Teil 3 fragt vor dem Abgleich
-    // (B6). Danach entfällt der Hinweis oben in Teil B.
+    // mehr, seit V0.2 Teil 2 fragt die App vor der Sicherung des Tagebuchs (B5), seit Teil 3b vor dem Abgleich (B6).
+    // Der Hinweis oben in Teil B entfällt zum Schluss von V0.2.
     const open = datenschutz({ withServer: true }, COMPLETE)
       .filter((s) => s.blocks.some((b) => b.includes("[[")))
       .map((s) => s.title);
-    assert.deepEqual(open, ["Teil B – Funktionen mit Server", "B6. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)"]);
+    assert.deepEqual(open, ["Teil B – Funktionen mit Server"]);
   });
 
   it("hat ohne echten Lieferdienst keinen Abschnitt dazu und zählt Teil B ohne Lücke (Antwort 5 vom 10.12.2026)", () => {

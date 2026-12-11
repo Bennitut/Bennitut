@@ -4,6 +4,7 @@ import { DiaryConsentCard } from "../../components/DiaryConsent";
 import { InstallHint } from "../../components/InstallHint";
 import { RecipeThumb } from "../../components/RecipeThumb";
 import { StorageWarning } from "../../components/StorageWarning";
+import { SyncConsentCard } from "../../components/SyncConsent";
 import { Card, Chip, HeroCard, Muted, ProgressBar, Screen, useAppTheme } from "../../components/ui";
 import { daysBetween } from "../../lib/dates";
 import { useI18n } from "../../lib/i18n";
@@ -90,6 +91,8 @@ export default function TodayScreen() {
         )}
       </Card>
 
+      {/* Nach der Anmeldung: vor dem Abgleich mit dem Konto fragen (lib/syncConsent.ts). */}
+      <SyncConsentCard />
       {/* Nach dem ersten Eintrag, mit Server: vor der Sicherung des Tagebuchs fragen (lib/diaryBackup.ts). */}
       <DiaryConsentCard />
     </Screen>

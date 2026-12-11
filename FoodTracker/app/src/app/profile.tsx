@@ -6,6 +6,7 @@ import { ComingSoonNote } from "../components/ComingSoon";
 import { DiaryConsentQuestion } from "../components/DiaryConsent";
 import { legalDraftState } from "../components/Legal";
 import { StorageWarning } from "../components/StorageWarning";
+import { SyncConsentCard, SyncConsentQuestion } from "../components/SyncConsent";
 import { Badge, Button, Card, Chip, ChipRow, Field, Muted, NutrientRow, Screen, ShowMore, SyncedInput, useAppTheme } from "../components/ui";
 import type { TKey } from "../i18n";
 import { providerName } from "../lib/account";
@@ -51,6 +52,9 @@ export default function ProfileScreen() {
     switchOffDiaryBackup,
     refreshConsents,
     dataSyncStatus,
+    syncStatus,
+    askSyncConsent,
+    switchOffSync,
     refreshSync,
     auth,
     setAuth,
@@ -70,6 +74,11 @@ export default function ProfileScreen() {
   const [switchingOff, setSwitchingOff] = useState(false);
   /** „Automatische Sicherung einschalten“: zeigt die Frage mit dem Kern von B5 (components/DiaryConsent.tsx). */
   const [askingBackup, setAskingBackup] = useState(false);
+  /** „Abgleich mit dem Konto einschalten“: zeigt die Frage mit dem Kern von B6 (components/SyncConsent.tsx). */
+  const [askingSync, setAskingSync] = useState(false);
+  /** Ergebnis von „Abgleich ausschalten“; `switchingSyncOff`, solange der Server löscht. */
+  const [syncMessage, setSyncMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [switchingSyncOff, setSwitchingSyncOff] = useState(false);
   /** Bestätigung nach „Konto löschen“ (dann ist man abgemeldet). */
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   /** Bestätigung nach „Erlaubnis widerrufen“ (KI-Funktionen). */
@@ -138,6 +147,10 @@ export default function ProfileScreen() {
         return null;
       case "local":
         return t("history.dataLocal");
+      case "unasked":
+        return t("syncConsent.unasked");
+      case "disabled":
+        return t("syncConsent.disabled");
       case "synced":
         // Ein älterer Server kennt nicht alles, was diese App abgleicht: sagen, was auf dem Gerät bleibt.
         if (dataSyncStatus.lacking.length > 0) {
@@ -206,6 +219,27 @@ export default function ProfileScreen() {
     );
   };
 
+  // „Abgleich ausschalten“ (lib/syncConsent.ts): Widerruf der Einwilligung, der Server löscht alles Abgeglichene – für
+  // alle Geräte des Kontos. Auf dem Gerät bleibt alles; einschalten lässt sich der Abgleich hier wieder.
+  const switchOffDataSync = async () => {
+    setSyncMessage(null);
+    const sure = await confirmAction({
+      title: t("syncConsent.switchOffTitle"),
+      message: t("syncConsent.switchOffText"),
+      confirm: t("syncConsent.switchOffConfirm"),
+      cancel: t("common.cancel"),
+    });
+    if (!sure) return;
+    setSwitchingSyncOff(true);
+    const result = await switchOffSync();
+    setSwitchingSyncOff(false);
+    setSyncMessage(
+      result === "deleted" || result === "local"
+        ? { text: t(result === "deleted" ? "syncConsent.switchedOff" : "syncConsent.switchedOffLocal"), error: false }
+        : { text: t(result === "offline" ? "syncConsent.switchOffOffline" : "syncConsent.switchOffFailed"), error: true },
+    );
+  };
+
   const importHistory = async () => {
     setBackupMessage(null);
     let text: string | null;
@@ -265,6 +299,8 @@ export default function ProfileScreen() {
         )}
         {hasServer() ? <Muted>{t(server.key, { model: server.model })}</Muted> : null}
       </Card>
+      {/* Nach der Anmeldung: vor dem Abgleich mit dem Konto fragen (lib/syncConsent.ts). */}
+      <SyncConsentCard />
       {auth ? <AccountManage auth={auth} onDeleted={() => setAccountNotice(t("account.deleted"))} /> : null}
 
       <Card title={t("profile.you")} icon="🙋">
@@ -414,6 +450,24 @@ export default function ProfileScreen() {
         ) : null}
         {serverBackupMessage ? <Text style={serverBackupMessage.error ? styles.error : styles.text}>{serverBackupMessage.text}</Text> : null}
         {dataText ? <Text style={styles.text}>{dataText}</Text> : null}
+        {/* Abgleich mit dem Konto: ohne Einwilligung erst die Frage mit dem Kern von B6 (oben, sonst hier hinter dem
+            Knopf), mit Einwilligung ausschaltbar (components/SyncConsent.tsx). */}
+        {auth && hasServer() ? (
+          syncStatus === "on" ? (
+            <Button label={t("syncConsent.switchOff")} variant="secondary" loading={switchingSyncOff} onPress={switchOffDataSync} />
+          ) : askingSync ? (
+            <SyncConsentQuestion onDone={() => setAskingSync(false)} onCancel={() => setAskingSync(false)} />
+          ) : askSyncConsent ? null : (
+            <Button
+              label={t("syncConsent.switchOn")}
+              onPress={() => {
+                setSyncMessage(null);
+                setAskingSync(true);
+              }}
+            />
+          )
+        ) : null}
+        {syncMessage ? <Text style={syncMessage.error ? styles.error : styles.text}>{syncMessage.text}</Text> : null}
         <Button label={t("history.exportCsv")} variant="secondary" onPress={() => exportHistory("csv")} />
         <Button label={t("history.exportJson")} variant="secondary" onPress={() => exportHistory("json")} />
         <Button label={t("history.importJson")} variant="secondary" onPress={importHistory} />

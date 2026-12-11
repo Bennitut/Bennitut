@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "rea
 import { useAiConsent } from "../../components/AiConsent";
 import { AiStarting } from "../../components/AiStarting";
 import { RecipeThumb } from "../../components/RecipeThumb";
+import { SyncConsentCard } from "../../components/SyncConsent";
 import { Button, Card, Chip, ChipRow, ErrorText, Muted, Screen, ShowMore, SyncedInput, useAppTheme } from "../../components/ui";
 import { ApiError, hasServer, api } from "../../lib/api";
 import { MONTH_WEEKS, PlanError, matchesPreferences, planMonth, weekOfDay } from "../../lib/catalog";
@@ -239,6 +240,8 @@ export default function PlanScreen() {
   return (
     <Screen>
       {consent.dialog}
+      {/* Neues Gerät nach der Anmeldung: Plan und Essgewohnheiten kommen erst nach „Ja, abgleichen“ vom Konto. */}
+      {!settings.onboarded ? <SyncConsentCard /> : null}
       {!settings.onboarded ? (
         <Card title={t("plan.onboardingTitle")} icon="👋">
           <Muted>{t("plan.onboardingText")}</Muted>

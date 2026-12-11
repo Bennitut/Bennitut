@@ -1,8 +1,9 @@
 // Ende-zu-Ende-Test im Browser (headless Chromium über Playwright) mit echtem Server – so, wie Benjamin die App nach
 // Vorrang 1 (9.5) ausprobieren soll:
 //
-//   1. Konto anlegen, Daten anlegen (Fragebogen und Monatsplan, eine Mahlzeit „Gegessen“, zwei Zeilen der Einkaufsliste
-//      abgehakt und in den Vorrat gebucht, ein Favorit), warten, bis alles beim Server ist;
+//   1. Konto anlegen und den Abgleich mit dem Konto erlauben („Ja, abgleichen“), Daten anlegen (Fragebogen und
+//      Monatsplan, eine Mahlzeit „Gegessen“, zwei Zeilen der Einkaufsliste abgehakt und in den Vorrat gebucht, ein
+//      Favorit), warten, bis alles beim Server ist;
 //   2. abmelden, Browserdaten löschen (wie „Website-Daten löschen“ im Browser: localStorage, Cookies, alles), neu
 //      anmelden – Plan, Tagebuch, Häkchen, Vorrat und Favorit sind wieder da;
 //   3. ein Rezept aus einem Testvideo mit Ton importieren: Die App lädt das Video hoch, der Server zieht mit echtem
@@ -393,7 +394,12 @@ async function main() {
     await field("Passwort").fill(password);
     await button("Konto anlegen").click();
     await see("Angemeldet als Ende zu Ende", "nach der Registrierung");
-    step("Konto mit E-Mail und Passwort angelegt");
+    // Vor dem Abgleich mit dem Konto fragt die App (Backlog V0.2 Teil 3b) – erst nach „Ja, abgleichen“ gehen Plan,
+    // Vorrat und Essgewohnheiten zum Konto. Nach dem Löschen der Browserdaten gilt das Ja des Kontos ohne neue Frage.
+    await see("Mit deinem Konto abgleichen?", "Frage nach dem Abgleich");
+    await button("🔄 Ja, abgleichen").click();
+    await page.getByText("Mit deinem Konto abgleichen?", { exact: true }).waitFor({ state: "detached", timeout: 15_000 });
+    step("Konto mit E-Mail und Passwort angelegt, Abgleich mit dem Konto erlaubt");
 
     // 2. Daten anlegen: Fragebogen und Monatsplan, eine Mahlzeit gegessen, zwei Zeilen gekauft und gebucht, ein Favorit.
     await page.goto(`${site}/plan`, { waitUntil: "networkidle" });
