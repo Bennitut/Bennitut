@@ -88,6 +88,35 @@ export function fromServerConsent(backup: DiaryBackup, owner: string, consent: C
   return status === "off" && backup.owner === owner ? backup : { on: false, version: null, at: consent.at, owner };
 }
 
+const isConsentEvent = (value: unknown): value is ConsentEvent => {
+  if (!value || typeof value !== "object") return false;
+  const { kind, action, version, at } = value as Record<string, unknown>;
+  return typeof kind === "string" && (action === "given" || action === "withdrawn") && typeof version === "number" && Number.isInteger(version) && isTime(at);
+};
+
+/**
+ * Seit V0.2 Teil 2b nimmt der Server das Tagebuch nur mit Einwilligung an (server/src/consent/store.ts,
+ * whileConsented). Fehlt sie, antwortet er mit 403 „consent_required“ und dem letzten Ereignis – das liefert diese
+ * Funktion (null, wenn es keins gibt oder es unlesbar ist); bei anderen Fehlern undefined.
+ */
+export function consentRequired(e: unknown): { consent: ConsentEvent | null } | undefined {
+  if ((e as { code?: unknown } | null)?.code !== "consent_required") return undefined;
+  const consent = ((e as { details?: { consent?: unknown } }).details ?? {}).consent;
+  return { consent: isConsentEvent(consent) ? consent : null };
+}
+
+/**
+ * Was nach „consent_required“ gilt: Nach einem Widerruf – etwa auf einem anderen Gerät des Kontos, auch mitten in einem
+ * Abgleich – bleibt die Sicherung aus. Kennt der Server keine Einwilligung (z. B. nach dem Umzug auf eine leere
+ * Datenbank oder wenn er sie früher nicht speichern konnte), fragt die App neu. Gilt die Antwort inzwischen für einen
+ * anderen Besitzer (angemeldet, abgemeldet), ändert sich nichts.
+ */
+export function afterConsentRequired(backup: DiaryBackup, owner: string, consent: ConsentEvent | null): DiaryBackup {
+  if (backup.owner !== owner) return backup;
+  if (consent?.action === "withdrawn") return fromServerConsent(backup, owner, consent);
+  return backup.on ? DEFAULT_DIARY_BACKUP : backup;
+}
+
 /** Die Frage auf „Heute“: nach dem ersten Eintrag, sobald ein Server eingestellt ist, bis eine Antwort da ist. */
 export function showDiaryQuestion(p: { server: boolean; entries: number; status: DiaryBackupStatus; signedIn: boolean; claimed: boolean }): boolean {
   // Mit Konto erst, wenn das Gerät übernommen ist – danach kommt die Einwilligung des Kontos (GET /api/consents).

@@ -289,6 +289,8 @@ async function main() {
     // Umzug beim Start: Die Datei der älteren Fassung ist in der Datenbank und danach gelöscht.
     if (!/Sicherung der Ernährungshistorie aus .* übernommen: 1 Konto bzw\. Gerät mit 1 Eintrag/.test(api.log())) failures.push(`Umzug aus data/diary/ nicht gemeldet:\n${api.log()}`);
     if (fs.existsSync(path.join(dataDir, "diary"))) failures.push("data/diary/ liegt nach dem Umzug noch da");
+    // Seit V0.2 Teil 2b gibt der Server das Tagebuch nur mit Einwilligung heraus – auch zum Nachsehen hier.
+    await fetch(`${API}/api/consents/diary`, { method: "PUT", headers: { "Content-Type": "application/json", "X-Device-Id": oldDevice }, body: JSON.stringify({ version: 1 }) });
     const fromFile = await diaryOf({ "X-Device-Id": oldDevice });
     if (fromFile.length !== 1 || fromFile[0].entry?.title !== "Krautfleckerl" || fromFile[0].updatedAt !== "2026-11-19T17:30:00.000Z") failures.push(`Tagebuch aus der Datei: ${JSON.stringify(fromFile)}`);
     step("Sicherung des Tagebuchs beim Start aus data/diary/ in die Datenbank übernommen");
@@ -451,6 +453,9 @@ async function main() {
       // Älterer Server ohne Einwilligungen (/api/consents gibt es nicht): Einwilligung nur auf dem Gerät, die App fragt
       // trotzdem; „Sicherung ausschalten“ löscht ohne Konto wie bisher über DELETE /api/diary/device.
       await backupContext.route(`${API}/api/consents**`, (route) => route.fulfill({ status: 404, contentType: "text/plain", body: "404 Not Found" }));
+      // Ein älterer Server verlangte vor dem Abgleich keine Einwilligung, der echte hier schon (V0.2 Teil 2b) – deshalb
+      // steht sie direkt beim Server, an der Weiterleitung des Browsers vorbei.
+      await fetch(`${API}/api/consents/diary`, { method: "PUT", headers: { "Content-Type": "application/json", "X-Device-Id": device }, body: JSON.stringify({ version: 1 }) });
       await switchOn("älterer Server");
       bp.once("dialog", (dialog) => dialog.accept());
       await bpButton("Sicherung ausschalten").click();
@@ -587,12 +592,12 @@ async function main() {
     step("Gerätedaten beim Registrieren ins Konto übernommen (Sterne ohne Konto gehören dem Konto, Hinweis im Profil)");
     // Erst nach „Ja, sichern“ kommt das Tagebuch des Geräts ins Konto (erster Abgleich mit dem Konto, Backlog V0.2 Teil 2).
     await page.waitForTimeout(1500);
-    if ((await diaryOf({ "X-Device-Id": "e2e-geraet-0001", Authorization: `Bearer ${token}` })).length !== 0) failures.push("Tagebuch ohne Einwilligung im Konto");
+    const account = await (await fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
+    if (!account.id) failures.push(`Konto nicht abrufbar: ${JSON.stringify(account)}`);
+    if (recordsOf(path.join(dataDir, "foodtracker.db"), `user:${account.id}`) !== 0) failures.push("Tagebuch ohne Einwilligung im Konto");
     await see("Deine Historie liegt nur auf diesem Gerät", "Sicherung vor der Einwilligung");
     await button("☁️ Automatische Sicherung einschalten").click();
     await button("☁️ Ja, sichern").click();
-    const account = await (await fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
-    if (!account.id) failures.push(`Konto nicht abrufbar: ${JSON.stringify(account)}`);
     let inAccount = [];
     for (let i = 0; i < 50 && !inAccount.some((r) => r.id === "e2e-tagebuch-1"); i++) {
       await page.waitForTimeout(200);
@@ -1169,10 +1174,17 @@ async function main() {
       await stopServer(otherServer);
       for (const f of fs.readdirSync(otherDir)) fs.rmSync(path.join(otherDir, f), { recursive: true, force: true });
       otherServer = await startServer(otherDir, otherPort);
-      if ((await diaryAt(OTHER, { "X-Device-Id": otherDevice })).length !== 0) failures.push("Neue Datenbank ist nicht leer");
+      const otherDb = path.join(otherDir, "foodtracker.db");
+      if (recordsOf(otherDb, `device:${otherDevice}`) !== 0) failures.push("Neue Datenbank ist nicht leer");
       await sp.reload({ waitUntil: "networkidle" });
+      // Die leere Datenbank kennt die Einwilligung nicht (V0.2 Teil 2b): Der Server lehnt ab (403 consent_required),
+      // die App fragt neu, statt still hochzuladen – nach dem Ja gleicht sie von vorn ab.
+      await spSee("Deine Historie liegt nur auf diesem Gerät", "Neue Frage nach dem Umzug auf eine leere Datenbank");
+      if (recordsOf(otherDb, `device:${otherDevice}`) !== 0) failures.push("Tagebuch ohne Einwilligung in der neuen Datenbank");
+      await sp.getByRole("button", { name: "☁️ Automatische Sicherung einschalten", exact: true }).click();
+      await sp.getByRole("button", { name: "☁️ Ja, sichern", exact: true }).click();
       await until(async () => (await diaryAt(OTHER, { "X-Device-Id": otherDevice })).includes("e2e-wechsel-1"), "Nach dem Umzug auf eine leere Datenbank fehlt das Tagebuch");
-      step("Umzug auf eine leere Datenbank: andere Kennung, die App gleicht von vorn ab – das Tagebuch ist wieder da");
+      step("Umzug auf eine leere Datenbank: andere Kennung und keine Einwilligung – die App fragt neu, nach dem Ja ist das Tagebuch wieder da");
 
       await sp.goto(`${site}/server`, { waitUntil: "networkidle" });
       await sp.getByRole("button", { name: "Zurück zur Standard-Adresse", exact: true }).click();

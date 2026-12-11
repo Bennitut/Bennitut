@@ -258,8 +258,8 @@ Anmeldung im Schlüsselbund bzw. Keystore, im Browser in localStorage.
 > Antwort 4 vom 10.12.2026). Ohne Angabe steht hier und in B7 ein Platzhalter; ein anderer Dienst braucht eigene Sätze.
 
 Meldest du dich an, gehört dem Konto danach auch, was dieses Gerät vorher ohne Konto auf dem Server gespeichert hat:
-Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und die Sicherung deines Tagebuchs samt deiner Einwilligung dazu
-(B4, B5). Die Sicherung unter der Geräte-Kennung wird dabei gelöscht.
+Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und deine Einwilligungen (B4, B5), die Sicherung deines Tagebuchs
+aber nur, wenn danach dort deine Einwilligung gilt (B5). Die Sicherung unter der Geräte-Kennung wird dabei gelöscht.
 
 Im Nutzerverzeichnis sehen andere angemeldete Nutzer:innen deinen Namen, deine Rolle, seit wann du dabei bist und wie
 viele Fotos und Rezepte du geteilt hast – nicht deine E-Mail-Adresse. Admins sehen im Admin-Bereich zusätzlich
@@ -445,21 +445,23 @@ wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“;
 auch selbst einschalten. Erst nach „Ja, sichern“ geht dein Tagebuch auf den Server. Ohne deine Zustimmung bleibt dein
 Tagebuch auf deinem Gerät. Bist du angemeldet, gehört die Sicherung zu deinem Konto – so kommt deine Historie auf einem
 neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur zufälligen Geräte-Kennung aus Abschnitt 2.
-Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto (B2). Löschst du einen Eintrag, löscht
-FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des Eintrags und Zeitpunkt, ohne Inhalt),
+Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto, wenn danach dort deine Einwilligung gilt (es
+zählt deine letzte Antwort, auf dem Gerät oder im Konto); sonst löscht der Server sie; auf deinem Gerät bleibt dein
+Tagebuch (B2). Löschst du einen Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des Eintrags und Zeitpunkt, ohne Inhalt),
 damit er von deinen anderen Geräten nicht zurückkommt.
 
 Im Profil unter 💾 Sicherung schaltest du die Sicherung mit „Sicherung ausschalten“ jederzeit aus und widerrufst damit
-deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte. Auf dem Gerät bleibt dein Tagebuch
-dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie wieder einschaltest.
+deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte, auch was ein anderes Gerät gerade
+noch hochlädt. Auf dem Gerät bleibt dein Tagebuch dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie wieder einschaltest.
 
 > **Für Benjamin:** Was und wie viel jemand isst, kann Rückschlüsse auf die Gesundheit zulassen (etwa bei einer Diät
 > oder Erkrankung) und dann als Gesundheitsdatum nach Art. 9 DSGVO gelten. Entschieden am 10.12.2026 (Antworten 1 und
 > 2): die Sicherung erst nach deiner ausdrücklichen Einwilligung starten, im Profil abschaltbar, und automatisch
 > löschen, wenn 12 Monate keine Anfrage dieses Geräts kam. Seit 11.12.2026 fragt die App vorher (Backlog V0.2 Teil 2);
 > wer schon vorher mit einem Server sicherte, wird ebenfalls gefragt – diese ältere Sicherung bleibt auf dem Server,
-> bis die Person antwortet, und „Nein“ löscht sie dort. Ab V0.2 Teil 2b nimmt auch der Server ohne Einwilligung keine
-> Sicherung mehr an.
+> bis die Person antwortet, und „Nein“ löscht sie dort. Seit V0.2 Teil 2b (11.12.2026) nimmt auch der Server ohne
+> Einwilligung keine Sicherung mehr an (403 `consent_required`, die App fragt dann neu), und beim Anmelden löscht er
+> eine ältere Sicherung des Geräts, wenn im Konto danach keine Einwilligung gilt.
 
 Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn was du
 isst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin geschah, bleibt

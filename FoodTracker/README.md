@@ -800,8 +800,13 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   `PUT /api/consents/diary`, erst dann beginnt der Abgleich; „Sicherung ausschalten“ → `DELETE /api/consents/diary`
   (erst aus, dann auf einen laufenden Abgleich warten, dann widerrufen); mit Konto gilt die Einwilligung des Kontos
   (`GET /api/consents` nach der Anmeldung und beim Öffnen des Profils). Die Antwort gilt je Konto bzw. Geräte-Kennung
-  des Servers. Ein älterer Server ohne `/api/consents` (404): Einwilligung nur auf dem Gerät. Die Einwilligung in die
-  KI-Funktionen liegt bis V0.2 Teil 4 nur auf dem Gerät.
+  des Servers. Ein älterer Server ohne `/api/consents` (404): Einwilligung nur auf dem Gerät. Seit V0.2 Teil 2b nimmt
+  `POST /api/diary/sync` das Tagebuch nur mit geltender Einwilligung an (`whileConsented`), sonst `403
+  consent_required` mit `kind` und dem letzten Ereignis; fällt ein Widerruf mitten in einen Abgleich, löscht der Server,
+  was der Abgleich danach noch schrieb. Die App fragt darauf neu (keine Einwilligung, z. B. leere Datenbank) bzw. bleibt
+  nach einem Widerruf aus. Beim Anmelden kommt die Sicherung des Geräts nur ins Konto, wenn dort danach eine
+  Einwilligung gilt (`merged`), sonst löscht der Server sie. Die Einwilligung in die KI-Funktionen liegt bis V0.2 Teil 4
+  nur auf dem Gerät.
 - **Neuere App, älterer Server:** Bringt eine App eine Art mit, die der Server noch nicht kennt (z. B. `photos` an ein
   noch offenes älteres Server-Fenster oder einen Server im Internet, der noch nicht neu gebaut ist), übergeht er sie und
   antwortet nur zu den übrigen; Server bis 03.12.2026 lehnten so eine Anfrage ganz ab (400 mit `unrecognized_keys`) –

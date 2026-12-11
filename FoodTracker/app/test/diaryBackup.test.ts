@@ -4,7 +4,9 @@ import { emptyDiary, type DiaryState } from "../src/lib/diary";
 import {
   DEFAULT_DIARY_BACKUP,
   DIARY_CONSENT_VERSION,
+  afterConsentRequired,
   answerDiaryBackup,
+  consentRequired,
   diaryBackupStatus,
   forgetServerBackup,
   fromServerConsent,
@@ -129,6 +131,47 @@ describe("Mit Konto gilt die Einwilligung des Kontos (GET /api/consents)", () =>
     assert.equal(fromServerConsent(same, ACCOUNT, given), same);
     const off = fromServerConsent(same, ACCOUNT, withdrawn);
     assert.equal(fromServerConsent(off, ACCOUNT, withdrawn), off);
+  });
+});
+
+// V0.2 Teil 2b: Der Server nimmt das Tagebuch nur mit Einwilligung an – fehlt sie, antwortet er mit 403
+// „consent_required“ und dem letzten Ereignis (server/src/consent/store.ts, whileConsented).
+describe("Der Server verlangt die Einwilligung (403 consent_required)", () => {
+  const withdrawn = { kind: "diary" as const, action: "withdrawn" as const, version: DIARY_CONSENT_VERSION, at: "2026-12-11T13:00:00.000Z" };
+  const refused = (consent: unknown) => ({ code: "consent_required", status: 403, details: { error: "consent_required", kind: "diary", consent } });
+
+  it("fragt neu, wenn der Server keine Einwilligung kennt – z. B. nach dem Umzug auf eine leere Datenbank", () => {
+    const yes = answerDiaryBackup(true, DEVICE, at("2026-12-11T09:00:00Z"));
+    const after = afterConsentRequired(yes, DEVICE, null);
+    assert.deepEqual(after, DEFAULT_DIARY_BACKUP);
+    assert.equal(diaryBackupStatus(after, DEVICE), "unasked");
+  });
+
+  it("bleibt nach einem Widerruf aus – auch wenn er auf einem anderen Gerät mitten in einen Abgleich fiel", () => {
+    const yes = answerDiaryBackup(true, ACCOUNT, at("2026-12-11T09:00:00Z"));
+    const after = afterConsentRequired(yes, ACCOUNT, withdrawn);
+    assert.deepEqual(after, { on: false, version: null, at: withdrawn.at, owner: ACCOUNT });
+    assert.equal(diaryBackupStatus(after, ACCOUNT), "off");
+  });
+
+  it("ändert nichts, wenn die Antwort inzwischen für einen anderen Besitzer gilt oder schon aus ist", () => {
+    const account = answerDiaryBackup(true, ACCOUNT);
+    assert.equal(afterConsentRequired(account, DEVICE, null), account);
+    assert.equal(afterConsentRequired(account, DEVICE, withdrawn), account);
+    const no = answerDiaryBackup(false, DEVICE);
+    assert.equal(afterConsentRequired(no, DEVICE, null), no);
+  });
+
+  it("liest das letzte Ereignis aus der Antwort – Unlesbares zählt als keins, andere Fehler gar nicht", () => {
+    assert.deepEqual(consentRequired(refused(withdrawn)), { consent: withdrawn });
+    assert.deepEqual(consentRequired(refused(null)), { consent: null });
+    for (const broken of [undefined, "widerrufen", { ...withdrawn, action: "vielleicht" }, { ...withdrawn, version: "1" }, { ...withdrawn, at: "gestern" }]) {
+      assert.deepEqual(consentRequired(refused(broken)), { consent: null }, JSON.stringify(broken));
+    }
+    assert.equal(consentRequired({ code: "network", status: 0, details: {} }), undefined);
+    assert.equal(consentRequired({ code: "ai_consent_required", status: 403, details: {} }), undefined);
+    assert.equal(consentRequired(new Error("kaputt")), undefined);
+    assert.equal(consentRequired(null), undefined);
   });
 });
 

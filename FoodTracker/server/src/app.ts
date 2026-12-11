@@ -854,6 +854,12 @@ export function createApp({
     return c.body(null, 204);
   });
 
+  /** Die Sicherung des Tagebuchs eines Besitzers löschen – bei einem Gerät samt dem Tag der letzten Anfrage. */
+  const removeDiaryBackup = async (owner: string): Promise<void> => {
+    await diary.remove(owner);
+    if (owner.startsWith("device:")) await activity.forget(owner.slice("device:".length));
+  };
+
   // Sicherung der Ernährungshistorie: Die App schickt Neues, Geändertes und Gelöschtes und bekommt, was sie noch nicht
   // kennt (siehe app/src/lib/diary.ts). Mit Konto gehört die Historie dem Konto, sonst der Geräte-ID.
   app.post("/api/diary/sync", async (c) => {
@@ -861,16 +867,29 @@ export function createApp({
     // Abgelaufene Sitzung: nicht still unter der Geräte-ID speichern, sondern melden – die App meldet dann ab.
     if (bearer(c) && !user) throw new AuthError("invalid_token");
     const owner = user ? `user:${user.id}` : `device:${deviceId(c)}`;
-    const body = DiarySyncBody.parse(await readJson(c));
-    // Ohne Konto: Geräte-IDs kann sich jede:r ausdenken – deshalb höchstens so viele Einträge je Adresse und Stunde,
-    // wie ein Gerät mit jahrelanger Historie beim ersten Abgleich schickt (Konten haben ihre Obergrenze im Speicher).
-    if (!user) {
-      const wait = limits.diary.take(`diary:${clients.key(c)}`, body.changes.length);
-      if (wait > 0) throw new TooManyRequestsError("rate_limited", wait);
-    }
-    const changes = body.changes.map((r) => ({ id: r.id, updatedAt: r.updatedAt, entry: r.entry ? { ...r.entry, id: r.id, updatedAt: r.updatedAt } : null }));
     try {
-      return c.json({ owner, ...(await diary.sync(owner, body.since, changes, body.database)) });
+      // Nur mit Einwilligung (Datenschutzerklärung B5, Backlog V0.2 Teil 2b) – mit Konto die des Kontos. Ohne bzw.
+      // nach einem Widerruf, auch einem, der mitten in diesen Abgleich fällt: 403 mit dem letzten Ereignis; die App
+      // fragt dann neu bzw. bleibt aus (app/src/lib/diaryBackup.ts).
+      const outcome = await consents.whileConsented(
+        owner,
+        "diary",
+        async () => {
+          const body = DiarySyncBody.parse(await readJson(c));
+          // Ohne Konto: Geräte-IDs kann sich jede:r ausdenken – deshalb höchstens so viele Einträge je Adresse und
+          // Stunde, wie ein Gerät mit jahrelanger Historie beim ersten Abgleich schickt (Konten haben ihre Obergrenze
+          // im Speicher).
+          if (!user) {
+            const wait = limits.diary.take(`diary:${clients.key(c)}`, body.changes.length);
+            if (wait > 0) throw new TooManyRequestsError("rate_limited", wait);
+          }
+          const changes = body.changes.map((r) => ({ id: r.id, updatedAt: r.updatedAt, entry: r.entry ? { ...r.entry, id: r.id, updatedAt: r.updatedAt } : null }));
+          return diary.sync(owner, body.since, changes, body.database);
+        },
+        () => removeDiaryBackup(owner),
+      );
+      if (!outcome.allowed) return c.json({ error: "consent_required", kind: "diary", consent: outcome.consent }, 403);
+      return c.json({ owner, ...outcome.value });
     } catch (e) {
       if (e instanceof DiaryFullError) return c.json({ error: "diary_full" }, 413);
       throw e;
@@ -883,8 +902,7 @@ export function createApp({
   app.delete("/api/diary/device", async (c) => {
     const device = deviceId(c);
     await consents.withdraw(`device:${device}`, "diary");
-    await diary.remove(`device:${device}`);
-    await activity.forget(device);
+    await removeDiaryBackup(`device:${device}`);
     return c.body(null, 204);
   });
 
@@ -924,10 +942,7 @@ export function createApp({
     const kind = ConsentKindParam.parse(c.req.param("kind"));
     const owner = await consentOwner(c, kind);
     const result = await consents.withdraw(owner, kind);
-    if (kind === "diary") {
-      await diary.remove(owner);
-      if (owner.startsWith("device:")) await activity.forget(owner.slice("device:".length));
-    }
+    if (kind === "diary") await removeDiaryBackup(owner);
     if (kind === "sync") await removeSyncedData(synced, owner, images);
     return c.json(result);
   });
@@ -1081,15 +1096,21 @@ export function createApp({
     const user = await requireUser(c);
     const device = deviceId(c);
     const actor = `user:${user.id}`;
-    // Zuerst das Tagebuch: Nur dort kann es scheitern (Konto voll), dann bleibt alles beim Gerät.
-    let diaryEntries: number;
-    try {
-      diaryEntries = await diary.transfer(`device:${device}`, actor);
-    } catch (e) {
-      if (e instanceof DiaryFullError) return c.json({ error: "diary_full" }, 413);
-      throw e;
+    // Zuerst das Tagebuch: Nur dort kann es scheitern (Konto voll), dann bleibt alles beim Gerät. Die Sicherung des
+    // Geräts kommt nur mit, wenn danach im Konto eine Einwilligung gilt (Backlog V0.2 Teil 2b; je Art das neueste
+    // Ereignis aus Gerät und Konto) – sonst löscht der Server sie, das Gerät hat ja alles.
+    let diaryEntries = 0;
+    if ((await consents.merged(`device:${device}`, actor)).diary?.action === "given") {
+      try {
+        diaryEntries = await diary.transfer(`device:${device}`, actor);
+      } catch (e) {
+        if (e instanceof DiaryFullError) return c.json({ error: "diary_full" }, 413);
+        throw e;
+      }
+    } else {
+      await removeDiaryBackup(`device:${device}`);
     }
-    // Mit der Sicherung kommen die Einwilligungen des Geräts ins Konto; je Art gilt das neueste Ereignis (consent/store.ts).
+    // Die Einwilligungen des Geräts kommen ins Konto (Nachweis); je Art gilt das neueste Ereignis (consent/store.ts).
     await consents.transfer(`device:${device}`, actor);
     return c.json({ ...(await community.transferActor(device, actor)), ...(await feedback.transferActor(device, actor)), diary: diaryEntries });
   });

@@ -565,8 +565,9 @@ function partB(b: Betrieb): LegalSection[] {
           "des Sitzungsschlüssels; eine Sitzung gilt 30 Tage. Auf deinem Gerät liegt die Anmeldung im Schlüsselbund bzw. " +
           "Keystore, im Browser in localStorage.",
         "Meldest du dich an, gehört dem Konto danach auch, was dieses Gerät vorher ohne Konto auf dem Server gespeichert " +
-          "hat: Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und die Sicherung deines Tagebuchs samt deiner " +
-          "Einwilligung dazu (B4, B5). Die Sicherung unter der Geräte-Kennung wird dabei gelöscht.",
+          "hat: Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und deine Einwilligungen (B4, B5), die Sicherung " +
+          "deines Tagebuchs aber nur, wenn danach dort deine Einwilligung gilt (B5). Die Sicherung unter der " +
+          "Geräte-Kennung wird dabei gelöscht.",
         "Im Nutzerverzeichnis sehen andere angemeldete Nutzer:innen deinen Namen, deine Rolle, seit wann du dabei bist " +
           "und wie viele Fotos und Rezepte du geteilt hast – nicht deine E-Mail-Adresse. Admins sehen im Admin-Bereich " +
           "zusätzlich E-Mail-Adresse und letzte Anmeldung.",
@@ -650,11 +651,13 @@ function partB(b: Betrieb): LegalSection[] {
           "Ohne deine Zustimmung bleibt dein Tagebuch auf deinem Gerät. Bist du angemeldet, gehört die Sicherung zu deinem " +
           "Konto – so kommt deine Historie auf einem neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur " +
           "zufälligen Geräte-Kennung aus Abschnitt 2. Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein " +
-          "Konto (B2). Löschst du einen Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine " +
+          "Konto, wenn danach dort deine Einwilligung gilt (es zählt deine letzte Antwort, auf dem Gerät oder im Konto); " +
+          "sonst löscht der Server sie; auf deinem Gerät bleibt dein Tagebuch (B2). Löschst du einen Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine " +
           "Löschmarke (Kennung des Eintrags und Zeitpunkt, ohne Inhalt), damit er von deinen anderen Geräten nicht " +
           "zurückkommt.",
         "Im Profil unter 💾 Sicherung schaltest du die Sicherung mit „Sicherung ausschalten“ jederzeit aus und widerrufst " +
-          "damit deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte. Auf dem Gerät bleibt dein " +
+          "damit deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte, auch was ein anderes " +
+          "Gerät gerade noch hochlädt. Auf dem Gerät bleibt dein " +
           "Tagebuch dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie wieder einschaltest.",
         "Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn " +
           "was du isst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin " +

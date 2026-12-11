@@ -85,7 +85,9 @@ describe("Gerätedaten beim Anmelden ins Konto übernehmen (/api/auth/claim-devi
     const theirs = (await call("POST", "/api/community/recipes", { authorName: "Andere", recipe: ownRecipe }, { token: other.token, device: OTHER })).body;
     const theirPhoto = (await call("POST", "/api/recipes/linsen_dal/photos", { uri: PHOTO }, { token: other.token, device: OTHER })).body;
 
-    // Das Gerät ohne Konto: Tagebuch, Rezept teilen, Favorit, Sterne, Foto, Foto bewerten, Meldung.
+    // Das Gerät ohne Konto: Tagebuch (mit Einwilligung, V0.2 Teil 2b), Rezept teilen, Favorit, Sterne, Foto, Foto
+    // bewerten, Meldung.
+    await call("PUT", "/api/consents/diary", { version: 1 });
     await call("POST", "/api/diary/sync", { since: 0, changes: [{ id: "e1", updatedAt: "2026-11-24T03:30:00.000Z", entry }] });
     const mine = (await call("POST", "/api/community/recipes", { authorName: "Ohne Konto", recipe: ownRecipe })).body;
     await call("POST", `/api/community/recipes/${theirs.id}/like`, {});
@@ -115,6 +117,9 @@ describe("Gerätedaten beim Anmelden ins Konto übernehmen (/api/auth/claim-devi
     // Ein anderes Gerät mit demselben Konto bekommt das Tagebuch; das Gerät ohne Konto hat nichts mehr.
     const synced = (await call("POST", "/api/diary/sync", { since: 0, changes: [] }, { token, device: "zweites0geraet" })).body;
     expect(synced.changes).toEqual([expect.objectContaining({ id: "e1" })]);
+    // Die Einwilligung ist mit ins Konto gegangen; wieder eingeschaltet, hat das Gerät keine Sicherung mehr.
+    expect((await call("POST", "/api/diary/sync", { since: 0, changes: [] })).body).toEqual({ error: "consent_required", kind: "diary", consent: null });
+    await call("PUT", "/api/consents/diary", { version: 1 });
     expect((await call("POST", "/api/diary/sync", { since: 0, changes: [] })).body.changes).toEqual([]);
     expect((await call("GET", "/api/recipes/ratings")).body.shakshuka.mine).toBeNull();
     expect((await call("DELETE", `/api/photos/${myPhoto.id}`)).status).toBe(404);
@@ -170,6 +175,8 @@ describe("Gerätedaten beim Anmelden ins Konto übernehmen (/api/auth/claim-devi
   it("gleicht das Tagebuch ab wie die Sicherung: Neueres gewinnt, Gelöschtes bleibt gelöscht", async () => {
     const { call, register } = setup();
     const { token } = await register("tagebuch@example.com", OTHER);
+    await call("PUT", "/api/consents/diary", { version: 1 }, { token, device: OTHER });
+    await call("PUT", "/api/consents/diary", { version: 1 });
     const at = (h: number) => `2026-11-24T${String(h).padStart(2, "0")}:00:00.000Z`;
     await call("POST", "/api/diary/sync", { since: 0, changes: [{ id: "neuer-im-konto", updatedAt: at(10), entry: { ...entry, title: "Konto" } }, { id: "spaeter-geloescht", updatedAt: at(8), entry }] }, { token, device: OTHER });
     const before = (await call("POST", "/api/diary/sync", { since: 0, changes: [] }, { token, device: OTHER })).body;

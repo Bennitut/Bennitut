@@ -431,6 +431,22 @@ describe("Sicherung des Tagebuchs (B5, Backlog V0.1 Teil 2b und V0.2 Teil 2)", (
     assert.ok(!text.includes("„Sicherung auf dem Server löschen“"), "den Knopf gibt es nicht mehr");
   });
 
+  it("sagt, dass die Sicherung beim Anmelden nur mit Einwilligung ins Konto kommt (V0.2 Teil 2b) – in B2 und B5", () => {
+    const sections = datenschutz({ withServer: true }, COMPLETE);
+    const b2 = sections.find((s) => s.title.startsWith("B2."))?.blocks.join("\n") ?? "";
+    const text = b5().join("\n");
+    assert.ok(!text.includes("Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto (B2)."), "kommt nicht mehr immer mit");
+    for (const [where, part] of [
+      ["B5", text],
+      ["B2", b2],
+    ] as const) {
+      assert.ok(part.includes("wenn danach dort deine Einwilligung gilt"), `${where}: ${part.slice(0, 200)}`);
+    }
+    assert.ok(text.includes("sonst löscht der Server sie; auf deinem Gerät bleibt dein Tagebuch"), text);
+    // Ein Widerruf gilt auch gegen einen Abgleich, der gerade auf einem anderen Gerät läuft.
+    assert.ok(text.includes("auch was ein anderes Gerät gerade noch hochlädt"), text);
+  });
+
   it("sagt in „Kurz gesagt“, dass das Tagebuch nur mit Einwilligung auf den Server geht", () => {
     const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks.join("\n") ?? "";
     assert.ok(summary.includes("Dein Ernährungstagebuch sichert FoodTracker nur mit deiner Einwilligung auf dem Server (B5)"), summary);

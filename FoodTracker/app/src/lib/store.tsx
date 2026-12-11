@@ -24,7 +24,9 @@ import { addEntry, emptyDiary, loadDiary, removeEntry, saveDiary, syncDiary, typ
 import {
   DEFAULT_DIARY_BACKUP,
   DIARY_CONSENT_VERSION,
+  afterConsentRequired,
   answerDiaryBackup,
+  consentRequired,
   diaryBackupStatus,
   forgetServerBackup,
   fromServerConsent,
@@ -637,6 +639,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // Während des Abgleichs Geändertes gleich hinterherschicken.
           setSyncRequest((n) => n + 1);
         } catch (e) {
+          const refused = consentRequired(e);
+          if (refused) {
+            // Der Server kennt für diesen Besitzer keine Einwilligung (mehr): nach einem Widerruf, etwa auf einem
+            // anderen Gerät des Kontos, bleibt die Sicherung aus; sonst (z. B. leere Datenbank) fragt die App neu
+            // (lib/diaryBackup.ts). Kein neuer Versuch – ohne Ja beginnt kein Abgleich.
+            setState((st) => {
+              const diaryBackup = afterConsentRequired(st.diaryBackup, owner, refused.consent);
+              return diaryBackup === st.diaryBackup ? st : { ...st, diaryBackup };
+            });
+            if (refused.consent?.action === "withdrawn") setDiary((d) => forgetServerBackup(d, owner));
+            setSyncState("idle");
+            return;
+          }
           if (e instanceof ApiError && e.code.startsWith("auth_")) {
             // Sitzung abgelaufen: abmelden, dann geht die Historie wieder unter der Geräte-ID in die Sicherung.
             setAuthToken(null);

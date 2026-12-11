@@ -109,6 +109,42 @@ export class ConsentStore {
     });
   }
 
+  /**
+   * Was nach `transfer(from, to)` im Konto gälte, ohne etwas zu ändern: je Art das neueste Ereignis aus beiden (bei
+   * gleichem Zeitpunkt das von `to`, wie beim Übernehmen). Die Anmeldung entscheidet damit, ob die Sicherung des
+   * Tagebuchs mitkommt, bevor sie etwas verschiebt.
+   */
+  async merged(from: string, to: string): Promise<ConsentState> {
+    const state = await this.current(to);
+    for (const event of Object.values(await this.current(from))) {
+      const theirs = state[event.kind];
+      if (!theirs || event.at > theirs.at) state[event.kind] = event;
+    }
+    return state;
+  }
+
+  /**
+   * Führt `run` nur aus, wenn für `owner` eine Einwilligung der Art `kind` gilt (gleich welcher Fassung – welche
+   * Fassung sie braucht, weiß die App). Danach ein zweiter Blick: Kam währenddessen ein Widerruf (etwa von einem anderen
+   * Gerät des Kontos), hat der gelöscht, was es gab – `run` kann danach aber noch geschrieben haben. Dann läuft `undo`,
+   * und das Ergebnis gilt nicht. Ohne Einwilligung: `allowed: false` mit dem letzten Ereignis (null, wenn es keins gibt).
+   * Wirft `run`, geht der Fehler weiter (`run` darf dann nichts geändert haben).
+   */
+  async whileConsented<T>(
+    owner: string,
+    kind: ConsentKind,
+    run: () => Promise<T>,
+    undo: () => Promise<void>,
+  ): Promise<{ allowed: true; value: T } | { allowed: false; consent: ConsentEvent | null }> {
+    const before = await latest(this.db, owner, kind);
+    if (before?.action !== "given") return { allowed: false, consent: before ?? null };
+    const value = await run();
+    const after = await latest(this.db, owner, kind);
+    if (after?.action === "given") return { allowed: true, value };
+    await undo();
+    return { allowed: false, consent: after ?? null };
+  }
+
   /** Alle Ereignisse eines Besitzers löschen – mit dem Konto bzw. nach der Speicherfrist des Geräts. */
   async remove(owner: string): Promise<void> {
     await this.db.run("DELETE FROM consent_events WHERE owner = ?", [owner]);

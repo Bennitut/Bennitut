@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Ai } from "../src/ai/provider.js";
 import { createApp } from "../src/app.js";
 import { ConsentStore } from "../src/consent/store.js";
-import { DiaryStore } from "../src/diary/store.js";
+import { DiaryStore, type DiaryRecord } from "../src/diary/store.js";
 import { openSqlite, postgresFromPool, type Db, type PgPoolLike } from "../src/storage/db.js";
 import { MemoryImageStore } from "../src/storage/images.js";
 import { migrate } from "../src/storage/migrations.js";
@@ -164,6 +164,25 @@ describe.each(BACKENDS)("Einwilligungen speichern mit %s", (_name, open) => {
     expect(await store.history("user:u1")).toHaveLength(4);
   });
 
+  it("sagt vor der Übernahme, was danach im Konto gälte – ohne etwas zu ändern", async () => {
+    const c = clock();
+    const store = new ConsentStore(await ready(open), c.now);
+    await store.give("device:geraet01", "diary", 1);
+    await store.give("user:u1", "ai", 3);
+    c.set("2026-12-11T10:00:00.000Z");
+    await store.withdraw("user:u1", "ai");
+    c.set("2026-12-11T10:30:00.000Z");
+    await store.give("device:geraet01", "ai", 3);
+    c.set("2026-12-11T11:00:00.000Z");
+    await store.give("user:u1", "sync", 1);
+    // Je Art das neueste Ereignis: Tagebuch und KI vom Gerät, Abgleich vom Konto.
+    const expected = { diary: given("diary", 1, T0), ai: given("ai", 3, "2026-12-11T10:30:00.000Z"), sync: given("sync", 1, "2026-12-11T11:00:00.000Z") };
+    expect(await store.merged("device:geraet01", "user:u1")).toEqual(expected);
+    expect(await store.history("device:geraet01")).toHaveLength(2);
+    await store.transfer("device:geraet01", "user:u1");
+    expect(await store.current("user:u1")).toEqual(expected);
+  });
+
   it("löscht die Einwilligungen eines Besitzers, die anderer bleiben", async () => {
     const store = new ConsentStore(await ready(open), clock().now);
     await store.give("user:u1", "diary", 1);
@@ -171,6 +190,93 @@ describe.each(BACKENDS)("Einwilligungen speichern mit %s", (_name, open) => {
     await store.remove("user:u1");
     expect(await store.history("user:u1")).toEqual([]);
     expect(await store.current("user:u2")).toEqual({ diary: given("diary", 1, T0) });
+  });
+});
+
+// V0.2 Teil 2b: Was auf einer Einwilligung beruht, läuft nur, solange sie gilt – auch gegen einen Widerruf, der
+// mitten in einen Abgleich fällt (etwa auf einem anderen Gerät des Kontos).
+describe.each(BACKENDS)("Nur mit Einwilligung (whileConsented) mit %s", (_name, open) => {
+  const calls = () => {
+    const log: string[] = [];
+    return { log, run: async () => (log.push("run"), "ergebnis"), undo: async () => void log.push("undo") };
+  };
+
+  it("führt ohne Einwilligung nichts aus und nennt das letzte Ereignis – nach einem Widerruf diesen", async () => {
+    const c = clock();
+    const store = new ConsentStore(await ready(open), c.now);
+    const { log, run, undo } = calls();
+    expect(await store.whileConsented("device:geraet01", "diary", run, undo)).toEqual({ allowed: false, consent: null });
+    await store.give("device:geraet01", "diary", 1);
+    c.set("2026-12-11T09:00:00.000Z");
+    await store.withdraw("device:geraet01", "diary");
+    expect(await store.whileConsented("device:geraet01", "diary", run, undo)).toEqual({
+      allowed: false,
+      consent: withdrawn("diary", 1, "2026-12-11T09:00:00.000Z"),
+    });
+    // Eine Einwilligung einer anderen Art oder eines anderen Besitzers zählt nicht.
+    await store.give("device:geraet01", "ai", 3);
+    await store.give("user:u1", "diary", 1);
+    expect(await store.whileConsented("device:geraet01", "diary", run, undo)).toMatchObject({ allowed: false });
+    expect(log).toEqual([]);
+  });
+
+  it("führt mit geltender Einwilligung aus", async () => {
+    const store = new ConsentStore(await ready(open), clock().now);
+    const { log, run, undo } = calls();
+    await store.give("user:u1", "diary", 1);
+    expect(await store.whileConsented("user:u1", "diary", run, undo)).toEqual({ allowed: true, value: "ergebnis" });
+    expect(log).toEqual(["run"]);
+  });
+
+  it("macht rückgängig, was während eines Widerrufs noch geschrieben wurde", async () => {
+    // Der Widerruf (auf einem anderen Gerät) löscht die Sicherung, nachdem der Abgleich geprüft, aber bevor er
+    // geschrieben hat – ohne zweiten Blick läge danach wieder eine Sicherung ohne Einwilligung auf dem Server.
+    const c = clock();
+    const db = await ready(open);
+    const store = new ConsentStore(db, c.now);
+    const diary = new DiaryStore(db);
+    await store.give("user:u1", "diary", 1);
+    const result = await store.whileConsented(
+      "user:u1",
+      "diary",
+      async () => {
+        c.set("2026-12-11T09:00:00.000Z");
+        await store.withdraw("user:u1", "diary");
+        await diary.remove("user:u1");
+        return diary.sync("user:u1", 0, [record("e1")]);
+      },
+      () => diary.remove("user:u1"),
+    );
+    expect(result).toEqual({ allowed: false, consent: withdrawn("diary", 1, "2026-12-11T09:00:00.000Z") });
+    expect(await diary.count("user:u1")).toBe(0);
+  });
+
+  it("lässt stehen, was nach einem erneuten Ja während des Abgleichs geschrieben wurde", async () => {
+    const c = clock();
+    const store = new ConsentStore(await ready(open), c.now);
+    const { log, undo } = calls();
+    await store.give("user:u1", "diary", 1);
+    const result = await store.whileConsented(
+      "user:u1",
+      "diary",
+      async () => {
+        c.set("2026-12-11T09:00:00.000Z");
+        await store.withdraw("user:u1", "diary");
+        await store.give("user:u1", "diary", 1);
+        return "ergebnis";
+      },
+      undo,
+    );
+    expect(result).toEqual({ allowed: true, value: "ergebnis" });
+    expect(log).toEqual([]);
+  });
+
+  it("gibt Fehler beim Ausführen weiter, ohne rückgängig zu machen", async () => {
+    const store = new ConsentStore(await ready(open), clock().now);
+    const { log, undo } = calls();
+    await store.give("user:u1", "diary", 1);
+    await expect(store.whileConsented("user:u1", "diary", async () => Promise.reject(new Error("voll")), undo)).rejects.toThrow("voll");
+    expect(log).toEqual([]);
   });
 });
 
@@ -182,8 +288,7 @@ const noAi = new Ai({ hasAnthropicKey: false, ollama: { url: "http://ollama.test
   throw new TypeError("offline");
 });
 
-function server() {
-  const db = openSqlite(":memory:");
+function server(db: Db = openSqlite(":memory:")) {
   const images = new MemoryImageStore();
   const app = createApp({ db, images, auth: { appleAudiences: [], googleAudiences: [], adminEmails: [], allowDevLogin: true }, ai: noAi });
   const headers = (device: string, token?: string) => ({
@@ -211,6 +316,11 @@ const diaryEntry = (id: string, updatedAt = "2026-12-10T08:00:00.000Z") => ({
   updatedAt,
   entry: { date: updatedAt.slice(0, 10), time: "12:30", title: "Linsen-Bolognese", nutrients: { kcal: 612, protein: 28, carbs: 80, fat: 15 }, source: "plan" },
 });
+/** Derselbe Eintrag, wie ihn DiaryStore direkt nimmt (mit ID im Eintrag). */
+const record = (id: string): DiaryRecord => {
+  const r = diaryEntry(id);
+  return { ...r, entry: { ...r.entry, id, source: "plan" } };
+};
 const at = (value: unknown) => (value as { at: string }).at;
 
 describe("Einwilligungen über die Schnittstelle", () => {
@@ -276,7 +386,8 @@ describe("Einwilligungen über die Schnittstelle", () => {
     // Sicherungen von vor dem Speichern der Einwilligungen (bis V0.2) haben keine – „Sicherung aus“ löscht sie trotzdem.
     const s = server();
     const { token, user } = await s.login("Altbestand", "device-mitkonto1");
-    await s.diarySync("device-mitkonto1", token, [diaryEntry("e1")]);
+    await new DiaryStore(s.db).sync(`user:${user.id}`, 0, [record("e1")]);
+    expect(await new DiaryStore(s.db).count(`user:${user.id}`)).toBe(1);
     const res = await s.withdraw("diary", "device-mitkonto1", token);
     expect(await res.json()).toEqual({ changed: false, consent: null });
     expect(await new DiaryStore(s.db).count(`user:${user.id}`)).toBe(0);
@@ -286,7 +397,8 @@ describe("Einwilligungen über die Schnittstelle", () => {
     const s = server();
     const { token, user } = await s.login("Abgleich", "device-mitkonto1");
     await s.give("sync", "device-mitkonto1", token);
-    await s.diarySync("device-mitkonto1", token, [diaryEntry("e1")]);
+    await s.give("diary", "device-mitkonto1", token);
+    expect((await s.diarySync("device-mitkonto1", token, [diaryEntry("e1")])).status).toBe(200);
     const jpeg = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 1, 2, 3, 4, 5]).toString("base64")}`;
     const recipe = {
       id: "eigen_spaetzle",
@@ -320,7 +432,8 @@ describe("Einwilligungen über die Schnittstelle", () => {
     const s = server();
     const { token, user } = await s.login("KI", "device-mitkonto1");
     await s.give("ai", "device-mitkonto1", token, 3);
-    await s.diarySync("device-mitkonto1", token, [diaryEntry("e1")]);
+    await s.give("diary", "device-mitkonto1", token);
+    expect((await s.diarySync("device-mitkonto1", token, [diaryEntry("e1")])).status).toBe(200);
     expect(await (await s.withdraw("ai", "device-mitkonto1", token)).json()).toMatchObject({ changed: true, consent: { kind: "ai", action: "withdrawn", version: 3 } });
     expect(await new DiaryStore(s.db).count(`user:${user.id}`)).toBe(1);
   });
@@ -360,6 +473,140 @@ describe("Einwilligungen über die Schnittstelle", () => {
     const s = server();
     const health = (await (await s.app.request("/api/health")).json()) as { consents?: unknown };
     expect(health.consents).toEqual(["diary", "sync", "ai"]);
+  });
+});
+
+/** Datenbank, die vor der nächsten Transaktion etwas anderes erledigt – so fällt ein Widerruf mitten in einen Abgleich. */
+function interruptible(db: Db) {
+  let before: (() => Promise<void>) | null = null;
+  const wrapped = new Proxy(db, {
+    get(target, prop) {
+      if (prop === "transaction") {
+        return async (fn: Parameters<Db["transaction"]>[0]) => {
+          const hook = before;
+          before = null;
+          if (hook) await hook();
+          return target.transaction(fn);
+        };
+      }
+      const value = Reflect.get(target, prop, target) as unknown;
+      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+    },
+  });
+  return { db: wrapped, beforeNextTransaction: (hook: () => Promise<void>) => void (before = hook) };
+}
+
+// V0.2 Teil 2b (Benjamins Antwort 1 zu Teil B vom 10.12.2026): Die Sicherung des Tagebuchs (B5) nimmt der Server nur
+// mit geltender Einwilligung an – mit Konto die des Kontos, sonst die des Geräts.
+describe("Sicherung des Tagebuchs nur mit Einwilligung (/api/diary/sync)", () => {
+  it("nimmt ohne Einwilligung nichts an – 403 consent_required mit dem letzten Ereignis", async () => {
+    const s = server();
+    const diary = new DiaryStore(s.db);
+    const res = await s.diarySync("device-fragen001", undefined, [diaryEntry("e1")]);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "consent_required", kind: "diary", consent: null });
+    expect(await diary.count("device:device-fragen001")).toBe(0);
+
+    await s.give("diary", "device-fragen001");
+    expect((await s.diarySync("device-fragen001", undefined, [diaryEntry("e1")])).status).toBe(200);
+    expect(await diary.count("device:device-fragen001")).toBe(1);
+
+    await s.withdraw("diary", "device-fragen001");
+    const after = await s.diarySync("device-fragen001", undefined, [diaryEntry("e2")]);
+    expect(after.status).toBe(403);
+    expect(await after.json()).toMatchObject({ error: "consent_required", kind: "diary", consent: { kind: "diary", action: "withdrawn", version: 1 } });
+    expect(await diary.count("device:device-fragen001")).toBe(0);
+  });
+
+  it("verlangt mit Konto die Einwilligung des Kontos – die des Geräts zählt dort nicht", async () => {
+    const s = server();
+    await s.give("diary", "device-mitkonto1");
+    const { token, user } = await s.login("Konto", "device-mitkonto1");
+    const res = await s.diarySync("device-mitkonto1", token, [diaryEntry("e1")]);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "consent_required", kind: "diary", consent: null });
+    await s.give("diary", "device-mitkonto1", token);
+    expect((await s.diarySync("device-mitkonto1", token, [diaryEntry("e1")])).status).toBe(200);
+    expect(await new DiaryStore(s.db).count(`user:${user.id}`)).toBe(1);
+  });
+
+  it("prüft die Einwilligung vor der abgelaufenen Sitzung nicht – die meldet er wie bisher", async () => {
+    const s = server();
+    expect((await s.diarySync("device-ohnekonto", "abgelaufenes-token", [diaryEntry("e1")])).status).toBe(401);
+  });
+
+  it("löscht, was ein Abgleich während des Widerrufs auf einem anderen Gerät noch geschrieben hat", async () => {
+    const { db, beforeNextTransaction } = interruptible(openSqlite(":memory:"));
+    const s = server(db);
+    const { token, user } = await s.login("Zwei Geräte", "device-handy0001");
+    await s.give("diary", "device-handy0001", token);
+    expect((await s.diarySync("device-handy0001", token, [diaryEntry("e1")])).status).toBe(200);
+
+    // Das Handy gleicht ab; nach der Prüfung, vor dem Schreiben widerruft der Laptop (und löscht die Sicherung).
+    let withdrawal = 0;
+    beforeNextTransaction(async () => void (withdrawal = (await s.withdraw("diary", "device-laptop001", token)).status));
+    const res = await s.diarySync("device-handy0001", token, [diaryEntry("e2")]);
+    expect(withdrawal).toBe(200);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "consent_required", consent: { action: "withdrawn" } });
+    expect(await new DiaryStore(s.db).count(`user:${user.id}`)).toBe(0);
+    expect(await s.db.all("SELECT owner FROM sync_revisions WHERE owner = ?", [`user:${user.id}`])).toEqual([]);
+  });
+});
+
+// V0.2 Teil 2b: Beim Anmelden kommt die Sicherung des Geräts nur ins Konto, wenn danach dort eine Einwilligung gilt
+// (je Art das neueste Ereignis aus Gerät und Konto) – sonst löscht der Server sie; das Gerät hat ja alles.
+describe("Sicherung des Geräts beim Anmelden (/api/auth/claim-device)", () => {
+  const claim = async (s: ReturnType<typeof server>, device: string, token: string) =>
+    (await (await s.request("POST", "/api/auth/claim-device", device, token)).json()) as { diary: number };
+  /** Sicherung aus der Zeit vor V0.2 – ohne Einwilligung, direkt im Speicher. */
+  const oldBackup = async (s: ReturnType<typeof server>, device: string) => {
+    await s.current(device); // wartet, bis der Server die Datenbank eingerichtet hat
+    await new DiaryStore(s.db).sync(`device:${device}`, 0, [record("alt1")]);
+  };
+
+  it("nimmt sie mit, wenn das Gerät eingewilligt hat", async () => {
+    const s = server();
+    await s.give("diary", "device-geraet001");
+    await s.diarySync("device-geraet001", undefined, [diaryEntry("e1")]);
+    const { token, user } = await s.login("Mit Ja", "device-geraet001");
+    expect((await claim(s, "device-geraet001", token)).diary).toBe(1);
+    expect(await new DiaryStore(s.db).count(`user:${user.id}`)).toBe(1);
+  });
+
+  it("nimmt sie mit, wenn das Konto schon eingewilligt hat (z. B. auf einem anderen Gerät)", async () => {
+    const s = server();
+    await oldBackup(s, "device-geraet001");
+    const { token, user } = await s.login("Konto mit Ja", "device-anderes01");
+    await s.give("diary", "device-anderes01", token);
+    expect((await claim(s, "device-geraet001", token)).diary).toBe(1);
+    expect(await new DiaryStore(s.db).count(`user:${user.id}`)).toBe(1);
+  });
+
+  it("löscht sie ohne Einwilligung – auch eine Sicherung aus der Zeit vor der Frage", async () => {
+    const s = server();
+    await oldBackup(s, "device-geraet001");
+    const { token, user } = await s.login("Ohne Ja", "device-geraet001");
+    expect((await claim(s, "device-geraet001", token)).diary).toBe(0);
+    const diary = new DiaryStore(s.db);
+    expect(await diary.count(`user:${user.id}`)).toBe(0);
+    expect(await diary.count("device:device-geraet001")).toBe(0);
+    expect(await s.db.all("SELECT owner FROM sync_revisions")).toEqual([]);
+  });
+
+  it("löscht sie, wenn das Konto später widerrufen hat als das Gerät zugestimmt", async () => {
+    const s = server();
+    await s.give("diary", "device-geraet001");
+    await s.diarySync("device-geraet001", undefined, [diaryEntry("e1")]);
+    const { token, user } = await s.login("Widerrufen", "device-anderes01");
+    await s.give("diary", "device-anderes01", token);
+    await s.withdraw("diary", "device-anderes01", token);
+    expect((await claim(s, "device-geraet001", token)).diary).toBe(0);
+    const diary = new DiaryStore(s.db);
+    expect(await diary.count(`user:${user.id}`)).toBe(0);
+    expect(await diary.count("device:device-geraet001")).toBe(0);
+    // Die Einwilligungen des Geräts kommen trotzdem ins Konto (Nachweis); es gilt der Widerruf.
+    expect((await s.current("device-geraet001", token)).consents).toMatchObject({ diary: { action: "withdrawn" } });
   });
 });
 
