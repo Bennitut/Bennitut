@@ -110,7 +110,8 @@ Anbieter nennt, den Demo-Lieferdienst nur mit `DELIVERY_DEMO=1`; der Abschnitt z
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-seit 11.12., 11 Uhr fertig: 200 von 236; als Nächstes Italienisch, in Katalogreihenfolge ab `porridge_beeren`).
+seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 11.12., 15 Uhr: 39 von 236, weiter in Katalogreihenfolge ab
+`kaiserschmarrn`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -1175,7 +1176,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 39**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1416,6 +1417,26 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   Ensenada“ (Krautsalat und Limettencreme nicht im Titel), Arroz con pollo aus der Rezeptreihe von Picard, Jerk Chicken
   ohne Reis und Bohnen im Titel. Neue Untergrenze im Server-Test: 200. Als Nächstes Italienisch (it: 1 von 236) ab
   `porridge_beeren`.
+- 11.12.2026 (15 Uhr): it +38 (Porridge mit Beeren bis Rote-Bete-Salat), erster Lauf auf Italienisch, alle per oEmbed
+  geprüft, Titel und Kanal unverändert aus der oEmbed-Antwort (zweimal geprüft). Ohne passendes Video: Joghurt-Bowl mit
+  Apfel (Treffer nur Kuchen und Plumcake), Bircher-Müsli (nur Englisch und Französisch), Süßkartoffel-Hash und
+  Ofenhähnchen mit Süßkartoffeln (italienische Treffer nur mit Kartoffeln), Lachs mit Spinat-Reis (Lachs mit Spinat ohne
+  Reis), Burrito-Bowl, Quinoa-Süßkartoffel-Bowl und Halloumi-Pfanne (nur Englisch, Französisch bzw. Niederländisch),
+  Ofengemüse mit Feta (Treffer zeigen Feta al forno mit Tomaten), Ofenkartoffeln mit Kräuterquark (nichts zum Gericht),
+  Tempeh-Erdnuss-Bowl (Tempeh mit Erdnusssoße nur auf Französisch); nicht gesucht, weil es schon auf Englisch und
+  Französisch keins gab: Quark mit Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke. Übergangen: elf Videos, die
+  oEmbed mit 401, 403 oder 404 ablehnt (u. a. zweimal Rührei mit Spinat, Gemüse-Omelett, Bratkartoffeln mit Spiegelei,
+  Hähnchen-Paprika-Pfanne, Shakshuka), ein Shakshuka-Video eines Kanals mit italienisch-rumänischem Namen und die
+  „Gnocchetti al formaggio“ des mehrsprachigen Kanals „Tirol“ (Sprache unklar, wie schon auf Französisch), eine
+  Spaghetti Bolognese, deren Titel laut oEmbed anders lautet als in der Websuche, ein Avocado-Toast mit Lachs und ein
+  Thunfisch-Bohnen-Salat eines Kanals ohne erkennbare Sprache. Nahe Varianten: Proteinporridge mit Beeren,
+  Overnight-Porridge mit Heidelbeeren, Pancakes aus Eiweiß, Hafer und Banane, Spinat mit Ei (ohne „Rührei“ im Titel),
+  Omelett mit Gemüse und Ricotta salata, Chia-Pudding ohne Kokos im Titel, Eier mit Kartoffeln aus der Pfanne,
+  Hähnchen-Curry mit Basmati und Brokkoli, Garnelencurry mit Kokosmilch (ohne „rot“ und „Thai“ im Titel), Couscous-Salat
+  ohne Feta im Titel, Gnocchetti mit Spinatcreme, Polenta mit Pilzen ohne Rahm im Titel, Putenragout mit Sahne und
+  Pilzen, Schweinefilet mit Ofenkartoffeln (Bohnen nicht im Titel), Linsensuppe mit Pancetta und Kartoffeln, rote
+  Linsensuppe (Karotten nicht im Titel), Rote-Bete-Carpaccio mit Feta und Walnüssen. Neue Untergrenze im Server-Test:
+  39. Weiter mit `kaiserschmarrn`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
