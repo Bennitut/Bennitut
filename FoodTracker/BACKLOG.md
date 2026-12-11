@@ -576,18 +576,39 @@ in `server/src/data/ingredients.ts`, ohne Quellenangabe).
   sofern Expo Go das kann, sonst Nummer eintippen), Menge in g oder Stück; (b) **zuletzt und häufig gegessen** als Liste
   zum Antippen; (c) **eigene Snacks** mit Nährwerten speichern (z. B. „Proteinriegel XY“). Zählt in Tagessummen,
   Zielbalken (V6.3), Historie und Export.
-- [ ] **V6.8 Auswärts essen und Bestelltes per Foto oder kurzer Beschreibung.** Auf „Heute“ bzw. im Tagebuch
-  „🍽️ Auswärts / bestellt“: Foto machen **oder** ein, zwei Sätze tippen („große Pizza Margherita vom Italiener, halb
-  gegessen“, „Döner mit allem und eine Cola“), optional beides. Die KI schätzt Gerichte, Mengen und alle Werte aus V6.1;
-  vor dem Speichern zeigt die App die Schätzung zum Anpassen (Menge per Schieber, Einträge löschen oder ergänzen) und
-  markiert sie sichtbar als „geschätzt“. Baut auf der vorhandenen Foto-Analyse (`scan.tsx`, Aufgabe `photo` in
-  `server/src/ai/tasks.ts`) auf; neu ist die Textbeschreibung (eigene Aufgabe oder Zusatzfeld, Schema mit Tests,
-  Antwort in der gewählten Sprache). **KI-Grenze:** Der Server auf Render läuft vorerst ohne KI (Vorrang 0). Ohne KI
-  ehrlich sagen „Schätzung braucht die KI (Laptop mit Ollama oder später Premium)“ und als Ausweg anbieten: Gericht aus
-  einer Liste typischer Auswärtsgerichte mit Richtwerten wählen (Pizza, Döner, Burger, Sushi, Pad Thai, Schnitzel mit
-  Pommes, Salat …, Werte aus der Quelle von V6.2 bzw. Open Food Facts, Portion klein/mittel/groß) oder Werte selbst
-  eintragen. KI-Aufrufe zählen gegen die Grenzen je Nutzer (Aufgabe 19). Fotos nur für die Analyse senden, nicht
-  dauerhaft speichern, außer die Person will das; Datenschutzerklärung prüfen.
+- [ ] **V6.8 Auswärts essen und Bestelltes – zuerst ohne KI, KI nur für Besonderes** (Benjamins Ergänzungen vom
+  11.12.2026, 11:41 und 11:44 Uhr: „Der Ausweg ohne KI soll gut ausgebaut sein, dass es meistens ohne KI funktioniert;
+  nur bei sehr besonderen Speisen soll die KI verwendet werden“). Auf „Heute“ bzw. im Tagebuch „🍽️ Auswärts / bestellt“.
+  In mehreren Teilschritten:
+  - **a) Gerichte-Katalog ohne KI (Kern).** Eigene Datei, z. B. `server/src/data/dishes.ts`, mit mindestens 300
+    typischen Auswärts- und Liefergerichten samt Getränken und Beilagen: Pizza nach Sorten, Döner, Dürüm, Falafel,
+    Burger, Pommes, Schnitzel, Würstel, Kebab-Teller, Sushi und Maki je Stück, Ramen, Curry, Pad Thai, Bowls, Salate,
+    Pasta, Wraps, Bäckerei (Croissant, Leberkässemmel …), Kaffee-Getränke, Softdrinks, Bier und Wein, Desserts und Eis;
+    auch österreichische und japanische Küche. Je Gericht alle Werte aus V6.1 für klein, mittel und groß
+    (Portionsgewicht in g), Namen und Suchwörter in allen fünf Sprachen, Allergene und Ernährungsweise. Werte aus der
+    Quelle von V6.2 bzw. Open Food Facts, je Gericht mit Quelle; keine erfundenen Zahlen (siehe V6.2).
+  - **b) Suche, die Tippfehler und Umgangssprache versteht.** Lokal und offline: unscharfe Suche (Tippfehler,
+    Umlaute, Mehrzahl), Synonyme („Kebap“, „Döner“, „Dürüm“; „Pommes“, „Fritten“), Treffer nach Häufigkeit und zuletzt
+    Gegessenem sortiert.
+  - **c) Kurze Beschreibung ohne KI auswerten.** Ein einfacher Zerleger für Sätze wie „halbe große Pizza Margherita
+    und eine Cola“ oder „2 Stück Sushi Lachs, Miso-Suppe“: Zahlen und Mengenwörter (halb, ein Viertel, 2 Stück, groß,
+    klein, eine Dose) und Trennwörter („und“, Komma) erkennen, jedes Teil im Katalog suchen und die Treffer als
+    Vorschlag zum Bestätigen zeigen. Mit vielen Tests je Sprache.
+  - **d) Zusammenbauen statt finden.** Für Bowls, Salate, Teller und Ähnliches: Grundlage + Eiweiß + Beilage + Soße aus
+    Bausteinen wählen; Extras wie „extra Käse“, „mit Soße“, „Mayo“ als Aufschläge.
+  - **e) Merken.** Einmal eingetragene oder angepasste Gerichte als „eigenes Gericht“ speichern („Pizza vom Luigi“),
+    zuletzt und häufig Gegessenes oben; mit Konto abgeglichen.
+  - **f) Foto ohne KI.** Ohne KI wird das Foto nicht ausgewertet: Es wird als Erinnerung beim Eintrag gespeichert
+    (nur auf dem Gerät, außer die Person will es), daneben öffnet sich die Katalogsuche.
+  - **g) KI nur als letzter Schritt.** Findet die Suche nichts Passendes oder ist das Gericht sehr besonders, zeigt die
+    App „🤖 Mit KI schätzen“ (Foto und/oder Beschreibung, aufbauend auf der vorhandenen Foto-Analyse in `scan.tsx` und
+    der Aufgabe `photo` in `server/src/ai/tasks.ts`, neu mit Text). Nie automatisch, immer erst nach Tippen. Die
+    Schätzung ist änderbar und als „geschätzt“ markiert; daraus wird auf Wunsch ein eigenes Gericht (e), damit
+    dasselbe Gericht beim nächsten Mal ohne KI geht. Ohne KI auf dem Server ehrlich sagen, dass die Schätzung die KI
+    braucht (Laptop mit Ollama, später Premium). KI-Aufrufe zählen gegen die Grenzen je Nutzer (Aufgabe 19). Fotos nur
+    für die Analyse senden, Datenschutzerklärung prüfen.
+  - **Messen:** Im Tagesbericht festhalten, wie viele Testbeschreibungen (eine Liste mit mindestens 100 typischen
+    Sätzen in den Tests) ohne KI einen passenden Treffer bekommen; Ziel mindestens 90 %.
 
 ## Offene Fragen
 
