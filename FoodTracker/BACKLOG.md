@@ -107,7 +107,7 @@ Speicherdauer in B6; weiter mit Schritt 2: Sterne zurücknehmen, dann B4). **Jet
 ändern), dann der Reihe nach Vorrang 4 und 5, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-157 von 236, weiter in Katalogreihenfolge ab `m_cevapcici`).
+172 von 236, weiter in Katalogreihenfolge ab `w_butter_chicken`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -1033,7 +1033,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 157** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 172** · **it: 1**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1251,6 +1251,15 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   „poulet pané“ für das Backhendl, Kohlrouladen mit Quinoa statt Reis in Tomatensoße, Hähnchen-Saltimbocca mit Gnocchi,
   Garnelen-Risotto ohne Zitrone im Titel, Paella mit Hähnchen und Meeresfrüchten. Neue Untergrenze im Server-Test: 157.
   Weiter mit `m_cevapcici`.
+- 11.12.2026 (9 Uhr): fr +15 (Ćevapčići bis Japanisches Frühstück, Fleisch und Fisch), alle per oEmbed geprüft, Titel und
+  Kanal unverändert aus der oEmbed-Antwort. Ohne passendes Video: Strammer Max (Treffer nur auf Deutsch und Englisch).
+  Übergangen: zwei Videos, die oEmbed mit 403 ablehnt (Cevapcici mit Paprika, Hachis Parmentier der Carnets de Julie),
+  ein Cevapcici-Video mit falsch geschriebenem Namen und ein Congee-Video mit zweisprachigem Titel. Nahe Varianten:
+  Cevapcici als Short von Bon Ap’, Soupe de poisson mit Rouille für den Fischtopf (so heißt das Rezept auf Französisch),
+  Ofenlachs mit Gemüse (Couscous nicht im Titel), Rührei mit Lachs (Brot nicht im Titel), Tartines mit Thunfisch und
+  Frischkäse statt Brötchen, Tortilla mit Kartoffeln und Schinken für das Bauernfrühstück, ein japanisches Frühstück
+  mit Natto und Misosuppe (Lachs und Tamagoyaki nicht im Titel). Neue Untergrenze im Server-Test: 172. Weiter mit
+  `w_butter_chicken`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
