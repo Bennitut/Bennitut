@@ -114,8 +114,10 @@ mit Konto gilt die Einwilligung des Kontos; B5 ohne Platzhalter). Seit 23 Uhr is
 Tagebuch nur mit Einwilligung, sonst 403 `consent_required` – die App fragt dann neu bzw. bleibt nach einem Widerruf aus,
 auch wenn der mitten in einen Abgleich fällt; beim Anmelden kommt die Sicherung des Geräts nur mit Einwilligung ins
 Konto, sonst löscht der Server sie). Seit 12.12.2026, 3 Uhr ist **V0.2 Teil 3a fertig** (Server: Nach einem Widerruf mit
-Konto gleichen die anderen Geräte des Kontos von vorn ab – der Zähler bleibt als Grenze, Migration 9); weiter mit V0.2
-Teil 3b (Einwilligung vor dem Abgleich mit dem Konto in der App). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+Konto gleichen die anderen Geräte des Kontos von vorn ab – der Zähler bleibt als Grenze, Migration 9), seit 5 Uhr **Teil
+3b** (App: Abgleich mit dem Konto erst nach „Ja, abgleichen“ – Frage nach der Anmeldung auf „Heute“, im Plan und oben im
+Profil, „Abgleich ausschalten“ widerruft und löscht; B6 ohne Platzhalter); weiter mit V0.2 Teil 3c (der Server nimmt
+`/api/sync` nur mit Einwilligung an). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -343,12 +345,37 @@ Reihenfolge:
   Stand rot (kein `reset`), ein Gegentest mit Grenze ohne Sprung rot (`reset` bei jedem Abgleich) –, darunter der Umbau
   einer bestehenden Datenbank auf Migration 9 (Zähler bleiben, Grenze 0); 1 App-Test (455). Server mit frischer Datei
   gestartet (Migration 9), Web-Export, Web-Rauchtest und `web:account` grün.
-- [ ] **V0.2 Teil 3b (App): Einwilligung vor dem Abgleich mit dem Konto (B6).** Frage nach der Anmeldung bzw. vor dem
-  ersten Abgleich mit dem Kern von B6 (wie `components/DiaryConsent.tsx`, Art `sync`, eigene Fassung), `PUT
-  /api/consents/sync`, erst danach `POST /api/sync`; ohne Ja „Nur auf diesem Gerät“ im Profil. Im Profil „Abgleich
-  ausschalten“ mit Rückfrage → `DELETE /api/consents/sync` (der Server löscht das Abgeglichene, die App vergisst ihre
-  Marken). Mit Konto gilt die Einwilligung des Kontos (`GET /api/consents`, wie beim Tagebuch). B6: beide Platzhalter
-  ersetzen. `web:account` und `web:e2e` beantworten die Frage.
+- [x] **V0.2 Teil 3b (App): Einwilligung vor dem Abgleich mit dem Konto (B6)** – erledigt 12.12.2026: Ohne „Ja,
+  abgleichen“ geht nichts mehr an `/api/sync`. Neu `lib/syncConsent.ts`: Antwort je Konto mit der Fassung
+  (`SYNC_CONSENT_VERSION` 1), Voreinstellung „noch nicht gefragt“ – auch für alle, die bisher ohne Frage abglichen (ihre
+  Daten bleiben auf dem Server bis zum „Nein“). Neu `components/SyncConsent.tsx`: die Frage mit dem Kern von B6 (was
+  abgeglichen wird, Unverträglichkeiten und Körperdaten als Gesundheitsdaten nach Art. 9, Widerruf jederzeit,
+  Eltern-Hinweis bis 18, Link zur Datenschutzerklärung) als Karte auf „Heute“, im Plan vor dem Fragebogen (neues Gerät)
+  und oben im Profil – erst, wenn das Gerät übernommen ist und die App die Einwilligung des Kontos kennt (`GET
+  /api/consents` jetzt auch beim Start und beim Zurückkehren in die App; ein älterer Server ohne Einwilligungen zählt als
+  bekannt); im Profil unter 💾 Sicherung hinter „🔄 Abgleich mit dem Konto einschalten“ (mit „Abbrechen“). „Ja,
+  abgleichen“ → `PUT /api/consents/sync`, erst danach `POST /api/sync` (404 eines älteren Servers: Einwilligung nur auf
+  dem Gerät). „Nein, nicht abgleichen“ und „Abgleich ausschalten“ (mit Rückfrage): erst aus, auf einen laufenden
+  Abgleich warten, dann `DELETE /api/consents/sync` – der Server löscht alles Abgeglichene samt Fotos, die App vergisst
+  ihre Marken und gleicht nach dem nächsten Ja von vorn ab; klappt es nicht, gilt der vorige Stand mit Meldung. Im
+  Profil „… liegen nur auf diesem Gerät … erst ab, wenn du zustimmst“ bzw. „… ist ausgeschaltet“. Gemeinsames mit dem
+  Tagebuch steht in neu `lib/consent.ts` (`diaryBackup.ts` nutzt es, Teil 4 kann es für die KI nehmen). Eine Antwort von
+  `GET /api/consents`, die vor einer Antwort auf dem Gerät losging (etwa während Render aufwacht), überschreibt diese
+  nicht mehr – für Tagebuch und Abgleich. Texte in fünf Sprachen (`syncConsent.*`). B6 in App und `docs/recht/`: beide
+  Platzhalter ersetzt – erst nach dem Ja, die Antwort gilt fürs Konto, „Abgleich ausschalten“ widerruft und löscht (nur
+  der Zählerstand bleibt, Teil 3a), Rechtsgrundlage ausdrückliche Einwilligung (Antwort 1), Nachweis wie in B5,
+  Speicherdauer bis zum Ausschalten, spätestens bis zum Löschen des Kontos; „Kurz gesagt“ angepasst. Mit
+  `FOODTRACKER_API_URL` bricht `web:pages` jetzt mit 1 statt 3 offenen Punkten ab (nur der Hinweis oben in Teil B,
+  Schluss von V0.2). App-Tests 473 (18 neu: 14 für `syncConsent.ts`, 4 für B6). `web:account` spielt es mit echtem
+  Server durch (vor dem Ja kein `/api/sync`, Frage oben im Profil, Einwilligung beim Konto, frische Browser ohne neue
+  Frage, „Abgleich ausschalten“ – „Abbrechen“ in der Rückfrage löscht nichts, „Ausschalten“ löscht alles samt Fotos,
+  danach geht nichts mehr hoch, auch nach dem Neuladen –, „Abbrechen“ beim Einschalten, wieder eingeschaltet von vorn);
+  `web:e2e` beantwortet die Frage nach dem Registrieren und bekommt nach dem Löschen der Browserdaten alles ohne neue
+  Frage zurück. Vorläufige Entscheidungen: ein Schalter und eine Rechtsgrundlage (Einwilligung) für den ganzen Abgleich,
+  nicht nur für die Gesundheitsdaten – der Fragebogen steckt in denselben Einstellungen wie Sprache und Anzeigename, und
+  Antwort 1 nennt die Einwilligung; „Nein“ widerruft auch auf dem Server (die anderen Geräte des Kontos fragen dann
+  nicht wieder, und was vor 3b ohne Frage abgeglichen wurde, ist gelöscht); die Frage an drei Stellen, damit ein neues
+  Gerät nicht den Fragebogen neu ausfüllt, statt Plan und Essgewohnheiten vom Konto zu holen.
 - [ ] **V0.2 Teil 3c (Server): Abgleich nur mit Einwilligung.** `/api/sync` nur mit geltender Einwilligung des Kontos,
   sonst 403 `consent_required` (wie `/api/diary/sync`, `whileConsented` mit `removeSyncedData` als Rückgängig); die App
   fragt dann neu bzw. bleibt nach einem Widerruf aus.
@@ -2624,7 +2651,9 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   im Datenschutz-Entwurf B5, bis 11.12.2026 B6, als `[[PRÜFEN]]`). (24.11.2026) Seit 27.11.2026 gilt dasselbe für den
   Abgleich von Essgewohnheiten (Unverträglichkeiten, Körperdaten), Plan und Vorrat mit dem Konto (B6, bis 11.12.2026
   B7) – beides zusammen lösen. Stand 11.12.2026: Teil Tagebuch erledigt – die App fragt seit V0.2 Teil 2a vorher, der
-  Server verlangt die Einwilligung seit Teil 2b (23 Uhr); offen bleibt der Abgleich mit dem Konto (V0.2 Teil 3).
+  Server verlangt die Einwilligung seit Teil 2b (23 Uhr); offen bleibt der Abgleich mit dem Konto (V0.2 Teil 3). Stand
+  12.12.2026: Die App fragt seit V0.2 Teil 3b auch vor dem Abgleich mit dem Konto; offen bleibt die Pflicht im Server
+  (Teil 3c).
 - **Eigene Fotos füllen den Speicher:** Eigene Rezeptfotos stehen als data-URI (je etwa 60–120 KB) im übrigen Zustand;
   im Browser (localStorage, meist etwa 5 MB pro Adresse) ist nach einigen Dutzend Fotos Schluss. Seit 8.2 erscheint
   dann ein Hinweis, und das Tagebuch ist nicht betroffen, aber Plan und Vorrat werden nicht mehr gespeichert. Lösung:
