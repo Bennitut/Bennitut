@@ -82,7 +82,8 @@ export function AccountManage({ auth, onDeleted }: { auth: Session; onDeleted: (
     setMessage(null);
     try {
       await api.deleteAccount(hasPassword ? current : undefined);
-      setAuth(null);
+      // Danach bleibt die Sicherung des Tagebuchs aus, bis man sie wieder einschaltet (lib/diaryBackup.ts).
+      setAuth(null, { accountDeleted: true });
       onDeleted();
     } catch (e) {
       setMessage({ text: errorText(e), error: true });

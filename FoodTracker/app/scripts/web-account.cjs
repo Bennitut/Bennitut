@@ -2,8 +2,10 @@
 // Server auf einem eigenen Port und leeren Daten in einem Temp-Ordner:
 //
 //   npm run web:account               # baut die Web-Version für diesen Server (dist-account/), startet ihn und
-//                                     # spielt durch: „Sicherung auf dem Server löschen“ ohne Konto (Abbrechen,
-//                                     # älterer Server ohne Knopf, bleibt nach dem Neuladen aus, wieder einschalten);
+//                                     # spielt durch: Sicherung des Tagebuchs ohne Konto erst nach „Ja, sichern“
+//                                     # (Frage auf „Heute“, „Nein“ löscht eine ältere Sicherung, „Sicherung
+//                                     # ausschalten“ widerruft und löscht, bleibt nach dem Neuladen aus, älterer
+//                                     # Server ohne Einwilligungen);
 //                                     # „Bewertung zurücknehmen“ für Rezept und Foto (älterer Server ohne Knopf,
 //                                     # fremde Sterne bleiben); Umzug der Anmeldung aus einer älteren Version (Token danach
 //                                     # nicht mehr im übrigen Zustand), Fehler vor dem Absenden (Adresse, kurzes Passwort), Hinweis zur
@@ -25,7 +27,7 @@
 //                                     # exportieren“ (mit Plan, Vorrat, Rezept samt Foto, Favorit und „Nur ich“-
 //                                     # Foto), Verlauf vergangener Plan-Tage (zwei Tage später neu geplant: im
 //                                     # Konto, in einem frischen Browser und im Export), Konto löschen
-//                                     # (falsch/richtig, Fotos danach weg);
+//                                     # (falsch/richtig, Fotos danach weg, die Sicherung bleibt danach aus);
 //                                     # dabei die Sicherung des Tagebuchs in der Datenbank (Umzug einer Datei aus
 //                                     # data/diary/ beim Start, Eintrag vom Gerät landet im Konto, im Export und ist
 //                                     # nach dem Löschen weg); vorher der Umzug von Community-Rezepten, Fotos mit
@@ -337,19 +339,20 @@ async function main() {
     await photoContext.close();
     step("App zeigt die Fotos vom Server (Galerie, Foto des geteilten Rezepts) und die Admin-Änderung am Katalog");
 
-    // „Sicherung auf dem Server löschen“ ohne Konto (Backlog V0.1 Teil 2b): Ein Gerät mit gesichertem Tagebuch löscht die
-    // Sicherung im Profil – „Abbrechen“ löscht nichts, ein älterer Server ohne `diary.deleteDevice` in /api/health zeigt
-    // keinen Knopf. Danach bleibt die Sicherung aus, auch nach dem Neuladen, bis man sie wieder einschaltet.
+    // Einwilligung vor der Sicherung des Tagebuchs ohne Konto (Backlog V0.2 Teil 2): Ohne „Ja, sichern“ geht nichts auf
+    // den Server. Wer bisher automatisch sicherte, wird gefragt – „Nein“ löscht die ältere Sicherung. „Sicherung
+    // ausschalten“ widerruft die Einwilligung, der Server löscht die Sicherung; danach bleibt sie aus, auch nach dem
+    // Neuladen. Ein älterer Server ohne Einwilligungen: Einwilligung nur auf dem Gerät, gelöscht wird wie bisher.
     {
       const backupContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
       const bp = await backupContext.newPage();
-      bp.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Sicherung löschen): ${e.message}`));
+      bp.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Sicherung des Tagebuchs): ${e.message}`));
       const device = "e2e-sicherung-0001";
       const owner = `device:${device}`;
       const dbFile = path.join(dataDir, "foodtracker.db");
       await bp.addInitScript((id) => {
         if (localStorage.getItem("foodtracker/state/v2")) return;
-        // Ein Eintrag im Tagebuch am alten Speicherort – die App übernimmt ihn und sichert ihn unter der Geräte-Kennung.
+        // Ein Eintrag im Tagebuch am alten Speicherort – die App übernimmt ihn, sichert ihn aber erst nach dem Ja.
         const diary = [{ id: "e2e-sicherung-1", date: "2026-12-10", time: "12:30", title: "Linsen-Dal", nutrients: { kcal: 520, protein: 22, carbs: 70, fat: 14 }, source: "manuell" }];
         localStorage.setItem("foodtracker/state/v2", JSON.stringify({ deviceId: id, diary }));
       }, device);
@@ -362,66 +365,100 @@ async function main() {
       };
       const backupUntil = async (check, what) => {
         for (let i = 0; i < 50; i++) {
-          if (check()) return;
+          if (await check()) return;
           await bp.waitForTimeout(200);
         }
         throw new Error(what);
       };
-      const deleteButton = () => bp.getByRole("button", { name: "🗑️ Sicherung auf dem Server löschen", exact: true });
-      const healthAfter = (load) => Promise.all([bp.waitForResponse((r) => r.url() === `${API}/api/health`), load()]);
-      await healthAfter(() => bp.goto(`${site}/profile`, { waitUntil: "networkidle" }));
-      await backupUntil(() => recordsOf(dbFile, owner) === 1, "Tagebuch des Geräts nicht auf dem Server gesichert");
-      await bpSee("Automatisch auf dem Server gesichert", "Sicherung vor dem Löschen");
+      const bpButton = (name) => bp.getByRole("button", { name, exact: true });
+      const consentOf = async () => (await (await fetch(`${API}/api/consents`, { headers: { "X-Device-Id": device } })).json()).consents?.diary ?? null;
+      let syncs = 0;
+      bp.on("request", (r) => r.url().includes("/api/diary/sync") && syncs++);
+      const noSyncs = async (what) => {
+        syncs = 0;
+        await bp.waitForTimeout(2500);
+        if (syncs !== 0) failures.push(`${what}: ${syncs} Abgleich(e) des Tagebuchs`);
+      };
+      const switchOn = async (what) => {
+        await bpButton("☁️ Automatische Sicherung einschalten").click();
+        await bpSee("Was du isst, kann etwas über deine Gesundheit verraten", `Frage beim Einschalten (${what})`);
+        await bpButton("☁️ Ja, sichern").click();
+        await backupUntil(() => recordsOf(dbFile, owner) === 1, `Tagebuch nach „Ja, sichern“ nicht gesichert (${what})`);
+        await bpSee("Automatisch auf dem Server gesichert", `Sicherung nach dem Einschalten (${what})`);
+      };
 
-      // Älterer Server: kennt DELETE /api/diary/device nicht und nennt es nicht in /api/health – dann kein Knopf.
-      await backupContext.route(`${API}/api/health`, async (route) => {
-        const response = await route.fetch();
-        const { diary: _diary, ...older } = await response.json();
-        await route.fulfill({ response, json: older });
+      // Noch nicht gefragt: nichts auf dem Server, im Profil der Hinweis, auf „Heute“ die Frage nach dem ersten Eintrag.
+      await bp.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await bpSee("Deine Historie liegt nur auf diesem Gerät", "Profil vor der Antwort");
+      await noSyncs("Vor der Antwort");
+      if (recordsOf(dbFile, owner) !== 0) failures.push("Tagebuch ohne Einwilligung auf dem Server");
+      await bp.goto(`${site}/`, { waitUntil: "networkidle" });
+      await bpSee("Tagebuch auf dem Server sichern?", "Frage auf „Heute“");
+      await bpSee("Bist du unter 18, brauchst du dafür die Zustimmung eines Elternteils", "Eltern-Hinweis in der Frage");
+
+      // Im Profil: „Abbrechen“ speichert nichts, „Ja, sichern“ weist die Einwilligung nach und sichert.
+      await bp.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await bpButton("☁️ Automatische Sicherung einschalten").click();
+      await bpButton("Abbrechen").click();
+      await bpButton("☁️ Automatische Sicherung einschalten").waitFor({ timeout: 10_000 });
+      if (recordsOf(dbFile, owner) !== 0 || (await consentOf()) !== null) failures.push("„Abbrechen“ hat etwas auf dem Server gespeichert");
+      await switchOn("Profil");
+      const given = await consentOf();
+      if (given?.action !== "given" || given?.version !== 1) failures.push(`Einwilligung nicht auf dem Server: ${JSON.stringify(given)}`);
+
+      // Wer bisher automatisch sicherte (gespeichert wie vor V0.2), wird gefragt; die Sicherung bleibt bis zur Antwort,
+      // „Nein“ löscht sie auf dem Server. Danach kommt die Frage nicht wieder, und nichts geht mehr hoch.
+      await bp.evaluate(() => {
+        const state = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}");
+        localStorage.setItem("foodtracker/state/v2", JSON.stringify({ ...state, diaryBackup: { on: true, at: null } }));
       });
-      await healthAfter(() => bp.reload({ waitUntil: "networkidle" }));
-      await bp.waitForTimeout(300);
-      if ((await deleteButton().count()) !== 0) failures.push("Knopf „Sicherung auf dem Server löschen“ bei einem Server, der es nicht kennt");
-      await backupContext.unroute(`${API}/api/health`);
-      await healthAfter(() => bp.reload({ waitUntil: "networkidle" }));
-      await deleteButton().waitFor({ timeout: 10_000 });
+      await bp.goto(`${site}/`, { waitUntil: "networkidle" });
+      await bpSee("Tagebuch auf dem Server sichern?", "Frage nach einer Sicherung von vor V0.2");
+      if (recordsOf(dbFile, owner) !== 1) failures.push("Ältere Sicherung vor der Antwort gelöscht");
+      await bpButton("Nein, nur auf diesem Gerät").click();
+      await backupUntil(() => recordsOf(dbFile, owner) === 0, "„Nein“ hat die ältere Sicherung nicht gelöscht");
+      await bp.getByText("Tagebuch auf dem Server sichern?", { exact: true }).waitFor({ state: "detached", timeout: 10_000 });
+      if ((await consentOf())?.action !== "withdrawn") failures.push(`Nach „Nein“: ${JSON.stringify(await consentOf())}`);
+      await bp.reload({ waitUntil: "networkidle" });
+      await noSyncs("Nach „Nein“");
+      if ((await bp.getByText("Tagebuch auf dem Server sichern?", { exact: true }).count()) !== 0) failures.push("Frage nach „Nein“ wieder da");
 
-      // „Abbrechen“ in der Rückfrage: nichts gelöscht, die Sicherung bleibt an.
+      // „Sicherung ausschalten“: „Abbrechen“ in der Rückfrage löscht nichts, „Ausschalten“ widerruft und löscht.
+      await bp.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await bpSee("Die automatische Sicherung ist auf diesem Gerät aus", "Hinweis „aus“ nach „Nein“");
+      await switchOn("nach „Nein“");
       bp.once("dialog", (dialog) => dialog.dismiss());
-      await deleteButton().click();
+      await bpButton("Sicherung ausschalten").click();
       await bp.waitForTimeout(500);
       if (recordsOf(dbFile, owner) !== 1) failures.push("„Abbrechen“ hat die Sicherung gelöscht");
-      if ((await deleteButton().count()) !== 1) failures.push("Nach „Abbrechen“ fehlt der Knopf");
-
       let question = "";
       bp.once("dialog", (dialog) => {
         question = dialog.message();
         dialog.accept();
       });
-      await deleteButton().click();
-      await bpSee("Sicherung auf dem Server gelöscht", "Bestätigung nach dem Löschen");
-      if (!question.includes("Sicherung auf dem Server löschen?") || !question.includes("Auf diesem Gerät bleibt alles")) failures.push(`Rückfrage: ${question}`);
-      if (recordsOf(dbFile, owner) !== 0) failures.push("Sicherung nach dem Löschen noch auf dem Server");
-      await bpSee("Die automatische Sicherung ist auf diesem Gerät aus", "Hinweis „aus“ nach dem Löschen");
-
-      // Aus bleibt aus: nach dem Neuladen kein Abgleich des Tagebuchs, das Tagebuch auf dem Gerät ist noch da.
-      let syncs = 0;
-      bp.on("request", (r) => r.url().includes("/api/diary/sync") && syncs++);
+      await bpButton("Sicherung ausschalten").click();
+      await bpSee("Sicherung ausgeschaltet und auf dem Server gelöscht", "Bestätigung nach dem Ausschalten");
+      if (!question.includes("Sicherung ausschalten?") || !question.includes("Auf diesem Gerät bleibt alles")) failures.push(`Rückfrage: ${question}`);
+      if (recordsOf(dbFile, owner) !== 0) failures.push("Sicherung nach dem Ausschalten noch auf dem Server");
+      if ((await consentOf())?.action !== "withdrawn") failures.push(`Widerruf nicht auf dem Server: ${JSON.stringify(await consentOf())}`);
       await bp.reload({ waitUntil: "networkidle" });
       await bpSee("Die automatische Sicherung ist auf diesem Gerät aus", "Hinweis „aus“ nach dem Neuladen");
-      await bp.waitForTimeout(2500);
-      if (syncs !== 0) failures.push(`Nach dem Löschen ${syncs} Abgleich(e) des Tagebuchs`);
+      await noSyncs("Nach dem Ausschalten");
       if (recordsOf(dbFile, owner) !== 0) failures.push("Sicherung nach dem Neuladen wieder auf dem Server");
-      if ((await deleteButton().count()) !== 0) failures.push("Knopf „Sicherung auf dem Server löschen“, obwohl die Sicherung aus ist");
       const kept = await bp.evaluate(() => localStorage.getItem("foodtracker/diary/v1/2026") ?? "");
-      if (!kept.includes("e2e-sicherung-1")) failures.push("Tagebuch auf dem Gerät nach dem Löschen der Sicherung weg");
+      if (!kept.includes("e2e-sicherung-1")) failures.push("Tagebuch auf dem Gerät nach dem Ausschalten weg");
 
-      // Wieder einschalten: Die App gleicht von vorn ab, der Eintrag ist wieder auf dem Server.
-      await bp.getByRole("button", { name: "☁️ Automatische Sicherung einschalten", exact: true }).click();
-      await backupUntil(() => recordsOf(dbFile, owner) === 1, "Tagebuch nach dem Einschalten nicht wieder gesichert");
-      await bpSee("Automatisch auf dem Server gesichert", "Sicherung nach dem Einschalten");
+      // Älterer Server ohne Einwilligungen (/api/consents gibt es nicht): Einwilligung nur auf dem Gerät, die App fragt
+      // trotzdem; „Sicherung ausschalten“ löscht ohne Konto wie bisher über DELETE /api/diary/device.
+      await backupContext.route(`${API}/api/consents**`, (route) => route.fulfill({ status: 404, contentType: "text/plain", body: "404 Not Found" }));
+      await switchOn("älterer Server");
+      bp.once("dialog", (dialog) => dialog.accept());
+      await bpButton("Sicherung ausschalten").click();
+      await bpSee("Sicherung ausgeschaltet und auf dem Server gelöscht", "Ausschalten bei einem älteren Server");
+      if (recordsOf(dbFile, owner) !== 0) failures.push("Älterer Server: Sicherung nach dem Ausschalten noch da");
+      await backupContext.unroute(`${API}/api/consents**`);
       await backupContext.close();
-      step("„Sicherung auf dem Server löschen“ ohne Konto: Abbrechen, älterer Server ohne Knopf, gelöscht, bleibt aus, wieder einschalten");
+      step("Sicherung des Tagebuchs ohne Konto erst nach „Ja, sichern“: Frage auf „Heute“, „Nein“ löscht eine ältere Sicherung, ausschalten widerruft und löscht, älterer Server ohne Einwilligungen");
     }
 
     // „Bewertung zurücknehmen“ (Backlog V0.1 Teil 2b, Benjamins Antwort 3): Sterne für das Rezept und für das Foto aus
@@ -548,7 +585,12 @@ async function main() {
     const ratings = await (await fetch(`${API}/api/recipes/ratings`, { headers: { "X-Device-Id": deviceId ?? "", Authorization: `Bearer ${token}` } })).json();
     if (ratings.shakshuka?.mine !== 4) failures.push(`Sterne ohne Konto nicht im Konto: ${JSON.stringify(ratings.shakshuka)}`);
     step("Gerätedaten beim Registrieren ins Konto übernommen (Sterne ohne Konto gehören dem Konto, Hinweis im Profil)");
-    // Das Tagebuch des Geräts kommt im Hintergrund ins Konto (Übernahme bzw. erster Abgleich mit dem Konto).
+    // Erst nach „Ja, sichern“ kommt das Tagebuch des Geräts ins Konto (erster Abgleich mit dem Konto, Backlog V0.2 Teil 2).
+    await page.waitForTimeout(1500);
+    if ((await diaryOf({ "X-Device-Id": "e2e-geraet-0001", Authorization: `Bearer ${token}` })).length !== 0) failures.push("Tagebuch ohne Einwilligung im Konto");
+    await see("Deine Historie liegt nur auf diesem Gerät", "Sicherung vor der Einwilligung");
+    await button("☁️ Automatische Sicherung einschalten").click();
+    await button("☁️ Ja, sichern").click();
     const account = await (await fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
     if (!account.id) failures.push(`Konto nicht abrufbar: ${JSON.stringify(account)}`);
     let inAccount = [];
@@ -557,7 +599,9 @@ async function main() {
       inAccount = await diaryOf({ "X-Device-Id": "e2e-geraet-0001", Authorization: `Bearer ${token}` });
     }
     if (inAccount.find((r) => r.id === "e2e-tagebuch-1")?.entry?.title !== "Kaspressknödel") failures.push(`Tagebuch nicht im Konto: ${JSON.stringify(inAccount)}`);
-    step("Tagebuch vom Gerät in der Datenbank beim Konto");
+    const accountConsent = (await (await fetch(`${API}/api/consents`, { headers: { Authorization: `Bearer ${token}` } })).json()).consents?.diary;
+    if (accountConsent?.action !== "given") failures.push(`Einwilligung nicht beim Konto: ${JSON.stringify(accountConsent)}`);
+    step("Tagebuch vom Gerät nach „Ja, sichern“ in der Datenbank beim Konto, die Einwilligung dazu ebenso");
     await page.reload({ waitUntil: "networkidle" });
     await see("Angemeldet als Nachtschicht", "nach dem Neuladen");
     const storage = await page.evaluate(() => ({ session: localStorage.getItem("foodtracker.session.v1"), state: localStorage.getItem("foodtracker/state/v2") }));
@@ -968,6 +1012,13 @@ async function main() {
     await field("Zum Bestätigen: dein Passwort").fill(second);
     await button("Konto endgültig löschen").click();
     await see("Dein Konto ist gelöscht.", "Konto löschen");
+    // Danach geht das Tagebuch nicht unter der Geräte-Kennung wieder auf den Server (Backlog V0.2 Teil 2).
+    await see("Die automatische Sicherung ist auf diesem Gerät aus", "Sicherung nach „Konto löschen“");
+    await page.waitForTimeout(2000);
+    const deviceAfterDelete = await page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/server/v1") ?? "{}"));
+    for (const id of new Set([deviceId, ...Object.values(deviceAfterDelete.deviceIds ?? {})])) {
+      if (id && recordsOf(path.join(dataDir, "foodtracker.db"), `device:${id}`) !== 0) failures.push(`Nach „Konto löschen“ wieder unter der Geräte-Kennung gesichert (${id})`);
+    }
     if (accountsWith(path.join(dataDir, "foodtracker.db"), email) !== 0) failures.push("Konto steht nach dem Löschen noch auf dem Server");
     if (syncRecordsOf(path.join(dataDir, "foodtracker.db"), `user:${account.id}`) !== 0) failures.push("Tagebuch, Plan, Vorrat oder Rezepte des Kontos stehen nach dem Löschen noch auf dem Server");
     if (ownPath && fs.existsSync(path.join(dataDir, "photos", ownPath.slice("/api/images/".length)))) failures.push("Foto des eigenen Rezepts liegt nach dem Löschen noch im Bildspeicher");
@@ -977,7 +1028,7 @@ async function main() {
     await field("Passwort").fill(second);
     await button("Anmelden").last().click();
     await see("E-Mail-Adresse oder Passwort stimmt nicht.", "Anmelden nach dem Löschen");
-    step("Konto löschen (falsch, dann richtig), danach keine Anmeldung und weder Tagebuch noch Plan, Vorrat, Rezepte oder Fotos des Kontos mehr");
+    step("Konto löschen (falsch, dann richtig), danach keine Anmeldung und weder Tagebuch noch Plan, Vorrat, Rezepte oder Fotos des Kontos mehr; die Sicherung bleibt aus");
 
     // Einwilligung vor den KI-Funktionen: Ohne „Einverstanden“ geht keine KI-Anfrage an den Server.
     const improveRequests = [];
@@ -1047,6 +1098,8 @@ async function main() {
           body: JSON.stringify({ email: "wechsel@example.org", password: "Passwort zum Wechseln", name: "Wechsel" }),
         })
       ).json();
+      // Das Konto hat der Sicherung schon zugestimmt (z. B. auf einem anderen Gerät) – dann sichert die App ohne Frage.
+      await fetch(`${API}/api/consents/diary`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${switcher.token}` }, body: JSON.stringify({ version: 1 }) });
       const serverContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
       const sp = await serverContext.newPage();
       sp.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Server wechseln): ${e.message}`));
@@ -1102,10 +1155,14 @@ async function main() {
       await until(async () => !(await sp.evaluate(() => localStorage.getItem("foodtracker.session.v1"))), "Sitzung nach dem Wechsel noch gespeichert");
       const me = await fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${switcher.token}` } });
       if (me.status !== 401) failures.push(`Beim bisherigen Server nicht abgemeldet (HTTP ${me.status})`);
-      await until(async () => (await diaryAt(OTHER, { "X-Device-Id": otherDevice })).includes("e2e-wechsel-1"), "Tagebuch nicht beim neuen Server");
-      if (recordsOf(path.join(otherDir, "foodtracker.db"), "device:e2e-wechsel-geraet") !== 0) failures.push("Der neue Server kennt die Geräte-ID des Standard-Servers");
+      // Ein anderer Server bekommt eine eigene Geräte-Kennung – dort fragt die App vor der Sicherung neu.
       await sp.goto(`${site}/profile`, { waitUntil: "networkidle" });
       await spSee("Nicht angemeldet", "Abgemeldet nach dem Wechsel");
+      await spSee("Deine Historie liegt nur auf diesem Gerät", "Neue Frage beim neuen Server");
+      await sp.getByRole("button", { name: "☁️ Automatische Sicherung einschalten", exact: true }).click();
+      await sp.getByRole("button", { name: "☁️ Ja, sichern", exact: true }).click();
+      await until(async () => (await diaryAt(OTHER, { "X-Device-Id": otherDevice })).includes("e2e-wechsel-1"), "Tagebuch nicht beim neuen Server");
+      if (recordsOf(path.join(otherDir, "foodtracker.db"), "device:e2e-wechsel-geraet") !== 0) failures.push("Der neue Server kennt die Geräte-ID des Standard-Servers");
       step("Profil → Server: andere Adresse geprüft und verwendet – abgemeldet (auch beim bisherigen Server), eigene Geräte-ID, Tagebuch beim neuen Server");
 
       // Der neue Server zieht auf eine leere Datenbank um (andere Kennung): Die App gleicht von vorn ab.
@@ -1122,6 +1179,10 @@ async function main() {
       await spSee(`Adresse: 127.0.0.1:${PORT}`, "Zurück zur Standard-Adresse");
       const back = await sp.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/server/v1") ?? "{}"));
       if (back.custom !== null || back.deviceIds?.[OTHER] !== otherDevice) failures.push(`Einstellung nach dem Zurückwechseln: ${JSON.stringify(back)}`);
+      // Zurück beim Standard-Server gilt wieder die alte Geräte-Kennung – ohne Konto mit eigener Einwilligung.
+      await sp.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await sp.getByRole("button", { name: "☁️ Automatische Sicherung einschalten", exact: true }).click();
+      await sp.getByRole("button", { name: "☁️ Ja, sichern", exact: true }).click();
       await until(async () => recordsOf(path.join(dataDir, "foodtracker.db"), "device:e2e-wechsel-geraet") === 1, "Tagebuch nach dem Zurückwechseln nicht unter der alten Geräte-ID");
       step("Zurück zur Standard-Adresse: alte Geräte-ID gilt wieder, Tagebuch dort unter ihr");
       await serverContext.close();

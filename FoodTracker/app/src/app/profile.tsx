@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { AccountManage } from "../components/AccountManage";
 import { ComingSoonNote } from "../components/ComingSoon";
+import { DiaryConsentQuestion } from "../components/DiaryConsent";
 import { legalDraftState } from "../components/Legal";
 import { StorageWarning } from "../components/StorageWarning";
 import { Badge, Button, Card, Chip, ChipRow, Field, Muted, NutrientRow, Screen, ShowMore, SyncedInput, useAppTheme } from "../components/ui";
@@ -13,7 +14,6 @@ import { api, hasServer } from "../lib/api";
 import { confirmAction } from "../lib/confirmDialog";
 import type { DataKind } from "../lib/dataSync";
 import { formatDate, formatDay } from "../lib/dates";
-import { serverDeletesBackup } from "../lib/diaryBackup";
 import { HISTORY_RANGES, backupFileName, diaryCsv, diaryJson, historySummary, type HistoryRange } from "../lib/history";
 import { offerFile, pickBackupFile } from "../lib/historyFiles";
 import { useI18n } from "../lib/i18n";
@@ -47,9 +47,9 @@ export default function ProfileScreen() {
     diaryState,
     importDiary,
     diarySync,
-    diaryBackup,
-    deleteServerBackup,
-    setDiaryBackup,
+    backupStatus,
+    switchOffDiaryBackup,
+    refreshConsents,
     dataSyncStatus,
     refreshSync,
     auth,
@@ -65,18 +65,23 @@ export default function ProfileScreen() {
   const { t } = i18n;
   const [shownDays, setShownDays] = useState(DAYS_PAGE);
   const [backupMessage, setBackupMessage] = useState<{ text: string; error: boolean } | null>(null);
-  /** Ergebnis von „Sicherung auf dem Server löschen“; `deleting`, solange der Server löscht. */
+  /** Ergebnis von „Sicherung ausschalten“; `switchingOff`, solange der Server löscht. */
   const [serverBackupMessage, setServerBackupMessage] = useState<{ text: string; error: boolean } | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [switchingOff, setSwitchingOff] = useState(false);
+  /** „Automatische Sicherung einschalten“: zeigt die Frage mit dem Kern von B5 (components/DiaryConsent.tsx). */
+  const [askingBackup, setAskingBackup] = useState(false);
   /** Bestätigung nach „Konto löschen“ (dann ist man abgemeldet). */
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   /** Bestätigung nach „Erlaubnis widerrufen“ (KI-Funktionen). */
   const [aiRevoked, setAiRevoked] = useState(false);
-  // Beim Öffnen holen, was andere Geräte geändert haben (Tagebuch; mit Konto auch Plan, Vorrat und Einstellungen).
+  // Beim Öffnen holen, was andere Geräte geändert haben (Tagebuch; mit Konto auch Plan, Vorrat und Einstellungen), und
+  // die Einwilligungen – mit Konto gilt die des Kontos, auch ein Widerruf auf einem anderen Gerät.
   useFocusEffect(
     useCallback(() => {
-      if (hasServer()) refreshSync();
-    }, [refreshSync]),
+      if (!hasServer()) return;
+      refreshSync();
+      refreshConsents();
+    }, [refreshSync, refreshConsents]),
   );
   // undefined = wird geprüft, null = keine Antwort. Bei jedem Öffnen neu, z. B. nachdem Ollama gestartet wurde.
   const [health, setHealth] = useState<ServerHealth | null | undefined>(undefined);
@@ -112,6 +117,8 @@ export default function ProfileScreen() {
     switch (diarySync.state) {
       case "off":
         return t("history.syncLocal");
+      case "unasked":
+        return t("diaryConsent.unasked");
       case "disabled":
         return t("history.syncDisabled");
       case "synced":
@@ -178,24 +185,24 @@ export default function ProfileScreen() {
     }
   };
 
-  // Ohne Konto: Was der Server unter der Geräte-Kennung gesichert hat, löschen (lib/diaryBackup.ts). Die Sicherung bleibt
-  // danach auf diesem Gerät aus, bis man sie wieder einschaltet; auf dem Gerät bleibt alles.
-  const deleteBackup = async () => {
+  // „Sicherung ausschalten“ mit und ohne Konto (lib/diaryBackup.ts): Widerruf der Einwilligung, der Server löscht die
+  // Sicherung – mit Konto für alle Geräte. Auf dem Gerät bleibt alles; einschalten lässt sie sich hier wieder.
+  const switchOffBackup = async () => {
     setServerBackupMessage(null);
     const sure = await confirmAction({
-      title: t("history.deleteServerBackupTitle"),
-      message: t("history.deleteServerBackupText"),
-      confirm: t("common.delete"),
+      title: t("diaryConsent.switchOffTitle"),
+      message: t("diaryConsent.switchOffText"),
+      confirm: t("diaryConsent.switchOffConfirm"),
       cancel: t("common.cancel"),
     });
     if (!sure) return;
-    setDeleting(true);
-    const result = await deleteServerBackup();
-    setDeleting(false);
+    setSwitchingOff(true);
+    const result = await switchOffDiaryBackup();
+    setSwitchingOff(false);
     setServerBackupMessage(
-      result === "deleted"
-        ? { text: t("history.deleteServerBackupDone"), error: false }
-        : { text: t(result === "offline" ? "history.deleteServerBackupOffline" : "history.deleteServerBackupFailed"), error: true },
+      result === "deleted" || result === "local"
+        ? { text: t(result === "deleted" ? "diaryConsent.switchedOff" : "diaryConsent.switchedOffLocal"), error: false }
+        : { text: t(result === "offline" ? "diaryConsent.switchOffOffline" : "diaryConsent.switchOffFailed"), error: true },
     );
   };
 
@@ -385,19 +392,25 @@ export default function ProfileScreen() {
 
       <Card title={t("history.backupTitle")} icon="💾">
         <Text style={styles.text}>{syncText}</Text>
-        {hasServer() && diaryBackup.on ? <Muted>{t(auth ? "history.syncSignedIn" : "history.syncAccount")}</Muted> : null}
-        {/* Nur ohne Konto (die Sicherung eines Kontos geht mit dem Konto) und nur, wenn der Server es kennt. */}
-        {hasServer() && !auth && diaryBackup.on && serverDeletesBackup(health) ? (
-          <Button label={t("history.deleteServerBackup")} variant="secondary" loading={deleting} onPress={deleteBackup} />
+        {hasServer() && backupStatus === "on" ? (
+          <>
+            <Muted>{t(auth ? "history.syncSignedIn" : "history.syncAccount")}</Muted>
+            <Button label={t("diaryConsent.switchOff")} variant="secondary" loading={switchingOff} onPress={switchOffBackup} />
+          </>
         ) : null}
-        {hasServer() && !diaryBackup.on ? (
-          <Button
-            label={t("history.backupOn")}
-            onPress={() => {
-              setServerBackupMessage(null);
-              setDiaryBackup(true);
-            }}
-          />
+        {/* Ohne Einwilligung: erst die Frage mit dem Kern von B5, dann „Ja, sichern“ (components/DiaryConsent.tsx). */}
+        {hasServer() && backupStatus !== "on" ? (
+          askingBackup ? (
+            <DiaryConsentQuestion onDone={() => setAskingBackup(false)} onCancel={() => setAskingBackup(false)} />
+          ) : (
+            <Button
+              label={t("diaryConsent.switchOn")}
+              onPress={() => {
+                setServerBackupMessage(null);
+                setAskingBackup(true);
+              }}
+            />
+          )
         ) : null}
         {serverBackupMessage ? <Text style={serverBackupMessage.error ? styles.error : styles.text}>{serverBackupMessage.text}</Text> : null}
         {dataText ? <Text style={styles.text}>{dataText}</Text> : null}

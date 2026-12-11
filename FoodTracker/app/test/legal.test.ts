@@ -377,28 +377,63 @@ describe("„Mit Google anmelden“ in der Datenschutzerklärung (Backlog V3.3 T
   });
 });
 
-describe("Speicherdauer der Tagebuch-Sicherung (B5, Backlog V0.1 Teil 2b)", () => {
+describe("Sicherung des Tagebuchs (B5, Backlog V0.1 Teil 2b und V0.2 Teil 2)", () => {
   const b5 = () => datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B5. Sicherung der Ernährungshistorie")?.blocks ?? [];
 
   it("nennt die Fristen aus Benjamins Antwort 2 vom 10.12.2026 statt des Platzhalters", () => {
     const text = b5().join("\n");
     assert.ok(!text.includes("[[ANGABE: Speicherdauer"), text);
     for (const expected of [
-      "mit Konto, bis du dein Konto löschst (B2)",
-      "ohne Konto, bis du die Sicherung im Profil löschst",
+      "Speicherdauer: bis du die Sicherung ausschaltest",
+      "mit Konto spätestens, bis du dein Konto löschst (B2)",
       "12 Monate lang keine Anfrage von diesem Gerät",
       "samt Löschmarken",
-      "den Tag der letzten Anfrage (ohne Uhrzeit)",
+      // Seit V0.2 Teil 1 auch für Geräte, die nur eine Einwilligung haben (server/src/storage/retention.ts).
+      "mit Sicherung oder Einwilligung den Tag der letzten Anfrage (ohne Uhrzeit)",
     ]) {
       assert.ok(text.includes(expected), `fehlt: ${expected}`);
     }
   });
 
-  it("sagt, wie man die Sicherung ohne Konto löscht und dass sie danach aus bleibt", () => {
+  it("fragt vorher – Rechtsgrundlage ist die ausdrückliche Einwilligung (Benjamins Antwort 1 vom 10.12.2026)", () => {
     const text = b5().join("\n");
-    for (const expected of ["„Sicherung auf dem Server löschen“", "Auf dem Gerät bleibt dein Tagebuch", "bis du sie dort wieder einschaltest"]) {
+    assert.ok(!text.includes("[["), text);
+    assert.ok(de.diaryConsent.accept.endsWith("Ja, sichern"), de.diaryConsent.accept);
+    for (const expected of [
+      "Wenn du zustimmst",
+      "„Ja, sichern“",
+      "Ohne deine Zustimmung bleibt dein Tagebuch auf deinem Gerät",
+      "Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO)",
+      "Art. 7 Abs. 3 DSGVO",
+    ]) {
       assert.ok(text.includes(expected), `fehlt: ${expected}`);
     }
+    assert.ok(!text.includes("Sobald FoodTracker einen Server erreicht"), "sichert nicht mehr ohne Nachfrage");
+  });
+
+  it("sagt, was der Server zum Nachweis der Einwilligung speichert und wie lange (Art. 7 Abs. 1 DSGVO)", () => {
+    const text = b5().join("\n");
+    for (const expected of ["Art. 7 Abs. 1 DSGVO", "die Fassung des Texts", "den Zeitpunkt", "ohne Inhalte und ohne IP-Adresse", "mit dem Konto (B2)", "12 Monate"]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt mit den Wörtern der App, wie man die Sicherung ausschaltet – mit und ohne Konto, auch nach „Konto löschen“", () => {
+    const text = b5().join("\n");
+    for (const expected of [
+      `„${de.diaryConsent.switchOff}“`,
+      "Auf dem Gerät bleibt dein Tagebuch",
+      "mit Konto für alle deine Geräte",
+      "Nach „Konto löschen“ bleibt die Sicherung aus",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+    assert.ok(!text.includes("„Sicherung auf dem Server löschen“"), "den Knopf gibt es nicht mehr");
+  });
+
+  it("sagt in „Kurz gesagt“, dass das Tagebuch nur mit Einwilligung auf den Server geht", () => {
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks.join("\n") ?? "";
+    assert.ok(summary.includes("Dein Ernährungstagebuch sichert FoodTracker nur mit deiner Einwilligung auf dem Server (B5)"), summary);
   });
 
   it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
@@ -461,17 +496,14 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
     assert.ok(!text.includes("Cloudflare Tunnel"), "ohne KI vom Laptop kein Tunnel");
   });
 
-  it("lassen danach nur offen, was noch gebaut wird: Einwilligung (B5, B6)", () => {
+  it("lassen danach nur offen, was noch gebaut wird: Einwilligung vor dem Abgleich (B6)", () => {
     // Die Speicherfristen in B4 und B5 stehen seit V0.1 Teil 2b, seit Teil 3 gibt es keinen Abschnitt zum Lieferdienst
-    // mehr. V0.2 fragt vor Sicherung und Abgleich nach der Einwilligung (B5, B6). Danach entfällt der Hinweis oben in Teil B.
+    // mehr, seit V0.2 Teil 2 fragt die App vor der Sicherung des Tagebuchs (B5). V0.2 Teil 3 fragt vor dem Abgleich
+    // (B6). Danach entfällt der Hinweis oben in Teil B.
     const open = datenschutz({ withServer: true }, COMPLETE)
       .filter((s) => s.blocks.some((b) => b.includes("[[")))
       .map((s) => s.title);
-    assert.deepEqual(open, [
-      "Teil B – Funktionen mit Server",
-      "B5. Sicherung der Ernährungshistorie",
-      "B6. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)",
-    ]);
+    assert.deepEqual(open, ["Teil B – Funktionen mit Server", "B6. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)"]);
   });
 
   it("hat ohne echten Lieferdienst keinen Abschnitt dazu und zählt Teil B ohne Lücke (Antwort 5 vom 10.12.2026)", () => {

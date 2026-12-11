@@ -20,8 +20,8 @@ Stand: [[ANGABE: Datum]]
 
 - FoodTracker funktioniert ohne Konto und ohne Anmeldung.
 - Was du eingibst, bleibt auf deinem Gerät – bis auf das, was die Funktionen mit Server brauchen (Teil B): Dein
-  Ernährungstagebuch sichert FoodTracker automatisch auf dem Server (B5), geteilte Rezepte, öffentliche Fotos,
-  Bewertungen und Meldungen liegen dort (B4).
+  Ernährungstagebuch sichert FoodTracker nur mit deiner Einwilligung auf dem Server (B5), geteilte Rezepte,
+  öffentliche Fotos, Bewertungen und Meldungen liegen dort (B4).
 - Mit einem Konto gleicht FoodTracker deine Daten über den Server zwischen deinen Geräten ab, auch Gesundheitsangaben
   wie Unverträglichkeiten (B2, B6). Im Profil kannst du sie exportieren und mit dem Konto löschen.
 - Für „Mit Google anmelden“ in der Web-Version lädt FoodTracker das Anmeldefenster von Google erst, wenn du darauf
@@ -258,8 +258,8 @@ Anmeldung im Schlüsselbund bzw. Keystore, im Browser in localStorage.
 > Antwort 4 vom 10.12.2026). Ohne Angabe steht hier und in B7 ein Platzhalter; ein anderer Dienst braucht eigene Sätze.
 
 Meldest du dich an, gehört dem Konto danach auch, was dieses Gerät vorher ohne Konto auf dem Server gespeichert hat:
-Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und die Sicherung deines Tagebuchs (B4, B5). Die Sicherung unter
-der Geräte-Kennung wird dabei gelöscht.
+Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und die Sicherung deines Tagebuchs samt deiner Einwilligung dazu
+(B4, B5). Die Sicherung unter der Geräte-Kennung wird dabei gelöscht.
 
 Im Nutzerverzeichnis sehen andere angemeldete Nutzer:innen deinen Namen, deine Rolle, seit wann du dabei bist und wie
 viele Fotos und Rezepte du geteilt hast – nicht deine E-Mail-Adresse. Admins sehen im Admin-Bereich zusätzlich
@@ -439,30 +439,40 @@ Meldungen höchstens 12 Monate – dann löscht der Server sie von selbst, ein A
 
 ### B5. Sicherung der Ernährungshistorie
 
-Sobald FoodTracker einen Server erreicht, sichert es dein Tagebuch dort automatisch: Tag und Uhrzeit, Name des
-Gerichts, Kalorien, Eiweiß, Kohlenhydrate und Fett, woher der Eintrag stammt (Foto, Plan, von Hand) und wann er
-zuletzt geändert wurde. Bist du angemeldet, gehört die Sicherung zu deinem Konto – so kommt deine Historie auf einem
-neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur zufälligen Geräte-Kennung aus Abschnitt 2. Meldest
-du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto (B2).
-Löschst du einen Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des
-Eintrags und Zeitpunkt, ohne Inhalt), damit er von deinen anderen Geräten nicht zurückkommt.
+Wenn du zustimmst, sichert FoodTracker dein Tagebuch automatisch auf dem Server: Tag und Uhrzeit, Name des Gerichts,
+Kalorien, Eiweiß, Kohlenhydrate und Fett, woher der Eintrag stammt (Foto, Plan, von Hand) und wann er zuletzt geändert
+wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“; im Profil unter 💾 Sicherung kannst du sie
+auch selbst einschalten. Erst nach „Ja, sichern“ geht dein Tagebuch auf den Server. Ohne deine Zustimmung bleibt dein
+Tagebuch auf deinem Gerät. Bist du angemeldet, gehört die Sicherung zu deinem Konto – so kommt deine Historie auf einem
+neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur zufälligen Geräte-Kennung aus Abschnitt 2.
+Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto (B2). Löschst du einen Eintrag, löscht
+FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des Eintrags und Zeitpunkt, ohne Inhalt),
+damit er von deinen anderen Geräten nicht zurückkommt.
 
-Ohne Konto löschst du die Sicherung im Profil mit „Sicherung auf dem Server löschen“. Auf dem Gerät bleibt dein
-Tagebuch dabei erhalten; die automatische Sicherung ist danach auf diesem Gerät aus, bis du sie dort wieder
-einschaltest.
+Im Profil unter 💾 Sicherung schaltest du die Sicherung mit „Sicherung ausschalten“ jederzeit aus und widerrufst damit
+deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte. Auf dem Gerät bleibt dein Tagebuch
+dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie wieder einschaltest.
 
 > **Für Benjamin:** Was und wie viel jemand isst, kann Rückschlüsse auf die Gesundheit zulassen (etwa bei einer Diät
 > oder Erkrankung) und dann als Gesundheitsdatum nach Art. 9 DSGVO gelten. Entschieden am 10.12.2026 (Antworten 1 und
-> 2): die Sicherung erst nach deiner ausdrücklichen Einwilligung starten, im Profil abschaltbar (Backlog V0.2), und
-> automatisch löschen, wenn 12 Monate keine Anfrage dieses Geräts kam. Das Löschen nach 12 Monaten und „Sicherung auf
-> dem Server löschen“ im Profil gibt es seit 11.12.2026 (Backlog V0.1 Teil 2). Heute startet die Sicherung noch ohne
-> Nachfrage, sobald ein Server erreichbar ist.
+> 2): die Sicherung erst nach deiner ausdrücklichen Einwilligung starten, im Profil abschaltbar, und automatisch
+> löschen, wenn 12 Monate keine Anfrage dieses Geräts kam. Seit 11.12.2026 fragt die App vorher (Backlog V0.2 Teil 2);
+> wer schon vorher mit einem Server sicherte, wird ebenfalls gefragt – diese ältere Sicherung bleibt auf dem Server,
+> bis die Person antwortet, und „Nein“ löscht sie dort. Ab V0.2 Teil 2b nimmt auch der Server ohne Einwilligung keine
+> Sicherung mehr an.
 
-Rechtsgrundlage: [[PRÜFEN: Rechtsgrundlage – entschieden am 10.12.2026: deine ausdrückliche Einwilligung (Art. 6 Abs. 1
-lit. a und Art. 9 Abs. 2 lit. a DSGVO); der Satz kommt, sobald FoodTracker vor der Sicherung fragt]] Speicherdauer: mit
-Konto, bis du dein Konto löschst (B2); ohne Konto, bis du die Sicherung im Profil löschst oder 12 Monate lang keine
-Anfrage von diesem Gerät kam – dann löscht der Server sie samt Löschmarken von selbst. Dafür speichert er zu jeder
-Geräte-Kennung mit Sicherung den Tag der letzten Anfrage (ohne Uhrzeit) und löscht ihn zusammen mit der Sicherung.
+Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn was du
+isst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin geschah, bleibt
+rechtmäßig (Art. 7 Abs. 3 DSGVO). Damit ich deine Einwilligung nachweisen kann (Art. 7 Abs. 1 DSGVO), speichert der
+Server zu jeder Zustimmung und jedem Widerruf die Art (hier: Sicherung des Tagebuchs), die Fassung des Texts, dem du
+zugestimmt hast, und den Zeitpunkt – zu deinem Konto bzw. zur Geräte-Kennung, ohne Inhalte und ohne IP-Adresse, je Art
+höchstens die letzten 50. Er löscht sie mit dem Konto (B2), ohne Konto wie die Sicherung nach 12 Monaten ohne Anfrage
+von diesem Gerät; „Meine Daten exportieren“ enthält sie.
+
+Speicherdauer: bis du die Sicherung ausschaltest – mit Konto spätestens, bis du dein Konto löschst (B2); ohne Konto
+auch, wenn 12 Monate lang keine Anfrage von diesem Gerät kam: Dann löscht der Server sie samt Löschmarken von selbst.
+Dafür speichert er zu jeder Geräte-Kennung mit Sicherung oder Einwilligung den Tag der letzten Anfrage (ohne Uhrzeit)
+und löscht ihn zusammen mit ihr.
 
 Unabhängig vom Server kannst du deine Historie im Profil jederzeit als Datei speichern und wieder importieren
 (Abschnitt 2).

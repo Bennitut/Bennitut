@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
+import { DiaryConsentCard } from "../../components/DiaryConsent";
 import { InstallHint } from "../../components/InstallHint";
 import { RecipeThumb } from "../../components/RecipeThumb";
 import { StorageWarning } from "../../components/StorageWarning";
@@ -88,6 +89,9 @@ export default function TodayScreen() {
           ))
         )}
       </Card>
+
+      {/* Nach dem ersten Eintrag, mit Server: vor der Sicherung des Tagebuchs fragen (lib/diaryBackup.ts). */}
+      <DiaryConsentCard />
     </Screen>
   );
 }

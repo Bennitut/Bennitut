@@ -409,6 +409,10 @@ async function main() {
     const eatenLine = page.getByText(/^\d{2}:\d{2} · 🗓️ Plan · \d+ kcal$/).first();
     await eatenLine.waitFor({ timeout: 10_000 });
     const eaten = await eatenLine.textContent();
+    // Nach dem ersten Eintrag fragt die App, ob sie das Tagebuch auf dem Server sichern darf (Backlog V0.2 Teil 2).
+    await see("Tagebuch auf dem Server sichern?", "Frage nach der Sicherung");
+    await tab("☁️ Ja, sichern");
+    await page.getByText("Tagebuch auf dem Server sichern?", { exact: true }).waitFor({ state: "detached", timeout: 15_000 });
     await tab("Einkauf");
     await page.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });
     await page.getByRole("checkbox").nth(0).click();

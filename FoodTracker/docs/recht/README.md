@@ -86,8 +86,12 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    Sterne, bis man sie oder das Konto löscht – Sterne mit „Bewertung zurücknehmen“ –, Meldungen höchstens 12 Monate).
    Seit 11.12.2026 auch der Demo-Lieferdienst ausgeblendet (Antwort 5): „Liefern lassen“ gibt es nur mit einem echten
    Anbieter, der Abschnitt zum Lieferdienst ist entfallen – seitdem heißen die Abschnitte danach B5 (Sicherung der
-   Ernährungshistorie), B6 (Abgleich mit Konto) und B7 (Kontaktformular), vorher B6 bis B8. Noch zu bauen, bis dahin
-   Platzhalter: die ausdrückliche Einwilligung vor Sicherung und Abgleich in B5 und B6 (Antwort 1, Backlog V0.2).
+   Ernährungshistorie), B6 (Abgleich mit Konto) und B7 (Kontaktformular), vorher B6 bis B8. Seit 11.12.2026 fragt die
+   App vor der Sicherung des Tagebuchs (Antwort 1, Backlog V0.2 Teil 2): B5 nennt die ausdrückliche Einwilligung als
+   Rechtsgrundlage, was der Server zum Nachweis speichert (Art, Fassung, Zeitpunkt) und wie man mit „Sicherung
+   ausschalten“ widerruft; die Speicherdauer heißt jetzt „bis du die Sicherung ausschaltest“ (der Knopf „Sicherung auf
+   dem Server löschen“ ist darin aufgegangen). Noch zu bauen, bis dahin Platzhalter: die Einwilligung vor dem Abgleich
+   in B6 (Backlog V0.2 Teil 3).
 5. ✅ **Betrieb des Servers: Weg (b) ohne KI** (entschieden am 10.12.2026, vorher seit 04.12.2026 Weg a): Für das
    Testteam läuft der Server bei Render, Datenbank und Fotos bei Neon, beides in Frankfurt
    ([`../SERVER-HOSTING.md`](../SERVER-HOSTING.md)), vorerst ohne KI; E-Mails gehen über Brevo. Eingetragen in

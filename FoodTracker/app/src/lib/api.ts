@@ -31,6 +31,7 @@ import type { ContactMessageView, contactPayload } from "./contact";
 import type { DataSyncRequest, DataSyncResponse } from "./dataSync";
 import type { DeviceClaim } from "./deviceClaim";
 import type { DiarySyncRequest, DiarySyncResponse } from "./diary";
+import type { ConsentEvent } from "./diaryBackup";
 import { defaultServer, type ServerAddress } from "./serverAddress";
 import { resolveImageUri } from "./serverImages";
 import type { ServerHealth } from "./serverStatus";
@@ -90,11 +91,13 @@ export function toMediaType(mimeType: string | undefined | null): ImageMediaType
 /**
  * Fehler mit Code aus dem Backend (z. B. "plan_no_recipe_for_meal"), wird in der App übersetzt. `details`: übrige
  * Felder der Antwort, z. B. `retryAfter` (Sekunden) nach zu vielen Anmeldeversuchen oder `minLength` beim Passwort.
+ * `status`: HTTP-Status der Antwort (0 ohne Antwort) – 404 heißt, ein älterer Server kennt die Schnittstelle nicht.
  */
 export class ApiError extends Error {
   constructor(
     readonly code: string,
     readonly details: Record<string, unknown> = {},
+    readonly status = 0,
   ) {
     super(code);
   }
@@ -118,6 +121,9 @@ let aiConsent: AiConsent | null = null;
 export function setAiConsent(consent: AiConsent | null) {
   aiConsent = consent;
 }
+
+/** Arten von Einwilligungen, die der Server nachweist (server/src/consent/store.ts, CONSENT_KINDS). */
+export type ConsentKind = "diary" | "sync" | "ai";
 
 /** Rezept-Import aus einem hochgeladenen Video (lib/videoJob.ts): Auftrag anlegen, dann …/<id>. */
 const VIDEO_IMPORT_PATH = "/api/recipes/import/video";
@@ -165,7 +171,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const body = (await res.json().catch(() => ({}))) ?? {};
   clearTimeout(timer);
-  if (!res.ok) throw new ApiError(typeof body.error === "string" ? body.error : "internal", typeof body === "object" ? body : {});
+  if (!res.ok) throw new ApiError(typeof body.error === "string" ? body.error : "internal", typeof body === "object" ? body : {}, res.status);
   return body as T;
 }
 
@@ -264,10 +270,18 @@ export const api = {
   /** Tagebuch abgleichen (siehe lib/diary.ts, syncDiary). */
   diarySync: (body: DiarySyncRequest) => post<DiarySyncResponse>("/api/diary/sync", body),
   /**
-   * „Sicherung auf dem Server löschen“ ohne Konto (lib/diaryBackup.ts): Der Server löscht, was unter der Geräte-Kennung
-   * liegt – nie die Sicherung eines Kontos.
+   * „Sicherung auf dem Server löschen“ ohne Konto bei Servern ohne Einwilligungen (lib/diaryBackup.ts): Der Server
+   * löscht, was unter der Geräte-Kennung liegt – nie die Sicherung eines Kontos.
    */
   deleteDeviceBackup: () => send<void>("DELETE", "/api/diary/device"),
+  /**
+   * Einwilligungen nachweisen (server/src/consent/store.ts): was je Art gilt – mit Konto die des Kontos, sonst die des
+   * Geräts. Zustimmen mit der Fassung des Texts; ein Widerruf löscht auf dem Server, was darauf beruht (beim Tagebuch
+   * die Sicherung). Ältere Server antworten mit 404.
+   */
+  consents: () => request<{ owner: string; consents: Partial<Record<ConsentKind, ConsentEvent>> }>("/api/consents"),
+  giveConsent: (kind: ConsentKind, version: number) => send<void>("PUT", `/api/consents/${kind}`, { version }),
+  withdrawConsent: (kind: ConsentKind) => send<void>("DELETE", `/api/consents/${kind}`),
 
   /** Einstellungen, Plan und Vorrat mit dem Konto abgleichen (siehe lib/dataSync.ts, syncData) – nur angemeldet. */
   dataSync: (body: DataSyncRequest) => post<DataSyncResponse>("/api/sync", body),
