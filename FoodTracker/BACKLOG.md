@@ -104,7 +104,9 @@ Render, Google mit Einwilligung durch das Tippen), seit 5 Uhr **V0.1 Teil 2a** (
 Konto nach 12 Monaten ohne Anfrage und Meldungen nach 12 Monaten), seit 9 Uhr **Teil 2b, Schritt 1** („Sicherung auf
 dem Server löschen“ im Profil ohne Konto, danach bleibt die Sicherung auf dem Gerät aus, bis man sie einschaltet;
 Speicherdauer in B6), seit 11 Uhr **Schritt 2** („Bewertung zurücknehmen“ für Rezepte und Fotos, Speicherdauer in B4)
-– damit ist V0.1 Teil 2 fertig; weiter mit Teil 3 (Demo-Lieferdienst ausblenden). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+– damit ist V0.1 Teil 2 fertig. Seit 15 Uhr ist **V0.1 fertig** (Teil 3: „Liefern lassen“ nur, wenn der Server einen
+Anbieter nennt, den Demo-Lieferdienst nur mit `DELIVERY_DEMO=1`; der Abschnitt zum Lieferdienst in Teil B ist entfallen,
+**seitdem heißen B6–B8 jetzt B5–B7** – ältere Einträge hier nennen die alten Nummern); weiter mit V0.2. **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -131,7 +133,8 @@ Gratis-Tarif, Docker aus `FoodTracker/server`, Branch `feature/food-tracker-app`
 keine Weiterleitung). Damit gilt Weg (b) mit KI „keine“. Pro Lauf ein abgeschlossener, grüner Teilschritt, in dieser
 Reihenfolge:
 
-- [ ] **V0.1 Rechtstexte auf Weg (b) ohne KI:** `BETRIEB` in `app/src/legal/angaben.ts` auf `weg: "b"`, `ki: "keine"`;
+- [x] **V0.1 Rechtstexte auf Weg (b) ohne KI:** (Teile 1 bis 3 fertig seit 11.12.2026; `zweiterKontakt` stellt der Schluss
+  von V0.2 um, siehe die vorläufige Entscheidung unten.) `BETRIEB` in `app/src/legal/angaben.ts` auf `weg: "b"`, `ki: "keine"`;
   `zweiterKontakt` auf „Kontaktformular“ (Benjamins Antwort vom 08.12.: Nummer raus, sobald der Server eine feste
   Adresse hat). Alle `[[PRÜFEN]]`/Platzhalter in Teil B auflisten, die nur Benjamin klären kann (z. B. Verträge zur
   Auftragsverarbeitung mit Render und Neon), und per Auswahlmenü fragen. Die Repository-Variable
@@ -215,9 +218,25 @@ Reihenfolge:
   statt 6 offenen Punkten ab. 6 Server-Tests (597) in SQLite und Postgres, 6 App-Tests (425); `web:account` spielt es
   mit echtem Server durch (Rezept und Foto bewerten, älterer Server ohne Knopf, zurücknehmen, fremde Sterne bleiben);
   Web-Rauchtest, `web:pages` mit Rauchtest und Bundles für iOS und Android grün. Damit ist V0.1 Teil 2 fertig.
-- [ ] **V0.1 Teil 3: Demo-Lieferdienst ausblenden (Antwort 5):** „Liefern lassen“ nur mit einem echten Anbieter (den
-  Demo-Anbieter nennt der Server z. B. nur noch mit einer Einstellung für Tests), Abschnitt B5 entfällt; mit Tests und
-  Web-Rauchtest.
+- [x] **V0.1 Teil 3: Demo-Lieferdienst ausblenden (Antwort 5)** – erledigt 11.12.2026: Server: `createApp` bekommt die
+  Lieferdienste als `delivery` (ohne Angabe keiner), `index.ts` nimmt den Demo-Anbieter nur mit `DELIVERY_DEMO=1` (neu in
+  `.env.example`, „nur zum Testen“). Ohne Anbieter antwortet `GET /api/delivery/providers` mit `[]`, Bestellung und
+  Status beim Demo-Anbieter mit 404; das Serverfenster hat eine Zeile „Lieferdienst“ (keiner, „Liefern lassen“
+  ausgeblendet – bzw. Demo, nur zum Testen). App: „Liefern lassen“ erscheint nur, wenn der Server einen Anbieter nennt –
+  ohne Server, ohne Antwort oder bei leerer Liste keine Karte (vorher ohne Server „Bald verfügbar“, bei nicht
+  erreichbarem Server „Keine Verbindung zum Server.“). „Status prüfen“ bei älteren Bestellungen nur, solange der Server
+  deren Anbieter nennt (neu `canCheckOrder` in `lib/shopping.ts`); Fehler dabei stehen unter „Bestellungen“ statt in der
+  ausgeblendeten Karte. Texte (fünf Sprachen): der Hinweis „Bald verfügbar“ zum Lieferdienst und ein ungenutzter Text
+  entfallen, der leere Vorrat sagt nicht mehr „lass dir eine Bestellung liefern“, die Warnung zu Verderblichem im Plan
+  „zweiten Einkauf einplanen“ statt „zweite Lieferung“. Datenschutzerklärung: B5 entfällt, **B6–B8 heißen jetzt B5–B7**
+  (Sicherung der Ernährungshistorie, Abgleich mit Konto, Kontaktformular) – Querverweise, `docs/recht/`, Kommentare im
+  Server und die offenen Punkte hier angepasst. Mit `FOODTRACKER_API_URL` bricht `web:pages` jetzt mit 4 statt 5 offenen
+  Punkten ab (nur noch V0.2). README und `marketing/clips/clips.md` nachgezogen. Vorläufige Entscheidung: B6–B8
+  umnummeriert statt eine Lücke zu lassen (Teil B soll sich ohne Vorgeschichte lesen); kommt ein echter Anbieter, bekommt
+  er wieder einen eigenen Abschnitt. 3 Server-Tests (600), App-Tests 427 (2 neu für `canCheckOrder`, 1 neu für Teil B
+  ohne Lieferdienst und ohne Lücke in der Nummerierung, 1 entfallen mit dem Hinweis); der Web-Rauchtest prüft den Einkauf
+  ohne Server ohne „Liefern lassen“ (mit dem alten Stand rot), `web:account` mit echtem Server ohne Anbieter keine Karte
+  und mit nachgestelltem Anbieter die Karte samt „Einkauf bestellen“. Damit ist V0.1 fertig.
 - [ ] **V0.2 = Aufgabe 18** (Datenschutz, bevor andere den Server nutzen), Teilschritte wie dort. **Zum Schluss**, sobald
   Teil B keinen Platzhalter mehr hat: den Hinweis oben in Teil B entfernen und `zweiterKontakt` auf „Kontaktformular“
   stellen (Benjamins Antwort vom 08.12.2026: Nummer raus) – ab dann braucht der Pages-Workflow `FOODTRACKER_API_URL`.
@@ -225,7 +244,9 @@ Reihenfolge:
 - [ ] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
   statt Platzhalter; kurze Anleitung `docs/TESTER.md` in Deutsch und Englisch: Web-Version öffnen, am iPhone „Zum
   Home-Bildschirm“, Konto anlegen, erste Anfrage kann bis zu einer Minute dauern (Render schläft), KI-Funktionen sind
-  vorerst aus, Fehler über 👤 Profil → ✉️ Kontakt melden. Danach weiter mit V4.2.
+  vorerst aus, Fehler über 👤 Profil → ✉️ Kontakt melden. Dabei die Promo-Clips neu aufnehmen (`npm run web:export`,
+  dann in `marketing/clips/` `node make-clips.cjs`): Clip 02 zeigt nach „Abgehaktes in den Vorrat“ noch kurz „Liefern lassen – Bald
+  verfügbar“, das es seit V0.1 Teil 3 nicht mehr gibt. Danach weiter mit V4.2.
 
 ## Vorrang 3: Benjamins Wünsche vom 08.12.2026 (nach dem gemeinsamen Test mit Claude im Chat)
 
@@ -511,7 +532,7 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
 - [ ] **V5.6 Gewicht und Fortschritt.** Gewicht eintragen (Datum, kg; lb je nach Region), Verlauf als Kurve in der
   Ernährungshistorie neben den Kalorien, mit Export in CSV/JSON. Sind Körperdaten eingetragen (`settings.body`),
   schlägt die App bei deutlicher Änderung vor, das Kalorienziel neu zu berechnen – nur als Vorschlag, nie automatisch.
-  Gesundheitsdaten: Datenschutzerklärung (Teil B6 bzw. Abschnitt zur Historie) ergänzen, nur mit Konto auf dem Server.
+  Gesundheitsdaten: Datenschutzerklärung (Teil B5 bzw. Abschnitt zur Historie) ergänzen, nur mit Konto auf dem Server.
   Keine Diät-Versprechen, keine extremen Ziele (Mindestkalorien wie bisher).
 - [ ] **V5.7 Erinnerungen.** Lokale Benachrichtigungen (`expo-notifications`; vorher in der Expo-Doku prüfen, was in
   Expo Go auf iPhone und Android geht – lokale Benachrichtigungen ja, Push von außen nicht –, und im Browser ehrlich
@@ -2392,8 +2413,9 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Sicherung der Historie startet ohne Nachfrage:** Sobald ein Server erreichbar ist, geht das Tagebuch dorthin (so
   gewünscht). Für Benjamins Laptop unkritisch; vor einem Server für andere zusammen mit der Einwilligung für die
   KI-Funktionen fragen und im Profil abschaltbar machen – Ernährungsdaten können Gesundheitsdaten sein (Art. 9 DSGVO,
-  im Datenschutz-Entwurf B6 als `[[PRÜFEN]]`). (24.11.2026) Seit 27.11.2026 gilt dasselbe für den Abgleich von
-  Essgewohnheiten (Unverträglichkeiten, Körperdaten), Plan und Vorrat mit dem Konto (B7) – beides zusammen lösen.
+  im Datenschutz-Entwurf B5, bis 11.12.2026 B6, als `[[PRÜFEN]]`). (24.11.2026) Seit 27.11.2026 gilt dasselbe für den
+  Abgleich von Essgewohnheiten (Unverträglichkeiten, Körperdaten), Plan und Vorrat mit dem Konto (B6, bis 11.12.2026
+  B7) – beides zusammen lösen.
 - **Eigene Fotos füllen den Speicher:** Eigene Rezeptfotos stehen als data-URI (je etwa 60–120 KB) im übrigen Zustand;
   im Browser (localStorage, meist etwa 5 MB pro Adresse) ist nach einigen Dutzend Fotos Schluss. Seit 8.2 erscheint
   dann ein Hinweis, und das Tagebuch ist nicht betroffen, aber Plan und Vorrat werden nicht mehr gespeichert. Lösung:
