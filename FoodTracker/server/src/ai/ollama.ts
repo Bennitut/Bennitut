@@ -12,8 +12,18 @@ export interface OllamaSettings {
   model: string;
   /** Kontextlänge in Tokens: Platz für Anweisungen, Zutatenkatalog, Bilder und Antwort. */
   numCtx: number;
-  /** Zeitlimit pro Anfrage; lokal dauern Antworten oft 20–90 Sekunden, das erste Mal länger (Modell laden). */
+  /**
+   * Zeitlimit für die Antwort; lokal dauert sie oft 20–90 Sekunden. Das Laden des Modells davor hat ein eigenes
+   * Zeitlimit (`loadTimeoutMs`), siehe `loadModel`.
+   */
   timeoutMs: number;
+  /** Zeitlimit fürs Laden des Modells in den Speicher (Standard DEFAULT_LOAD_TIMEOUT_MS). */
+  loadTimeoutMs?: number;
+  /**
+   * Wie lange Ollama das Modell nach der letzten Anfrage im Speicher lässt (OLLAMA_KEEP_ALIVE, wie bei Ollama selbst:
+   * Dauer wie „30m“ oder „24h“, Sekunden als Zahl, negativ = bis Ollama beendet wird; Standard DEFAULT_KEEP_ALIVE).
+   */
+  keepAlive?: string | number;
   /**
    * Schlüssel für Ollama auf einem anderen Rechner (OLLAMA_API_KEY), z. B. hinter der Weiterleitung `npm run
    * ollama:relay` und einem Tunnel (docs/SERVER-HOSTING.md): geht als „Authorization: Bearer …“ mit. Ollama selbst
@@ -26,6 +36,28 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 /** Obergrenze für die Länge der Antwort – sonst kann ein Modell in einer Endlos-Liste hängen bleiben. */
 const MAX_OUTPUT_TOKENS = 8192;
+
+/** Modell nach der letzten Anfrage noch eine Weile im Speicher lassen, damit die nächste schneller geht. */
+export const DEFAULT_KEEP_ALIVE = "30m";
+/**
+ * Laden dauert je nach Festplatte Sekunden bis wenige Minuten (gemma4:e4b: rund 9,6 GB). Eigenes Zeitlimit, damit die
+ * erste Anfrage nach dem Start nicht schon beim Laden die Zeit für die Antwort aufbraucht (Backlog V3.1).
+ */
+export const DEFAULT_LOAD_TIMEOUT_MS = 300_000;
+
+/** Go-Dauer wie bei Ollama (time.ParseDuration): „30m“, „1h30m“, „24h“, „-1m“ … */
+const GO_DURATION = /^-?(?:\d+(?:\.\d+)?(?:ns|us|µs|ms|s|m|h))+$/;
+
+/**
+ * OLLAMA_KEEP_ALIVE so, wie Ollama es versteht: ganze Zahl = Sekunden (negativ = für immer), sonst eine Dauer wie
+ * „30m“ – ohne Angabe DEFAULT_KEEP_ALIVE, Unlesbares null.
+ */
+export function parseKeepAlive(value: string | undefined): string | number | null {
+  const v = value?.trim();
+  if (!v) return DEFAULT_KEEP_ALIVE;
+  if (/^-?\d+$/.test(v)) return Number(v);
+  return GO_DURATION.test(v) ? v : null;
+}
 
 /** „gemma4“ und „gemma4:latest“ sind dasselbe Modell. */
 const withTag = (name: string) => (/:[^/]+$/.test(name) ? name : `${name}:latest`);
@@ -78,6 +110,81 @@ export async function probeOllama(settings: OllamaSettings, fetchFn: FetchLike):
   } catch {
     return "unreachable";
   }
+}
+
+/** Das Modell im Speicher laut GET /api/ps: Größe insgesamt, davon im Grafikspeicher, Kontextlänge beim Laden. */
+export interface RunningModel {
+  size: number;
+  vram: number;
+  contextLength?: number;
+}
+
+const isCount = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
+
+/**
+ * Ob das Modell gerade geladen ist (GET /api/ps, https://docs.ollama.com/api/ps): die Angaben dazu, null = nicht
+ * geladen, "unknown" = Ollama sagt es nicht (ältere Fassung, ältere Weiterleitung, keine Antwort).
+ */
+export async function runningModel(settings: OllamaSettings, fetchFn: FetchLike): Promise<RunningModel | null | "unknown"> {
+  try {
+    const res = await fetchFn(`${settings.url}/api/ps`, { headers: authHeaders(settings), signal: AbortSignal.timeout(probeTimeoutMs(settings)) });
+    if (!res.ok) return "unknown";
+    const body = (await res.json()) as { models?: unknown };
+    if (!Array.isArray(body?.models)) return "unknown";
+    const entry = (body.models as { name?: unknown; model?: unknown; size?: unknown; size_vram?: unknown; context_length?: unknown }[]).find((m) =>
+      [m?.name, m?.model].some((n) => typeof n === "string" && sameModel(n, settings.model)),
+    );
+    if (!entry) return null;
+    if (!isCount(entry.size) || !isCount(entry.size_vram)) return "unknown";
+    return { size: entry.size, vram: entry.size_vram, ...(isCount(entry.context_length) ? { contextLength: entry.context_length } : {}) };
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
+ * Anteil des Modells im Grafikspeicher (0 bis 1) wie die Spalte PROCESSOR von `ollama ps` – „100% GPU“ = 1,
+ * „48%/52% CPU/GPU“ = 0,52; null, wenn die Angaben nicht zusammenpassen.
+ */
+export function gpuShare({ size, vram }: { size: number; vram: number }): number | null {
+  if (!(size > 0) || vram < 0 || vram > size) return null;
+  return vram / size;
+}
+
+/**
+ * Darunter rechnet das Modell größtenteils auf dem Prozessor – Antworten dauern dann Minuten statt Sekunden. Ein Teil
+ * im Arbeitsspeicher ist normal: Im Beispiel der Ollama-Doku liegen von gemma4 81 % im Grafikspeicher.
+ */
+export const MOSTLY_GPU_SHARE = 0.5;
+
+/**
+ * Lädt das Modell in den Speicher, ohne etwas zu fragen – wie „Load model“ in der Ollama-Doku (POST /api/generate nur
+ * mit dem Modell), dazu Kontextlänge und Verweildauer wie bei den Anfragen: Mit anderer Kontextlänge lüde Ollama das
+ * Modell bei der ersten Anfrage noch einmal. Eigenes Zeitlimit (`loadTimeoutMs`). Wirft AiError; liefert false, wenn
+ * Ollama bzw. die Weiterleitung das Laden nicht kennt (404) – dann lädt die Anfrage selbst, wie früher.
+ */
+export async function loadModel(settings: OllamaSettings, fetchFn: FetchLike): Promise<boolean> {
+  const timeoutMs = settings.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS;
+  let res: Response;
+  try {
+    res = await fetchFn(`${settings.url}/api/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders(settings) },
+      body: JSON.stringify({ model: settings.model, keep_alive: settings.keepAlive ?? DEFAULT_KEEP_ALIVE, options: { num_ctx: settings.numCtx } }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err) {
+    if (isTimeout(err)) throw new AiError("timeout", `Ollama hat ${settings.model} nach ${Math.round(timeoutMs / 1000)} s noch nicht geladen`);
+    throw new AiError("unavailable", `Ollama unter ${displayUrl(settings.url)} nicht erreichbar`);
+  }
+  const text = await res.text().catch(() => "");
+  if (res.status === 404) return false;
+  if (res.status === 401 || res.status === 403) {
+    throw new AiError("unavailable", `Ollama unter ${displayUrl(settings.url)} lehnt den Schlüssel ab – stimmt OLLAMA_API_KEY?`);
+  }
+  if (res.status === 524) throw new AiError("timeout", `Ollama: Der Tunnel hat beim Laden von ${settings.model} nach rund zwei Minuten abgebrochen (524)`);
+  if (res.status < 200 || res.status >= 300) throw new AiError("unavailable", `Ollama lädt ${settings.model} nicht – ${res.status}: ${errorOf(text).slice(0, 300)}`);
+  return true;
 }
 
 /** JSON-Schema für Ollamas `format` aus dem Zod-Schema (ohne `$schema`, das braucht Ollama nicht). */
@@ -140,7 +247,7 @@ export async function ollamaGenerate<T extends z.ZodType>(
     think: false,
     format,
     // Modell nach der Anfrage noch eine Weile im Speicher lassen, damit die nächste schneller geht.
-    keep_alive: "30m",
+    keep_alive: settings.keepAlive ?? DEFAULT_KEEP_ALIVE,
     options: { temperature: 0, num_ctx: settings.numCtx, num_predict: MAX_OUTPUT_TOKENS },
     messages: [
       // Laut Ollama-Doku hilft es, das Schema zusätzlich in den Text zu schreiben.

@@ -1,15 +1,17 @@
-import { Stack } from "expo-router";
+import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { LegalHeaderLink } from "../components/Legal";
-import { colors } from "../components/ui";
+import { AppThemeProvider, useAppTheme } from "../components/ui";
 import { useI18n } from "../lib/i18n";
-import { StoreProvider } from "../lib/store";
+import { StoreProvider, useStore } from "../lib/store";
 
 /** Web-Version: „Impressum“ oben rechts auf jeder Seite (die Tabs zeigen ihn neben dem Profil-Knopf). */
 const webLegalLink = Platform.OS === "web" ? () => <LegalHeaderLink edge /> : undefined;
 
 function RootStack() {
+  const { colors } = useAppTheme();
   const { t } = useI18n();
   return (
     <Stack
@@ -40,13 +42,15 @@ function RootStack() {
   );
 }
 
-export default function RootLayout() {
+/** Farben der Navigation und der Statusleiste im aktuellen Schema; im breiten Browserfenster eine schmale Spalte. */
+function ThemedApp() {
+  const { colors, navigation, scheme } = useAppTheme();
   return (
-    <StoreProvider>
-      <StatusBar style="dark" />
+    <ThemeProvider value={navigation}>
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       {Platform.OS === "web" ? (
         // Im breiten Browserfenster bleibt die App eine schmale Spalte in der Mitte, statt sich zu strecken.
-        <View style={{ flex: 1, backgroundColor: colors.border }}>
+        <View style={{ flex: 1, backgroundColor: colors.frame }}>
           <View style={{ flex: 1, width: "100%", maxWidth: 600, alignSelf: "center", backgroundColor: colors.background }}>
             <RootStack />
           </View>
@@ -54,6 +58,25 @@ export default function RootLayout() {
       ) : (
         <RootStack />
       )}
+    </ThemeProvider>
+  );
+}
+
+/**
+ * Darstellung aus 👤 Profil: hell, dunkel oder wie das Gerät (iPhone, Android, Browser) – dann wechselt die App mit,
+ * sobald sich das Gerät umstellt. Bis die Einstellungen geladen sind, wie das Gerät.
+ */
+function StoredTheme({ children }: { children: ReactNode }) {
+  const { settings } = useStore();
+  return <AppThemeProvider preference={settings.theme}>{children}</AppThemeProvider>;
+}
+
+export default function RootLayout() {
+  return (
+    <StoreProvider>
+      <StoredTheme>
+        <ThemedApp />
+      </StoredTheme>
     </StoreProvider>
   );
 }

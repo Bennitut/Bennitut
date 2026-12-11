@@ -59,7 +59,7 @@ describe("KI-Einstellungen aus der Umgebung", () => {
       provider: undefined,
       hasAnthropicKey: false,
       claudeModels: DEFAULT_CLAUDE_MODELS,
-      ollama: { url: "http://127.0.0.1:11434", model: "gemma4:e4b", numCtx: 16384, timeoutMs: 240_000 },
+      ollama: { url: "http://127.0.0.1:11434", model: "gemma4:e4b", numCtx: 16384, timeoutMs: 240_000, keepAlive: "30m" },
       cache: { ttlMs: 24 * 60 * 60_000, maxEntries: 500 },
     });
   });
@@ -77,7 +77,7 @@ describe("KI-Einstellungen aus der Umgebung", () => {
       provider: "ollama",
       hasAnthropicKey: true,
       claudeModels: DEFAULT_CLAUDE_MODELS,
-      ollama: { url: "http://192.168.1.5:11434", model: "qwen3-vl:8b", numCtx: 8192, timeoutMs: 90_000 },
+      ollama: { url: "http://192.168.1.5:11434", model: "qwen3-vl:8b", numCtx: 8192, timeoutMs: 90_000, keepAlive: "30m" },
       cache: { ttlMs: 24 * 60 * 60_000, maxEntries: 500 },
     });
   });
@@ -229,10 +229,11 @@ describe("Ollama", () => {
       return url.endsWith("/api/tags") ? Response.json({ models: [{ name: "gemma4:e4b" }] }) : reply(TRANSLATED);
     };
     await translateRecipe(new Ai(settings({ ollama: { ...OLLAMA, url: "https://ki.example.org", apiKey: "geheim-123" } }), fetchFn), TEXT, "en");
-    expect(seen).toEqual(["Bearer geheim-123", "Bearer geheim-123"]);
+    // /api/tags, /api/ps (ist das Modell geladen?) und /api/chat
+    expect(seen).toEqual(["Bearer geheim-123", "Bearer geheim-123", "Bearer geheim-123"]);
     seen.length = 0;
     await translateRecipe(new Ai(settings(), fetchFn), TEXT, "en");
-    expect(seen).toEqual([null, null]);
+    expect(seen).toEqual([null, null, null]);
   });
 
   it("erkennt einen abgelehnten Schlüssel und den Abbruch durch den Tunnel (524)", async () => {
@@ -292,6 +293,24 @@ describe("KI-Endpunkte", () => {
     }
   });
 
+  it("schreiben ins Serverfenster, was an der KI fehlt – die App meldet es allgemein", async () => {
+    // Die Meldungen in der App sehen auch Tester:innen (Weg a mit Tunnel); was zu tun ist, steht deshalb hier.
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const translate = { text: TEXT, targetLanguage: "en" };
+    expect(await (await post(offline(), "/api/recipes/translate", translate)).json()).toEqual({ error: "ai_not_configured" });
+    expect(warn).toHaveBeenLastCalledWith(expect.stringMatching(/^KI-Anfrage abgelehnt: keine KI eingerichtet.*ANTHROPIC_API_KEY.*Ollama/));
+    const missing = createApp({ ai: new Ai(settings(), fakeOllama({ models: ["llama3.2:latest"] }).fetchFn) });
+    expect(await (await post(missing, "/api/recipes/translate", translate)).json()).toEqual({ error: "ai_model_missing" });
+    expect(warn).toHaveBeenLastCalledWith(expect.stringContaining("ollama pull gemma4:e4b"));
+    const down = createApp({ ai: new Ai(settings({ provider: "ollama" }), fakeOllama({ models: null }).fetchFn) });
+    expect(await (await post(down, "/api/recipes/translate", translate)).json()).toEqual({ error: "ai_unavailable" });
+    expect(warn).toHaveBeenLastCalledWith("KI-Anfrage abgelehnt: Ollama unter http://ollama.test:11434 antwortet nicht");
+    const claudeWithoutKey = createApp({ ai: new Ai(settings({ provider: "claude" }), fakeOllama({ models: null }).fetchFn) });
+    expect(await (await post(claudeWithoutKey, "/api/recipes/translate", translate)).json()).toEqual({ error: "ai_not_configured" });
+    expect(warn).toHaveBeenLastCalledWith(expect.stringContaining("ANTHROPIC_API_KEY fehlt"));
+    expect(warn).toHaveBeenCalledTimes(4);
+  });
+
   it("geben ohne Einwilligung nichts an die KI weiter (403 ai_consent_required)", async () => {
     quiet();
     // Die KI wäre bereit und würde antworten – ohne Einwilligung darf sie keine Anfrage sehen.
@@ -336,8 +355,16 @@ describe("KI-Endpunkte", () => {
   });
 
   it("melden in /api/health, welche KI aktiv ist und welche Links der Import liest", async () => {
-    // Dazu `contact`: Der Server hat das Kontaktformular (sonst bietet die App die E-Mail an).
-    const platforms = { import: { platforms: ["instagram", "tiktok", "youtube"] }, contact: true };
+    // Dazu `contact`: Der Server hat das Kontaktformular (sonst bietet die App die E-Mail an), `diary`: Er kann die
+    // Sicherung eines Geräts löschen, `ratings`: Er nimmt eigene Sterne zurück (sonst zeigt die App die Knöpfe nicht),
+    // und `consents`: Er speichert diese Einwilligungen zum Nachweis (sonst bleiben sie nur auf dem Gerät).
+    const platforms = {
+      import: { platforms: ["instagram", "tiktok", "youtube"] },
+      contact: true,
+      diary: { deleteDevice: true },
+      ratings: { remove: true },
+      consents: ["diary", "sync", "ai"],
+    };
     expect(await (await offline().request("/api/health")).json()).toEqual({ ok: true, ai: { provider: null, model: null, state: "not_configured" }, ...platforms });
     const app = createApp({ ai: new Ai(settings(), fakeOllama().fetchFn) });
     expect(await (await app.request("/api/health")).json()).toEqual({ ok: true, ai: { provider: "ollama", model: "gemma4:e4b", state: "ready" }, ...platforms });

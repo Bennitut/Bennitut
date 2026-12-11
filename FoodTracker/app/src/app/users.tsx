@@ -1,14 +1,15 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { ComingSoon } from "../components/ComingSoon";
-import { Badge, Button, Card, ErrorText, IconBubble, Muted, Screen, colors, styles } from "../components/ui";
+import { Badge, Button, Card, ErrorText, IconBubble, Input, Muted, Screen, useAppTheme } from "../components/ui";
 import { api, hasServer } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import type { DirectoryUser } from "../lib/types";
 
 export default function UsersScreen() {
+  const { colors, styles } = useAppTheme();
   const { auth } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -52,7 +53,7 @@ export default function UsersScreen() {
 
   return (
     <Screen>
-      <TextInput style={styles.input} value={query} onChangeText={setQuery} placeholder={t("account.search")} accessibilityLabel={t("account.search")} />
+      <Input value={query} onChangeText={setQuery} placeholder={t("account.search")} accessibilityLabel={t("account.search")} />
       <ErrorText message={error} />
       <Card>
         {users.map((user) => (

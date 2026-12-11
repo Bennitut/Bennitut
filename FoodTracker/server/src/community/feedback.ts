@@ -166,6 +166,19 @@ export class FeedbackStore {
     });
   }
 
+  /**
+   * „Bewertung zurücknehmen“ für ein Foto (Backlog V0.1 Teil 2b, Benjamins Antwort 3: Sterne bleiben, bis man sie
+   * löscht): nur die eigenen Sterne; ohne eigene ändert sich nichts. undefined, wenn es das Foto nicht gibt.
+   */
+  async unratePhoto(actor: string, photoId: string): Promise<PhotoView | undefined> {
+    return this.db.transaction(async (tx) => {
+      const photo = await tx.get<PhotoRow>(`SELECT ${PHOTO_COLUMNS} FROM recipe_photos WHERE id = ?`, [photoId]);
+      if (!photo) return undefined;
+      await tx.run("DELETE FROM photo_ratings WHERE photo_id = ? AND actor = ?", [photoId, actor]);
+      return this.photoView(photo, (await photoStats(tx, [photoId], actor)).get(photoId) ?? NO_STATS, actor);
+    });
+  }
+
   /** Nur wer das Foto hochgeladen hat, darf es löschen. */
   removePhoto(actor: string, photoId: string): Promise<boolean> {
     return this.removePhotosWhere("id = ? AND author = ?", [photoId, actor]);
@@ -300,8 +313,15 @@ export class FeedbackStore {
   async rateRecipe(actor: string, recipeId: string, stars: number): Promise<RatingView> {
     return this.db.transaction(async (tx) => {
       await tx.run(UPSERT_RECIPE_RATING, [recipeId, actor, stars]);
-      const rows = await tx.all<{ actor: string; stars: number | string }>("SELECT actor, stars FROM recipe_ratings WHERE recipe_id = ?", [recipeId]);
-      return summary({ count: rows.length, sum: rows.reduce((a, r) => a + Number(r.stars), 0), mine: stars });
+      return recipeSummary(tx, recipeId, stars);
+    });
+  }
+
+  /** „Bewertung zurücknehmen“ für ein Rezept: nur die eigenen Sterne; liefert den neuen Schnitt (ohne eigene). */
+  async unrateRecipe(actor: string, recipeId: string): Promise<RatingView> {
+    return this.db.transaction(async (tx) => {
+      await tx.run("DELETE FROM recipe_ratings WHERE recipe_id = ? AND actor = ?", [recipeId, actor]);
+      return recipeSummary(tx, recipeId, null);
     });
   }
 
@@ -376,6 +396,12 @@ export class FeedbackStore {
       mine: p.author === actor,
     };
   }
+}
+
+/** Schnitt und Anzahl der Sterne eines Rezepts; `mine` = die eigenen (null = nicht bewertet). */
+async function recipeSummary(q: Queryable, recipeId: string, mine: number | null): Promise<RatingView> {
+  const rows = await q.all<{ stars: number | string }>("SELECT stars FROM recipe_ratings WHERE recipe_id = ?", [recipeId]);
+  return summary({ count: rows.length, sum: rows.reduce((a, r) => a + Number(r.stars), 0), mine });
 }
 
 /** Sterne dieser Fotos löschen (vor dem Foto selbst – die Datenbank verlangt es so). */

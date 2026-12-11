@@ -1,13 +1,16 @@
 // Ende-zu-Ende-Test im Browser (headless Chromium über Playwright) mit echtem Server – so, wie Benjamin die App nach
 // Vorrang 1 (9.5) ausprobieren soll:
 //
-//   1. Konto anlegen, Daten anlegen (Fragebogen und Monatsplan, eine Mahlzeit „Gegessen“, zwei Zeilen der Einkaufsliste
-//      abgehakt und in den Vorrat gebucht, ein Favorit), warten, bis alles beim Server ist;
+//   1. Konto anlegen und den Abgleich mit dem Konto erlauben („Ja, abgleichen“), Daten anlegen (Fragebogen und
+//      Monatsplan, eine Mahlzeit „Gegessen“, zwei Zeilen der Einkaufsliste abgehakt und in den Vorrat gebucht, ein
+//      Favorit), warten, bis alles beim Server ist;
 //   2. abmelden, Browserdaten löschen (wie „Website-Daten löschen“ im Browser: localStorage, Cookies, alles), neu
 //      anmelden – Plan, Tagebuch, Häkchen, Vorrat und Favorit sind wieder da;
 //   3. ein Rezept aus einem Testvideo mit Ton importieren: Die App lädt das Video hoch, der Server zieht mit echtem
 //      ffmpeg Standbilder und Ton heraus, schickt den Ton an Whisper und alles an die KI (beide hier nachgebaut, damit
-//      der Test ohne Grafikkarte und ohne Kosten läuft); danach liegt nichts mehr vom Video auf dem Server;
+//      der Test ohne Grafikkarte und ohne Kosten läuft); danach liegt nichts mehr vom Video auf dem Server. Außer unter
+//      Windows liegt ffmpeg für den Server dabei nur in einem nachgebauten Ordner von winget, nicht im PATH – wie direkt
+//      nach der Installation durch start-test.cmd (Vorrang V3.2);
 //   4. noch einmal Browserdaten löschen und anmelden – das importierte Rezept ist mit dem Konto wieder da.
 //
 //   npm run web:e2e               # baut die Web-Version für diesen Server (dist-e2e/) und spielt alles durch
@@ -81,29 +84,62 @@ function serveDist() {
 
 const listen = (server) => new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 
-/** Antwortet wie Ollama (GET /api/tags, POST /api/chat ohne Streaming) und merkt sich jede Anfrage an die KI. */
+/** So lange „lädt“ das nachgebaute Ollama das Modell – länger, als die App vor „Die KI wird gestartet …“ wartet (1,5 s). */
+const LOAD_MS = 4000;
+
+/**
+ * Antwortet wie Ollama (GET /api/tags, GET /api/ps, POST /api/generate zum Laden, POST /api/chat ohne Streaming) und
+ * merkt sich jede Anfrage an die KI. Wie bei Ollama ist das Modell erst nach dem Laden im Speicher, eine Anfrage an ein
+ * nicht geladenes Modell lädt es vorher; `unload()` entspricht dem Ablauf von keep_alive nach einer Pause.
+ */
 function fakeOllama() {
   const chats = [];
+  const loads = [];
+  let loadedWith = null;
+  const load = async (numCtx) => {
+    if (loadedWith === numCtx) return;
+    loadedWith = null;
+    await new Promise((resolve) => setTimeout(resolve, LOAD_MS));
+    loadedWith = numCtx;
+  };
   const server = http.createServer((req, res) => {
     let body = "";
     req.on("data", (d) => (body += d));
-    req.on("end", () => {
+    req.on("end", async () => {
       const json = (status, value) => {
         res.writeHead(status, { "Content-Type": "application/json" });
         res.end(JSON.stringify(value));
       };
       if (req.method === "GET" && req.url === "/api/tags") return json(200, { models: [{ name: MODEL, model: MODEL }] });
       if (req.method === "GET" && req.url === "/api/version") return json(200, { version: "0.0.0-e2e" });
+      if (req.method === "GET" && req.url === "/api/ps") {
+        // Wie im Beispiel der Ollama-Doku: 81 % im Grafikspeicher.
+        const running = { name: MODEL, model: MODEL, size: 6_591_830_464, size_vram: 5_333_539_264, context_length: loadedWith, expires_at: "2026-12-08T18:00:00Z" };
+        return json(200, { models: loadedWith === null ? [] : [running] });
+      }
+      if (req.method === "POST" && req.url === "/api/generate") {
+        // Nur Laden („Load model“ in der Ollama-Doku): Modell, keep_alive und Kontextlänge, kein Prompt.
+        const request = JSON.parse(body);
+        if (request.prompt || request.messages) return json(400, { error: "e2e: /api/generate nur zum Laden" });
+        loads.push({ numCtx: request.options?.num_ctx, keepAlive: request.keep_alive });
+        await load(request.options?.num_ctx ?? 4096);
+        return json(200, { model: MODEL, response: "", done: true, done_reason: "load" });
+      }
       if (req.method !== "POST" || req.url !== "/api/chat") return json(404, { error: "not found" });
       const chat = JSON.parse(body);
       const [system, user] = chat.messages ?? [];
-      chats.push({ system: system?.content ?? "", text: user?.content ?? "", images: user?.images ?? [], stream: chat.stream, think: chat.think, format: chat.format });
+      const loadedBefore = loadedWith === (chat.options?.num_ctx ?? 4096);
+      chats.push({ system: system?.content ?? "", text: user?.content ?? "", images: user?.images ?? [], stream: chat.stream, think: chat.think, format: chat.format, loadedBefore });
+      await load(chat.options?.num_ctx ?? 4096);
       // Nur der Rezept-Import gehört zu diesem Test – jede andere Aufgabe fällt auf (500 → Fehler in der App).
       if (!/Kochvideos/.test(system?.content ?? "")) return json(500, { error: "e2e: unerwartete KI-Aufgabe" });
       json(200, { model: MODEL, message: { role: "assistant", content: JSON.stringify(IMPORTED) }, done: true, done_reason: "stop", prompt_eval_count: 1500, eval_count: 200 });
     });
   });
-  return listen(server).then((s) => ({ server: s, url: `http://127.0.0.1:${s.address().port}`, chats }));
+  const unload = () => {
+    loadedWith = null;
+  };
+  return listen(server).then((s) => ({ server: s, url: `http://127.0.0.1:${s.address().port}`, chats, loads, unload }));
 }
 
 /** Antwortet wie whisper.cpp (`whisper-server`, POST /inference mit dem Ton als WAV) und merkt sich, was ankam. */
@@ -136,10 +172,33 @@ function testVideo(dir) {
   return result.status === 0 && fs.existsSync(file) ? file : null;
 }
 
+/**
+ * ffmpeg nur im Ordner von winget, nicht im PATH – wie auf Benjamins Laptop direkt nach „winget install“ durch
+ * start-test.cmd (Vorrang V3.2): Der Server muss es dort selbst finden. Liefert die Umgebung für den Server oder null
+ * (unter Windows, wo Verknüpfungen Administrator- oder Entwicklerrechte bräuchten, und mit FFMPEG_PATH; dann läuft der
+ * Test mit dem ffmpeg aus PATH bzw. FFMPEG_PATH).
+ */
+function wingetOnly(dataDir) {
+  if (process.platform === "win32" || process.env.FFMPEG_PATH) return null;
+  const onPath = (name) => (process.env.PATH ?? "").split(path.delimiter).map((dir) => dir && path.join(dir, name)).find((file) => file && fs.existsSync(file));
+  const ffmpeg = onPath("ffmpeg");
+  const ffprobe = onPath("ffprobe");
+  if (!ffmpeg || !ffprobe) return null;
+  const localAppData = path.join(dataDir, "AppData", "Local");
+  const bin = path.join(localAppData, "Microsoft", "WinGet", "Packages", "Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe", "ffmpeg-8.0.1-full_build", "bin");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.symlinkSync(ffmpeg, path.join(bin, "ffmpeg"));
+  fs.symlinkSync(ffprobe, path.join(bin, "ffprobe"));
+  // Der Server braucht keinen PATH: Node startet er über process.execPath, ffmpeg findet er im Ordner von winget.
+  const emptyPath = path.join(dataDir, "PATH-ohne-ffmpeg");
+  fs.mkdirSync(emptyPath);
+  return { LOCALAPPDATA: localAppData, PATH: emptyPath, FFMPEG_PATH: "", FFPROBE_PATH: "" };
+}
+
 /** Ordner, die der Server für Video-Aufträge anlegt (server/src/video/jobs.ts) – nach der Auswertung muss er leer sein. */
 const videoDirsIn = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.startsWith("foodtracker-video-")) : []);
 
-async function startServer(dataDir, ai) {
+async function startServer(dataDir, ai, ffmpegEnv) {
   const tmp = path.join(dataDir, "tmp");
   fs.mkdirSync(tmp, { recursive: true });
   const child = spawn(process.execPath, [path.join(SERVER, "node_modules/tsx/dist/cli.mjs"), "src/index.ts"], {
@@ -183,6 +242,8 @@ async function startServer(dataDir, ai) {
       NODE_ENV: "",
       YOUTUBE_API_KEY: "",
       META_OEMBED_TOKEN: "",
+      // ffmpeg nur im Ordner von winget (wingetOnly), sonst wie auf diesem Rechner.
+      ...ffmpegEnv,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -226,7 +287,8 @@ async function main() {
 
   const ollama = await fakeOllama();
   const whisper = await fakeWhisper();
-  const api = await startServer(dataDir, { ollama: ollama.url, whisper: whisper.url });
+  const winget = wingetOnly(dataDir);
+  const api = await startServer(dataDir, { ollama: ollama.url, whisper: whisper.url }, winget);
   const web = await serveDist();
   const site = `http://127.0.0.1:${web.address().port}`;
   const browser = await chromium.launch();
@@ -318,7 +380,8 @@ async function main() {
     const health = await (await fetch(`${API}/api/health`)).json();
     if (health.ai?.provider !== "ollama" || health.ai?.state !== "ready") throw new Error(`KI laut /api/health: ${JSON.stringify(health.ai)}`);
     if (health.import?.video?.transcription !== true) throw new Error(`Video-Import laut /api/health: ${JSON.stringify(health.import)} – findet der Server ffmpeg und ffprobe?\n${api.log()}`);
-    step("Server mit leerer Datenbank, nachgebauter KI und Whisper, Video-Import an (ffmpeg)");
+    if (winget && !/Video-Import: +an \(ffmpeg [^)]* aus dem Ordner von winget\)/.test(api.log())) throw new Error(`ffmpeg nicht aus dem Ordner von winget:\n${api.log()}`);
+    step(`Server mit leerer Datenbank, nachgebauter KI und Whisper, Video-Import an (ffmpeg${winget ? " nur im Ordner von winget, nicht im PATH" : ""})`);
 
     // 1. Konto anlegen.
     await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
@@ -331,7 +394,12 @@ async function main() {
     await field("Passwort").fill(password);
     await button("Konto anlegen").click();
     await see("Angemeldet als Ende zu Ende", "nach der Registrierung");
-    step("Konto mit E-Mail und Passwort angelegt");
+    // Vor dem Abgleich mit dem Konto fragt die App (Backlog V0.2 Teil 3b) – erst nach „Ja, abgleichen“ gehen Plan,
+    // Vorrat und Essgewohnheiten zum Konto. Nach dem Löschen der Browserdaten gilt das Ja des Kontos ohne neue Frage.
+    await see("Mit deinem Konto abgleichen?", "Frage nach dem Abgleich");
+    await button("🔄 Ja, abgleichen").click();
+    await page.getByText("Mit deinem Konto abgleichen?", { exact: true }).waitFor({ state: "detached", timeout: 15_000 });
+    step("Konto mit E-Mail und Passwort angelegt, Abgleich mit dem Konto erlaubt");
 
     // 2. Daten anlegen: Fragebogen und Monatsplan, eine Mahlzeit gegessen, zwei Zeilen gekauft und gebucht, ein Favorit.
     await page.goto(`${site}/plan`, { waitUntil: "networkidle" });
@@ -347,6 +415,10 @@ async function main() {
     const eatenLine = page.getByText(/^\d{2}:\d{2} · 🗓️ Plan · \d+ kcal$/).first();
     await eatenLine.waitFor({ timeout: 10_000 });
     const eaten = await eatenLine.textContent();
+    // Nach dem ersten Eintrag fragt die App, ob sie das Tagebuch auf dem Server sichern darf (Backlog V0.2 Teil 2).
+    await see("Tagebuch auf dem Server sichern?", "Frage nach der Sicherung");
+    await tab("☁️ Ja, sichern");
+    await page.getByText("Tagebuch auf dem Server sichern?", { exact: true }).waitFor({ state: "detached", timeout: 15_000 });
     await tab("Einkauf");
     await page.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });
     await page.getByRole("checkbox").nth(0).click();
@@ -396,7 +468,11 @@ async function main() {
     await button("♥ Favorit").waitFor({ timeout: 10_000 }).catch(() => failures.push("Favorit nach dem Anmelden fehlt"));
     step("Abgemeldet, Browserdaten gelöscht, neu angemeldet: Plan, Tagebuch, Häkchen, gebuchte Zeilen, Vorrat und Favorit wieder da");
 
-    // 4. Rezept aus einem Testvideo mit Ton: hochladen, echtes ffmpeg, nachgebautes Whisper und KI.
+    // 4. Rezept aus einem Testvideo mit Ton: hochladen, echtes ffmpeg, nachgebautes Whisper und KI. Vorher hat der
+    // Server das Modell beim Start geladen; wie nach einer Pause hat Ollama es inzwischen wieder entladen (keep_alive) –
+    // vor dem Import lädt der Server es neu, und die App zeigt solange „Die KI wird gestartet …“ (Backlog V3.1).
+    if (ollama.loads.length !== 1) failures.push(`Beim Start ${ollama.loads.length}-mal geladen statt einmal vorgeladen`);
+    ollama.unload();
     await page.goto(`${site}/recipes`, { waitUntil: "networkidle" });
     await button("📲 Aus Instagram/TikTok/YouTube").click();
     await page.waitForURL(/\/recipe\/import$/);
@@ -408,7 +484,13 @@ async function main() {
     await see("Bilder und Ton werden auf dem Server ausgewertet", "Video wird hochgeladen statt Einzelbilder");
     await button("Rezept erstellen").click();
     await button("Einverstanden").click();
+    await see("Die KI wird gestartet", "Hinweis, solange der Server das Modell lädt", 10_000);
     await see("Prüfe das Rezept und speichere es.", "Rezept aus dem Video", 120_000);
+    if (ollama.loads.length !== 2 || ollama.loads.some((l) => l.numCtx !== 16384 || l.keepAlive !== "30m")) failures.push(`Laden des Modells: ${JSON.stringify(ollama.loads)}`);
+    if (ollama.chats.some((c) => !c.loadedBefore)) failures.push("Die KI-Anfrage kam, bevor das Modell geladen war");
+    if (!/gemma4:e4b ist geladen \(nach [\d,]+ s\) und rechnet auf der Grafikkarte \(5,3 von 6,6 GB im Grafikspeicher\)/.test(api.log())) {
+      failures.push("Im Server-Fenster fehlt die Zeile, dass das Modell geladen ist und auf der Grafikkarte rechnet");
+    }
     await see("Ausgewertet: 6 Bilder aus dem Video, das Gesprochene und die Beschreibung.", "Hinweis zum Ton");
     const [chat] = ollama.chats;
     const [heard] = whisper.calls;

@@ -10,6 +10,7 @@ import { DiaryFullError, DiaryStore, type DiaryRecord } from "../src/diary/store
 import { openSqlite, postgresFromPool, type Db, type PgPoolLike } from "../src/storage/db.js";
 import { importLegacyDiary } from "../src/storage/legacy.js";
 import { migrate } from "../src/storage/migrations.js";
+import { purgeExpired } from "../src/storage/retention.js";
 import { SyncStore } from "../src/storage/sync.js";
 
 const noAi = new Ai({ hasAnthropicKey: false, ollama: { url: "http://ollama.test", model: "gemma4:e4b", numCtx: 1024, timeoutMs: 1000 } }, async () => {
@@ -35,6 +36,14 @@ const devLogin = async (name: string) =>
     await app.request("/api/auth/dev", { method: "POST", body: JSON.stringify({ name }), headers: { "Content-Type": "application/json", "X-Device-Id": DEVICE_A } })
   ).json()) as { token: string; user: { id: string } });
 
+/** Einwilligung in die Sicherung (seit V0.2 Teil 2b nimmt der Server das Tagebuch nur damit an, test/consents.test.ts). */
+const consent = (device: string, token?: string, target = app) =>
+  target.request("/api/consents/diary", {
+    method: "PUT",
+    body: JSON.stringify({ version: 1 }),
+    headers: { "Content-Type": "application/json", "X-Device-Id": device, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+
 const entry = (id: string, updatedAt: string, title = "Linsen-Bolognese") => ({
   id,
   updatedAt,
@@ -48,6 +57,7 @@ type SyncBody = { owner: string; rev: number; changes: DiaryRecord[]; more: bool
 describe("Sicherung der Ernährungshistorie (/api/diary/sync)", () => {
   it("bringt die Historie eines Kontos auf ein zweites Gerät, Gelöschtes kommt nicht zurück", async () => {
     const { token, user } = await devLogin("Benjamin");
+    await consent(DEVICE_A, token);
     const first = await sync({ since: 0, changes: [entry("e1", "2026-11-20T08:00:00.000Z"), entry("e2", "2026-11-21T08:00:00.000Z")] }, DEVICE_A, token);
     expect(first.status).toBe(200);
     const a = (await first.json()) as SyncBody;
@@ -68,6 +78,8 @@ describe("Sicherung der Ernährungshistorie (/api/diary/sync)", () => {
   });
 
   it("speichert ohne Konto pro Gerät", async () => {
+    await consent("device-only-a1");
+    await consent("device-only-b1");
     await sync({ since: 0, changes: [entry("nur-a", "2026-11-23T10:00:00.000Z")] }, "device-only-a1");
     const other = (await (await sync({ since: 0, changes: [] }, "device-only-b1")).json()) as SyncBody;
     expect(other.owner).toBe("device:device-only-b1");
@@ -83,6 +95,7 @@ describe("Sicherung der Ernährungshistorie (/api/diary/sync)", () => {
   });
 
   it("vereinheitlicht Zeitpunkte und lehnt Ungültiges ab", async () => {
+    for (const device of ["device-zeit-001", "device-zeit-002", DEVICE_A]) await consent(device);
     const res = (await (await sync({ since: 0, changes: [entry("z1", "2026-11-23T10:00:00Z")] }, "device-zeit-001")).json()) as SyncBody;
     expect(res.rev).toBe(1);
     const back = (await (await sync({ since: 0, changes: [] }, "device-zeit-002")).json()) as SyncBody;
@@ -116,6 +129,7 @@ const ready = async (open: () => Db) => {
 describe("Kennung der Datenbank beim Abgleich des Tagebuchs (/api/diary/sync)", () => {
   it("nennt sie in jeder Antwort; mit einer anderen übernimmt der Server nichts und sagt reset", async () => {
     const device = "device-kennung1";
+    await consent(device);
     const first = (await (await sync({ since: 0, changes: [entry("k1", "2026-11-27T08:00:00.000Z")] }, device)).json()) as SyncBody & { database: string };
     expect(first.database).toMatch(/^[0-9a-f-]{36}$/);
     expect(first.rev).toBe(1);
@@ -135,7 +149,117 @@ describe("Kennung der Datenbank beim Abgleich des Tagebuchs (/api/diary/sync)", 
   });
 });
 
+describe("Sicherung des Geräts löschen (DELETE /api/diary/device)", () => {
+  const db = openSqlite(":memory:");
+  const local = createApp({ db, auth: { appleAudiences: [], googleAudiences: [], adminEmails: [], allowDevLogin: true }, ai: noAi });
+  const headers = (device?: string, token?: string) => ({
+    "Content-Type": "application/json",
+    ...(device ? { "X-Device-Id": device } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  });
+  const localSync = async (body: unknown, device: string, token?: string) =>
+    (await (await local.request("/api/diary/sync", { method: "POST", body: JSON.stringify(body), headers: headers(device, token) })).json()) as SyncBody & {
+      database: string;
+      reset?: true;
+    };
+  const remove = (device?: string, token?: string) => local.request("/api/diary/device", { method: "DELETE", headers: headers(device, token) });
+
+  it("löscht die Sicherung dieses Geräts samt Tag der letzten Anfrage – andere Geräte behalten ihre", async () => {
+    await consent("device-loeschen1", undefined, local);
+    await consent("device-bleibt001", undefined, local);
+    const first = await localSync({ since: 0, changes: [entry("l1", "2026-12-10T08:00:00.000Z")] }, "device-loeschen1");
+    await localSync({ since: 0, changes: [entry("l2", "2026-12-10T08:00:00.000Z")] }, "device-bleibt001");
+    await purgeExpired(db);
+    expect((await remove("device-loeschen1")).status).toBe(204);
+    expect(await db.all("SELECT device FROM device_activity ORDER BY device")).toEqual([{ device: "device-bleibt001" }]);
+    // Wieder eingeschaltet (das Löschen zählt als Widerruf): Die App kannte Revision 1, die der Server nicht mehr hat –
+    // reset, sonst ginge schon Gesichertes nie wieder hoch.
+    await consent("device-loeschen1", undefined, local);
+    expect(await localSync({ database: first.database, since: first.rev, changes: [entry("l3", "2026-12-11T08:00:00.000Z")] }, "device-loeschen1")).toEqual({
+      owner: "device:device-loeschen1",
+      database: first.database,
+      reset: true,
+      rev: 0,
+      changes: [],
+      more: false,
+    });
+    expect((await localSync({ since: 0, changes: [] }, "device-loeschen1")).changes).toEqual([]);
+    expect((await localSync({ since: 0, changes: [] }, "device-bleibt001")).changes.map((r) => r.id)).toEqual(["l2"]);
+    // Ein zweites Mal ist nichts mehr da – auch gut.
+    expect((await remove("device-loeschen1")).status).toBe(204);
+  });
+
+  it("löscht auch angemeldet nur, was unter der Geräte-Kennung liegt – nie die Sicherung des Kontos", async () => {
+    const login = (await (await local.request("/api/auth/dev", { method: "POST", body: JSON.stringify({ name: "Mira" }), headers: headers("device-mira0001") })).json()) as {
+      token: string;
+    };
+    await consent("device-mira0001", login.token, local);
+    await localSync({ since: 0, changes: [entry("konto1", "2026-12-10T08:00:00.000Z")] }, "device-mira0001", login.token);
+    expect((await remove("device-mira0001", login.token)).status).toBe(204);
+    expect((await localSync({ since: 0, changes: [] }, "device-mira0002", login.token)).changes.map((r) => r.id)).toEqual(["konto1"]);
+  });
+
+  it("verlangt eine gültige Geräte-Kennung", async () => {
+    expect((await remove()).status).toBe(400);
+    expect((await remove("user:123")).status).toBe(400);
+  });
+
+  it("steht in /api/health – nur dann zeigt die App „Sicherung auf dem Server löschen“ (ältere Server kennen es nicht)", async () => {
+    expect(await (await local.request("/api/health")).json()).toMatchObject({ diary: { deleteDevice: true } });
+  });
+});
+
 describe.each(BACKENDS)("DiaryStore mit %s", (_name, open) => {
+  it("sagt reset, wenn die App eine Revision kennt, die der Server nicht mehr hat – danach geht alles wieder hoch", async () => {
+    const store = new DiaryStore(await ready(open));
+    const z = (id: string, day: string) => entry(id, `2026-12-${day}T08:00:00.000Z`) as DiaryRecord;
+    const first = await store.sync("device:zurueck", 0, [z("z1", "01"), z("z2", "02")]);
+    expect(first.rev).toBe(2);
+    await store.remove("device:zurueck");
+    expect(await store.sync("device:zurueck", first.rev, [z("z3", "03")], first.database)).toEqual({
+      rev: 0,
+      changes: [],
+      more: false,
+      database: first.database,
+      reset: true,
+    });
+    expect(await store.count("device:zurueck")).toBe(0);
+    // Ältere Apps ohne Kennung der Datenbank kennen reset nicht: für sie wie bisher.
+    expect(await store.sync("device:zurueck", first.rev, [])).toEqual({ rev: 0, changes: [], more: false, database: first.database });
+    expect(await store.sync("device:zurueck", 0, [z("z1", "01"), z("z2", "02"), z("z3", "03")], first.database)).toEqual({
+      rev: 3,
+      changes: [],
+      more: false,
+      database: first.database,
+    });
+  });
+
+  it("sagt nach dem Löschen mit Konto reset, auch wenn ein anderes Gerät inzwischen mehr hochgeladen hat", async () => {
+    // V0.2 Teil 3a: „Sicherung ausschalten“ mit Konto löscht die Sicherung, behält aber den Zähler (clear). Der Laptop
+    // kannte Revision 2; nach dem erneuten Ja lädt das Handy vier Einträge hoch – mit dem bisherigen Vergleich (nur
+    // „größer als die Revision des Servers“) bekäme der Laptop davon nur die letzten und lüde seine nie wieder hoch.
+    const store = new DiaryStore(await ready(open));
+    const z = (id: string, day: string) => entry(id, `2026-12-${day}T08:00:00.000Z`) as DiaryRecord;
+    const laptop = await store.sync("user:zwei", 0, [z("z1", "01"), z("z2", "02")], undefined);
+    await store.clear("user:zwei");
+    expect(await store.count("user:zwei")).toBe(0);
+    const phone = await store.sync("user:zwei", 0, [z("z1", "01"), z("z2", "02"), z("z3", "03"), z("z4", "04")], laptop.database);
+    expect(phone).not.toHaveProperty("reset");
+    expect(await store.sync("user:zwei", laptop.rev, [z("z5", "05")], laptop.database)).toEqual({ rev: 0, changes: [], more: false, database: laptop.database, reset: true });
+    expect(await store.count("user:zwei")).toBe(4);
+    // Von vorn bekommt er alles, was der Server vorher hatte; danach gilt sein neuer Stand – auch ohne neue Einträge kein
+    // zweites reset.
+    const fresh = await store.sync("user:zwei", 0, [z("z1", "01"), z("z2", "02"), z("z5", "05")], laptop.database);
+    expect(fresh.changes.map((r) => r.id).sort()).toEqual(["z1", "z2", "z3", "z4"]);
+    expect(await store.count("user:zwei")).toBe(5);
+    expect(await store.sync("user:zwei", fresh.rev, [], laptop.database)).toEqual({ rev: fresh.rev, changes: [], more: false, database: laptop.database });
+    // Nach dem Löschen ohne Einträge: einmal von vorn, danach nicht wieder.
+    await store.clear("user:zwei");
+    const empty = await store.sync("user:zwei", 0, [], laptop.database);
+    expect(empty).not.toHaveProperty("reset");
+    expect(await store.sync("user:zwei", empty.rev, [], laptop.database)).not.toHaveProperty("reset");
+  });
+
   it("liefert in Seiten und schickt bei älteren Fassungen die eigene zurück", async () => {
     const store = new DiaryStore(await ready(open), 3);
     const records = Array.from({ length: 7 }, (_, i) => entry(`p${i}`, `2026-11-0${i + 1}T08:00:00.000Z`));

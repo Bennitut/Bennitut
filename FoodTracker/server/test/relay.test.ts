@@ -94,9 +94,8 @@ describe("Weiterleitung zu Ollama", () => {
       ["POST", "/api/pull"],
       ["POST", "/api/create"],
       ["DELETE", "/api/delete"],
-      ["POST", "/api/generate"],
+      // POST /api/generate nur zum Laden und GET /api/ps sind offen (Backlog V3.1, test/ollamaLoad.test.ts).
       ["POST", "/api/copy"],
-      ["GET", "/api/ps"],
       ["GET", "/api/chat"],
       ["POST", "/api/tags"],
     ];
@@ -180,7 +179,7 @@ describe("Server im Internet mit KI über die Weiterleitung", () => {
     expect(await ai.status()).toEqual({ provider: "ollama", model: "gemma4:e4b", state: "ready" });
     const data = await ai.generate({ task: "translate", system: "Antworte als JSON.", text: "Suppe?", schema: z.object({ name: z.string() }) });
     expect(data).toEqual({ name: "Linsensuppe" });
-    expect(ollama.calls.map((c) => c.url)).toEqual([`${TARGET}/api/tags`, `${TARGET}/api/tags`, `${TARGET}/api/chat`]);
+    expect(ollama.calls.map((c) => c.url)).toEqual([`${TARGET}/api/tags`, `${TARGET}/api/tags`, `${TARGET}/api/ps`, `${TARGET}/api/chat`]);
   });
 
   it("sagt bei falschem oder fehlendem Schlüssel, woran es liegt", async () => {

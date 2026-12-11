@@ -26,10 +26,12 @@ import type {
   ShoppingItem,
 } from "./types";
 import { aiConsentHeaders, type AiConsent } from "./aiConsent";
+import { warmUpAi } from "./aiWarmup";
 import type { ContactMessageView, contactPayload } from "./contact";
 import type { DataSyncRequest, DataSyncResponse } from "./dataSync";
 import type { DeviceClaim } from "./deviceClaim";
 import type { DiarySyncRequest, DiarySyncResponse } from "./diary";
+import type { ConsentEvent } from "./diaryBackup";
 import { defaultServer, type ServerAddress } from "./serverAddress";
 import { resolveImageUri } from "./serverImages";
 import type { ServerHealth } from "./serverStatus";
@@ -89,11 +91,13 @@ export function toMediaType(mimeType: string | undefined | null): ImageMediaType
 /**
  * Fehler mit Code aus dem Backend (z. B. "plan_no_recipe_for_meal"), wird in der App übersetzt. `details`: übrige
  * Felder der Antwort, z. B. `retryAfter` (Sekunden) nach zu vielen Anmeldeversuchen oder `minLength` beim Passwort.
+ * `status`: HTTP-Status der Antwort (0 ohne Antwort) – 404 heißt, ein älterer Server kennt die Schnittstelle nicht.
  */
 export class ApiError extends Error {
   constructor(
     readonly code: string,
     readonly details: Record<string, unknown> = {},
+    readonly status = 0,
   ) {
     super(code);
   }
@@ -118,8 +122,13 @@ export function setAiConsent(consent: AiConsent | null) {
   aiConsent = consent;
 }
 
+/** Arten von Einwilligungen, die der Server nachweist (server/src/consent/store.ts, CONSENT_KINDS). */
+export type ConsentKind = "diary" | "sync" | "ai";
+
 /** Rezept-Import aus einem hochgeladenen Video (lib/videoJob.ts): Auftrag anlegen, dann …/<id>. */
 const VIDEO_IMPORT_PATH = "/api/recipes/import/video";
+/** KI bereit machen, bevor eine KI-Funktion fragt (lib/aiWarmup.ts): Mit Ollama lädt der Server das Modell. */
+const AI_WARMUP_PATH = "/api/ai/warmup";
 const videoJobPath = (id: string) => `${VIDEO_IMPORT_PATH}/${encodeURIComponent(id)}`;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -132,14 +141,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // Ohne Server wie ohne Verbindung: Katalog, Planer, Vorrat und Tagebuch laufen in der App weiter.
   if (!base) throw new ApiError("network");
   let res: Response;
-  // KI-Anfragen dürfen dauern – mit lokaler KI (Ollama) oft 20–90 Sekunden, beim ersten Mal länger. Der Server
-  // bricht nach 240 Sekunden selbst ab und meldet „ai_timeout“; ohne Server soll die App nicht ewig warten.
-  const slow = path.startsWith("/api/analyze") || /^\/api\/recipes\/(import|translate|improve)$/.test(path) || path === "/api/plan";
+  // KI-Anfragen dürfen dauern – mit lokaler KI (Ollama) oft 20–90 Sekunden. Das Modell lädt der Server vorher eigens
+  // (AI_WARMUP_PATH, lib/aiWarmup.ts). Für beides bricht er nach höchstens 300 Sekunden selbst ab und meldet
+  // „ai_timeout“; die App wartet etwas länger, damit diese Meldung ankommt – ohne Server aber nicht ewig.
+  const slow = path.startsWith("/api/analyze") || /^\/api\/recipes\/(import|translate|improve)$/.test(path) || path === "/api/plan" || path === AI_WARMUP_PATH;
   const controller = new AbortController();
   // Der Abgleich schickt beim ersten Mal alles (Tagebuch bis zu 2000 Einträge pro Anfrage, dazu Plan und Vorrat). Ein
   // Video-Import fragt beim Anlegen, ob die KI bereit ist (lokal kann Ollama gerade erst starten).
   const longer = path === "/api/diary/sync" || path === "/api/sync" || path === VIDEO_IMPORT_PATH;
-  const timer = setTimeout(() => controller.abort(), slow ? 300_000 : longer ? 60_000 : 10_000);
+  const timer = setTimeout(() => controller.abort(), slow ? 330_000 : longer ? 60_000 : 10_000);
   try {
     res = await fetch(`${base}${path}`, {
       signal: controller.signal,
@@ -161,7 +171,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const body = (await res.json().catch(() => ({}))) ?? {};
   clearTimeout(timer);
-  if (!res.ok) throw new ApiError(typeof body.error === "string" ? body.error : "internal", typeof body === "object" ? body : {});
+  if (!res.ok) throw new ApiError(typeof body.error === "string" ? body.error : "internal", typeof body === "object" ? body : {}, res.status);
   return body as T;
 }
 
@@ -179,10 +189,15 @@ export async function videoUploadTarget(id: string): Promise<{ url: string; head
 }
 
 const post = <T>(path: string, body: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body) });
-/** KI-Anfrage: nur mit Einwilligung, die der Server im Header sieht (sonst antwortet er mit 403). */
-const postAi = <T>(path: string, body: unknown): Promise<T> => {
+/**
+ * KI-Anfrage: nur mit Einwilligung, die der Server im Header sieht (sonst antwortet er mit 403). Vorher macht der Server
+ * die KI bereit (lädt bei Ollama das Modell) – dauert das, zeigt die App „Die KI wird gestartet …“ (lib/aiWarmup.ts).
+ * Klappt das Vorbereiten nicht, meldet die KI-Anfrage selbst den Grund, wie vorher.
+ */
+const postAi = async <T>(path: string, body: unknown): Promise<T> => {
   const headers = aiConsentHeaders(aiConsent);
-  if (Object.keys(headers).length === 0) return Promise.reject(new ApiError("ai_consent_required"));
+  if (Object.keys(headers).length === 0) throw new ApiError("ai_consent_required");
+  await warmUpAi(() => request<void>(AI_WARMUP_PATH, { method: "POST", body: "{}" }));
   return request<T>(path, { method: "POST", body: JSON.stringify(body), headers });
 };
 const send = <T>(method: "PATCH" | "PUT" | "DELETE", path: string, body?: unknown) =>
@@ -199,6 +214,8 @@ export interface AuthConfig {
   /** „Passwort vergessen?“ – nur mit Mail-Dienst auf dem Server. */
   passwordReset?: boolean;
   passwordMinLength?: number;
+  /** Client-ID vom Typ „Webanwendung“ für „Mit Google anmelden“ im Browser (GOOGLE_WEB_CLIENT_ID im Server). */
+  googleWebClientId?: string;
 }
 
 export interface PlanPreferences {
@@ -252,6 +269,19 @@ export const api = {
 
   /** Tagebuch abgleichen (siehe lib/diary.ts, syncDiary). */
   diarySync: (body: DiarySyncRequest) => post<DiarySyncResponse>("/api/diary/sync", body),
+  /**
+   * „Sicherung auf dem Server löschen“ ohne Konto bei Servern ohne Einwilligungen (lib/diaryBackup.ts): Der Server
+   * löscht, was unter der Geräte-Kennung liegt – nie die Sicherung eines Kontos.
+   */
+  deleteDeviceBackup: () => send<void>("DELETE", "/api/diary/device"),
+  /**
+   * Einwilligungen nachweisen (server/src/consent/store.ts): was je Art gilt – mit Konto die des Kontos, sonst die des
+   * Geräts. Zustimmen mit der Fassung des Texts; ein Widerruf löscht auf dem Server, was darauf beruht (beim Tagebuch
+   * die Sicherung). Ältere Server antworten mit 404.
+   */
+  consents: () => request<{ owner: string; consents: Partial<Record<ConsentKind, ConsentEvent>> }>("/api/consents"),
+  giveConsent: (kind: ConsentKind, version: number) => send<void>("PUT", `/api/consents/${kind}`, { version }),
+  withdrawConsent: (kind: ConsentKind) => send<void>("DELETE", `/api/consents/${kind}`),
 
   /** Einstellungen, Plan und Vorrat mit dem Konto abgleichen (siehe lib/dataSync.ts, syncData) – nur angemeldet. */
   dataSync: (body: DataSyncRequest) => post<DataSyncResponse>("/api/sync", body),
@@ -285,6 +315,8 @@ export const api = {
     Object.fromEntries(Object.entries(await request<Record<string, RecipePhoto>>("/api/recipes/top-photos")).map(([id, p]) => [id, withImageUrl(p)])),
 
   rateRecipe: (recipeId: string, stars: number) => post<RatingSummary>(`/api/recipes/${encodeURIComponent(recipeId)}/rating`, { stars }),
+  /** „Bewertung zurücknehmen“ (lib/ratings.ts): eigene Sterne löschen; liefert den neuen Schnitt. */
+  unrateRecipe: (recipeId: string) => send<RatingSummary>("DELETE", `/api/recipes/${encodeURIComponent(recipeId)}/rating`),
 
   photos: async (recipeId: string) => withImageUrls(await request<RecipePhoto[]>(`/api/recipes/${encodeURIComponent(recipeId)}/photos`)),
 
@@ -292,6 +324,8 @@ export const api = {
     withImageUrl(await post<RecipePhoto>(`/api/recipes/${encodeURIComponent(recipeId)}/photos`, { authorName, uri })),
 
   ratePhoto: async (photoId: string, stars: number) => withImageUrl(await post<RecipePhoto>(`/api/photos/${photoId}/rating`, { stars })),
+  /** „Bewertung zurücknehmen“ für ein Foto: eigene Sterne löschen; liefert das Foto mit dem neuen Schnitt. */
+  unratePhoto: async (photoId: string) => withImageUrl(await send<RecipePhoto>("DELETE", `/api/photos/${encodeURIComponent(photoId)}/rating`)),
 
   deletePhoto: (photoId: string) => request<void>(`/api/photos/${photoId}`, { method: "DELETE" }),
 
@@ -322,7 +356,13 @@ export const api = {
   /** Nach der Anmeldung: Was dieses Gerät ohne Konto auf dem Server hat, gehört danach dem Konto (lib/deviceClaim.ts). */
   claimDevice: () => post<DeviceClaim>("/api/auth/claim-device", {}),
   loginApple: (identityToken: string, fullName: string | undefined) => post<Login>("/api/auth/apple", { identityToken, fullName }),
-  loginGoogle: (idToken: string) => post<Login>("/api/auth/google", { idToken }),
+  /**
+   * Mit Google (V3.3): Gibt es zur Adresse schon ein Konto mit Passwort, antwortet der Server mit 409
+   * `auth_link_required` (lib/googleSignIn.ts, linkRequiredEmail). Danach mit `password` verknüpfen oder mit
+   * `separate` bewusst ein eigenes Konto nur für Google anlegen.
+   */
+  loginGoogle: (idToken: string, extra: { password: string } | { separate: true } | Record<string, never> = {}) =>
+    post<Login>("/api/auth/google", { idToken, ...extra }),
   loginDev: (name: string, email: string | undefined) => post<Login>("/api/auth/dev", { name, email }),
   me: () => request<Account>("/api/auth/me"),
   renameMe: (name: string) => send<Account>("PATCH", "/api/auth/me", { name }),

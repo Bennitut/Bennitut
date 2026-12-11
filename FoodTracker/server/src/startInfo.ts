@@ -2,10 +2,13 @@ import { networkInterfaces } from "node:os";
 import type { AiBudgetSettings, AiMonthSpend } from "./ai/budget.js";
 import type { AiCacheSettings } from "./ai/cache.js";
 import { formatBudgetUsd } from "./ai/models.js";
+import { MOSTLY_GPU_SHARE, gpuShare } from "./ai/ollama.js";
 import type { AiStatus } from "./ai/provider.js";
 import type { WhisperSettings } from "./ai/whisper.js";
+import type { GoogleClients } from "./auth/googleClients.js";
 import { trustProxyLine, type TrustProxy } from "./http/proxy.js";
 import { displayUrl } from "./urls.js";
+import type { VideoToolSource } from "./video/tools.js";
 
 export { displayUrl };
 
@@ -52,6 +55,51 @@ export function aiLine(status: AiStatus, ollama: { url: string; model: string },
   );
 }
 
+const oneDecimal = (n: number) => n.toLocaleString("de-AT", { maximumFractionDigits: 1 });
+/** Gigabyte wie bei `ollama ps` (1 GB = 10⁹ Byte), eine Nachkommastelle. */
+const gb = (bytes: number) => (bytes > 0 && bytes < 50_000_000 ? "unter 0,1" : oneDecimal(bytes / 1e9));
+
+/**
+ * Was helfen kann, wenn Ollama auf dem Prozessor rechnet – nach der Ollama-Doku (FAQ: `ollama ps`, Spalte PROCESSOR;
+ * Windows: Treiber ab 551.61, Protokoll in %LOCALAPPDATA%\Ollama). Einzelheiten im README unter „KI ist langsam“.
+ */
+const CPU_HINTS = [
+  "    Antworten dauern so oft Minuten statt Sekunden. „ollama ps“ zeigt dasselbe in der Spalte PROCESSOR. Was oft hilft:",
+  "    · Ollama und NVIDIA-Treiber aktualisieren: winget upgrade Ollama.Ollama; Ollama braucht Treiber 551.61 oder neuer.",
+  "    · Laptop ans Netzteil, Grafikkarte nicht abschalten (Energiesparmodus), Programme mit viel Grafikspeicher schließen.",
+  "    · Welche Grafikkarte Ollama nutzt, steht in %LOCALAPPDATA%\\Ollama\\server.log – mehr im README unter „KI ist langsam“.",
+];
+
+/**
+ * Zeile fürs Serverfenster, sobald Ollama das Modell geladen hat (ai/provider.ts): wie lange es gedauert hat und ob es
+ * auf der Grafikkarte oder dem Prozessor rechnet (GET /api/ps: size_vram gegenüber size, wie die Spalte PROCESSOR von
+ * `ollama ps`). Rechnet es größtenteils auf dem Prozessor, mit `hints` darunter, was helfen kann.
+ */
+export function modelLoadedLine({
+  model,
+  seconds,
+  memory,
+  hints,
+}: {
+  model: string;
+  seconds: number | null;
+  memory: { size: number; vram: number } | null;
+  hints: boolean;
+}): string {
+  const after = seconds === null ? "" : ` (nach ${oneDecimal(seconds)} s)`;
+  const share = memory ? gpuShare(memory) : null;
+  if (!memory || share === null) return `KI: ${model} ist geladen${after}.`;
+  if (share >= 1) return `KI: ${model} ist geladen${after} und rechnet ganz auf der Grafikkarte.`;
+  if (share >= MOSTLY_GPU_SHARE) {
+    return `KI: ${model} ist geladen${after} und rechnet auf der Grafikkarte (${gb(memory.vram)} von ${gb(memory.size)} GB im Grafikspeicher).`;
+  }
+  const line =
+    share === 0
+      ? `KI: ${model} ist geladen${after}, rechnet aber ganz auf dem Prozessor – Ollama nutzt keine Grafikkarte.`
+      : `KI: ${model} ist geladen${after}, rechnet aber größtenteils auf dem Prozessor: nur ${gb(memory.vram)} von ${gb(memory.size)} GB im Grafikspeicher.`;
+  return hints ? [line, ...CPU_HINTS].join("\n") : line;
+}
+
 /** Welche Websites den Server aus dem Browser nutzen dürfen (CORS, http/cors.ts); `extra` aus CORS_ORIGINS. */
 export function corsLine(extra: readonly string[]): string {
   return extra.length > 0
@@ -59,9 +107,12 @@ export function corsLine(extra: readonly string[]): string {
     : "localhost und eigenes Netz (weitere Websites mit CORS_ORIGINS, z. B. https://bennitut.github.io)";
 }
 
-/** Video-Import beim Start: ffmpeg gefunden (mit Fassung), nicht gefunden (mit Grund) oder abgeschaltet. */
+/**
+ * Video-Import beim Start: ffmpeg gefunden (mit Fassung und Ort), nicht gefunden (mit Grund; `explicit`: FFMPEG_PATH
+ * stimmt nicht) oder abgeschaltet.
+ */
 export interface VideoStartInfo {
-  tools: { ok: true; version: string } | { ok: false; problem: string } | "off";
+  tools: { ok: true; version: string; source?: VideoToolSource } | { ok: false; problem: string; explicit?: boolean } | "off";
   whisper: WhisperSettings | null;
   maxBytes: number;
   maxSeconds: number;
@@ -71,15 +122,17 @@ export interface VideoStartInfo {
 export function videoLine(video: VideoStartInfo, container = false): string {
   if (video.tools === "off") return "aus (VIDEO_MAX_MB=0)";
   if (!video.tools.ok) {
-    return container
-      ? `aus – ${video.tools.problem}. Im Image gehört ffmpeg dazu (Dockerfile); sonst FFMPEG_PATH setzen.`
-      : `aus – ${video.tools.problem}. Einmalig: winget install Gyan.FFmpeg, dann den Server neu starten.`;
+    if (container) return `aus – ${video.tools.problem}. Im Image gehört ffmpeg dazu (Dockerfile); sonst FFMPEG_PATH setzen.`;
+    return video.tools.explicit
+      ? `aus – ${video.tools.problem}. FFMPEG_PATH in server/.env prüfen oder löschen, dann den Server neu starten.`
+      : `aus – ${video.tools.problem}. start-test.cmd installiert es beim nächsten Start; von Hand: winget install --id Gyan.FFmpeg -e, dann den Server neu starten.`;
   }
   const limits = `Videos bis ${Math.round(video.maxBytes / (1024 * 1024))} MB und ${Math.round(video.maxSeconds / 60)} Minuten`;
   const speech = video.whisper
     ? `Gesprochenes mit Whisper unter ${displayUrl(video.whisper.url)}`
     : "ohne Spracherkennung – nur Bilder und Beschreibung (WHISPER_URL, siehe README)";
-  return `an (ffmpeg ${video.tools.version}), ${speech}; ${limits}`;
+  const from = video.tools.source === "winget" ? " aus dem Ordner von winget" : "";
+  return `an (ffmpeg ${video.tools.version}${from}), ${speech}; ${limits}`;
 }
 
 /** Woher die Adresse für die Rate-Limits kommt und wie viele KI-Anfragen gehen (TRUST_PROXY, AI_REQUESTS_PER_HOUR). */
@@ -124,6 +177,44 @@ export function contactLine({ mail, address }: { mail: boolean; address: boolean
   return `im Admin-Bereich der App – per E-Mail weiterleiten: ${mail ? "CONTACT_EMAIL" : "SMTP_* und CONTACT_EMAIL"} ${where}`;
 }
 
+/**
+ * Lieferdienste für „Liefern lassen“ (delivery/providers.ts): Ohne Anbieter blendet die App die Karte aus; den
+ * Demo-Anbieter gibt es nur zum Testen mit DELIVERY_DEMO=1 (Backlog V0.1 Teil 3).
+ */
+export function deliveryLine(providers: readonly { id: string; name: string }[], container = false): string {
+  if (providers.length === 0) {
+    return `keiner – „Liefern lassen“ ist in der App ausgeblendet (Demo zum Testen: DELIVERY_DEMO=1 ${container ? "als Umgebungsvariable" : "in server/.env"})`;
+  }
+  return providers.map((p) => (p.id === "demo" ? `${p.name} (DELIVERY_DEMO=1) – nur zum Testen, bestellt und liefert nichts wirklich` : p.name)).join(", ");
+}
+
+/**
+ * „Mit Google anmelden“ beim Start (auth/googleClients.ts): an im Browser, nur für eigene Builds oder aus – mit dem
+ * nächsten Schritt. Steht der Clientschlüssel statt der Client-ID in GOOGLE_WEB_CLIENT_ID, nennt die Zeile ihn nicht.
+ */
+export function googleLine(google: GoogleClients, container = false): string {
+  const where = container ? "als Umgebungsvariable" : "in server/.env";
+  if (google.problem === "secret") {
+    return (
+      "aus – in GOOGLE_WEB_CLIENT_ID steht der Clientschlüssel (GOCSPX-…), nicht die Client-ID. Den Schlüssel dort " +
+      "löschen (er ist geheim) und die Client-ID eintragen, die auf .apps.googleusercontent.com endet (docs/GOOGLE-ANMELDUNG.md)."
+    );
+  }
+  if (google.webClientId) {
+    const line = "an – im Browser über https oder http://localhost:8081, nicht in Expo Go";
+    return google.problem === "format" ? `${line}. GOOGLE_WEB_CLIENT_ID sieht nicht wie eine Client-ID aus (sie endet auf .apps.googleusercontent.com).` : line;
+  }
+  if (google.otherClientIds.length > 0) {
+    // Die Vorlage vor dem 09.12.2026 hatte die Client-ID „Webanwendung“ unter GOOGLE_CLIENT_IDS – dann reicht der Name.
+    return (
+      `nur für eigene Builds (GOOGLE_CLIENT_IDS) – für den Knopf im Browser die Client-ID „Webanwendung“ unter ` +
+      `GOOGLE_WEB_CLIENT_ID ${where} eintragen (steht sie unter GOOGLE_CLIENT_IDS, genügt es, den Namen zu ändern; ` +
+      `docs/GOOGLE-ANMELDUNG.md)`
+    );
+  }
+  return `aus – für den Knopf im Browser GOOGLE_WEB_CLIENT_ID ${where} eintragen (kostenlos, Anleitung: docs/GOOGLE-ANMELDUNG.md)`;
+}
+
 export function startupMessage(input: {
   port: number;
   addresses: string[];
@@ -135,6 +226,8 @@ export function startupMessage(input: {
   mail?: boolean;
   /** Kontaktformular: ob CONTACT_EMAIL gesetzt ist (zusammen mit `mail`); ohne Angabe keine Zeile dazu. */
   contact?: { address: boolean };
+  /** „Mit Google anmelden“ (auth/googleClients.ts); ohne Angabe keine Zeile dazu. */
+  google?: GoogleClients;
   /** Wo Konten und Sitzungen liegen (Db.description), z. B. „SQLite-Datei data/foodtracker.db“. */
   storage?: string;
   /** Wo die Fotos liegen (ImageStore.description), z. B. „Ordner data/photos“. */
@@ -151,6 +244,8 @@ export function startupMessage(input: {
   aiBudget?: { settings: AiBudgetSettings; spent: AiMonthSpend };
   /** Rezept-Import aus hochgeladenen Videos (ffmpeg, Whisper); ohne Angabe keine Zeile dazu. */
   video?: VideoStartInfo;
+  /** Lieferdienste für „Liefern lassen“ (delivery/providers.ts); ohne Angabe keine Zeile dazu. */
+  delivery?: readonly { id: string; name: string }[];
 }): string {
   const { port, addresses, container = false } = input;
   const lines = [
@@ -173,7 +268,9 @@ export function startupMessage(input: {
             ? "  E-Mail:              eingerichtet – „Passwort vergessen?“ schickt einen Code."
             : `  E-Mail:              nicht eingerichtet – „Passwort vergessen?“ ist ausgeblendet (SMTP_* ${container ? "als Umgebungsvariablen" : "in server/.env"}).`,
         ]),
+    ...(input.google ? [`  Google-Anmeldung:    ${googleLine(input.google, container)}`] : []),
     ...(input.contact ? [`  Kontaktformular:     ${contactLine({ mail: input.mail === true, address: input.contact.address }, container)}`] : []),
+    ...(input.delivery ? [`  Lieferdienst:        ${deliveryLine(input.delivery, container)}`] : []),
     ...(input.storage ? [`  Daten:               ${input.storage}`] : []),
     ...(input.photos ? [`  Fotos:               ${input.photos}`] : []),
     ...(input.corsOrigins ? [`  Browser (CORS):      ${corsLine(input.corsOrigins)}`] : []),

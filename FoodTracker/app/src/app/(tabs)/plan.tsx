@@ -1,18 +1,21 @@
 import { Link, router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
+import { AiStarting } from "../../components/AiStarting";
 import { RecipeThumb } from "../../components/RecipeThumb";
-import { Button, Card, Chip, ChipRow, ErrorText, Muted, Screen, ShowMore, colors, styles } from "../../components/ui";
+import { SyncConsentCard } from "../../components/SyncConsent";
+import { Button, Card, Chip, ChipRow, ErrorText, Muted, Screen, ShowMore, SyncedInput, useAppTheme } from "../../components/ui";
 import { ApiError, hasServer, api } from "../../lib/api";
 import { MONTH_WEEKS, PlanError, matchesPreferences, planMonth, weekOfDay } from "../../lib/catalog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
 import { useI18n } from "../../lib/i18n";
 import { aggregatePantry, today } from "../../lib/pantry";
+import { pastPlanDays, type PastMeal } from "../../lib/planHistory";
 import { planOptions } from "../../lib/profile";
 import { PAGE_SIZE, firstPage } from "../../lib/recipeLists";
-import { prepareReplan } from "../../lib/replan";
-import { mealKey, useStore } from "../../lib/store";
+import { finishReplan, mealKey, prepareReplan } from "../../lib/replan";
+import { useStore } from "../../lib/store";
 import type { LockedMeal, MonthPlan, PlannedMeal, WeekPlan } from "../../lib/types";
 
 /** Kleinere Suchtiefe auf dem Handy: gleiche Qualität, halbe Rechenzeit. */
@@ -21,6 +24,7 @@ const DEVICE_EFFORT = 0.5;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function PlanScreen() {
+  const { colors, styles } = useAppTheme();
   const store = useStore();
   const { settings, pantry, plan, setPlan, eatenMeals, markMealEaten, toggleLock, recipes, userRecipes, favoriteIds, catalog, ingredients } = store;
   const i18n = useI18n();
@@ -34,6 +38,9 @@ export default function PlanScreen() {
   const consent = useAiConsent();
   const todayIndex = plan ? daysBetween(plan.startDate, today()) : 0;
   const [selectedWeek, setSelectedWeek] = useState(() => weekOfDay(Math.max(0, todayIndex)));
+  // „🕘 Verlauf“ statt einer Woche: vergangene Plan-Tage, in Seiten zu 30 Tagen (lib/planHistory.ts).
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyLimit, setHistoryLimit] = useState(PAGE_SIZE);
   const loading = progress !== null;
 
   const options = planOptions(settings);
@@ -55,7 +62,17 @@ export default function PlanScreen() {
     setError(null);
     setNotice(wishes && !useWishes ? t("plan.aiDeclined") : null);
     setProgress(fromWeek + 1);
-    const { startDate, keepWeeks, locked } = prepareReplan({ plan, fromWeek, swapped: extraLock, mealTypes: settings.mealTypes, today: today() });
+    // Vergangenes und Gegessenes bleibt, wie es war (lib/replan.ts).
+    const replan = prepareReplan({
+      plan,
+      fromWeek,
+      swapped: extraLock,
+      mealTypes: settings.mealTypes,
+      today: today(),
+      eaten: eatenMeals,
+      hasRecipe: (id) => recipes.has(id),
+    });
+    const { startDate, keepWeeks, locked } = replan;
     const request = {
       ...options,
       people: settings.people,
@@ -71,7 +88,7 @@ export default function PlanScreen() {
     if (useWishes) {
       try {
         const result = await api.plan({ ...request, startDate, recipes: userRecipes, preferences: wishes, language: i18n.language });
-        setPlan(result.plan, result.extraRecipes);
+        setPlan(finishReplan(result.plan, replan), result.extraRecipes);
         setProgress(null);
         return;
       } catch (e) {
@@ -99,8 +116,9 @@ export default function PlanScreen() {
           untilWeek: week + 1,
         });
       }
-      setPlan(month, []);
+      setPlan(finishReplan(month, replan), []);
       setSelectedWeek(Math.max(fromWeek, weekOfDay(Math.max(0, daysBetween(startDate, today())))));
+      setShowHistory(false);
     } catch (e) {
       setError(e instanceof PlanError ? t(`errors.plan_${e.code}`) : i18n.error(e));
     } finally {
@@ -153,6 +171,9 @@ export default function PlanScreen() {
   const allDailyKcal = plan ? plan.weeks.flatMap((w) => w.dailyKcalPerPerson) : [];
   const monthPrice = plan ? plan.weeks.reduce((s, w) => s + w.totalPrice, 0) : 0;
   const avgKcal = allDailyKcal.length ? Math.round(allDailyKcal.reduce((a, b) => a + b, 0) / allDailyKcal.length) : 0;
+  // Verlauf: vergangene Tage früherer Pläne und des aktuellen, neueste zuerst – nur berechnet, wenn er offen ist.
+  const thisYear = today().slice(0, 4);
+  const historyPage = firstPage(showHistory ? pastPlanDays(store.planHistory, plan, eatenMeals, today()) : [], historyLimit);
 
   const renderMeal = (meal: PlannedMeal) => {
     const recipe = recipes.get(meal.recipeId);
@@ -183,8 +204,35 @@ export default function PlanScreen() {
         <ChipRow>
           <Chip label={eaten ? t("plan.eaten") : t("plan.markEaten")} selected={eaten} disabled={eaten} onPress={() => markMealEaten(meal, name)} />
           <Chip label={meal.locked ? `🔒 ${t("plan.unlock")}` : t("plan.lock")} selected={meal.locked} onPress={() => toggleLock(meal)} />
-          <Chip label={`⇄ ${t("plan.swap")}`} onPress={() => openSwap(meal)} disabled={loading} />
+          {/* Gegessenes ist im Tagebuch und aus dem Vorrat gebucht: nicht mehr tauschen. */}
+          <Chip label={`⇄ ${t("plan.swap")}`} onPress={() => openSwap(meal)} disabled={loading || eaten} />
         </ChipRow>
+      </View>
+    );
+  };
+
+  /** Gericht im Verlauf: nur zum Ansehen; das Rezept öffnet sich, solange es das Rezept noch gibt. */
+  const renderPastMeal = (date: string, meal: PastMeal) => {
+    const recipe = recipes.get(meal.recipeId);
+    const content = (
+      <View style={{ gap: 2 }}>
+        <Muted>{i18n.mealType(meal.mealType)}</Muted>
+        <Text style={[styles.text, { fontWeight: "600" }]}>{recipe ? i18n.recipe(recipe).name : meal.recipeName}</Text>
+        <Muted>
+          {t("common.portions", { n: i18n.number(meal.portions) })} · {t("common.perPerson", { kcal: meal.kcalPerPortion })}
+        </Muted>
+        {meal.eaten ? <Text style={[styles.muted, { color: colors.primary, fontWeight: "600" }]}>{t("plan.historyEaten")}</Text> : null}
+      </View>
+    );
+    return (
+      <View key={`${date}:${meal.mealType}`} style={{ paddingVertical: 6, borderTopWidth: 1, borderColor: colors.border }}>
+        {recipe ? (
+          <Pressable onPress={() => router.push(`/recipe/${encodeURIComponent(meal.recipeId)}`)} accessibilityRole="button">
+            {content}
+          </Pressable>
+        ) : (
+          content
+        )}
       </View>
     );
   };
@@ -192,6 +240,8 @@ export default function PlanScreen() {
   return (
     <Screen>
       {consent.dialog}
+      {/* Neues Gerät nach der Anmeldung: Plan und Essgewohnheiten kommen erst nach „Ja, abgleichen“ vom Konto. */}
+      {!settings.onboarded ? <SyncConsentCard /> : null}
       {!settings.onboarded ? (
         <Card title={t("plan.onboardingTitle")} icon="👋">
           <Muted>{t("plan.onboardingText")}</Muted>
@@ -212,18 +262,18 @@ export default function PlanScreen() {
           </Link>
           {/* Wünsche für neue KI-Rezepte braucht Claude über den Server; ohne ihn bleibt die Karte aufgeräumt. */}
           {hasServer() ? (
-            <TextInput
-              style={styles.input}
+            <SyncedInput
               placeholder={t("plan.wishesPlaceholder")}
-              defaultValue={settings.preferences}
+              value={settings.preferences}
               // So viel nimmt der Server für Wünsche an (POST /api/plan).
               maxLength={1000}
-              onChangeText={(preferences) => store.updateSettings({ preferences })}
+              onChangeValue={(preferences) => store.updateSettings({ preferences })}
             />
           ) : null}
           <Muted>{t("plan.pantryHint", { n: aggregatePantry(pantry).length })}</Muted>
           <Button label={plan ? t("plan.recreate") : t("plan.createMonth")} onPress={() => createPlan(0)} loading={loading} />
           {loading ? <Muted>{t("plan.progress", { n: progress!, total: MONTH_WEEKS.length })}</Muted> : null}
+          <AiStarting />
           {plan && !loading ? <Muted>{t("plan.replanHint")}</Muted> : null}
           {notice ? <Text style={styles.warning}>{notice}</Text> : null}
           <ErrorText message={error} />
@@ -235,8 +285,8 @@ export default function PlanScreen() {
           <View style={{ flexDirection: "row", gap: 8 }}>
             {[
               { emoji: "💶", value: i18n.price(monthPrice), label: t("plan.statPrice"), tint: colors.accentTint, color: colors.warning },
-              { emoji: "🍽️", value: String(plan.weeks.reduce((n, w) => n + w.meals.length, 0)), label: t("plan.statMeals"), tint: colors.selected, color: colors.primaryDark },
-              { emoji: "🔥", value: String(avgKcal), label: t("plan.statKcal"), tint: "#ECEBF8", color: "#5B57A8" },
+              { emoji: "🍽️", value: String(plan.weeks.reduce((n, w) => n + w.meals.length, 0)), label: t("plan.statMeals"), tint: colors.selected, color: colors.primary },
+              { emoji: "🔥", value: String(avgKcal), label: t("plan.statKcal"), tint: colors.violetTint, color: colors.violet },
             ].map((stat) => (
               <View key={stat.label} style={{ flex: 1, backgroundColor: stat.tint, borderRadius: 16, padding: 10, alignItems: "center", gap: 2 }}>
                 <Text style={{ fontSize: 20 }}>{stat.emoji}</Text>
@@ -261,16 +311,44 @@ export default function PlanScreen() {
             <Chip
               key={i}
               label={`${t("plan.week", { n: i + 1 })} · ${formatDay(addDays(plan.startDate, w.startDay), i18n.language)}`}
-              selected={selectedWeek === i}
-              onPress={() => setSelectedWeek(i)}
+              selected={!showHistory && selectedWeek === i}
+              onPress={() => {
+                setShowHistory(false);
+                setSelectedWeek(i);
+              }}
             />
           ))}
+          <Chip
+            label={t("plan.history")}
+            selected={showHistory}
+            onPress={() => {
+              setShowHistory(true);
+              setHistoryLimit(PAGE_SIZE);
+            }}
+          />
         </ChipRow>
       ) : null}
 
-      {week ? <Muted>{t("plan.weekPrice", { price: t("plan.approx", { price: i18n.price(week.totalPrice) }) })}</Muted> : null}
+      {plan && showHistory ? (
+        <>
+          <Muted>{t(historyPage.total === 0 ? "plan.historyEmpty" : "plan.historyIntro")}</Muted>
+          {historyPage.shown.map((day) => (
+            <Card key={day.date} style={{ paddingTop: 0, overflow: "hidden" }}>
+              <View style={{ marginHorizontal: -18, paddingHorizontal: 18, paddingVertical: 12, backgroundColor: colors.selected }}>
+                <Text style={[styles.cardTitle, { color: colors.primary }]} accessibilityRole="header">
+                  📅 {formatDay(day.date, i18n.language, day.date.slice(0, 4) !== thisYear)}
+                </Text>
+              </View>
+              {day.meals.map((meal) => renderPastMeal(day.date, meal))}
+            </Card>
+          ))}
+          <ShowMore shown={historyPage.shown.length} total={historyPage.total} onPress={() => setHistoryLimit((n) => n + PAGE_SIZE)} />
+        </>
+      ) : null}
 
-      {days.map((day) => {
+      {week && !showHistory ? <Muted>{t("plan.weekPrice", { price: t("plan.approx", { price: i18n.price(week.totalPrice) }) })}</Muted> : null}
+
+      {(showHistory ? [] : days).map((day) => {
         const isToday = day === todayIndex;
         return (
           <Card key={day} style={{ paddingTop: 0, overflow: "hidden" }}>
@@ -287,7 +365,7 @@ export default function PlanScreen() {
               }}
             >
               <Text style={{ fontSize: 18 }}>{isToday ? "⭐" : "📅"}</Text>
-              <Text style={[styles.cardTitle, { flex: 1, color: isToday ? colors.primaryText : colors.primaryDark }]}>
+              <Text style={[styles.cardTitle, { flex: 1, color: isToday ? colors.primaryText : colors.primary }]}>
                 {formatDay(addDays(plan!.startDate, day), i18n.language)}
                 {isToday ? ` · ${t("tabs.today")}` : ""}
               </Text>

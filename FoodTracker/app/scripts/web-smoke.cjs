@@ -1,18 +1,26 @@
 // Rauchtest der Web-Version im Browser (headless Chromium über Playwright).
 //
 //   npm run web:export                # baut die statische Web-Version nach dist/
-//   npm run web:smoke                 # öffnet jede Seite und spielt Fragebogen → Monatsplan → Einkauf (zwei Zeilen
-//                                     # abhaken, „Abgehaktes in den Vorrat“, „Liefern lassen“ zeigt „Bald verfügbar“)
-//                                     # → Vorrat durch, danach „Entdecken“ (Community „Bald verfügbar“) und Tauschen
-//                                     # (zuerst 30 Rezepte, nicht alle Fotos auf einmal), zuletzt „Bald verfügbar“
+//   npm run web:smoke                 # öffnet jede Seite und spielt Fragebogen (Chips melden ihren Zustand) → Monatsplan
+//                                     # → Einkauf (zwei Zeilen abhaken, „Abgehaktes in den Vorrat“, ohne Server kein
+//                                     # „Liefern lassen“) → Vorrat → „Gegessen“ durch, danach „Entdecken“
+//                                     # (Community „Bald verfügbar“), die Tab-Leiste bei 360 px in fünf Sprachen und Tauschen
+//                                     # (zuerst 30 Rezepte, nicht alle Fotos auf einmal; Gegessenes bleibt mit „✓“ und
+//                                     # ohne 🔒, wenn ein anderes Gericht getauscht wird), den „🕘 Verlauf“ vergangener
+//                                     # Plan-Tage nach „Neu planen“ zwei Tage später, zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
-//                                     # dann die Ernährungshistorie: Umzug aus dem alten Speicherort, „Alles“,
+//                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
+//                                     # gespeichert“, merkt sich die Wahl, Umzug aus dem alten Speicherort,
 //                                     # Export (JSON, CSV), Import nach gelöschten Browserdaten ohne Duplikate und
 //                                     # der Hinweis bei vollem Speicher; dazu „Impressum & Datenschutz“ (Link oben
 //                                     # auf jeder Seite, „Entwurf“, solange Angaben fehlen, Hinweis auf Englisch),
 //                                     # zuletzt das Kontaktformular (ohne Server über die E-Mail-App, mit
-//                                     # nachgestelltem Server Prüfen, Senden, Dank, Hinweis bei 429, älterer Server)
+//                                     # nachgestelltem Server Prüfen, Senden, Dank, Hinweis bei 429, älterer Server),
+//                                     # dazu jede Seite in hell und dunkel wie der Browser (prefers-color-scheme): Schema,
+//                                     # Hintergrund und keine Schrift unter 4,5 : 1, und die Auswahl „Darstellung“ im
+//                                     # Profil (gegen das Gerät, nach dem Neuladen, Browserleiste)
+//   WEB_SMOKE_SCREENS=../reports/screens/<Tag> npm run web:smoke   # dazu Screenshots für den Tagesbericht
 //   npm run web:pages && npm run web:smoke -- dist-pages   # dasselbe für GitHub Pages (Unterpfad /Bennitut)
 //
 // Den Unterpfad erkennt der Test selbst an den Skript-Pfaden in index.html. Gibt es eine 404.html, verhält sich
@@ -30,6 +38,75 @@ const path = require("node:path");
 const DIST = path.resolve(process.argv[2] ?? "dist");
 const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/admin", "/users", "/legal", "/contact"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
+
+/** Hintergrund neben der schmalen Spalte (`frame`) je Schema aus src/components/colors.ts, als „rgb(r, g, b)“. */
+function frameColors() {
+  const source = fs.readFileSync(path.resolve(__dirname, "../src/components/colors.ts"), "utf8");
+  const [light, dark] = [...source.matchAll(/^ {4}frame: "#([0-9A-F]{6})",$/gm)].map(([, hex]) => {
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return `rgb(${r}, ${g}, ${b})`;
+  });
+  if (!light || !dark) throw new Error("frame in src/components/colors.ts nicht gefunden");
+  return { light, dark };
+}
+
+/**
+ * Läuft im Browser: Schema am Dokument, Hintergrund der Seite und jeder sichtbare Text mit Buchstaben oder Ziffern
+ * gegen seinen Hintergrund (durchsichtige Flächen darüber verrechnet). Unter 4,5 : 1 (große Schrift 3 : 1) kommt in
+ * `low`. Gedimmtes (Deckkraft unter 1, z. B. abgehakte Zeilen oder gesperrte Knöpfe) und Verstecktes zählt nicht.
+ */
+function contrastScan() {
+  const parse = (c) => {
+    const m = /rgba?\(([^)]+)\)/.exec(c);
+    if (!m) return null;
+    const v = m[1].split(",").map((x) => parseFloat(x));
+    return [v[0], v[1], v[2], v[3] ?? 1];
+  };
+  const channel = (x) => {
+    const c = x / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  const blend = (fg, bg) => [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
+  const background = (el) => {
+    const layers = [];
+    for (let e = el; e; e = e.parentElement) {
+      const c = parse(getComputedStyle(e).backgroundColor);
+      if (c && c[3] > 0) {
+        layers.push(c);
+        if (c[3] >= 1) break;
+      }
+    }
+    return layers.reverse().reduce((acc, layer) => blend(layer, acc), [255, 255, 255]);
+  };
+  const dimmed = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      if (parseFloat(getComputedStyle(e).opacity) < 1 || e.getAttribute("aria-hidden") === "true") return true;
+    }
+    return false;
+  };
+  const low = [];
+  let texts = 0;
+  for (const el of document.querySelectorAll("body *")) {
+    const own = [...el.childNodes]
+      .filter((n) => n.nodeType === 3)
+      .map((n) => n.textContent)
+      .join("")
+      .trim();
+    if (!own || !/[\p{L}\p{N}]/u.test(own)) continue;
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    if (box.width === 0 || box.height === 0 || style.visibility === "hidden" || dimmed(el)) continue;
+    texts++;
+    const bg = background(el);
+    const [a, b] = [luminance(blend(parse(style.color), bg)), luminance(bg)].sort((x, y) => y - x);
+    const ratio = (a + 0.05) / (b + 0.05);
+    const size = parseFloat(style.fontSize);
+    const large = size >= 24 || (parseInt(style.fontWeight, 10) >= 700 && size >= 18.66);
+    if (ratio < (large ? 3 : 4.5)) low.push(`„${own.slice(0, 40)}“ ${ratio.toFixed(2)} : 1 (${style.color} auf rgb(${bg.map(Math.round).join(", ")}))`);
+  }
+  return { scheme: document.documentElement.style.colorScheme, body: getComputedStyle(document.body).backgroundColor, texts, low };
+}
 
 /** Unterpfad aus den Skript-Pfaden von index.html, z. B. "/Bennitut" – oder "" für die Wurzel. */
 function detectBase(root) {
@@ -185,6 +262,13 @@ async function main() {
   };
   try {
     await tap("Fragen beantworten");
+    // Chips melden ihren Zustand auch im Browser (aria-pressed): „Alles“ ist vorausgewählt, ein Tipp wechselt.
+    const chip = (name) => page.getByRole("button", { name, exact: true });
+    const pressed = async (...names) => (await Promise.all(names.map((name) => chip(name).getAttribute("aria-pressed")))).join(" ");
+    if ((await pressed("Alles", "Vegan")) !== "true false") throw new Error(`Chips „Alles“ und „Vegan“ melden „${await pressed("Alles", "Vegan")}“ statt „true false“`);
+    await chip("Vegan").click();
+    if ((await pressed("Alles", "Vegan")) !== "false true") throw new Error("Chip „Vegan“ meldet nach dem Tipp nicht „gedrückt“");
+    await chip("Alles").click();
     for (let i = 0; i < 5; i++) await tap("Weiter");
     const started = Date.now();
     await tap("Monatsplan erstellen");
@@ -201,9 +285,11 @@ async function main() {
     await tap("🧺 Abgehaktes in den Vorrat (2)");
     await page.getByText("✓ 2 Lebensmittel in den Vorrat gebucht.", { exact: true }).waitFor({ timeout: 5_000 });
     await page.getByText("🧺 Abgehaktes in den Vorrat (0)", { exact: true }).waitFor({ timeout: 5_000 });
-    // Ohne Server: „Liefern lassen“ zeigt „Bald verfügbar“ statt „Keine Verbindung zum Server.“
-    await page.getByText("🚧 Bald verfügbar", { exact: true }).waitFor({ timeout: 5_000 });
-    if (await page.getByText("Keine Verbindung zum Server.", { exact: true }).count()) throw new Error("„Liefern lassen“ zeigt „Keine Verbindung zum Server.“");
+    // „Liefern lassen“ nur mit einem Anbieter des Servers (Backlog V0.1 Teil 3) – ohne Server also gar nicht, weder mit
+    // „Bald verfügbar“ noch mit „Keine Verbindung zum Server.“
+    for (const text of [/Liefern lassen/, /Bald verfügbar/, /Keine Verbindung zum Server/]) {
+      if (await page.getByText(text).filter({ visible: true }).count()) throw new Error(`Einkauf ohne Server zeigt „${text.source}“`);
+    }
     await tap("Vorrat");
     const stocked = () => page.getByText("2 Lebensmittel", { exact: true }).first().waitFor({ timeout: 10_000 });
     await stocked();
@@ -211,10 +297,139 @@ async function main() {
     await stocked();
     await page.goto(site + "/plan", { waitUntil: "networkidle" });
     await page.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
-    console.log("Ablauf Fragebogen → Plan → Einkauf → Vorrat ok: 2 abgehakte Zeilen gebucht, „Liefern lassen“ zeigt „Bald verfügbar“, Plan und Vorrat bleiben nach dem Neuladen.");
+    // „Gegessen“ wird zu „✓“: ausgewählt und nicht mehr antippbar – auch für Screenreader im Browser.
+    await chip("Gegessen").first().click();
+    const eaten = chip("✓").first();
+    await eaten.waitFor({ timeout: 5_000 });
+    const eatenState = `${await eaten.getAttribute("aria-pressed")} ${await eaten.getAttribute("aria-disabled")}`;
+    if (eatenState !== "true true") throw new Error(`„✓“ (gegessen) meldet aria-pressed/aria-disabled „${eatenState}“ statt „true true“`);
+    console.log("Ablauf Fragebogen → Plan → Einkauf → Vorrat ok: Chips melden ihren Zustand, 2 abgehakte Zeilen gebucht, ohne Server kein „Liefern lassen“, Plan und Vorrat bleiben nach dem Neuladen.");
   } catch (e) {
     failures.push(`Ablauf: ${e.message.split("\n")[0]}`);
     await page.screenshot({ path: path.join(DIST, "web-smoke-fehler.png") }).catch(() => {});
+  }
+
+  // Dunkelmodus (V3.4): Die App folgt dem Gerät, im Browser über prefers-color-scheme. Mit dem Plan von eben jede Seite
+  // in hell und dunkel: Schema am Dokument, Hintergrund wie `frame` in components/colors.ts und keine Schrift unter
+  // 4,5 : 1 – so fiele z. B. Text ohne eigene Farbe auf, der im Dunkeln schwarz auf Dunkelgrün stünde.
+  try {
+    const frame = frameColors();
+    const state = await context.storageState();
+    const counted = [];
+    for (const scheme of ["light", "dark"]) {
+      const themed = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", colorScheme: scheme, storageState: state });
+      const tpage = await themed.newPage();
+      watch(tpage, scheme);
+      let texts = 0;
+      for (const route of [...ROUTES, "/recipe/linsen_bolognese"]) {
+        await tpage.goto(site + route, { waitUntil: "networkidle" });
+        await tpage.waitForTimeout(400);
+        const result = await tpage.evaluate(contrastScan);
+        if (result.scheme !== scheme) failures.push(`${scheme} ${route}: Dokument meldet color-scheme „${result.scheme}“`);
+        if (result.body !== frame[scheme]) failures.push(`${scheme} ${route}: Hintergrund ${result.body} statt ${frame[scheme]}`);
+        for (const low of result.low) failures.push(`${scheme} ${route}: Kontrast ${low}`);
+        texts += result.texts;
+      }
+      counted.push(`${scheme === "dark" ? "dunkel" : "hell"} ${texts} Texte`);
+      await themed.close();
+    }
+    console.log(`Hell und dunkel wie der Browser: ${ROUTES.length + 1} Seiten je Schema (${counted.join(", ")}), Hintergrund passend, keine Schrift unter 4,5 : 1.`);
+  } catch (e) {
+    failures.push(`Hell und dunkel: ${e.message.split("\n")[0]}`);
+  }
+
+  // Darstellung im Profil (V3.4 Teil 2): „Dunkel“ bei hellem Gerät, Neuladen behält die Wahl (auch auf anderen Seiten),
+  // „Hell“ bei dunklem Gerät, „Automatisch“ folgt dem Gerät wieder und wechselt mit, wenn es sich umstellt. Dazu die
+  // Farbe der Browserleiste (die erste passende <meta name="theme-color">) und der Kontrast des Profils in der Wahl.
+  // Mit WEB_SMOKE_SCREENS=<Ordner> kommen Screenshots von Heute, Plan und Profil in hell und dunkel dorthin – für den
+  // Tagesbericht (reports/screens/<Tag>/, ohne die Seite „Impressum“).
+  try {
+    const frame = frameColors();
+    const index = fs.readFileSync(path.join(DIST, "index.html"), "utf8");
+    const bar = {
+      light: index.match(/<meta name="theme-color" content="([^"]+)"/)?.[1],
+      dark: index.match(/<meta name="theme-color" media="\(prefers-color-scheme: dark\)" content="([^"]+)"/)?.[1],
+    };
+    if (!bar.light || !bar.dark) throw new Error(`index.html nennt die Browserleiste hell „${bar.light}“, dunkel „${bar.dark}“`);
+    const themed = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", colorScheme: "light", storageState: await context.storageState() });
+    const tpage = await themed.newPage();
+    watch(tpage, "Darstellung");
+    const AUTO = "Automatisch (wie das Gerät)";
+    const chip = (name) => tpage.getByRole("button", { name, exact: true });
+    const look = () =>
+      tpage.evaluate(() => {
+        const meta = [...document.querySelectorAll('meta[name="theme-color"]')].find((m) => !m.media || matchMedia(m.media).matches);
+        return { scheme: document.documentElement.style.colorScheme, body: getComputedStyle(document.body).backgroundColor, bar: meta?.content ?? null };
+      });
+    const expectLook = async (scheme, step) => {
+      await tpage.waitForFunction((s) => document.documentElement.style.colorScheme === s, scheme, { timeout: 5_000 }).catch(() => {});
+      const now = JSON.stringify(await look());
+      const want = JSON.stringify({ scheme, body: frame[scheme], bar: bar[scheme] });
+      if (now !== want) throw new Error(`${step}: ${now} statt ${want}`);
+    };
+    const expectChoice = async (name, step) => {
+      const states = await Promise.all([AUTO, "Hell", "Dunkel"].map(async (n) => `${n}: ${await chip(n).getAttribute("aria-pressed")}`));
+      const want = [AUTO, "Hell", "Dunkel"].map((n) => `${n}: ${n === name}`);
+      if (states.join(", ") !== want.join(", ")) throw new Error(`${step}: Chips melden ${states.join(", ")}`);
+    };
+    const hint = (scheme) => tpage.getByText(`Dein Gerät ist gerade ${scheme === "dark" ? "dunkel" : "hell"} eingestellt.`, { exact: true });
+    const contrast = async (step) => {
+      for (const low of (await tpage.evaluate(contrastScan)).low) failures.push(`Darstellung ${step}: Kontrast ${low}`);
+    };
+
+    await tpage.goto(site + "/profile", { waitUntil: "networkidle" });
+    await expectChoice(AUTO, "Start");
+    await expectLook("light", "Start mit hellem Gerät");
+    await hint("light").waitFor({ timeout: 5_000 });
+
+    await chip("Dunkel").click();
+    await expectLook("dark", "„Dunkel“ bei hellem Gerät");
+    await expectChoice("Dunkel", "nach „Dunkel“");
+    if (await hint("light").count()) throw new Error("Der Hinweis zum Gerät bleibt nach „Dunkel“ stehen");
+    await contrast("„Dunkel“ bei hellem Gerät, /profile");
+    await tpage.reload({ waitUntil: "networkidle" });
+    await expectChoice("Dunkel", "„Dunkel“ nach dem Neuladen");
+    await expectLook("dark", "„Dunkel“ nach dem Neuladen");
+    await tpage.goto(site + "/plan", { waitUntil: "networkidle" });
+    await expectLook("dark", "„Dunkel“ auf einer anderen Seite (/plan)");
+
+    await tpage.emulateMedia({ colorScheme: "dark" });
+    await tpage.goto(site + "/profile", { waitUntil: "networkidle" });
+    await chip("Hell").click();
+    await expectLook("light", "„Hell“ bei dunklem Gerät");
+    await contrast("„Hell“ bei dunklem Gerät, /profile");
+    await tpage.reload({ waitUntil: "networkidle" });
+    await expectChoice("Hell", "„Hell“ nach dem Neuladen");
+    await expectLook("light", "„Hell“ nach dem Neuladen");
+
+    await chip(AUTO).click();
+    await expectLook("dark", "„Automatisch“ bei dunklem Gerät");
+    await hint("dark").waitFor({ timeout: 5_000 });
+    await tpage.emulateMedia({ colorScheme: "light" });
+    await expectLook("light", "„Automatisch“, das Gerät stellt auf hell um");
+    await hint("light").waitFor({ timeout: 5_000 });
+
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) {
+      fs.mkdirSync(screens, { recursive: true });
+      let n = 0;
+      for (const scheme of ["light", "dark"]) {
+        await tpage.emulateMedia({ colorScheme: scheme });
+        for (const [route, name] of [["/", "heute"], ["/plan", "plan"], ["/profile", "profil"]]) {
+          await tpage.goto(site + route, { waitUntil: "networkidle" });
+          await expectLook(scheme, `Screenshot ${route}`);
+          // Im Profil die neue Auswahl zeigen statt des Kontos oben.
+          if (route === "/profile") await tpage.getByText("Darstellung", { exact: true }).scrollIntoViewIfNeeded();
+          await tpage.waitForTimeout(600);
+          await tpage.screenshot({ path: path.join(screens, `${++n}-${name}-${scheme === "dark" ? "dunkel" : "hell"}.jpg`), type: "jpeg", quality: 75 });
+        }
+      }
+      console.log(`${n} Screenshots in ${path.relative(process.cwd(), screens) || "."}/.`);
+    }
+    await themed.close();
+    console.log("Darstellung im Profil: „Dunkel“ und „Hell“ gegen das Gerät, Neuladen behält die Wahl, „Automatisch“ folgt dem Gerät und wechselt mit; Browserleiste passend.");
+  } catch (e) {
+    failures.push(`Darstellung: ${e.message.split("\n")[0]}`);
   }
 
   // Lange Listen („Entdecken“, Tauschen im Plan) zeigen zuerst 30 Rezepte – jede Zeile lädt ein Foto.
@@ -247,6 +462,165 @@ async function main() {
     await page.screenshot({ path: path.join(DIST, "web-smoke-fehler.png") }).catch(() => {});
   }
 
+  // Tauschen behält Gegessenes (Aufgabe 14): Der Plan beginnt heute, das erste Gericht ist seit dem Hauptablauf gegessen.
+  // Es lässt sich nicht mehr tauschen; wer das letzte Gericht der Woche tauscht, plant die Woche neu – das gegessene
+  // behält Rezept und „✓“ und bekommt kein 🔒, nur das getauschte ist fixiert. Vorher konnte dort ein anderes Rezept stehen.
+  try {
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const mealAt = (state, key) => state.plan.weeks.flatMap((w) => w.meals).find((m) => `${m.day}:${m.mealType}` === key);
+    const before = await saved();
+    if (before.eatenMeals?.length !== 1) throw new Error(`erwartet ein gegessenes Gericht, gespeichert ist ${JSON.stringify(before.eatenMeals)}`);
+    const [eatenKey] = before.eatenMeals;
+    const eatenBefore = mealAt(before, eatenKey);
+    const lastKey = (() => {
+      const week = before.plan.weeks[0].meals;
+      return `${week.at(-1).day}:${week.at(-1).mealType}`;
+    })();
+    await tap("Plan");
+    await page.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const swaps = page.getByRole("button", { name: "⇄ Tauschen", exact: true });
+    if ((await swaps.first().getAttribute("aria-disabled")) !== "true") throw new Error("„Tauschen“ ist beim gegessenen Gericht antippbar");
+    await swaps.last().click();
+    await page.getByRole("dialog").getByRole("button", { name: / Min\.$/ }).first().click();
+    await page.waitForFunction(
+      (key) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.weeks.flatMap((w) => w.meals).find((m) => `${m.day}:${m.mealType}` === key)?.locked === true,
+      lastKey,
+      { timeout: 60_000 },
+    );
+    await page.getByText("Neu planen", { exact: true }).last().waitFor({ timeout: 60_000 });
+    const after = await saved();
+    const eatenAfter = mealAt(after, eatenKey);
+    if (JSON.stringify(after.eatenMeals) !== JSON.stringify([eatenKey])) throw new Error(`Gegessenes nach dem Tauschen: ${JSON.stringify(after.eatenMeals)} statt ${JSON.stringify([eatenKey])}`);
+    if (eatenAfter.recipeId !== eatenBefore.recipeId) throw new Error(`Das gegessene Gericht (${eatenKey}) ist nach dem Tauschen „${eatenAfter.recipeId}“ statt „${eatenBefore.recipeId}“`);
+    if (eatenAfter.locked) throw new Error(`Das gegessene Gericht (${eatenKey}) zeigt nach dem Tauschen 🔒`);
+    const locks = await page.getByRole("button", { name: "🔒 Lösen", exact: true }).count();
+    if (locks !== 1) throw new Error(`Nach dem Tauschen ${locks} Gerichte mit 🔒 „Lösen“ statt nur das getauschte`);
+    const eaten = page.getByRole("button", { name: "✓", exact: true });
+    if ((await eaten.count()) < 1) throw new Error("„✓“ beim gegessenen Gericht fehlt nach dem Tauschen");
+    console.log(`Tauschen (${lastKey}) behält das gegessene Gericht (${eatenKey}) mit Rezept und „✓“, ohne 🔒; „Tauschen“ ist dort gesperrt.`);
+  } catch (e) {
+    failures.push(`Tauschen und Gegessenes: ${e.message.split("\n")[0]}`);
+    await page.screenshot({ path: path.join(DIST, "web-smoke-fehler.png") }).catch(() => {});
+  }
+
+  // Drei Tage später (Playwrights Uhr, sonst derselbe Speicher): Tauschen in der laufenden Woche lässt die vergangenen
+  // Tage, wie sie waren – vorher plante der Planer sie mit, dort stand dann ein anderes Gericht.
+  try {
+    const later = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+    const lpage = await later.newPage();
+    watch(lpage, "Plan drei Tage später");
+    await lpage.clock.setFixedTime(new Date(Date.now() + 3 * 86_400_000));
+    await lpage.goto(site + "/plan", { waitUntil: "networkidle" });
+    await lpage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const saved = () => lpage.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const key = (m) => `${m.day}:${m.mealType}`;
+    const before = await saved();
+    const week = before.plan.weeks[0].meals;
+    const past = week.filter((m) => m.day < 3);
+    const target = week.find((m) => m.day === 5 && !m.locked);
+    if (past.length === 0 || !target) throw new Error(`Plan ohne vergangene Tage oder freies Gericht an Tag 5 (${week.length} Gerichte in Woche 1)`);
+    // Ein Knopf „⇄ Tauschen“ je Gericht, in der Reihenfolge des Plans.
+    await lpage.getByRole("button", { name: "⇄ Tauschen", exact: true }).nth(week.indexOf(target)).click();
+    await lpage.getByRole("dialog").getByRole("button", { name: / Min\.$/ }).first().click();
+    await lpage.waitForFunction(
+      (k) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.weeks[0].meals.find((m) => `${m.day}:${m.mealType}` === k)?.locked === true,
+      key(target),
+      { timeout: 60_000 },
+    );
+    const after = await saved();
+    const changed = past.filter((m) => {
+      const now = after.plan.weeks[0].meals.find((n) => key(n) === key(m));
+      return now?.recipeId !== m.recipeId || now.locked !== m.locked;
+    });
+    if (changed.length) throw new Error(`Tauschen an Tag 5 ändert vergangene Gerichte: ${changed.map(key).join(", ")}`);
+    if (JSON.stringify(after.eatenMeals) !== JSON.stringify(before.eatenMeals)) throw new Error(`Gegessenes ${JSON.stringify(after.eatenMeals)} statt ${JSON.stringify(before.eatenMeals)}`);
+    console.log(`Drei Tage später: Tauschen an Tag 5 (${key(target)}) lässt die ${past.length} Gerichte der Tage 1 bis 3 und das Gegessene, wie sie waren.`);
+    await later.close();
+  } catch (e) {
+    failures.push(`Tauschen drei Tage später: ${e.message.split("\n")[0]}`);
+  }
+
+  // Verlauf (V4.1 Teil 2): Seit dem Hauptablauf ist ein Gericht des ersten Tages gegessen. Zwei Tage später (Playwrights
+  // Uhr) „Neu planen“: Der neue Plan beginnt dann, die beiden vergangenen Tage des alten stehen unter „🕘 Verlauf“ –
+  // neueste zuerst, mit „✓ Gegessen“ beim gegessenen Gericht –, auch nach dem Neuladen, unter eigenen Schlüsseln statt im
+  // übrigen Zustand. Vorher waren sie mit dem neuen Plan weg.
+  try {
+    const later = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+    const hpage = await later.newPage();
+    watch(hpage, "Verlauf zwei Tage später");
+    await hpage.clock.setFixedTime(new Date(Date.now() + 2 * 86_400_000));
+    await hpage.goto(site + "/plan", { waitUntil: "networkidle" });
+    await hpage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const saved = () => hpage.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const before = await saved();
+    const start = before.plan.startDate;
+    const oldMeals = before.plan.weeks[0].meals.filter((m) => m.day < 2);
+    if (before.eatenMeals?.length !== 1 || oldMeals.length === 0) throw new Error(`erwartet ein gegessenes Gericht und Gerichte an Tag 1 und 2, gespeichert ist ${JSON.stringify(before.eatenMeals)}`);
+    await hpage.getByText("Neu planen", { exact: true }).last().click();
+    await hpage.waitForFunction((s) => {
+      const plan = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan;
+      return plan && plan.startDate !== s;
+    }, start, { timeout: 60_000 });
+    await hpage.getByText("Neu planen", { exact: true }).last().waitFor({ timeout: 60_000 });
+    const stored = await hpage.evaluate(() => {
+      const meta = JSON.parse(localStorage.getItem("foodtracker/planHistory/v1") ?? "null");
+      const rows = (meta?.years ?? []).flatMap((y) => JSON.parse(localStorage.getItem(`foodtracker/planHistory/v1/${y}`) ?? "[]"));
+      return { rows, inState: "planHistory" in JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}") };
+    });
+    if (stored.inState) throw new Error("der Verlauf steht im übrigen Zustand statt unter eigenen Schlüsseln");
+    const [eatenDay, eatenType] = before.eatenMeals[0].split(":");
+    const day = (d) => {
+      const [y, m, n] = start.split("-").map(Number);
+      const date = new Date(y, m - 1, n + d);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
+    const expected = oldMeals.map((m) => `${day(m.day)} ${m.mealType} ${m.recipeId} ${m.day === Number(eatenDay) && m.mealType === eatenType ? 1 : 0}`).sort();
+    const got = stored.rows.map((r) => `${r[0]} ${r[1]} ${r[2]} ${r[6]}`).sort();
+    if (JSON.stringify(got) !== JSON.stringify(expected)) throw new Error(`gespeicherter Verlauf ${JSON.stringify(got)} statt ${JSON.stringify(expected)}`);
+    const showHistory = async () => {
+      await hpage.getByRole("button", { name: "🕘 Verlauf", exact: true }).click();
+      // Tage als Überschriften mit „📅“ (die Kopfzeile „Plan“ der Navigation ist auch eine).
+      const dayHeadings = hpage.getByRole("heading").filter({ hasText: /^📅/ });
+      await dayHeadings.first().waitFor({ timeout: 5_000 });
+      const headings = await dayHeadings.allInnerTexts();
+      const dayMonth = (d) => `${Number(day(d).slice(8))}.${Number(day(d).slice(5, 7))}.`;
+      if (headings.length !== 2 || !headings[0].includes(dayMonth(1)) || !headings[1].includes(dayMonth(0))) {
+        throw new Error(`Verlauf zeigt ${JSON.stringify(headings)} statt Tag 2 (${dayMonth(1)}) und Tag 1 (${dayMonth(0)}), neueste zuerst`);
+      }
+      const meals = await hpage.getByText(/^(Frühstück|Mittagessen|Abendessen)$/).count();
+      if (meals !== oldMeals.length) throw new Error(`Verlauf zeigt ${meals} Gerichte statt ${oldMeals.length}`);
+      const eaten = await hpage.getByText("✓ Gegessen", { exact: true }).count();
+      if (eaten !== 1) throw new Error(`Verlauf zeigt ${eaten}× „✓ Gegessen“ statt 1×`);
+    };
+    await showHistory();
+    // Hell und dunkel keine Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS je ein Screenshot für den Tagesbericht.
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    for (const [n, scheme] of [[9, "light"], [10, "dark"]]) {
+      await hpage.emulateMedia({ colorScheme: scheme });
+      await hpage.waitForTimeout(400);
+      for (const low of (await hpage.evaluate(contrastScan)).low) failures.push(`Verlauf ${scheme}: Kontrast ${low}`);
+      if (screens) {
+        await hpage.getByRole("button", { name: "🕘 Verlauf", exact: true }).evaluate((chip) => chip.scrollIntoView({ block: "start" }));
+        await hpage.waitForTimeout(300);
+        await hpage.screenshot({ path: path.join(screens, `${n}-verlauf-${scheme === "dark" ? "dunkel" : "hell"}.jpg`), type: "jpeg", quality: 75 });
+      }
+    }
+    await hpage.emulateMedia({ colorScheme: "light" });
+    await hpage.reload({ waitUntil: "networkidle" });
+    await hpage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    await showHistory();
+    // Nur zum Ansehen, aber das Rezept öffnet sich: das erste Gericht des neuesten Tages.
+    const order = ["breakfast", "lunch", "dinner"];
+    const newest = oldMeals.filter((m) => m.day === 1).sort((a, b) => order.indexOf(a.mealType) - order.indexOf(b.mealType))[0];
+    await hpage.getByText(/^(Frühstück|Mittagessen|Abendessen)$/).first().click();
+    await hpage.waitForURL((url) => url.pathname === `${base}/recipe/${newest.recipeId}`, { timeout: 10_000 });
+    console.log(`Verlauf: Nach „Neu planen“ zwei Tage später stehen die ${oldMeals.length} Gerichte der Tage 1 und 2 unter „🕘 Verlauf“ (neueste zuerst, 1× „✓ Gegessen“, Kontrast hell und dunkel), auch nach dem Neuladen, unter eigenen Schlüsseln; ein Tipp öffnet das Rezept.`);
+    await later.close();
+  } catch (e) {
+    failures.push(`Verlauf: ${e.message.split("\n")[0]}`);
+  }
+
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“
   // bzw. blenden das Eingabefeld aus, statt „Keine Verbindung zum Server.“ zu melden.
   try {
@@ -264,6 +638,8 @@ async function main() {
     await page.goto(site + "/profile", { waitUntil: "networkidle" });
     await page.getByText(/^Die Anmeldung kommt bald\./).waitFor({ timeout: 10_000 });
     await absent(page, "Anmelden", "Profil zeigt ohne Server den Knopf „Anmelden“");
+    // Den Anzeigenamen sehen andere nur beim Teilen und bei öffentlichen Fotos – beides geht nur mit Server.
+    await absent(page, "Anzeigename", "Profil zeigt ohne Server das Feld „Anzeigename“");
     for (const route of ["/login", "/users"]) {
       await page.goto(site + route, { waitUntil: "networkidle" });
       await page.getByText(/^Diese Funktion braucht den FoodTracker-Server und kommt bald\./).waitFor({ timeout: 10_000 });
@@ -281,6 +657,34 @@ async function main() {
   } catch (e) {
     failures.push(`Bald verfügbar: ${e.message.split("\n")[0]}`);
     await page.screenshot({ path: path.join(DIST, "web-smoke-fehler.png") }).catch(() => {});
+  }
+
+  // Tab-Leiste bei 360 px (kleine Android-Handys) in allen fünf Sprachen: keine Beschriftung abgeschnitten
+  // (vorher „Aujour…“ und „Provisi…“ auf Französisch, „Despensa“ und „Shopping“ knapp).
+  try {
+    const cut = [];
+    for (const locale of ["de-AT", "en-US", "fr-FR", "it-IT", "es-ES"]) {
+      const narrow = await browser.newContext({ viewport: { width: 360, height: 740 }, locale });
+      const narrowPage = await narrow.newPage();
+      watch(narrowPage, `/plan (${locale}, 360 px)`);
+      await narrowPage.goto(site + "/plan", { waitUntil: "networkidle" });
+      await narrowPage.locator('[role="tab"]').first().waitFor({ timeout: 10_000 });
+      const labels = await narrowPage.evaluate(() =>
+        [...document.querySelectorAll('[role="tab"]')].map((tab) => {
+          // Die Beschriftung ist das letzte Textelement im Tab (davor das Emoji-Symbol).
+          const texts = [...tab.querySelectorAll("div")].filter((d) => d.children.length === 0 && d.textContent.trim() && !/\p{Extended_Pictographic}/u.test(d.textContent));
+          const label = texts.at(-1);
+          return { text: label?.textContent ?? tab.textContent, cut: !label || label.scrollWidth > label.clientWidth };
+        }),
+      );
+      if (labels.length !== 6) throw new Error(`${locale}: ${labels.length} statt 6 Tabs`);
+      cut.push(...labels.filter((l) => l.cut).map((l) => `„${l.text}“ (${locale})`));
+      await narrow.close();
+    }
+    if (cut.length) throw new Error(`abgeschnitten: ${cut.join(", ")}`);
+    console.log("Tab-Leiste bei 360 px in fünf Sprachen ohne abgeschnittene Beschriftung.");
+  } catch (e) {
+    failures.push(`Tab-Leiste: ${e.message.split("\n")[0]}`);
   }
 
   // Profil → Server ohne Server (9.2 Teil 7): „Kein Server eingestellt“, eine Adresse ohne FoodTracker-Server wird
@@ -420,15 +824,42 @@ async function main() {
     const hp = await history.newPage();
     watch(hp, "/profile (Historie)");
     await hp.goto(site + "/profile", { waitUntil: "networkidle" });
-    await hp.getByText("1 von 7 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
+    // V4.1: Die Ansicht öffnet mit „Alles“ (vorher „7 Tage“) und sagt, dass die Historie für immer bleibt.
+    const rangeChip = (name) => hp.getByRole("button", { name, exact: true });
+    const selectedRange = async () => {
+      for (const name of ["7 Tage", "30 Tage", "1 Jahr", "Alles"]) if ((await rangeChip(name).getAttribute("aria-pressed")) === "true") return name;
+      return "keiner";
+    };
+    await hp.getByText("2 von 401 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
+    if ((await selectedRange()) !== "Alles") throw new Error(`Die Ernährungshistorie öffnet mit „${await selectedRange()}“ statt „Alles“`);
+    await hp.getByText(/^♾️ Wird für immer gespeichert/).waitFor({ timeout: 5_000 });
+    await hp.getByText(/^Ein Balken pro Monat/).waitFor({ timeout: 5_000 });
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) {
+      // Für den Tagesbericht: die Ernährungshistorie mit „Alles“ und dem neuen Satz, hell und dunkel.
+      fs.mkdirSync(screens, { recursive: true });
+      for (const [n, scheme] of [[7, "light"], [8, "dark"]]) {
+        await hp.emulateMedia({ colorScheme: scheme });
+        await hp.getByText("Ernährungshistorie", { exact: true }).evaluate((title) => title.scrollIntoView({ block: "start" }));
+        await hp.waitForTimeout(600);
+        await hp.screenshot({ path: path.join(screens, `${n}-historie-${scheme === "dark" ? "dunkel" : "hell"}.jpg`), type: "jpeg", quality: 75 });
+      }
+      await hp.emulateMedia({ colorScheme: "light" });
+      console.log(`2 Screenshots der Ernährungshistorie in ${path.relative(process.cwd(), screens) || "."}/.`);
+    }
     const stored = await hp.evaluate(() => ({ keys: Object.keys(localStorage), main: JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}") }));
     if (!stored.keys.includes("foodtracker/diary/v1") || stored.keys.filter((k) => /^foodtracker\/diary\/v1\/\d{4}$/.test(k)).length !== 2) {
       throw new Error(`Tagebuch nicht im eigenen Speicher (ein Teil pro Jahr): ${stored.keys.join(", ")}`);
     }
     if ("diary" in stored.main) throw new Error("Der übrige Zustand enthält nach dem Umzug noch das Tagebuch");
-    await hp.getByRole("button", { name: "Alles", exact: true }).click();
+    // Die Wahl merkt sich das Gerät: „7 Tage“ gilt auch nach dem Neuladen, danach wieder „Alles“.
+    await rangeChip("7 Tage").click();
+    await hp.getByText("1 von 7 Tagen erfasst", { exact: true }).waitFor({ timeout: 5_000 });
+    await hp.reload({ waitUntil: "networkidle" });
+    await hp.getByText("1 von 7 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
+    if ((await selectedRange()) !== "7 Tage") throw new Error(`Nach dem Neuladen ist „${await selectedRange()}“ gewählt statt „7 Tage“`);
+    await rangeChip("Alles").click();
     await hp.getByText("2 von 401 Tagen erfasst", { exact: true }).waitFor({ timeout: 5_000 });
-    await hp.getByText(/^Ein Balken pro Monat/).waitFor({ timeout: 5_000 });
 
     const download = async (label) => {
       const [file] = await Promise.all([hp.waitForEvent("download", { timeout: 10_000 }), hp.getByText(label, { exact: true }).click()]);
@@ -457,7 +888,8 @@ async function main() {
     await importFile(backup.path, "✓ Importiert: 2 neu, 0 aktualisiert, 0 schon vorhanden.");
     await importFile(backup.path, "✓ Importiert: 0 neu, 0 aktualisiert, 2 schon vorhanden.");
     await hp.reload({ waitUntil: "networkidle" });
-    await hp.getByText("1 von 7 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
+    // Mit den Browserdaten ist auch die gemerkte Wahl weg: wieder „Alles“.
+    await hp.getByText("2 von 401 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
 
     // Speicher voll: Hinweis statt stillem Verlust.
     await hp.evaluate(() => {
@@ -472,7 +904,9 @@ async function main() {
     await importFile(extra, "✓ Importiert: 1 neu, 0 aktualisiert, 0 schon vorhanden.");
     await hp.getByText(/^⚠️ Dein Tagebuch konnte nicht gespeichert werden/).first().waitFor({ timeout: 10_000 });
     await history.close();
-    console.log("Ernährungshistorie ok: Umzug in den eigenen Speicher, „Alles“ mit Monatsbalken, Export (JSON, CSV), Import ohne Duplikate, Hinweis bei vollem Speicher.");
+    console.log(
+      "Ernährungshistorie ok: öffnet mit „Alles“ (Monatsbalken) und „Wird für immer gespeichert“, merkt sich „7 Tage“ nach dem Neuladen, Umzug in den eigenen Speicher, Export (JSON, CSV), Import ohne Duplikate, Hinweis bei vollem Speicher.",
+    );
   } catch (e) {
     failures.push(`Ernährungshistorie: ${e.message.split("\n")[0]}`);
   }

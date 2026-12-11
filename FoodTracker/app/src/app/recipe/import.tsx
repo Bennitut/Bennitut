@@ -2,9 +2,10 @@ import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Platform, Text, TextInput, View } from "react-native";
+import { AppState, Platform, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
-import { Button, Card, Chip, ErrorText, Field, Muted, Screen, colors, styles } from "../../components/ui";
+import { AiStarting } from "../../components/AiStarting";
+import { Button, Card, Chip, ErrorText, Field, Input, Muted, Screen, useAppTheme } from "../../components/ui";
 import { ComingSoon } from "../../components/ComingSoon";
 import { ApiError, api, hasServer, type ImagePayload } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
@@ -37,6 +38,7 @@ type PickedVideo = { name: string | null; durationMs: number | null } & (
 );
 
 export default function ImportRecipeScreen() {
+  const { colors, styles } = useAppTheme();
   const { saveRecipe, ingredients, server } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -256,13 +258,13 @@ export default function ImportRecipeScreen() {
 
   const linkNote =
     link.state === "ok"
-      ? { text: t("import.recognized", { platform: PLATFORM_NAMES[link.platform] }), color: colors.primaryDark }
+      ? { text: t("import.recognized", { platform: PLATFORM_NAMES[link.platform] }), color: colors.primary }
       : link.state === "server_lacks"
-        ? { text: t("import.serverLacks", { platform: PLATFORM_NAMES[link.platform] }), color: colors.warningText }
+        ? { text: t("import.serverLacks", { platform: PLATFORM_NAMES[link.platform] }), color: colors.warning }
         : link.state === "unsupported"
-          ? { text: t("import.unsupportedLink", { platforms: platformList }), color: colors.warningText }
+          ? { text: t("import.unsupportedLink", { platforms: platformList }), color: colors.warning }
           : link.state === "no_link"
-            ? { text: t("import.noLink"), color: colors.warningText }
+            ? { text: t("import.noLink"), color: colors.warning }
             : null;
 
   return (
@@ -274,8 +276,8 @@ export default function ImportRecipeScreen() {
         <Muted>{t("import.hint")}</Muted>
         <Field label={t("import.url")} hint={link.state === "empty" ? t("import.supported", { platforms: platformList }) : undefined}>
           <View style={styles.row}>
-            <TextInput
-              style={[styles.input, { flex: 1 }]}
+            <Input
+              style={{ flex: 1 }}
               accessibilityLabel={t("import.url")}
               value={url}
               onChangeText={(text) => {
@@ -305,11 +307,11 @@ export default function ImportRecipeScreen() {
           </View>
         </Field>
         {linkNote ? <Text style={[styles.muted, { color: linkNote.color }]}>{linkNote.text}</Text> : null}
-        {pasteNote ? <Text style={[styles.muted, { color: colors.warningText }]}>{pasteNote}</Text> : null}
+        {pasteNote ? <Text style={[styles.muted, { color: colors.warning }]}>{pasteNote}</Text> : null}
         {clipboardHasLink && link.state === "empty" ? <Muted>📋 {t("import.clipboardHasLink")}</Muted> : null}
         <Field label={t("import.caption")} hint={t("import.captionHint")}>
-          <TextInput
-            style={[styles.input, { minHeight: 80 }]}
+          <Input
+            style={{ minHeight: 80 }}
             accessibilityLabel={t("import.caption")}
             value={caption}
             onChangeText={setCaption}
@@ -326,8 +328,9 @@ export default function ImportRecipeScreen() {
             <Button label={t("import.pickVideo")} variant="secondary" onPress={pickVideo} loading={loading === "frames"} />
           )}
         </Field>
-        {fallbackNote ? <Text style={[styles.muted, { color: colors.warningText }]}>{fallbackNote}</Text> : null}
+        {fallbackNote ? <Text style={[styles.muted, { color: colors.warning }]}>{fallbackNote}</Text> : null}
         <Button label={t("import.start")} onPress={start} loading={loading === "import"} disabled={!canStart} />
+        {loading === "import" ? <AiStarting /> : null}
         {phase ? (
           <View style={{ gap: 8 }} accessibilityLiveRegion="polite">
             <Text style={styles.text}>{t(phase.key, phase.params)}</Text>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiLine, contactLine, corsLine, displayUrl, lanAddresses, startupMessage, videoLine } from "../src/startInfo.js";
+import { aiLine, contactLine, corsLine, deliveryLine, displayUrl, googleLine, lanAddresses, startupMessage, videoLine } from "../src/startInfo.js";
 
 const OLLAMA = { url: "http://127.0.0.1:11434", model: "gemma4:e4b" };
 const nic = (address: string, internal = false) => ({ address, family: "IPv4" as const, internal, netmask: "255.255.255.0", mac: "00:00:00:00:00:00", cidr: null });
@@ -94,9 +94,19 @@ describe("Startmeldung des Servers", () => {
     const noWhisper = videoLine({ tools: { ok: true, version: "8.0" }, whisper: null, ...limits });
     expect(noWhisper).toContain("ohne Spracherkennung");
     expect(noWhisper).toContain("WHISPER_URL");
-    // Unter Windows der nächste Schritt, im Container der Hinweis aufs Image.
-    expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden (nicht im PATH)" }, whisper: null, ...limits })).toBe(
-      "aus – ffmpeg nicht gefunden (nicht im PATH). Einmalig: winget install Gyan.FFmpeg, dann den Server neu starten.",
+    // Gefunden im Ordner von winget statt im PATH (Vorrang V3.2): steht dabei, damit klar ist, welches ffmpeg läuft.
+    expect(videoLine({ tools: { ok: true, version: "8.0.1", source: "winget" }, whisper, ...limits })).toBe(
+      "an (ffmpeg 8.0.1 aus dem Ordner von winget), Gesprochenes mit Whisper unter http://127.0.0.1:8080; Videos bis 90 MB und 10 Minuten",
+    );
+    expect(videoLine({ tools: { ok: true, version: "8.0.1", source: "PATH" }, whisper, ...limits })).toMatch(/^an \(ffmpeg 8\.0\.1\), /);
+    // Unter Windows der nächste Schritt (start-test.cmd installiert ffmpeg selbst), im Container der Hinweis aufs Image.
+    expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden (weder im PATH noch im Ordner von winget)" }, whisper: null, ...limits })).toBe(
+      "aus – ffmpeg nicht gefunden (weder im PATH noch im Ordner von winget). start-test.cmd installiert es beim nächsten Start; " +
+        "von Hand: winget install --id Gyan.FFmpeg -e, dann den Server neu starten.",
+    );
+    // Ein falscher FFMPEG_PATH ist eine Einstellung, kein fehlendes ffmpeg – start-test.cmd installiert dann nichts.
+    expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden unter FFMPEG_PATH=D:\\ffmpeg\\ffmpeg.exe", explicit: true }, whisper: null, ...limits })).toBe(
+      "aus – ffmpeg nicht gefunden unter FFMPEG_PATH=D:\\ffmpeg\\ffmpeg.exe. FFMPEG_PATH in server/.env prüfen oder löschen, dann den Server neu starten.",
     );
     expect(videoLine({ tools: { ok: false, problem: "ffmpeg nicht gefunden (nicht im PATH)" }, whisper: null, ...limits }, true)).not.toContain("winget");
     expect(videoLine({ tools: "off", whisper: null, ...limits })).toBe("aus (VIDEO_MAX_MB=0)");
@@ -117,5 +127,40 @@ describe("Startmeldung des Servers", () => {
     const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
     expect(startupMessage({ ...base, mail: true, contact: { address: true } })).toContain("Kontaktformular:     per E-Mail an CONTACT_EMAIL");
     expect(startupMessage(base)).not.toContain("Kontaktformular");
+  });
+
+  it("sagt, ob es einen Lieferdienst gibt – den Demo-Anbieter nur mit DELIVERY_DEMO=1 (Backlog V0.1 Teil 3)", () => {
+    expect(deliveryLine([])).toBe("keiner – „Liefern lassen“ ist in der App ausgeblendet (Demo zum Testen: DELIVERY_DEMO=1 in server/.env)");
+    expect(deliveryLine([], true)).toBe("keiner – „Liefern lassen“ ist in der App ausgeblendet (Demo zum Testen: DELIVERY_DEMO=1 als Umgebungsvariable)");
+    expect(deliveryLine([{ id: "demo", name: "Demo-Lieferdienst" }])).toBe("Demo-Lieferdienst (DELIVERY_DEMO=1) – nur zum Testen, bestellt und liefert nichts wirklich");
+    expect(deliveryLine([{ id: "laden", name: "Laden ums Eck" }])).toBe("Laden ums Eck");
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    expect(startupMessage({ ...base, delivery: [] })).toContain("Lieferdienst:        keiner");
+    expect(startupMessage(base)).not.toContain("Lieferdienst");
+  });
+
+  it("sagt, ob „Mit Google anmelden“ eingerichtet ist, und verweist sonst auf die Anleitung (Backlog V3.3)", () => {
+    const id = "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com";
+    expect(googleLine({ otherClientIds: [] })).toBe(
+      "aus – für den Knopf im Browser GOOGLE_WEB_CLIENT_ID in server/.env eintragen (kostenlos, Anleitung: docs/GOOGLE-ANMELDUNG.md)",
+    );
+    expect(googleLine({ otherClientIds: [] }, true)).toContain("GOOGLE_WEB_CLIENT_ID als Umgebungsvariable");
+    expect(googleLine({ webClientId: id, otherClientIds: [] })).toBe("an – im Browser über https oder http://localhost:8081, nicht in Expo Go");
+    expect(googleLine({ otherClientIds: ["1-ios.apps.googleusercontent.com"] })).toContain("nur für eigene Builds (GOOGLE_CLIENT_IDS)");
+    // Die Vorlage vor dem 09.12.2026 hatte die Client-ID „Webanwendung“ unter GOOGLE_CLIENT_IDS: Die Zeile sagt, wie es geht.
+    expect(googleLine({ otherClientIds: ["1-web.apps.googleusercontent.com"] })).toBe(
+      "nur für eigene Builds (GOOGLE_CLIENT_IDS) – für den Knopf im Browser die Client-ID „Webanwendung“ unter " +
+        "GOOGLE_WEB_CLIENT_ID in server/.env eintragen (steht sie unter GOOGLE_CLIENT_IDS, genügt es, den Namen zu " +
+        "ändern; docs/GOOGLE-ANMELDUNG.md)",
+    );
+    expect(googleLine({ otherClientIds: ["1-web.apps.googleusercontent.com"] }, true)).toContain("unter GOOGLE_WEB_CLIENT_ID als Umgebungsvariable eintragen");
+    expect(googleLine({ webClientId: "meine-client-id", otherClientIds: [], problem: "format" })).toContain("sieht nicht wie eine Client-ID aus");
+    // Clientschlüssel statt Client-ID: aus, mit dem nächsten Schritt – den Schlüssel selbst kennt die Zeile nicht.
+    const secret = googleLine({ otherClientIds: [], problem: "secret" });
+    expect(secret).toMatch(/^aus – in GOOGLE_WEB_CLIENT_ID steht der Clientschlüssel/);
+    expect(secret).toContain(".apps.googleusercontent.com");
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    expect(startupMessage({ ...base, google: { webClientId: id, otherClientIds: [] } })).toContain("  Google-Anmeldung:    an – im Browser");
+    expect(startupMessage(base)).not.toContain("Google-Anmeldung");
   });
 });

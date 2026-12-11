@@ -6,7 +6,9 @@ import { AiBudget, parseAiBudget } from "./ai/budget.js";
 import { Ai, aiConfigProblem, aiSettingsFromEnv } from "./ai/provider.js";
 import { whisperConfigProblem, whisperSettingsFromEnv } from "./ai/whisper.js";
 import { createApp } from "./app.js";
+import { parseGoogleClients } from "./auth/googleClients.js";
 import { ContactStore, parseContactEmail } from "./contact/messages.js";
+import { deliveryProvidersFromEnv } from "./delivery/providers.js";
 import { normalizeOrigins } from "./http/cors.js";
 import { parseTrustProxy } from "./http/proxy.js";
 import { defaultRequestLimits, parseAiPerHour } from "./http/rateLimit.js";
@@ -19,9 +21,10 @@ import type { ImageStore } from "./storage/images.js";
 import { importLegacyCommunity, importLegacyDiary, importLegacyFeedback, importLegacyOverrides, importLegacyUsers } from "./storage/legacy.js";
 import { migrate } from "./storage/migrations.js";
 import { imageStoreFromEnv, objectStorageHint } from "./storage/objectStorage.js";
+import { DEVICE_BACKUP_KEEP_MONTHS, FLAG_KEEP_MONTHS, purgeExpired } from "./storage/retention.js";
 import { removeStaleVideoDirs } from "./video/jobs.js";
 import { videoLimitsFromEnv } from "./video/settings.js";
-import { checkVideoTools, videoToolsFromEnv } from "./video/tools.js";
+import { findVideoTools } from "./video/tools.js";
 
 /** Kommagetrennte Liste aus einer Umgebungsvariable. */
 const list = (value: string | undefined) => (value ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -67,11 +70,11 @@ const perHour = aiPerHour.ok ? aiPerHour.perHour : 0;
 const budgetSettings = aiBudget.ok ? aiBudget.budget : { totalUsd: 0, perAccountUsd: 0 };
 const { maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds } = videoLimits.ok ? videoLimits : { maxBytes: 0, maxSeconds: 0 };
 
-// Rezept-Import aus hochgeladenen Videos (video/): nur, wenn ffmpeg und ffprobe laufen (PATH bzw. FFMPEG_PATH); sonst
-// schickt die App wie bisher Einzelbilder. Reste abgestürzter Aufträge im Ordner für temporäre Dateien wegräumen.
-const videoTools = videoToolsFromEnv();
-const videoCheck = videoMaxBytes > 0 ? await checkVideoTools(videoTools) : ("off" as const);
-const video = videoCheck !== "off" && videoCheck.ok ? { tools: videoTools, whisper, maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds } : null;
+// Rezept-Import aus hochgeladenen Videos (video/): nur, wenn ffmpeg und ffprobe laufen (FFMPEG_PATH, sonst PATH oder ein
+// Ordner von winget, video/tools.ts); sonst schickt die App wie bisher Einzelbilder. Reste abgestürzter Aufträge im
+// Ordner für temporäre Dateien wegräumen.
+const videoCheck = videoMaxBytes > 0 ? await findVideoTools() : ("off" as const);
+const video = videoCheck !== "off" && videoCheck.ok ? { tools: videoCheck.tools, whisper, maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds } : null;
 if (video) {
   const stale = await removeStaleVideoDirs(tmpdir());
   if (stale > 0) console.log(`Video-Import: ${stale === 1 ? "einen liegen gebliebenen Ordner" : `${stale} liegen gebliebene Ordner`} eines früheren Laufs gelöscht.`);
@@ -191,14 +194,37 @@ const purgeSpending = () =>
 await purgeSpending();
 setInterval(purgeSpending, 24 * 60 * 60_000).unref();
 
+// Speicherfristen (storage/retention.ts, Datenschutzerklärung B4 und B5): die Sicherung des Tagebuchs und die
+// Einwilligungen von Geräten ohne Konto nach 12 Monaten ohne Anfrage, Meldungen nach 12 Monaten – beim Start und einmal
+// am Tag.
+const purgeExpiredData = () =>
+  purgeExpired(db)
+    .then(({ devices, flags }) => {
+      const parts = [
+        ...(devices
+          ? [`Sicherung des Tagebuchs bzw. Einwilligungen von ${n(devices, "Gerät", "Geräten")} ohne Konto (${DEVICE_BACKUP_KEEP_MONTHS} Monate ohne Anfrage)`]
+          : []),
+        ...(flags ? [`${n(flags, "Meldung", "Meldungen")} älter als ${FLAG_KEEP_MONTHS} Monate`] : []),
+      ];
+      if (parts.length) console.log(`Speicherfristen: gelöscht – ${parts.join(", ")}.`);
+    })
+    .catch((e: Error) => console.error(`Speicherfristen: nichts gelöscht (${redact(e.message)}).`));
+await purgeExpiredData();
+setInterval(purgeExpiredData, 24 * 60 * 60_000).unref();
+
 const ai = new Ai(aiSettings);
 const mailer = mailerFromEnv();
+// Den Clientschlüssel statt der Client-ID nimmt der Server nicht an – die App bekäme ihn (auth/googleClients.ts).
+const google = parseGoogleClients(process.env.GOOGLE_WEB_CLIENT_ID, process.env.GOOGLE_CLIENT_IDS);
+// „Liefern lassen“ nur mit einem Anbieter – einen echten gibt es noch nicht, den Demo-Anbieter nur mit DELIVERY_DEMO=1.
+const delivery = deliveryProvidersFromEnv();
 const app = createApp({
   db,
   images,
   auth: {
     appleAudiences: list(process.env.APPLE_BUNDLE_IDS ?? "host.exp.Exponent"),
-    googleAudiences: list(process.env.GOOGLE_CLIENT_IDS),
+    googleAudiences: google.otherClientIds,
+    googleWebClientId: google.webClientId,
     adminEmails: list(process.env.ADMIN_EMAILS),
     allowDevLogin: devLogin.allowed,
   },
@@ -210,6 +236,7 @@ const app = createApp({
   limits: defaultRequestLimits(perHour),
   aiBudget: budgetSettings,
   video,
+  delivery,
 });
 const server = serve({ fetch: app.fetch, port }, async () => {
   const status = await ai.status();
@@ -225,6 +252,7 @@ const server = serve({ fetch: app.fetch, port }, async () => {
       platform: process.platform,
       mail: mailer !== null,
       contact: { address: contactEmail.ok && contactEmail.email !== null },
+      google,
       storage: db.description,
       photos: images.description,
       corsOrigins,
@@ -233,6 +261,7 @@ const server = serve({ fetch: app.fetch, port }, async () => {
       ...(ai.settings.cache ? { aiCache: ai.settings.cache } : {}),
       ...(spent ? { aiBudget: { settings: budgetSettings, spent } } : {}),
       video: { tools: videoCheck, whisper, maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds },
+      delivery,
     }),
   );
   if (devLogin.allowed) {
@@ -248,6 +277,9 @@ const server = serve({ fetch: app.fetch, port }, async () => {
     );
   }
   console.log("");
+  // Ollama: Modell im Hintergrund vorladen, damit schon die erste KI-Anfrage nicht aufs Laden warten muss – das Fenster
+  // meldet, wann es bereit ist und ob es auf der Grafikkarte rechnet (Backlog V3.1).
+  if (status.provider === "ollama" && status.state === "ready") void ai.preload();
 });
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (err.code !== "EADDRINUSE") throw err;

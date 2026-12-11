@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
+import type { JWTVerifyGetKey } from "jose";
 import { z } from "zod";
 import { AiBudget, AiBudgetError, DEFAULT_AI_BUDGET, type AiBudgetSettings } from "./ai/budget.js";
 import { AI_CONSENT_HEADER, VIDEO_IMPORT_CONSENT_VERSION, requireAiConsent } from "./ai/consent.js";
@@ -9,7 +10,7 @@ import { analyzeMealPhoto, analyzeReceipt, generateRecipes, improveRecipe, impor
 import { AI_ERROR_STATUS, AiError, AnalysisError } from "./ai/types.js";
 import { OverrideStore } from "./admin/overrides.js";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem, type ScryptCost } from "./auth/password.js";
-import { AuthError, RESET_MINUTES, ROLES, UserStore, normalizeEmail, verifyAppleToken, verifyGoogleToken, type User } from "./auth/users.js";
+import { AuthError, LinkRequiredError, RESET_MINUTES, ROLES, UserStore, normalizeEmail, verifyAppleToken, verifyGoogleToken, type User } from "./auth/users.js";
 import { FLAG_REASONS, FeedbackStore } from "./community/feedback.js";
 import {
   CONTACT_MESSAGE_MAX_LENGTH,
@@ -22,9 +23,10 @@ import {
   type ContactMessage,
 } from "./contact/messages.js";
 import { CommunityStore } from "./community/store.js";
+import { CONSENT_KINDS, ConsentStore, type ConsentKind } from "./consent/store.js";
 import { DiaryFullError, DiaryStore } from "./diary/store.js";
 import { INGREDIENTS, RECIPES, ingredientById } from "./data/catalog.js";
-import { findProvider, linesFromShoppingList, pantryFromOrder, providers } from "./delivery/providers.js";
+import { linesFromShoppingList, pantryFromOrder, type DeliveryProvider } from "./delivery/providers.js";
 import { MONTH_DAYS, planMonth } from "./planner/monthPlanner.js";
 import { PlanError, matchesPreferences, recipeDiet } from "./planner/zeroWastePlanner.js";
 import { corsMiddleware } from "./http/cors.js";
@@ -38,8 +40,9 @@ import { IMPORT_PLATFORMS, SocialFetchError, detectPlatform, fetchSocialPost, so
 import { openSqlite, type Db } from "./storage/db.js";
 import { MemoryImageStore, isImageKey, type ImageStore } from "./storage/images.js";
 import { migrate } from "./storage/migrations.js";
+import { DeviceActivity } from "./storage/retention.js";
 import { SyncFullError, SyncStore } from "./storage/sync.js";
-import { DatabaseIdField, IsoTime, UserDataSyncBody, exportUserData, removeUserData, syncUserData } from "./sync/userData.js";
+import { DatabaseIdField, IsoTime, UserDataSyncBody, exportUserData, removeSyncedData, removeUserData, syncUserData } from "./sync/userData.js";
 import { ALLERGENS, CUISINES, FOOD_RULES, type Recipe } from "./types.js";
 import { VideoJobs } from "./video/jobs.js";
 import { recipeFromVideo, videoJobFailure, type VideoImportInput, type VideoImportResult, type VideoImportSettings } from "./video/pipeline.js";
@@ -197,6 +200,11 @@ const DiarySyncBody = z.object({
     .default([]),
 });
 
+/** Art einer Einwilligung (consent/store.ts) in /api/consents/:kind. */
+const ConsentKindParam = z.enum(CONSENT_KINDS);
+/** Fassung des Texts, dem zugestimmt wurde (wie im Header X-AI-Consent eine ganze Zahl ab 1). */
+const ConsentBody = z.object({ version: z.number().int().min(1).max(999_999) });
+
 /** Nachricht aus dem Kontaktformular (contact/messages.ts); Länge der Nachricht nach dem Entfernen von Leerraum. */
 const ContactBody = z.object({
   topic: z.enum(CONTACT_TOPICS).default("other"),
@@ -245,6 +253,13 @@ export interface AuthConfig {
   appleAudiences: string[];
   /** OAuth-Client-IDs für „Mit Google anmelden“ (iOS, Android, Web). */
   googleAudiences: string[];
+  /**
+   * Client-ID vom Typ „Webanwendung“ für „Mit Google anmelden“ in der Web-Version: zählt zu googleAudiences, und die
+   * App bekommt sie über /api/auth/config (Client-IDs sind nicht geheim – Google zeigt sie jeder Website).
+   */
+  googleWebClientId?: string;
+  /** Schlüssel zum Prüfen der Google-ID-Tokens; ohne Angabe die öffentlichen Schlüssel von Google. */
+  googleKeys?: JWTVerifyGetKey;
   /** Diese E-Mail-Adressen werden bei der Anmeldung automatisch Admin. */
   adminEmails: string[];
   /** Anmeldung nur mit Namen, zum Testen ohne Apple/Google – nie in Produktion. */
@@ -291,6 +306,7 @@ export function createApp({
   trustProxy = false,
   social = socialOptionsFromEnv(),
   video = null,
+  delivery = [],
   warn = console.warn,
 }: {
   /**
@@ -338,6 +354,11 @@ export function createApp({
    * nicht (ffmpeg fehlt oder VIDEO_MAX_MB=0) – index.ts prüft beim Start, ob ffmpeg läuft.
    */
   video?: VideoImportSettings | null;
+  /**
+   * Lieferdienste für „Liefern lassen“ (delivery/providers.ts); ohne Angabe keiner – index.ts nimmt den Demo-Anbieter nur
+   * mit DELIVERY_DEMO=1.
+   */
+  delivery?: DeliveryProvider[];
   /** Hinweise fürs Fenster bzw. Protokoll, z. B. wenn TRUST_PROXY nicht zum Weg der Anfragen passt. */
   warn?: (message: string) => void;
 } = {}) {
@@ -346,6 +367,8 @@ export function createApp({
   const community = new CommunityStore(db, images);
   const feedback = new FeedbackStore(db, images);
   const users = new UserStore(db, auth.adminEmails.map((e) => e.toLowerCase()), passwordCost);
+  // Die Client-ID der Web-Version zählt immer mit – eine Zeile GOOGLE_WEB_CLIENT_ID in server/.env reicht zum Testen.
+  const googleAudiences = [...new Set([...auth.googleAudiences, ...(auth.googleWebClientId ? [auth.googleWebClientId] : [])])];
   const overrides = new OverrideStore(db);
   const diary = new DiaryStore(db);
   /** Nachrichten aus dem Kontaktformular (contact/messages.ts). */
@@ -354,8 +377,13 @@ export function createApp({
   const synced = new SyncStore(db);
   /** Geschätzte Kosten der Anfragen an Claude je Monat, für alle und je Konto (Monatsdeckel, ai/budget.ts). */
   const spending = new AiBudget(aiBudget, db);
+  /** Tag der letzten Anfrage je Gerät mit Sicherung des Tagebuchs bzw. Einwilligung – für die Speicherfrist (storage/retention.ts). */
+  const activity = new DeviceActivity(db);
+  /** Nachweis der Einwilligungen je Konto bzw. Gerät: Fassung, Zeitpunkt, Widerruf (consent/store.ts). */
+  const consents = new ConsentStore(db);
   /** Katalog inklusive Änderungen der Admins. */
   const catalogRecipes = () => overrides.apply(RECIPES);
+  const findProvider = (id: string) => delivery.find((p) => p.id === id);
   /** Hintergrundaufträge für den Import aus hochgeladenen Videos (video/jobs.ts), nacheinander ausgewertet. */
   const videoJobs = video
     ? new VideoJobs<VideoImportInput, VideoImportResult>({
@@ -438,6 +466,14 @@ export function createApp({
   });
   // Größengrenze je Schnittstelle (vorher 30 MB für alles).
   app.use("/api/*", bodyLimits());
+  // Speicherfrist der Tagebuch-Sicherung ohne Konto (storage/retention.ts, Datenschutzerklärung B5): Jede Anfrage mit
+  // Geräte-Kennung setzt bei Geräten mit Sicherung den Tag der letzten Anfrage, je Gerät höchstens einmal am Tag. Ein
+  // Fehler dabei hält die Anfrage nicht auf.
+  app.use("/api/*", async (c, next) => {
+    const device = DeviceId.safeParse(c.req.header("X-Device-Id"));
+    if (device.success) await activity.seen(device.data).catch(() => undefined);
+    return next();
+  });
 
   app.onError((err, c) => {
     if (err instanceof TooManyRequestsError) {
@@ -455,6 +491,8 @@ export function createApp({
     if (err instanceof AiError) return c.json({ error: `ai_${err.code}` }, AI_ERROR_STATUS[err.code]);
     if (err instanceof PlanError) return c.json({ error: `plan_${err.code}`, detail: err.detail }, 422);
     if (err instanceof SocialFetchError) return c.json({ ...err.details, error: `social_${err.code}` }, 422);
+    // Die Adresse ist die aus dem eigenen Google-Token – die Antwort verrät nichts, was die Anfragende nicht schon weiß.
+    if (err instanceof LinkRequiredError) return c.json({ error: "auth_link_required", email: err.email }, 409);
     if (err instanceof AuthError) {
       const status = (
         {
@@ -467,6 +505,7 @@ export function createApp({
           no_password: 400,
           invalid_code: 400,
           not_configured: 501,
+          link_required: 409,
         } as const
       )[err.code];
       if (err.code === "weak_password") return c.json({ error: "auth_weak_password", minLength: PASSWORD_MIN_LENGTH, maxLength: PASSWORD_MAX_LENGTH }, status);
@@ -487,9 +526,19 @@ export function createApp({
   app.get("/api/health", async (c) =>
     c.json({
       ok: true,
-      ai: await ai.status(),
+      // Mit Ollama dazu, ob das Modell geladen ist und wie viel im Grafikspeicher liegt (`memory`, Backlog V3.1).
+      ai: await ai.status({ memory: true }),
       // Kontaktformular (POST /api/contact); ältere Server ohne Angabe kennen es nicht – dann bietet die App die E-Mail an.
       contact: true,
+      // „Sicherung auf dem Server löschen“ ohne Konto (DELETE /api/diary/device); ältere Server ohne Angabe kennen es
+      // nicht – dann zeigt die App den Knopf nicht.
+      diary: { deleteDevice: true },
+      // „Bewertung zurücknehmen“ für Rezepte und Fotos (DELETE …/rating); ältere Server ohne Angabe kennen es nicht –
+      // dann zeigt die App den Knopf nicht.
+      ratings: { remove: true },
+      // Arten von Einwilligungen, die der Server zum Nachweis speichert (/api/consents, consent/store.ts); ältere Server
+      // ohne Angabe kennen sie nicht – dann bleibt die Einwilligung nur auf dem Gerät.
+      consents: CONSENT_KINDS,
       import: {
         platforms: IMPORT_PLATFORMS,
         ...(video ? { video: { maxBytes: video.maxBytes, maxSeconds: video.maxSeconds, transcription: video.whisper !== null } } : {}),
@@ -532,6 +581,17 @@ export function createApp({
       "Cache-Control": "private, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
     });
+  });
+
+  /**
+   * KI bereit machen (Backlog V3.1): Mit Ollama lädt der Server das Modell, falls es nicht im Speicher ist – mit eigenem
+   * Zeitlimit, damit die KI-Anfrage danach nur noch auf die Antwort wartet. Die App ruft das vor jeder KI-Funktion auf
+   * und zeigt „Die KI wird gestartet …“, solange es dauert. An die KI geht dabei nichts über Nutzer:innen – deshalb ohne
+   * Einwilligung und ohne Zählen zur Grenze für KI-Anfragen; Fehler wie bei den KI-Funktionen (z. B. 503 ohne KI).
+   */
+  app.post("/api/ai/warmup", async (c) => {
+    await (await aiFor(c)).warmUp();
+    return c.json({ ok: true });
   });
 
   app.post("/api/analyze/meal", async (c) => {
@@ -753,6 +813,11 @@ export function createApp({
     return c.json(await feedback.rateRecipe(await actorId(c), RecipeIdParam.parse(c.req.param("id")), stars));
   });
 
+  // „Bewertung zurücknehmen“ (Backlog V0.1 Teil 2b): nur die eigenen Sterne; ohne eigene ändert sich nichts.
+  app.delete("/api/recipes/:id/rating", async (c) =>
+    c.json(await feedback.unrateRecipe(await actorId(c), RecipeIdParam.parse(c.req.param("id")))),
+  );
+
   app.get("/api/recipes/:id/photos", async (c) => c.json(await feedback.photos(RecipeIdParam.parse(c.req.param("id")), await actorId(c))));
 
   app.post("/api/recipes/:id/photos", async (c) => {
@@ -773,6 +838,11 @@ export function createApp({
     return photo ? c.json(photo) : c.json({ error: "not_found" }, 404);
   });
 
+  app.delete("/api/photos/:id/rating", async (c) => {
+    const photo = await feedback.unratePhoto(await actorId(c), c.req.param("id"));
+    return photo ? c.json(photo) : c.json({ error: "not_found" }, 404);
+  });
+
   app.delete("/api/photos/:id", async (c) =>
     (await feedback.removePhoto(await actorId(c), c.req.param("id"))) ? c.body(null, 204) : c.json({ error: "not_found" }, 404),
   );
@@ -784,6 +854,17 @@ export function createApp({
     return c.body(null, 204);
   });
 
+  /**
+   * Die Sicherung des Tagebuchs eines Besitzers löschen – bei einem Gerät samt Zähler und Tag der letzten Anfrage. Bei
+   * einem Konto bleibt der Zähler als Grenze (DiaryStore.clear): Seine anderen Geräte gleichen nach einem erneuten Ja
+   * von vorn ab, statt nur einen Teil zu bekommen.
+   */
+  const removeDiaryBackup = async (owner: string): Promise<void> => {
+    if (!owner.startsWith("device:")) return diary.clear(owner);
+    await diary.remove(owner);
+    await activity.forget(owner.slice("device:".length));
+  };
+
   // Sicherung der Ernährungshistorie: Die App schickt Neues, Geändertes und Gelöschtes und bekommt, was sie noch nicht
   // kennt (siehe app/src/lib/diary.ts). Mit Konto gehört die Historie dem Konto, sonst der Geräte-ID.
   app.post("/api/diary/sync", async (c) => {
@@ -791,25 +872,89 @@ export function createApp({
     // Abgelaufene Sitzung: nicht still unter der Geräte-ID speichern, sondern melden – die App meldet dann ab.
     if (bearer(c) && !user) throw new AuthError("invalid_token");
     const owner = user ? `user:${user.id}` : `device:${deviceId(c)}`;
-    const body = DiarySyncBody.parse(await readJson(c));
-    // Ohne Konto: Geräte-IDs kann sich jede:r ausdenken – deshalb höchstens so viele Einträge je Adresse und Stunde,
-    // wie ein Gerät mit jahrelanger Historie beim ersten Abgleich schickt (Konten haben ihre Obergrenze im Speicher).
-    if (!user) {
-      const wait = limits.diary.take(`diary:${clients.key(c)}`, body.changes.length);
-      if (wait > 0) throw new TooManyRequestsError("rate_limited", wait);
-    }
-    const changes = body.changes.map((r) => ({ id: r.id, updatedAt: r.updatedAt, entry: r.entry ? { ...r.entry, id: r.id, updatedAt: r.updatedAt } : null }));
     try {
-      return c.json({ owner, ...(await diary.sync(owner, body.since, changes, body.database)) });
+      // Nur mit Einwilligung (Datenschutzerklärung B5, Backlog V0.2 Teil 2b) – mit Konto die des Kontos. Ohne bzw.
+      // nach einem Widerruf, auch einem, der mitten in diesen Abgleich fällt: 403 mit dem letzten Ereignis; die App
+      // fragt dann neu bzw. bleibt aus (app/src/lib/diaryBackup.ts).
+      const outcome = await consents.whileConsented(
+        owner,
+        "diary",
+        async () => {
+          const body = DiarySyncBody.parse(await readJson(c));
+          // Ohne Konto: Geräte-IDs kann sich jede:r ausdenken – deshalb höchstens so viele Einträge je Adresse und
+          // Stunde, wie ein Gerät mit jahrelanger Historie beim ersten Abgleich schickt (Konten haben ihre Obergrenze
+          // im Speicher).
+          if (!user) {
+            const wait = limits.diary.take(`diary:${clients.key(c)}`, body.changes.length);
+            if (wait > 0) throw new TooManyRequestsError("rate_limited", wait);
+          }
+          const changes = body.changes.map((r) => ({ id: r.id, updatedAt: r.updatedAt, entry: r.entry ? { ...r.entry, id: r.id, updatedAt: r.updatedAt } : null }));
+          return diary.sync(owner, body.since, changes, body.database);
+        },
+        () => removeDiaryBackup(owner),
+      );
+      if (!outcome.allowed) return c.json({ error: "consent_required", kind: "diary", consent: outcome.consent }, 403);
+      return c.json({ owner, ...outcome.value });
     } catch (e) {
       if (e instanceof DiaryFullError) return c.json({ error: "diary_full" }, 413);
       throw e;
     }
   });
 
+  // „Sicherung auf dem Server löschen“ ohne Konto (Datenschutzerklärung B5): löscht die Sicherung unter der
+  // Geräte-Kennung samt dem Tag der letzten Anfrage – nie die eines Kontos, auch nicht angemeldet (die geht mit dem
+  // Konto). Gleicht die App danach mit ihrer alten Revision ab, sagt der Server reset (diary/store.ts).
+  app.delete("/api/diary/device", async (c) => {
+    const device = deviceId(c);
+    await consents.withdraw(`device:${device}`, "diary");
+    await removeDiaryBackup(`device:${device}`);
+    return c.body(null, 204);
+  });
+
+  /**
+   * Einwilligungen nachweisen (Art. 7 Abs. 1 DSGVO, consent/store.ts): je Konto, ohne Konto je Gerät. Mit abgelaufener
+   * Sitzung nicht still beim Gerät speichern, sondern melden (wie beim Tagebuch) – die App meldet dann ab. Den Abgleich
+   * mit dem Konto (`sync`) gibt es nur mit Konto.
+   */
+  const consentOwner = async (c: Context, kind?: ConsentKind): Promise<string> => {
+    const user = await currentUser(c);
+    if (bearer(c) && !user) throw new AuthError("invalid_token");
+    if (!user && kind === "sync") throw new AuthError("unauthorized");
+    return user ? `user:${user.id}` : `device:${deviceId(c)}`;
+  };
+
+  /** Was je Art gilt (das neueste Zustimmen bzw. der neueste Widerruf), z. B. nach der Anmeldung auf einem neuen Gerät. */
+  app.get("/api/consents", async (c) => {
+    const owner = await consentOwner(c);
+    return c.json({ owner, consents: await consents.current(owner) });
+  });
+
+  /** Zustimmung zur Fassung `version` des Texts in der App; dieselbe oder eine ältere Fassung noch einmal ändert nichts. */
+  app.put("/api/consents/:kind", async (c) => {
+    const kind = ConsentKindParam.parse(c.req.param("kind"));
+    const owner = await consentOwner(c, kind);
+    const { version } = ConsentBody.parse(await readJson(c));
+    return c.json(await consents.give(owner, kind, version));
+  });
+
+  /**
+   * Widerruf – mit Wirkung für die Zukunft, und was darauf beruht, löscht der Server gleich mit (Art. 17 Abs. 1 lit. b
+   * DSGVO): beim Tagebuch die Sicherung (B5), beim Abgleich alles Abgeglichene samt Fotos (B6; Tagebuch und Konto
+   * bleiben). Das auch ohne gespeicherte Einwilligung – Sicherungen von vor dem Nachweis (bis V0.2) haben keine. Auf den
+   * Geräten bleibt alles. Bei der KI speichert der Server nichts, was darauf beruht.
+   */
+  app.delete("/api/consents/:kind", async (c) => {
+    const kind = ConsentKindParam.parse(c.req.param("kind"));
+    const owner = await consentOwner(c, kind);
+    const result = await consents.withdraw(owner, kind);
+    if (kind === "diary") await removeDiaryBackup(owner);
+    if (kind === "sync") await removeSyncedData(synced, owner, images);
+    return c.json(result);
+  });
+
   // Abgleich von Einstellungen (Profil und Fragebogen), Plan mit Einkaufsliste, Vorrat, eigenen Rezepten (Fotos in den
-  // Bildspeicher), Favoriten, Rezepttexten und eigenen Fotos der Galerie zwischen den Geräten eines Kontos
-  // (sync/userData.ts, in der App lib/dataSync.ts) – nur mit Konto, ohne bleiben diese Daten auf dem Gerät.
+  // Bildspeicher), Favoriten, Rezepttexten, eigenen Fotos der Galerie und dem Verlauf vergangener Plan-Tage zwischen den
+  // Geräten eines Kontos (sync/userData.ts, in der App lib/dataSync.ts) – nur mit Konto, ohne bleiben diese Daten auf dem Gerät.
   app.post("/api/sync", async (c) => {
     const user = await currentUser(c);
     if (!user) throw new AuthError(bearer(c) ? "invalid_token" : "unauthorized");
@@ -830,10 +975,23 @@ export function createApp({
     return c.json({ token, user: me(user) });
   });
 
+  // Mit Google (UserStore.loginGoogle): Hat die von Google bestätigte Adresse schon ein Konto mit Passwort, antwortet der
+  // Server mit 409 auth_link_required. Die App schickt dann das Passwort mit (verknüpfen) oder `separate` (eigenes Konto).
   app.post("/api/auth/google", async (c) => {
-    const body = z.object({ idToken: z.string().min(10).max(5000) }).parse(await readJson(c));
-    const identity = await verifyGoogleToken(body.idToken, auth.googleAudiences);
-    const { token, user } = await users.login({ provider: "google", sub: identity.sub, email: identity.email, name: identity.name });
+    const body = z
+      .object({ idToken: z.string().min(10).max(5000), password: PasswordField.optional(), separate: z.boolean().optional() })
+      .refine((b) => b.password === undefined || b.separate !== true, { message: "password_or_separate" })
+      .parse(await readJson(c));
+    const identity = await verifyGoogleToken(body.idToken, googleAudiences, auth.googleKeys);
+    if (body.password === undefined) {
+      const { token, user } = await users.loginGoogle(identity, { separate: body.separate === true });
+      return c.json({ token, user: me(user) });
+    }
+    // Mit Passwort dieselben Grenzen wie bei der Anmeldung mit Passwort – die Fehlversuche zählen für die Adresse.
+    const key = identity.email ? normalizeEmail(identity.email) : `google:${identity.sub}`;
+    const wait = authLimits.login.hit(clients.key(c)) || authLimits.failures.wait(key);
+    if (wait) return tooMany(c, wait);
+    const { token, user } = await countingFailures(key, () => users.loginGoogle(identity, { password: body.password }));
     return c.json({ token, user: me(user) });
   });
 
@@ -943,21 +1101,29 @@ export function createApp({
     const user = await requireUser(c);
     const device = deviceId(c);
     const actor = `user:${user.id}`;
-    // Zuerst das Tagebuch: Nur dort kann es scheitern (Konto voll), dann bleibt alles beim Gerät.
-    let diaryEntries: number;
-    try {
-      diaryEntries = await diary.transfer(`device:${device}`, actor);
-    } catch (e) {
-      if (e instanceof DiaryFullError) return c.json({ error: "diary_full" }, 413);
-      throw e;
+    // Zuerst das Tagebuch: Nur dort kann es scheitern (Konto voll), dann bleibt alles beim Gerät. Die Sicherung des
+    // Geräts kommt nur mit, wenn danach im Konto eine Einwilligung gilt (Backlog V0.2 Teil 2b; je Art das neueste
+    // Ereignis aus Gerät und Konto) – sonst löscht der Server sie, das Gerät hat ja alles.
+    let diaryEntries = 0;
+    if ((await consents.merged(`device:${device}`, actor)).diary?.action === "given") {
+      try {
+        diaryEntries = await diary.transfer(`device:${device}`, actor);
+      } catch (e) {
+        if (e instanceof DiaryFullError) return c.json({ error: "diary_full" }, 413);
+        throw e;
+      }
+    } else {
+      await removeDiaryBackup(`device:${device}`);
     }
+    // Die Einwilligungen des Geräts kommen ins Konto (Nachweis); je Art gilt das neueste Ereignis (consent/store.ts).
+    await consents.transfer(`device:${device}`, actor);
     return c.json({ ...(await community.transferActor(device, actor)), ...(await feedback.transferActor(device, actor)), diary: diaryEntries });
   });
 
   /**
    * Konto löschen (Art. 17 DSGVO) – mit allen Daten auf dem Server: Sicherung des Tagebuchs, Einstellungen, Plan,
-   * Vorrat, eigene Rezepte mit Fotos, Favoriten, Rezepttexte, geteilte Rezepte, Fotos, Sterne, Meldungen und die
-   * gezählten KI-Kosten. Konten mit Passwort bestätigen mit dem Passwort.
+   * Vorrat, eigene Rezepte mit Fotos, Favoriten, Rezepttexte, geteilte Rezepte, Fotos, Sterne, Meldungen, die
+   * gezählten KI-Kosten und die Einwilligungen. Konten mit Passwort bestätigen mit dem Passwort.
    */
   app.delete("/api/auth/me", async (c) => {
     const user = await requireUser(c);
@@ -972,6 +1138,7 @@ export function createApp({
     await community.removeActor(actor);
     await feedback.removeActor(actor);
     await removeUserData(synced, actor, images);
+    await consents.remove(actor);
     await spending.removeAccount(user.id);
     if (user.role === "admin") await overrides.anonymize(user.name);
     await users.delete(user.id);
@@ -989,7 +1156,13 @@ export function createApp({
       format: "foodtracker-account-export",
       version: 1,
       exportedAt,
-      account: { ...me(user), lastLoginAt: user.lastLoginAt, ...(user.provider === "password" ? { emailVerified: user.emailVerified === true } : {}) },
+      account: {
+        ...me(user),
+        lastLoginAt: user.lastLoginAt,
+        ...(user.provider === "password" ? { emailVerified: user.emailVerified === true } : {}),
+        // Mit dem Konto verknüpfte Anmeldungen (Google), mit der Kennung bei Google und dem Zeitpunkt des Verknüpfens.
+        linkedLogins: await users.linkedLogins(user.id),
+      },
       diary: await diary.entries(actor),
       ...(await exportUserData(synced, actor, images)),
       community: await community.exportFor(actor),
@@ -997,13 +1170,16 @@ export function createApp({
       contact: await contacts.forAccount(user.id),
       // Gezählte Kosten der Anfragen an Claude je Monat (Monatsdeckel, ai/budget.ts).
       aiSpend: await spending.exportFor(user.id),
+      // Einwilligungen mit Fassung, Zeitpunkt und Widerruf (consent/store.ts), älteste zuerst.
+      consents: await consents.history(actor),
     });
   });
 
   app.get("/api/auth/config", (c) =>
     c.json({
       apple: auth.appleAudiences.length > 0,
-      google: auth.googleAudiences.length > 0,
+      google: googleAudiences.length > 0,
+      ...(auth.googleWebClientId ? { googleWebClientId: auth.googleWebClientId } : {}),
       dev: devLoginFor(c),
       password: true,
       passwordReset: mailer !== null,
@@ -1129,8 +1305,9 @@ export function createApp({
     (await community.remove(await actorId(c), c.req.param("id"))) ? c.body(null, 204) : c.json({ error: "not_found" }, 404),
   );
 
+  // Ohne Anbieter eine leere Liste – die App blendet „Liefern lassen“ dann aus (delivery/providers.ts).
   app.get("/api/delivery/providers", (c) =>
-    c.json(providers.map(({ id, name, description }) => ({ id, name, description }))),
+    c.json(delivery.map(({ id, name, description }) => ({ id, name, description }))),
   );
 
   app.post("/api/delivery/orders", async (c) => {

@@ -69,6 +69,7 @@ export function settings(patch: Partial<Settings> = {}): Settings {
     cuisines: [],
     budget: "normal",
     variety: "normal",
+    theme: "auto",
     ...patch,
   };
 }

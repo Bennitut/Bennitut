@@ -110,7 +110,7 @@ describe("Katalog-Medien", () => {
 
   it("verlinkt bei vegetarischen und veganen Rezepten keine Videos mit Fleisch oder Fisch im Titel (fünf Sprachen)", () => {
     // Auch zusammengesetzte Wörter („Zitronenhähnchen“, „Hackfleich“), aber nicht „ohne Hack“, „Palatschinken“,
-    // „Chili sin carne“, „sans viande“, „meat-free“ oder „lamb's lettuce“ (Feldsalat).
+    // „Chili sin carne“, „sans viande“, „meat-free“, „lamb's lettuce“ (Feldsalat) oder „repollo“ (spanisch Kohl).
     const meatOrFish = new RegExp(
       [
         // Deutsch
@@ -120,7 +120,7 @@ describe("Katalog-Medien", () => {
         // Französisch
         "poulet|\\bporc\\b|b(œ|oe)uf|\\bveau\\b|agneau|jambon|lardons?|saucisse|poisson|saumon|\\bthon\\b|crevette|fruits de mer|canard|(?<!sans )viande",
         // Italienisch (pollo und carne auch Spanisch)
-        "pollo|manzo|maiale|vitello|agnello|prosciutto|pancetta|guanciale|salsiccia|\\bpesce|salmone|tonno|gamber|acciugh|frutti di mare|(?<!(senza|sin|sans) )\\bcarne\\b",
+        "(?<!re)pollo|manzo|maiale|vitello|agnello|prosciutto|pancetta|guanciale|salsiccia|\\bpesce|salmone|tonno|gamber|acciugh|frutti di mare|(?<!(senza|sin|sans) )\\bcarne\\b",
         // Spanisch
         "cerdo|ternera|jam(ó|o)n|tocino|chorizo|pescado|salm(ó|o)n|at(ú|u)n|camarones|gambas|langostino|mariscos|anchoa",
       ].join("|"),
@@ -182,7 +182,12 @@ describe("Katalog-Medien", () => {
     expect(Object.keys(RECIPE_VIDEOS.de).length).toBeGreaterThanOrEqual(190);
     // Stand 05.12.2026: 231 englische Videos – Untergrenze, damit beim Eintragen neuer Etappen keins verloren geht.
     expect(Object.keys(RECIPE_VIDEOS.en).length).toBeGreaterThanOrEqual(231);
-    // Stand 05.12.2026: 35 spanische Videos.
-    expect(Object.keys(RECIPE_VIDEOS.es).length).toBeGreaterThanOrEqual(35);
+    // Stand 09.12.2026, 11 Uhr: 201 spanische Videos (Katalog einmal ganz durchgesehen).
+    expect(Object.keys(RECIPE_VIDEOS.es).length).toBeGreaterThanOrEqual(201);
+    // Stand 11.12.2026, 11 Uhr: 200 französische Videos – alle Katalogrezepte durchgesehen (Porridge mit Beeren bis Jerk Chicken).
+    expect(Object.keys(RECIPE_VIDEOS.fr).length).toBeGreaterThanOrEqual(200);
+    // Stand 12.12.2026, 5 Uhr: 161 italienische Videos (Porridge mit Beeren bis Fischtacos; erster Durchgang
+    // durch den Katalog fertig).
+    expect(Object.keys(RECIPE_VIDEOS.it).length).toBeGreaterThanOrEqual(161);
   });
 });

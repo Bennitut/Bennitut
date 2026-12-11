@@ -1,13 +1,11 @@
 import { Link, router, type Href } from "expo-router";
 import { Linking, Text, View, type TextStyle } from "react-native";
+import type { Palette } from "./colors";
 import { hasServer } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { bulletText, describePlaceholder, parseInline, type LegalSection } from "../lib/legal";
 import { missingLegalInfo } from "../legal/texte";
-import { colors, styles } from "./ui";
-
-/** Dunkles Orange auf `colors.accentTint` (Kontrast 4,9 : 1), wie bei „Bald verfügbar“. */
-export const DRAFT_TEXT = "#A0561A";
+import { useAppTheme } from "./ui";
 
 /**
  * Was in den Texten dieser App noch fehlt: im Impressum und Teil A (das Kontaktformular zählt dort als zweiter
@@ -25,6 +23,7 @@ export function legalDraftState() {
  * `edge`: steht allein am rechten Rand (Unterseiten) und bekommt dort Abstand.
  */
 export function LegalHeaderLink({ edge = false }: { edge?: boolean }) {
+  const { colors } = useAppTheme();
   const { t } = useI18n();
   return (
     <Link
@@ -36,16 +35,15 @@ export function LegalHeaderLink({ edge = false }: { edge?: boolean }) {
   );
 }
 
-const HEADING: Record<LegalSection["level"], TextStyle> = {
-  1: { fontSize: 24, fontWeight: "800", color: colors.text },
-  2: { fontSize: 18, fontWeight: "700", color: colors.text, marginTop: 6 },
-  3: { fontSize: 16, fontWeight: "700", color: colors.text, marginTop: 4 },
-};
-const placeholderStyle: TextStyle = { backgroundColor: colors.accentTint, color: DRAFT_TEXT, fontWeight: "700" };
-const linkStyle: TextStyle = { color: colors.primaryDark, textDecorationLine: "underline" };
+function heading(level: LegalSection["level"], colors: Palette): TextStyle {
+  if (level === 1) return { fontSize: 24, fontWeight: "800", color: colors.text };
+  return { fontSize: level === 2 ? 18 : 16, fontWeight: "700", color: colors.text, marginTop: level === 2 ? 6 : 4 };
+}
 
-/** Ein Absatz mit **fett**, Links und [[Platzhaltern]] (orange hinterlegt). */
+/** Ein Absatz mit **fett**, Links und [[Platzhaltern]] (dunkles Orange auf Hellorange, wie bei „Bald verfügbar“). */
 function Inline({ text }: { text: string }) {
+  const { colors, styles } = useAppTheme();
+  const placeholderStyle: TextStyle = { backgroundColor: colors.accentTint, color: colors.warning, fontWeight: "700" };
   return (
     <>
       {parseInline(text).map((segment, i) => {
@@ -56,7 +54,7 @@ function Inline({ text }: { text: string }) {
           return (
             <Text
               key={i}
-              style={[linkStyle, segment.bold && { fontWeight: "700" }]}
+              style={[styles.link, segment.bold && { fontWeight: "700" }]}
               accessibilityRole="link"
               // Seiten der App (z. B. /contact für das Kontaktformular) öffnet die App selbst, alles andere der Browser.
               onPress={() => (segment.url.startsWith("/") ? router.push(segment.url as Href) : Linking.openURL(segment.url))}
@@ -77,11 +75,12 @@ function Inline({ text }: { text: string }) {
 
 /** Abschnitte eines Rechtstexts: Überschriften, Absätze und Aufzählungen. */
 export function LegalText({ sections }: { sections: LegalSection[] }) {
+  const { colors, styles } = useAppTheme();
   return (
     <View style={{ gap: 10 }}>
       {sections.map((section) => (
         <View key={section.title} style={{ gap: 8 }}>
-          <Text style={HEADING[section.level]} accessibilityRole="header">
+          <Text style={heading(section.level, colors)} accessibilityRole="header">
             <Inline text={section.title} />
           </Text>
           {section.blocks.map((block, i) => {

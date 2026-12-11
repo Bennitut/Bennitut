@@ -1,19 +1,19 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
-import { ComingSoonNote } from "../../components/ComingSoon";
-import { Badge, Button, Card, Chip, ChipRow, ErrorText, HeroCard, IconBubble, Muted, ProgressBar, Screen, colors, styles } from "../../components/ui";
-import { CATEGORY_ORDER, CATEGORY_STYLE, ingredientEmoji } from "../../lib/emoji";
+import { Badge, Button, Card, Chip, ChipRow, ErrorText, HeroCard, IconBubble, Muted, ProgressBar, Screen, useAppTheme } from "../../components/ui";
+import { CATEGORY_EMOJI, CATEGORY_ORDER, ingredientEmoji } from "../../lib/emoji";
 import { api, hasServer } from "../../lib/api";
 import { weekOfDay } from "../../lib/catalog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
 import { today } from "../../lib/pantry";
 import { useI18n } from "../../lib/i18n";
-import { checkedToBook, shoppingKey } from "../../lib/shopping";
+import { canCheckOrder, checkedToBook, shoppingKey } from "../../lib/shopping";
 import { useStore } from "../../lib/store";
 import type { DeliveryProviderInfo } from "../../lib/types";
 
 export default function ShoppingScreen() {
+  const { categories, colors, styles } = useAppTheme();
   const { plan, orders, saveOrder, receiveOrder, ingredients, shoppingChecked, shoppingBooked, toggleShoppingItem, bookCheckedShopping } = useStore();
   const [leftoversOpen, setLeftoversOpen] = useState(false);
   /** Wie viele Zeilen der letzte Tipp auf „Abgehaktes in den Vorrat“ gebucht hat (für die Bestätigung). */
@@ -23,13 +23,16 @@ export default function ShoppingScreen() {
   const [providers, setProviders] = useState<DeliveryProviderInfo[]>([]);
   const [providerId, setProviderId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** Fehler beim Bestellen (unter „Liefern lassen“) bzw. beim Prüfen des Status (unter „Bestellungen“). */
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const todayIndex = plan ? daysBetween(plan.startDate, today()) : 0;
   const [selectedWeek, setSelectedWeek] = useState(() => weekOfDay(Math.min(Math.max(0, todayIndex), 29)));
   const week = plan?.weeks[Math.min(selectedWeek, (plan?.weeks.length ?? 1) - 1)];
 
   useEffect(() => {
-    // Ohne Server gibt es keine Lieferdienste – die Karte zeigt dann „Bald verfügbar“ statt eines Fehlers.
+    // „Liefern lassen“ gibt es nur mit einem Anbieter des Servers (Backlog V0.1 Teil 3: einen echten gibt es noch nicht,
+    // den Demo-Anbieter nur mit DELIVERY_DEMO=1). Ohne Server oder ohne Antwort also keine Karte – auch kein Fehler.
     if (!hasServer()) return;
     api
       .providers()
@@ -37,7 +40,7 @@ export default function ShoppingScreen() {
         setProviders(list);
         setProviderId((current) => current ?? list[0]?.id ?? null);
       })
-      .catch((e) => setError(i18n.error(e)));
+      .catch(() => setProviders([]));
   }, [i18n]);
 
   const toBuy = (week?.shoppingList.filter((i) => i.packs > 0) ?? []).sort((a, b) =>
@@ -81,14 +84,14 @@ export default function ShoppingScreen() {
   const placeOrder = async () => {
     if (!providerId || toBuy.length === 0) return;
     setLoading(true);
-    setError(null);
+    setOrderError(null);
     try {
       const order = await api.order(providerId, toBuy);
       // Die Woche merken: Was davon schon über „Abgehaktes in den Vorrat“ gebucht ist, kommt bei der Lieferung nicht doppelt.
       saveOrder(plan ? { ...order, forWeek: { planStart: plan.startDate, week: weekIndex } } : order);
       if (order.checkoutUrl) await Linking.openURL(order.checkoutUrl);
     } catch (e) {
-      setError(i18n.error(e));
+      setOrderError(i18n.error(e));
     } finally {
       setLoading(false);
     }
@@ -96,11 +99,12 @@ export default function ShoppingScreen() {
 
   // Gelieferte Bestellungen werden genau einmal in den Vorrat gebucht (ohne schon über die Liste Gebuchtes).
   const refreshOrder = async (orderProviderId: string, orderId: string) => {
+    setStatusError(null);
     try {
       const { order, pantry: delivered } = await api.orderStatus(orderProviderId, orderId);
       receiveOrder(order, delivered);
     } catch (e) {
-      setError(i18n.error(e));
+      setStatusError(i18n.error(e));
     }
   };
 
@@ -141,7 +145,7 @@ export default function ShoppingScreen() {
             </Text>
           </HeroCard>
           {groups.map(({ category, items }) => {
-            const style = CATEGORY_STYLE[category];
+            const style = { emoji: CATEGORY_EMOJI[category], ...categories[category] };
             return (
               <Card key={category} title={t(`pantry.categories.${category}`)} icon={style.emoji} tint={style.tint}>
                 {items.map((item) => {
@@ -229,26 +233,20 @@ export default function ShoppingScreen() {
         </Card>
       ) : null}
 
-      {toBuy.length > 0 ? (
+      {toBuy.length > 0 && providers.length > 0 ? (
         <Card title={t("shopping.deliver")} icon="🚚" tint={colors.accentTint}>
-          {hasServer() ? (
-            <>
-              <ChipRow>
-                {providers.map((p) => (
-                  <Chip key={p.id} label={providerName(p)} selected={providerId === p.id} onPress={() => setProviderId(p.id)} />
-                ))}
-              </ChipRow>
-              {providers
-                .filter((p) => p.id === providerId)
-                .map((p) => (
-                  <Muted key={p.id}>{providerDescription(p)}</Muted>
-                ))}
-              <Button label={t("shopping.order")} onPress={placeOrder} loading={loading} disabled={!providerId} />
-            </>
-          ) : (
-            <ComingSoonNote text={t("shopping.deliverSoon")} />
-          )}
-          <ErrorText message={error} />
+          <ChipRow>
+            {providers.map((p) => (
+              <Chip key={p.id} label={providerName(p)} selected={providerId === p.id} onPress={() => setProviderId(p.id)} />
+            ))}
+          </ChipRow>
+          {providers
+            .filter((p) => p.id === providerId)
+            .map((p) => (
+              <Muted key={p.id}>{providerDescription(p)}</Muted>
+            ))}
+          <Button label={t("shopping.order")} onPress={placeOrder} loading={loading} disabled={!providerId} />
+          <ErrorText message={orderError} />
         </Card>
       ) : null}
 
@@ -262,11 +260,12 @@ export default function ShoppingScreen() {
                 </Text>
                 <Muted>{t(`shopping.status.${order.status}`)}</Muted>
               </View>
-              {order.status !== "geliefert" ? (
+              {canCheckOrder(order, providers) ? (
                 <Button label={t("shopping.checkStatus")} variant="secondary" onPress={() => refreshOrder(order.providerId, order.id)} />
               ) : null}
             </View>
           ))}
+          <ErrorText message={statusError} />
         </Card>
       ) : null}
 

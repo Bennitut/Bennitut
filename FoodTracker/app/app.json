@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.bennitut.foodtracker",
@@ -27,7 +27,7 @@
     "web": {
       "output": "single",
       "lang": "de",
-      "themeColor": "#1E9E5A",
+      "themeColor": "#167A4A",
       "description": "Essen planen ohne Reste: Monatsplan, Einkaufsliste, Vorrat und Ernährungstagebuch.",
       "favicon": "./assets/favicon.png"
     },
@@ -54,6 +54,7 @@
         }
       ],
       "expo-status-bar",
+      "expo-system-ui",
       "expo-web-browser",
       "expo-apple-authentication",
       [

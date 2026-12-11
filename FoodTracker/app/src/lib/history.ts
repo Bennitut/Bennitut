@@ -7,6 +7,14 @@ import type { DiaryEntry, Nutrients } from "./types";
 
 export const HISTORY_RANGES = [7, 30, 365, "all"] as const;
 export type HistoryRange = (typeof HISTORY_RANGES)[number];
+/** Womit die Ansicht im Profil öffnet, solange das Gerät keine andere Wahl gemerkt hat (V4.1: alles, was es gibt). */
+export const DEFAULT_HISTORY_RANGE: HistoryRange = "all";
+
+/** Gemerkte Wahl aus dem gespeicherten Zustand; fehlt sie oder ist sie unbekannt, gilt „Alles“. */
+export function readHistoryRange(value: unknown): HistoryRange {
+  return HISTORY_RANGES.find((range) => range === value) ?? DEFAULT_HISTORY_RANGE;
+}
+
 /** Wofür ein Balken steht: ein Tag, eine Woche (Montag bis Sonntag) oder ein Monat. */
 export type BarUnit = "day" | "week" | "month";
 

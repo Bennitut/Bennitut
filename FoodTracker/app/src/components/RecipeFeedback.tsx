@@ -1,34 +1,43 @@
 import { useEffect, useState } from "react";
-import { Image, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { api, hasServer, imageUrl } from "../lib/api";
 import { confirmAction } from "../lib/confirmDialog";
 import { useI18n } from "../lib/i18n";
 import { newId } from "../lib/pantry";
 import { CameraDeniedError, pickRecipePhoto } from "../lib/photos";
+import { canRemoveRating } from "../lib/ratings";
 import { useStore } from "../lib/store";
 import { FLAG_REASONS, type FlagReason, type ImprovedRecipe, type Recipe, type RecipePhoto } from "../lib/types";
 import { useAiConsent } from "./AiConsent";
+import { AiStarting } from "./AiStarting";
 import { ComingSoonNote } from "./ComingSoon";
-import { Badge, Button, Card, Chip, ChipRow, ErrorText, Muted, colors, styles } from "./ui";
+import { Badge, Button, Card, Chip, ChipRow, ErrorText, Input, Muted, useAppTheme } from "./ui";
 
 /** Fünf Sterne; mit onChange antippbar. */
 export function StarRating({ value, onChange, size = 24 }: { value: number; onChange?: (stars: number) => void; size?: number }) {
+  const { colors } = useAppTheme();
   return (
     <View style={{ flexDirection: "row", gap: 2 }}>
       {[1, 2, 3, 4, 5].map((n) => (
         <Pressable key={n} disabled={!onChange} onPress={() => onChange?.(n)} hitSlop={4} accessibilityRole="button" accessibilityLabel={`${n} ★`}>
-          <Text style={{ fontSize: size, color: n <= Math.round(value) ? "#F5A623" : colors.border }}>★</Text>
+          <Text style={{ fontSize: size, color: n <= Math.round(value) ? colors.star : colors.starEmpty }}>★</Text>
         </Pressable>
       ))}
     </View>
   );
 }
 
-export function RatingCard({ recipe }: { recipe: Recipe }) {
+/**
+ * Sterne für das Rezept. `removable`: Der Server kann eigene Sterne zurücknehmen (lib/ratings.ts) – dann gibt es mit
+ * eigenen Sternen „Bewertung zurücknehmen“.
+ */
+export function RatingCard({ recipe, removable = false }: { recipe: Recipe; removable?: boolean }) {
+  const { colors, styles } = useAppTheme();
   const { ratings, setRating } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
   const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   const rating = ratings[recipe.id];
 
   const rate = async (stars: number) => {
@@ -40,18 +49,35 @@ export function RatingCard({ recipe }: { recipe: Recipe }) {
     }
   };
 
+  const unrate = async () => {
+    setError(null);
+    setRemoving(true);
+    try {
+      setRating(recipe.id, await api.unrateRecipe(recipe.id));
+    } catch (e) {
+      setError(i18n.error(e));
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   // Bewertungen sammelt der Server; ohne ihn gäbe es nur leere Sterne, die „Keine Verbindung“ melden.
   // Der Hinweis „Bald verfügbar“ steht gesammelt unten im Rezept (ImproveCard).
   if (!hasServer()) return null;
 
   return (
-    <Card title={t("feedback.rating")} icon="⭐" tint="#FFF4D6">
+    <Card title={t("feedback.rating")} icon="⭐" tint={colors.yellowTint}>
       <View style={styles.row}>
         <StarRating value={rating?.avg ?? 0} size={22} />
         <Muted>{rating?.count ? t("feedback.avg", { avg: i18n.number(rating.avg), n: rating.count }) : t("feedback.noRatings")}</Muted>
       </View>
       <Muted>{t("feedback.rateHint")}</Muted>
       <StarRating value={rating?.mine ?? 0} onChange={rate} size={34} />
+      {canRemoveRating(removable, rating?.mine) ? (
+        <ChipRow>
+          <Chip label={t("feedback.removeRating")} onPress={unrate} disabled={removing} />
+        </ChipRow>
+      ) : null}
       <ErrorText message={error} />
     </Card>
   );
@@ -74,7 +100,9 @@ interface GalleryItem {
 /** Ob das Foto auf diesem Gerät liegt (data-URI) – nur dann lässt es sich von hier aus öffentlich machen. */
 const onDevice = (uri: string) => /^data:image\//i.test(uri);
 
-export function PhotoGallery({ recipe }: { recipe: Recipe }) {
+/** Galerie des Rezepts; `removable` wie bei RatingCard: „Bewertung zurücknehmen“ für eigene Sterne an fremden Fotos. */
+export function PhotoGallery({ recipe, removable = false }: { recipe: Recipe; removable?: boolean }) {
+  const { colors, styles } = useAppTheme();
   const { myPhotos, addMyPhoto, updateMyPhoto, removeMyPhoto, settings, ready } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -155,14 +183,18 @@ export function PhotoGallery({ recipe }: { recipe: Recipe }) {
     setBusy(false);
   };
 
-  const ratePhoto = async (photoId: string, stars: number) => {
+  /** Sterne setzen bzw. zurücknehmen: Das Foto kommt mit dem neuen Schnitt zurück. */
+  const updatePhoto = async (photoId: string, change: () => Promise<RecipePhoto>) => {
+    setError(null);
     try {
-      const updated = await api.ratePhoto(photoId, stars);
+      const updated = await change();
       setRemote((list) => list.map((p) => (p.id === photoId ? updated : p)));
     } catch (e) {
       setError(i18n.error(e));
     }
   };
+  const ratePhoto = (photoId: string, stars: number) => updatePhoto(photoId, () => api.ratePhoto(photoId, stars));
+  const unratePhoto = (photoId: string) => updatePhoto(photoId, () => api.unratePhoto(photoId));
 
   const remove = async (item: GalleryItem) => {
     if (!(await confirmAction({ title: t("feedback.deletePhoto"), confirm: t("common.delete"), cancel: t("common.cancel") }))) return;
@@ -182,7 +214,7 @@ export function PhotoGallery({ recipe }: { recipe: Recipe }) {
   };
 
   return (
-    <Card title={t("feedback.gallery")} icon="🖼️" tint="#ECEBF8">
+    <Card title={t("feedback.gallery")} icon="🖼️" tint={colors.violetTint}>
       {items.length === 0 ? (
         <Muted>{t("feedback.galleryEmpty")}</Muted>
       ) : (
@@ -203,7 +235,14 @@ export function PhotoGallery({ recipe }: { recipe: Recipe }) {
                 {item.own ? <Badge label={item.own.public ? t("feedback.public") : t("feedback.private")} /> : null}
               </View>
               {item.rateId ? (
-                <StarRating value={item.myRating ?? 0} onChange={(stars) => ratePhoto(item.rateId!, stars)} size={20} />
+                <>
+                  <StarRating value={item.myRating ?? 0} onChange={(stars) => ratePhoto(item.rateId!, stars)} size={20} />
+                  {canRemoveRating(removable, item.myRating) ? (
+                    <View style={{ flexDirection: "row" }}>
+                      <Chip label={t("feedback.removeRating")} onPress={() => unratePhoto(item.rateId!)} />
+                    </View>
+                  ) : null}
+                </>
               ) : item.count > 0 ? (
                 <Muted>{t("feedback.avg", { avg: i18n.number(item.avg), n: item.count })}</Muted>
               ) : null}
@@ -261,6 +300,7 @@ const REASON_KEYS: Record<FlagReason, "feedback.reasonText" | "feedback.reasonAm
 
 /** Problem melden (für spätere Verbesserung) und Text mit KI an Zutaten und Mengen anpassen. */
 export function ImproveCard({ recipe }: { recipe: Recipe }) {
+  const { colors, styles } = useAppTheme();
   const { ingredients, flaggedIds, markFlagged, textOverrides, setTextOverride } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -345,6 +385,7 @@ export function ImproveCard({ recipe }: { recipe: Recipe }) {
       </View>
       <Button label={t("feedback.improve")} variant="secondary" onPress={improve} loading={busy === "improve"} />
       {busy === "improve" ? <Muted>{t("feedback.improving")}</Muted> : null}
+      {busy === "improve" ? <AiStarting /> : null}
       <Button label={t("feedback.report")} variant="secondary" onPress={() => setReportOpen(true)} />
       {hasOverride ? <Button label={t("feedback.restore")} variant="secondary" onPress={() => setTextOverride(recipe.id, i18n.language, null)} /> : null}
       {message ? <Muted>{message}</Muted> : null}
@@ -358,8 +399,8 @@ export function ImproveCard({ recipe }: { recipe: Recipe }) {
                 <Chip key={r} label={t(REASON_KEYS[r])} selected={reason === r} onPress={() => setReason(r)} />
               ))}
             </ChipRow>
-            <TextInput
-              style={[styles.input, { minHeight: 90 }]}
+            <Input
+              style={{ minHeight: 90 }}
               value={note}
               onChangeText={setNote}
               multiline

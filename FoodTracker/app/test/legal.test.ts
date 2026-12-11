@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { de } from "../src/i18n/de";
 import { bulletText, contactLine, describePlaceholder, isMissing, missingIn, orPlaceholder, parseInline, placeholdersIn } from "../src/lib/legal";
 import { ANGABEN, BETRIEB, type Angaben, type Betrieb } from "../src/legal/angaben";
 import { datenschutz, impressum, legalDocuments, missingLegalInfo } from "../src/legal/texte";
@@ -192,7 +193,7 @@ describe("Texte der App", () => {
     assert.ok(missingLegalInfo({ withServer: true }, COMPLETE, { weg: "b", ki: "claude" }).length > 0, "auch mit Weg und KI");
     const text = allText(datenschutz({ withServer: true }, COMPLETE, OFFEN));
     assert.ok(text.includes("Teil B – Funktionen mit Server"));
-    assert.ok(text.includes("B6. Sicherung der Ernährungshistorie"));
+    assert.ok(text.includes("B5. Sicherung der Ernährungshistorie"));
   });
 
   it("nennen mit Server kein Mindestalter, aber die Zustimmung eines Elternteils und die Einwilligung vor der KI", () => {
@@ -206,8 +207,11 @@ describe("Texte der App", () => {
     }
     const missing = missingLegalInfo({ withServer: true }, COMPLETE);
     assert.ok(!missing.some((p) => p.label.startsWith("Mindestalter") || p.label.startsWith("Einwilligung")), JSON.stringify(missing));
-    const ai = sections.find((s) => s.title === "B3. KI-Funktionen");
-    assert.ok(ai?.blocks.some((b) => b.includes("vor der ersten Nutzung") && b.includes("„KI-Funktionen“") && b.includes("widerrufen")));
+    // Die Einwilligung steht in B3, sobald der Server eine KI hat (seit 10.12.2026 läuft er vorerst ohne, siehe unten).
+    for (const ki of ["claude", "ollama-laptop"] as const) {
+      const ai = datenschutz({ withServer: true }, COMPLETE, { weg: "b", ki }).find((s) => s.title === "B3. KI-Funktionen");
+      assert.ok(ai?.blocks.some((b) => b.includes("vor der ersten Nutzung") && b.includes("„KI-Funktionen“") && b.includes("widerrufen")), ki);
+    }
   });
 
   it("nummerieren die Abschnitte lückenlos", () => {
@@ -259,19 +263,289 @@ describe("Kontaktformular in Impressum und Datenschutzerklärung (Vorrang 2, Ant
     assert.equal(parseInline("[x](//example.org)").some((s) => s.kind === "link"), false);
   });
 
-  it("erklärt E-Mails und das Formular in Teil A und mit Server in B8", () => {
+  it("erklärt E-Mails und das Formular in Teil A und mit Server in B7", () => {
     const verantwortlich = datenschutz({ withServer: false }, COMPLETE).find((s) => s.title === "1. Verantwortlich")!;
     assert.ok(verantwortlich.blocks.some((b) => b.includes("„✉️ Kontakt“") && b.includes("Art. 6 Abs. 1 lit. f DSGVO")), JSON.stringify(verantwortlich.blocks));
-    assert.equal(datenschutz({ withServer: false }, COMPLETE).some((s) => s.title.startsWith("B8.")), false);
-    const b8 = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B8. Kontaktformular");
-    assert.ok(b8, "B8 fehlt");
-    const text = b8.blocks.join("\n");
+    assert.equal(datenschutz({ withServer: false }, COMPLETE).some((s) => s.title.startsWith("B7.")), false);
+    const b7 = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B7. Kontaktformular");
+    assert.ok(b7, "B7 fehlt");
+    const text = b7.blocks.join("\n");
     for (const expected of ["Thema", "Antwort", "Geräte-Kennung", "IP-Adresse", "180 Tage", "Meine Daten exportieren", "Konto löschen", "per E-Mail"]) {
-      assert.ok(text.includes(expected), `B8 nennt nicht: ${expected}`);
+      assert.ok(text.includes(expected), `B7 nennt nicht: ${expected}`);
     }
-    // Der Mail-Dienst ist derselbe Platzhalter wie in B2 – kein neuer offener Punkt.
-    const labels = (withB8: boolean) => missingLegalInfo({ withServer: withB8 }, COMPLETE, { weg: "a", ki: "ollama" }).map((p) => p.label);
+    // Ohne Angabe ist der Mail-Dienst derselbe Platzhalter wie in B2 – kein neuer offener Punkt.
+    const labels = (withB7: boolean) => missingLegalInfo({ withServer: withB7 }, COMPLETE, { weg: "a", ki: "ollama" }).map((p) => p.label);
     assert.equal(labels(true).filter((l) => l.startsWith("Mail-Dienst")).length, 1);
+  });
+
+  it("nennt mit Brevo den Mail-Dienst in B2 und B7 samt Vertrag und Serverstandort – ohne Platzhalter (Antwort 4 vom 10.12.2026)", () => {
+    const betrieb: Betrieb = { weg: "b", ki: "keine", mail: "brevo" };
+    const sections = datenschutz({ withServer: true }, COMPLETE, betrieb);
+    const blocks = (title: string) => sections.find((s) => s.title === title)?.blocks ?? [];
+    assert.ok(blocks("B2. Konto (freiwillig)").some((b) => b.includes("über den Mail-Dienst Brevo (B7)")), "B2 verweist auf B7");
+    const brevo = blocks("B7. Kontaktformular").filter((b) => b.includes("Brevo"));
+    assert.equal(brevo.length, 1, "ein Absatz zu Brevo in B7");
+    for (const expected of [
+      "Brevo SAS (früher Sendinblue), Paris, Frankreich",
+      "„Passwort vergessen?“ (B2)",
+      "Empfängeradresse und den Inhalt",
+      "in meinem Auftrag",
+      "Anhang 3 seiner Nutzungsbedingungen, Fassung vom 1. Oktober 2025",
+      "Frankreich und Belgien",
+      "Standardvertragsklauseln",
+      "EU-U.S. Data Privacy Framework",
+    ]) {
+      assert.ok(brevo[0]!.includes(expected), `fehlt: ${expected}`);
+    }
+    assert.deepEqual(missingLegalInfo({ withServer: true }, COMPLETE, betrieb).filter((p) => p.label.startsWith("Mail-Dienst")), []);
+    // Wie die übrigen Absätze zu Diensten wörtlich im Entwurf docs/recht/datenschutz.md.
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    for (const block of [...brevo, ...blocks("B2. Konto (freiwillig)").filter((b) => b.includes("Brevo"))]) {
+      assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+    }
+  });
+});
+
+describe("„Mit Google anmelden“ in der Datenschutzerklärung (Backlog V3.3 Teil 3)", () => {
+  const googleBlocks = () =>
+    (datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B2. Konto (freiwillig)")?.blocks ?? []).filter((b) => b.includes("Google"));
+  const google = () => googleBlocks().join("\n");
+
+  it("sagt, dass das Anmeldefenster von Google erst nach dem Tippen lädt und was Google dabei erfährt", () => {
+    for (const expected of [
+      "nur in der Web-Version",
+      "Erst wenn du auf „Mit Google anmelden“ tippst",
+      "accounts.google.com",
+      "vorher geht keine Anfrage an Google",
+      "deine IP-Adresse",
+      "Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland",
+      "gültig ab 30. November 2026",
+      "EU-U.S. Data Privacy Framework",
+      "(https://policies.google.com/privacy)",
+    ]) {
+      assert.ok(google().includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("nennt, was der Server aus dem Token von Google speichert – ohne Profilbild – und das Verknüpfen mit dem Passwort", () => {
+    for (const expected of [
+      "Kennung bei Google",
+      "Profilbild",
+      "nicht dein Passwort",
+      "öffentlichen Schlüsseln von Google",
+      "das Profilbild nicht",
+      "wenn Google sie bestätigt hat",
+      "fragt FoodTracker einmal nach dem Passwort",
+      "„Meine Daten exportieren“",
+      "verknüpften Apps",
+    ]) {
+      assert.ok(google().includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("nennt fürs Laden die Einwilligung durch das Tippen und die gemeinsame Verantwortung mit Google (Antwort 6 vom 10.12.2026)", () => {
+    for (const expected of [
+      "Rechtsgrundlage für das Laden des Anmeldefensters ist deine Einwilligung",
+      "mit dem Tippen auf „Mit Google anmelden“",
+      "unter dem Knopf",
+      "Art. 6 Abs. 1 lit. a DSGVO",
+      "gemeinsam verantwortlich (Art. 26 DSGVO",
+      "C-40/17",
+      "verantwortet Google allein",
+      "bei mir (Abschnitt 1) und bei Google",
+      // Für die Anmeldung selbst bleibt es bei der Bereitstellung der gewählten Anmeldung.
+      "Art. 6 Abs. 1 lit. b DSGVO",
+    ]) {
+      assert.ok(google().includes(expected), `fehlt: ${expected}`);
+    }
+    const missing = missingLegalInfo({ withServer: true }, COMPLETE).map((p) => `${p.type}: ${p.label}`);
+    assert.ok(!missing.some((m) => m.includes("Google")), missing.join("\n"));
+  });
+
+  it("erwähnt Google in „Kurz gesagt“ nur mit Server – ohne Server kein Anmeldefenster von Google", () => {
+    const summary = (withServer: boolean) => datenschutz({ withServer }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks.join("\n") ?? "";
+    assert.ok(summary(true).includes("Mit Google anmelden") && summary(true).includes("(B2)"), summary(true));
+    assert.ok(!allText(datenschutz({ withServer: false }, COMPLETE)).includes("Mit Google anmelden"));
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    assert.ok(googleBlocks().length >= 3, `nur ${googleBlocks().length} Absätze zu Google`);
+    for (const block of googleBlocks()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+  });
+});
+
+describe("Sicherung des Tagebuchs (B5, Backlog V0.1 Teil 2b und V0.2 Teil 2)", () => {
+  const b5 = () => datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B5. Sicherung der Ernährungshistorie")?.blocks ?? [];
+
+  it("nennt die Fristen aus Benjamins Antwort 2 vom 10.12.2026 statt des Platzhalters", () => {
+    const text = b5().join("\n");
+    assert.ok(!text.includes("[[ANGABE: Speicherdauer"), text);
+    for (const expected of [
+      "Speicherdauer: bis du die Sicherung ausschaltest",
+      "mit Konto spätestens, bis du dein Konto löschst (B2)",
+      "12 Monate lang keine Anfrage von diesem Gerät",
+      "samt Löschmarken",
+      // Seit V0.2 Teil 1 auch für Geräte, die nur eine Einwilligung haben (server/src/storage/retention.ts).
+      "mit Sicherung oder Einwilligung den Tag der letzten Anfrage (ohne Uhrzeit)",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("fragt vorher – Rechtsgrundlage ist die ausdrückliche Einwilligung (Benjamins Antwort 1 vom 10.12.2026)", () => {
+    const text = b5().join("\n");
+    assert.ok(!text.includes("[["), text);
+    assert.ok(de.diaryConsent.accept.endsWith("Ja, sichern"), de.diaryConsent.accept);
+    for (const expected of [
+      "Wenn du zustimmst",
+      "„Ja, sichern“",
+      "Ohne deine Zustimmung bleibt dein Tagebuch auf deinem Gerät",
+      "Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO)",
+      "Art. 7 Abs. 3 DSGVO",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+    assert.ok(!text.includes("Sobald FoodTracker einen Server erreicht"), "sichert nicht mehr ohne Nachfrage");
+  });
+
+  it("sagt, was der Server zum Nachweis der Einwilligung speichert und wie lange (Art. 7 Abs. 1 DSGVO)", () => {
+    const text = b5().join("\n");
+    for (const expected of ["Art. 7 Abs. 1 DSGVO", "die Fassung des Texts", "den Zeitpunkt", "ohne Inhalte und ohne IP-Adresse", "mit dem Konto (B2)", "12 Monate"]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt mit den Wörtern der App, wie man die Sicherung ausschaltet – mit und ohne Konto, auch nach „Konto löschen“", () => {
+    const text = b5().join("\n");
+    for (const expected of [
+      `„${de.diaryConsent.switchOff}“`,
+      "Auf dem Gerät bleibt dein Tagebuch",
+      "mit Konto für alle deine Geräte",
+      "Nach „Konto löschen“ bleibt die Sicherung aus",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+    assert.ok(!text.includes("„Sicherung auf dem Server löschen“"), "den Knopf gibt es nicht mehr");
+  });
+
+  it("sagt, dass die Sicherung beim Anmelden nur mit Einwilligung ins Konto kommt (V0.2 Teil 2b) – in B2 und B5", () => {
+    const sections = datenschutz({ withServer: true }, COMPLETE);
+    const b2 = sections.find((s) => s.title.startsWith("B2."))?.blocks.join("\n") ?? "";
+    const text = b5().join("\n");
+    assert.ok(!text.includes("Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto (B2)."), "kommt nicht mehr immer mit");
+    for (const [where, part] of [
+      ["B5", text],
+      ["B2", b2],
+    ] as const) {
+      assert.ok(part.includes("wenn danach dort deine Einwilligung gilt"), `${where}: ${part.slice(0, 200)}`);
+    }
+    assert.ok(text.includes("sonst löscht der Server sie; auf deinem Gerät bleibt dein Tagebuch"), text);
+    // Ein Widerruf gilt auch gegen einen Abgleich, der gerade auf einem anderen Gerät läuft.
+    assert.ok(text.includes("auch was ein anderes Gerät gerade noch hochlädt"), text);
+  });
+
+  it("sagt, dass der Server beim Ausschalten mit Konto nur den Zählerstand behält (V0.2 Teil 3a, server/src/storage/sync.ts)", () => {
+    const text = b5().join("\n");
+    assert.ok(text.includes("Mit Konto behält er nur eine Zahl ohne Inhalt – den Zählerstand des Abgleichs –"), text);
+    assert.ok(text.includes("damit deine anderen Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2)"), text);
+  });
+
+  it("sagt in „Kurz gesagt“, dass das Tagebuch nur mit Einwilligung auf den Server geht", () => {
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks.join("\n") ?? "";
+    assert.ok(summary.includes("Dein Ernährungstagebuch sichert FoodTracker nur mit deiner Einwilligung auf dem Server (B5)"), summary);
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    for (const block of b5()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+  });
+});
+
+describe("Abgleich mit dem Konto (B6, Backlog V0.2 Teil 3b)", () => {
+  const B6 = "B6. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)";
+  const b6 = () => datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === B6)?.blocks ?? [];
+
+  it("fragt vorher – Rechtsgrundlage ist die ausdrückliche Einwilligung (Benjamins Antwort 1 vom 10.12.2026)", () => {
+    const text = b6().join("\n");
+    assert.ok(!text.includes("[["), text);
+    assert.ok(de.syncConsent.accept.endsWith("Ja, abgleichen"), de.syncConsent.accept);
+    for (const expected of [
+      "Bist du angemeldet und stimmst du zu",
+      "Nach der Anmeldung fragt FoodTracker dich danach",
+      `„${de.syncConsent.accept.replace(/^\S+ /, "")}“`,
+      "ohne deine Zustimmung bleiben sie auf deinem Gerät",
+      "Deine Antwort gilt für dein Konto",
+      "Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO)",
+      "Unverträglichkeiten und Körperdaten sind Gesundheitsdaten",
+      "Art. 7 Abs. 3 DSGVO",
+      "wie in B5 beschrieben (Art: Abgleich mit dem Konto)",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+    assert.ok(!text.includes("heute beginnt er noch mit der Anmeldung"), "beginnt nicht mehr ohne Nachfrage");
+  });
+
+  it("sagt mit den Wörtern der App, wie man den Abgleich ausschaltet und was der Server dann löscht", () => {
+    const text = b6().join("\n");
+    for (const expected of [
+      `„${de.syncConsent.switchOff}“`,
+      "der Server löscht dann alles, was er davon zu deinem Konto gespeichert hat, samt der Bilddateien",
+      "für alle deine Geräte",
+      "den Zählerstand des Abgleichs",
+      "Auf deinen Geräten bleibt alles erhalten",
+      "Speicherdauer: bis du den Abgleich ausschaltest, spätestens bis du dein Konto löschst",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt in „Kurz gesagt“, dass der Abgleich nur mit Einwilligung läuft und sich ausschalten lässt", () => {
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks.join("\n") ?? "";
+    assert.ok(summary.includes("nur mit deiner Einwilligung (B2, B6)"), summary);
+    assert.ok(summary.includes("Im Profil kannst du den Abgleich ausschalten"), summary);
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    for (const block of b6()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks ?? [];
+    const line = summary.find((b) => b.includes("(B2, B6)"));
+    assert.ok(line && md.includes(flat(line)), `„Kurz gesagt“ nicht im Entwurf: ${line}`);
+  });
+});
+
+describe("Speicherdauer in B4 (Community, Fotos, Bewertungen und Meldungen, Backlog V0.1 Teil 2b)", () => {
+  const b4 = () =>
+    datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B4. Community, Fotos, Bewertungen und Meldungen")?.blocks ?? [];
+
+  it("nennt die Fristen aus Benjamins Antwort 3 vom 10.12.2026 statt des Platzhalters", () => {
+    const text = b4().join("\n");
+    assert.ok(!text.includes("[["), text);
+    for (const expected of [
+      "Speicherdauer: Fotos, geteilte Rezepte, Favoriten und Sterne, bis du sie oder dein Konto löschst (B2)",
+      "Meldungen höchstens 12 Monate",
+      "ein Admin kann sie vorher als erledigt löschen",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt mit den Wörtern der App, wie man Sterne und Favoriten zurücknimmt – ohne Konto nur am selben Gerät", () => {
+    const text = b4().join("\n");
+    for (const expected of [`„${de.feedback.removeRating}“`, `„${de.recipes.unfavorite}“`, "Ohne Konto geht das nur auf dem Gerät bzw. im Browser"]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    for (const block of b4()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
   });
 });
 
@@ -284,13 +558,43 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
   };
   const missingLabels = (betrieb: Betrieb) => missingLegalInfo({ withServer: true }, COMPLETE, betrieb).map((p) => `${p.type}: ${p.label}`);
 
-  it("folgt Benjamins Antwort vom 04.12.2026: erst Weg a (Laptop mit Cloudflare Tunnel) mit Ollama", () => {
-    assert.deepEqual(BETRIEB, { weg: "a", ki: "ollama" });
-    // Mit den echten Einstellungen fragt Teil B nicht mehr nach Weg und KI und nennt den Laptop statt eines Hosters.
+  it("folgt Benjamins Antworten vom 10.12.2026: Weg b (Render mit Neon), ohne KI, E-Mails über Brevo", () => {
+    assert.deepEqual(BETRIEB, { weg: "b", ki: "keine", mail: "brevo" });
+    // Mit den echten Einstellungen fragt Teil B weder nach Weg, KI und Mail-Dienst noch nach Neon, dem Protokoll bei
+    // Render oder der Verantwortung für das Anmeldefenster von Google – das hat Benjamin am 10.12.2026 beantwortet.
     const missing = missingLegalInfo({ withServer: true }, COMPLETE).map((p) => `${p.type}: ${p.label}`);
-    assert.ok(!missing.some((m) => /Weg des Servers|KI des Servers/.test(m)), missing.join("\n"));
-    const b1 = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B1. Server")?.blocks.join("\n") ?? "";
-    assert.ok(b1.includes("auf meinem eigenen Rechner") && b1.includes("Cloudflare Tunnel"), b1);
+    for (const answered of [/Weg des Servers|KI des Servers/, /Neon/, /Render/, /Mail-Dienst/, /Google/]) {
+      assert.ok(!missing.some((m) => answered.test(m)), `${answered}:\n${missing.join("\n")}`);
+    }
+    const text = allText(datenschutz({ withServer: true }, COMPLETE));
+    assert.ok(text.includes("Der Server läuft bei Render") && text.includes("Brevo SAS"), "Render und Brevo");
+    assert.ok(text.includes("Dieser Server bietet keine KI-Funktionen an"), "ohne KI");
+    assert.ok(!text.includes("Cloudflare Tunnel"), "ohne KI vom Laptop kein Tunnel");
+  });
+
+  it("lassen danach nur den Hinweis oben in Teil B offen (Schluss von V0.2)", () => {
+    // Die Speicherfristen in B4 und B5 stehen seit V0.1 Teil 2b, seit Teil 3 gibt es keinen Abschnitt zum Lieferdienst
+    // mehr, seit V0.2 Teil 2 fragt die App vor der Sicherung des Tagebuchs (B5), seit Teil 3b vor dem Abgleich (B6).
+    // Der Hinweis oben in Teil B entfällt zum Schluss von V0.2.
+    const open = datenschutz({ withServer: true }, COMPLETE)
+      .filter((s) => s.blocks.some((b) => b.includes("[[")))
+      .map((s) => s.title);
+    assert.deepEqual(open, ["Teil B – Funktionen mit Server"]);
+  });
+
+  it("hat ohne echten Lieferdienst keinen Abschnitt dazu und zählt Teil B ohne Lücke (Antwort 5 vom 10.12.2026)", () => {
+    // „Liefern lassen“ gibt es nur mit einem echten Anbieter (Backlog V0.1 Teil 3) – den gibt es noch nicht.
+    for (const betrieb of VARIANTEN) {
+      const all = sections(betrieb);
+      const partB = all.slice(all.findIndex((s) => s.title === "Teil B – Funktionen mit Server") + 1).filter((s) => s.level === 3);
+      assert.deepEqual(
+        partB.map((s) => s.title.split(".")[0]),
+        partB.map((_, i) => `B${i + 1}`),
+        `${JSON.stringify(betrieb)}: ${partB.map((s) => s.title).join(" | ")}`,
+      );
+      assert.ok(partB.length >= 7, "B1 bis B7");
+      assert.ok(!/Lieferdienst|liefern lassen|Bestellung/i.test(allText(all)), `${JSON.stringify(betrieb)}: nennt noch einen Lieferdienst`);
+    }
   });
   const VARIANTEN: Betrieb[] = [
     OFFEN,
@@ -325,16 +629,30 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
     assert.ok(!b3.includes("Anthropic"));
   });
 
-  it("Weg b: Render und Neon in Frankfurt, mit den Angaben aus deren Verträgen und Prüfpunkten für Neon und das Protokoll", () => {
+  it("Weg b: Render und Neon in Frankfurt, mit den Angaben aus deren Verträgen und dem Protokoll bei Render – ohne Prüfpunkte", () => {
     const b1 = section({ weg: "b", ki: "claude" }, "B1. Server");
-    for (const expected of ["Render Services, Inc.", "Region Frankfurt am Main", "Neon, LLC, ein Unternehmen der Databricks, Inc.", "Art. 28 DSGVO", "hauptsächlich in den USA", "seit 6. Jänner 2025 zertifiziert", "Standardvertragsklauseln"]) {
+    for (const expected of [
+      "Render Services, Inc.",
+      "Region Frankfurt am Main",
+      "Neon, LLC, ein Unternehmen der Databricks, Inc.",
+      "Art. 28 DSGVO",
+      "hauptsächlich in den USA",
+      "seit 6. Jänner 2025 zertifiziert",
+      // Neon (Benjamins Antwort 7 vom 10.12.2026, nachgeprüft am 11.12.2026 auf den Seiten von Neon):
+      "Vertragspartner für Neon ist die Databricks, Inc.",
+      "Stand 14. Oktober 2026",
+      "Master Cloud Services Agreement",
+      "Standardvertragsklauseln",
+      "Grafana Labs (USA)",
+      // Protokoll bei Render (render.com/docs/logging): 7 Tage im Tarif Hobby, Zugriffsprotokolle erst ab Pro.
+      "im Tarif Hobby 7 Tage",
+      "erst ab dem Tarif Pro",
+    ]) {
       assert.ok(b1.includes(expected), `fehlt: ${expected}`);
     }
     assert.ok(!b1.includes("Cloudflare Tunnel"), "ohne KI vom Laptop kein Tunnel");
     const missing = missingLabels({ weg: "b", ki: "claude" });
-    assert.ok(missing.some((m) => m.startsWith("PRÜFEN: Vertrag zur Auftragsverarbeitung, Unterauftragsverarbeiter und Grundlage der Übermittlung in die USA bei Neon")));
-    assert.ok(missing.some((m) => m.startsWith("PRÜFEN: Wie lange Render das Protokoll aufbewahrt")));
-    assert.ok(!missing.some((m) => m.includes("Cloudflare")), missing.join("\n"));
+    assert.ok(!missing.some((m) => /Neon|Render|Cloudflare/.test(m)), missing.join("\n"));
   });
 
   it("Claude: Anthropic Ireland als Vertragspartner, Auftragsverarbeitungsvertrag und Standardvertragsklauseln – ohne Platzhalter", () => {
@@ -390,7 +708,7 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
       const summary = section(betrieb, "Kurz gesagt");
       assert.ok(!summary.includes("Ich bekomme diese Daten nicht"), JSON.stringify(betrieb));
       assert.ok(!summary.includes("„Kurz gesagt“ nicht mehr ganz"), "alter Prüfpunkt ist erledigt");
-      for (const expected of ["(B6)", "(B2, B7)", "(B1)", "(B3)", "keine Cookies", "(Abschnitt 3)", "(Abschnitt 4)"]) {
+      for (const expected of ["(B5)", "(B2, B6)", "(B1)", "(B3)", "keine Cookies", "(Abschnitt 3)", "(Abschnitt 4)"]) {
         assert.ok(summary.includes(expected), `${JSON.stringify(betrieb)}: fehlt ${expected}`);
       }
     }
@@ -410,7 +728,11 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
         .flatMap((seg) => (seg.kind === "link" ? [seg.url] : []));
     assert.ok(links({ weg: "a", ki: "ollama" }).includes("https://www.cloudflare.com/cloudflare-customer-dpa/"));
     assert.ok(links({ weg: "b", ki: "claude" }).includes("https://render.com/dpa"));
+    assert.ok(links({ weg: "b", ki: "claude" }).includes("https://www.databricks.com/legal/dpa"));
+    assert.ok(links({ weg: "b", ki: "claude" }).includes("https://www.databricks.com/legal/databricks-subprocessors"));
     assert.ok(links({ weg: "b", ki: "claude" }).includes("https://www.anthropic.com/legal/data-processing-addendum"));
+    assert.ok(links({ weg: "b", ki: "keine", mail: "brevo" }).includes("https://www.brevo.com/legal/termsofuse/#appendix-3-data-processing-agreement-dpa"));
+    assert.ok(!links({ weg: "b", ki: "keine" }).some((url) => url.includes("brevo")), "Brevo nur mit mail: brevo");
   });
 
   it("haben in jeder Variante eindeutige Überschriften und keine leeren Platzhalter", () => {

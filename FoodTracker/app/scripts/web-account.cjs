@@ -2,15 +2,24 @@
 // Server auf einem eigenen Port und leeren Daten in einem Temp-Ordner:
 //
 //   npm run web:account               # baut die Web-Version für diesen Server (dist-account/), startet ihn und
-//                                     # spielt durch: Umzug der Anmeldung aus einer älteren Version (Token danach
+//                                     # spielt durch: Sicherung des Tagebuchs ohne Konto erst nach „Ja, sichern“
+//                                     # (Frage auf „Heute“, „Nein“ löscht eine ältere Sicherung, „Sicherung
+//                                     # ausschalten“ widerruft und löscht, bleibt nach dem Neuladen aus, älterer
+//                                     # Server ohne Einwilligungen);
+//                                     # „Bewertung zurücknehmen“ für Rezept und Foto (älterer Server ohne Knopf,
+//                                     # fremde Sterne bleiben); Umzug der Anmeldung aus einer älteren Version (Token danach
 //                                     # nicht mehr im übrigen Zustand), Fehler vor dem Absenden (Adresse, kurzes Passwort), Hinweis zur
 //                                     # Zustimmung eines Elternteils, Registrieren (Sterne, die das Gerät ohne Konto
-//                                     # vergeben hat, gehören danach dem Konto), Anmeldung bleibt nach dem Neuladen
+//                                     # vergeben hat, gehören danach dem Konto), Abgleich mit dem Konto erst nach
+//                                     # „Ja, abgleichen“ (Frage oben im Profil, in frischen Browsern gilt das Ja des
+//                                     # Kontos), Anmeldung bleibt nach dem Neuladen
 //                                     # (eigener Schlüssel, nicht im übrigen Zustand), Passwort ändern (falsch/richtig),
 //                                     # Abmelden, Anmelden mit altem und neuem Passwort, „Passwort vergessen?“ bis zum
-//                                     # falschen Code; Fragebogen, Monatsplan und zwei gebuchte Zeilen kommen in einem
+//                                     # falschen Code; „Liefern lassen“ nur, wenn der Server einen Anbieter nennt (ohne
+//                                     # DELIVERY_DEMO=1 keiner); Fragebogen, Monatsplan und zwei gebuchte Zeilen kommen in einem
 //                                     # frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurück, eine dort
-//                                     # abgehakte Zeile kommt im ersten an; ein Favorit, eine Kopie mit eigenem
+//                                     # abgehakte Zeile kommt im ersten an, Wünsche im Plan und Anzeigename von
+//                                     # dort erscheinen im ersten in offenen Feldern (Aufgabe 13); ein Favorit, eine Kopie mit eigenem
 //                                     # Foto und ein „Nur ich“-Foto der Galerie kommen ebenso mit (die Fotos im
 //                                     # zweiten vom Server, im ersten bleiben sie auf dem Gerät); ein älterer
 //                                     # Server, der „photos“ nicht kennt (nachgestellt, lehnt ab wie bis 03.12.2026):
@@ -18,7 +27,11 @@
 //                                     # Hinweis im Profil – nach dem Update des Servers kommt das Foto beim
 //                                     # nächsten Öffnen des Profils an; „Meine Daten
 //                                     # exportieren“ (mit Plan, Vorrat, Rezept samt Foto, Favorit und „Nur ich“-
-//                                     # Foto), Konto löschen (falsch/richtig, Fotos danach weg);
+//                                     # Foto), Verlauf vergangener Plan-Tage (zwei Tage später neu geplant: im
+//                                     # Konto, in einem frischen Browser und im Export), „Abgleich ausschalten“ (der
+//                                     # Server löscht alles Abgeglichene samt Fotos, wieder einschalten gleicht von
+//                                     # vorn ab), Konto löschen
+//                                     # (falsch/richtig, Fotos danach weg, die Sicherung bleibt danach aus);
 //                                     # dabei die Sicherung des Tagebuchs in der Datenbank (Umzug einer Datei aus
 //                                     # data/diary/ beim Start, Eintrag vom Gerät landet im Konto, im Export und ist
 //                                     # nach dem Löschen weg); vorher der Umzug von Community-Rezepten, Fotos mit
@@ -134,6 +147,20 @@ function recordsOf(file, owner) {
   const db = new DatabaseSync(file, { readOnly: true });
   try {
     return Number(db.prepare("SELECT COUNT(*) AS n FROM sync_records WHERE owner = ?").get(owner).n);
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Wie viele Datensätze des Abgleichs mit dem Konto (Plan, Vorrat, Rezepte, Fotos … – ohne Tagebuch und ohne Löschmarken)
+ * ein Besitzer in der Datenbank des Test-Servers hat (nur lesend).
+ */
+function accountDataOf(file, owner) {
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    return Number(db.prepare("SELECT COUNT(*) AS n FROM sync_records WHERE owner = ? AND kind <> 'diary' AND data IS NOT NULL").get(owner).n);
   } finally {
     db.close();
   }
@@ -280,6 +307,8 @@ async function main() {
     // Umzug beim Start: Die Datei der älteren Fassung ist in der Datenbank und danach gelöscht.
     if (!/Sicherung der Ernährungshistorie aus .* übernommen: 1 Konto bzw\. Gerät mit 1 Eintrag/.test(api.log())) failures.push(`Umzug aus data/diary/ nicht gemeldet:\n${api.log()}`);
     if (fs.existsSync(path.join(dataDir, "diary"))) failures.push("data/diary/ liegt nach dem Umzug noch da");
+    // Seit V0.2 Teil 2b gibt der Server das Tagebuch nur mit Einwilligung heraus – auch zum Nachsehen hier.
+    await fetch(`${API}/api/consents/diary`, { method: "PUT", headers: { "Content-Type": "application/json", "X-Device-Id": oldDevice }, body: JSON.stringify({ version: 1 }) });
     const fromFile = await diaryOf({ "X-Device-Id": oldDevice });
     if (fromFile.length !== 1 || fromFile[0].entry?.title !== "Krautfleckerl" || fromFile[0].updatedAt !== "2026-11-19T17:30:00.000Z") failures.push(`Tagebuch aus der Datei: ${JSON.stringify(fromFile)}`);
     step("Sicherung des Tagebuchs beim Start aus data/diary/ in die Datenbank übernommen");
@@ -329,6 +358,196 @@ async function main() {
     await photoPage.getByText("Kaiserschmarrn vom Admin", { exact: true }).first().waitFor({ timeout: 10_000 }).catch(() => failures.push("Admin-Änderung am Katalogrezept nicht in der App"));
     await photoContext.close();
     step("App zeigt die Fotos vom Server (Galerie, Foto des geteilten Rezepts) und die Admin-Änderung am Katalog");
+
+    // Einwilligung vor der Sicherung des Tagebuchs ohne Konto (Backlog V0.2 Teil 2): Ohne „Ja, sichern“ geht nichts auf
+    // den Server. Wer bisher automatisch sicherte, wird gefragt – „Nein“ löscht die ältere Sicherung. „Sicherung
+    // ausschalten“ widerruft die Einwilligung, der Server löscht die Sicherung; danach bleibt sie aus, auch nach dem
+    // Neuladen. Ein älterer Server ohne Einwilligungen: Einwilligung nur auf dem Gerät, gelöscht wird wie bisher.
+    {
+      const backupContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+      const bp = await backupContext.newPage();
+      bp.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Sicherung des Tagebuchs): ${e.message}`));
+      const device = "e2e-sicherung-0001";
+      const owner = `device:${device}`;
+      const dbFile = path.join(dataDir, "foodtracker.db");
+      await bp.addInitScript((id) => {
+        if (localStorage.getItem("foodtracker/state/v2")) return;
+        // Ein Eintrag im Tagebuch am alten Speicherort – die App übernimmt ihn, sichert ihn aber erst nach dem Ja.
+        const diary = [{ id: "e2e-sicherung-1", date: "2026-12-10", time: "12:30", title: "Linsen-Dal", nutrients: { kcal: 520, protein: 22, carbs: 70, fat: 14 }, source: "manuell" }];
+        localStorage.setItem("foodtracker/state/v2", JSON.stringify({ deviceId: id, diary }));
+      }, device);
+      const bpSee = async (text, what) => {
+        try {
+          await bp.getByText(text, { exact: false }).first().waitFor({ timeout: 10_000 });
+        } catch {
+          throw new Error(`${what}: „${text}“ nicht gefunden`);
+        }
+      };
+      const backupUntil = async (check, what) => {
+        for (let i = 0; i < 50; i++) {
+          if (await check()) return;
+          await bp.waitForTimeout(200);
+        }
+        throw new Error(what);
+      };
+      const bpButton = (name) => bp.getByRole("button", { name, exact: true });
+      const consentOf = async () => (await (await fetch(`${API}/api/consents`, { headers: { "X-Device-Id": device } })).json()).consents?.diary ?? null;
+      let syncs = 0;
+      bp.on("request", (r) => r.url().includes("/api/diary/sync") && syncs++);
+      const noSyncs = async (what) => {
+        syncs = 0;
+        await bp.waitForTimeout(2500);
+        if (syncs !== 0) failures.push(`${what}: ${syncs} Abgleich(e) des Tagebuchs`);
+      };
+      const switchOn = async (what) => {
+        await bpButton("☁️ Automatische Sicherung einschalten").click();
+        await bpSee("Was du isst, kann etwas über deine Gesundheit verraten", `Frage beim Einschalten (${what})`);
+        await bpButton("☁️ Ja, sichern").click();
+        await backupUntil(() => recordsOf(dbFile, owner) === 1, `Tagebuch nach „Ja, sichern“ nicht gesichert (${what})`);
+        await bpSee("Automatisch auf dem Server gesichert", `Sicherung nach dem Einschalten (${what})`);
+      };
+
+      // Noch nicht gefragt: nichts auf dem Server, im Profil der Hinweis, auf „Heute“ die Frage nach dem ersten Eintrag.
+      await bp.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await bpSee("Deine Historie liegt nur auf diesem Gerät", "Profil vor der Antwort");
+      await noSyncs("Vor der Antwort");
+      if (recordsOf(dbFile, owner) !== 0) failures.push("Tagebuch ohne Einwilligung auf dem Server");
+      await bp.goto(`${site}/`, { waitUntil: "networkidle" });
+      await bpSee("Tagebuch auf dem Server sichern?", "Frage auf „Heute“");
+      await bpSee("Bist du unter 18, brauchst du dafür die Zustimmung eines Elternteils", "Eltern-Hinweis in der Frage");
+
+      // Im Profil: „Abbrechen“ speichert nichts, „Ja, sichern“ weist die Einwilligung nach und sichert.
+      await bp.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await bpButton("☁️ Automatische Sicherung einschalten").click();
+      await bpButton("Abbrechen").click();
+      await bpButton("☁️ Automatische Sicherung einschalten").waitFor({ timeout: 10_000 });
+      if (recordsOf(dbFile, owner) !== 0 || (await consentOf()) !== null) failures.push("„Abbrechen“ hat etwas auf dem Server gespeichert");
+      await switchOn("Profil");
+      const given = await consentOf();
+      if (given?.action !== "given" || given?.version !== 1) failures.push(`Einwilligung nicht auf dem Server: ${JSON.stringify(given)}`);
+
+      // Wer bisher automatisch sicherte (gespeichert wie vor V0.2), wird gefragt; die Sicherung bleibt bis zur Antwort,
+      // „Nein“ löscht sie auf dem Server. Danach kommt die Frage nicht wieder, und nichts geht mehr hoch.
+      await bp.evaluate(() => {
+        const state = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}");
+        localStorage.setItem("foodtracker/state/v2", JSON.stringify({ ...state, diaryBackup: { on: true, at: null } }));
+      });
+      await bp.goto(`${site}/`, { waitUntil: "networkidle" });
+      await bpSee("Tagebuch auf dem Server sichern?", "Frage nach einer Sicherung von vor V0.2");
+      if (recordsOf(dbFile, owner) !== 1) failures.push("Ältere Sicherung vor der Antwort gelöscht");
+      await bpButton("Nein, nur auf diesem Gerät").click();
+      await backupUntil(() => recordsOf(dbFile, owner) === 0, "„Nein“ hat die ältere Sicherung nicht gelöscht");
+      await bp.getByText("Tagebuch auf dem Server sichern?", { exact: true }).waitFor({ state: "detached", timeout: 10_000 });
+      if ((await consentOf())?.action !== "withdrawn") failures.push(`Nach „Nein“: ${JSON.stringify(await consentOf())}`);
+      await bp.reload({ waitUntil: "networkidle" });
+      await noSyncs("Nach „Nein“");
+      if ((await bp.getByText("Tagebuch auf dem Server sichern?", { exact: true }).count()) !== 0) failures.push("Frage nach „Nein“ wieder da");
+
+      // „Sicherung ausschalten“: „Abbrechen“ in der Rückfrage löscht nichts, „Ausschalten“ widerruft und löscht.
+      await bp.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await bpSee("Die automatische Sicherung ist auf diesem Gerät aus", "Hinweis „aus“ nach „Nein“");
+      await switchOn("nach „Nein“");
+      bp.once("dialog", (dialog) => dialog.dismiss());
+      await bpButton("Sicherung ausschalten").click();
+      await bp.waitForTimeout(500);
+      if (recordsOf(dbFile, owner) !== 1) failures.push("„Abbrechen“ hat die Sicherung gelöscht");
+      let question = "";
+      bp.once("dialog", (dialog) => {
+        question = dialog.message();
+        dialog.accept();
+      });
+      await bpButton("Sicherung ausschalten").click();
+      await bpSee("Sicherung ausgeschaltet und auf dem Server gelöscht", "Bestätigung nach dem Ausschalten");
+      if (!question.includes("Sicherung ausschalten?") || !question.includes("Auf diesem Gerät bleibt alles")) failures.push(`Rückfrage: ${question}`);
+      if (recordsOf(dbFile, owner) !== 0) failures.push("Sicherung nach dem Ausschalten noch auf dem Server");
+      if ((await consentOf())?.action !== "withdrawn") failures.push(`Widerruf nicht auf dem Server: ${JSON.stringify(await consentOf())}`);
+      await bp.reload({ waitUntil: "networkidle" });
+      await bpSee("Die automatische Sicherung ist auf diesem Gerät aus", "Hinweis „aus“ nach dem Neuladen");
+      await noSyncs("Nach dem Ausschalten");
+      if (recordsOf(dbFile, owner) !== 0) failures.push("Sicherung nach dem Neuladen wieder auf dem Server");
+      const kept = await bp.evaluate(() => localStorage.getItem("foodtracker/diary/v1/2026") ?? "");
+      if (!kept.includes("e2e-sicherung-1")) failures.push("Tagebuch auf dem Gerät nach dem Ausschalten weg");
+
+      // Älterer Server ohne Einwilligungen (/api/consents gibt es nicht): Einwilligung nur auf dem Gerät, die App fragt
+      // trotzdem; „Sicherung ausschalten“ löscht ohne Konto wie bisher über DELETE /api/diary/device.
+      await backupContext.route(`${API}/api/consents**`, (route) => route.fulfill({ status: 404, contentType: "text/plain", body: "404 Not Found" }));
+      // Ein älterer Server verlangte vor dem Abgleich keine Einwilligung, der echte hier schon (V0.2 Teil 2b) – deshalb
+      // steht sie direkt beim Server, an der Weiterleitung des Browsers vorbei.
+      await fetch(`${API}/api/consents/diary`, { method: "PUT", headers: { "Content-Type": "application/json", "X-Device-Id": device }, body: JSON.stringify({ version: 1 }) });
+      await switchOn("älterer Server");
+      bp.once("dialog", (dialog) => dialog.accept());
+      await bpButton("Sicherung ausschalten").click();
+      await bpSee("Sicherung ausgeschaltet und auf dem Server gelöscht", "Ausschalten bei einem älteren Server");
+      if (recordsOf(dbFile, owner) !== 0) failures.push("Älterer Server: Sicherung nach dem Ausschalten noch da");
+      await backupContext.unroute(`${API}/api/consents**`);
+      await backupContext.close();
+      step("Sicherung des Tagebuchs ohne Konto erst nach „Ja, sichern“: Frage auf „Heute“, „Nein“ löscht eine ältere Sicherung, ausschalten widerruft und löscht, älterer Server ohne Einwilligungen");
+    }
+
+    // „Bewertung zurücknehmen“ (Backlog V0.1 Teil 2b, Benjamins Antwort 3): Sterne für das Rezept und für das Foto aus
+    // der alten Datei vergeben und zurücknehmen – fremde Sterne bleiben; ein älterer Server ohne `ratings.remove` in
+    // /api/health zeigt keinen Knopf.
+    {
+      const starsContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+      const sp = await starsContext.newPage();
+      sp.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Bewertung zurücknehmen): ${e.message}`));
+      const device = "e2e-sterne-000001";
+      await sp.addInitScript((id) => {
+        if (!localStorage.getItem("foodtracker/state/v2")) localStorage.setItem("foodtracker/state/v2", JSON.stringify({ deviceId: id }));
+      }, device);
+      const asDevice = { headers: { "X-Device-Id": device } };
+      const recipeRating = async () => (await (await fetch(`${API}/api/recipes/ratings`, asDevice)).json()).shakshuka;
+      const legacyPhoto = async () => (await (await fetch(`${API}/api/recipes/shakshuka/photos`, asDevice)).json()).find((p) => p.id === "e2e-foto-1");
+      // Antippbare Sterne: zuerst die des Rezepts, dann die des Fotos (die Sterne des Schnitts sind nicht antippbar).
+      const star = (n) => sp.getByRole("button", { name: `${n} ★`, exact: true, disabled: false });
+      const removeButtons = () => sp.getByRole("button", { name: "Bewertung zurücknehmen", exact: true });
+      const healthAfter = (load) => Promise.all([sp.waitForResponse((r) => r.url() === `${API}/api/health`), load()]);
+      const starsUntil = async (check, what) => {
+        for (let i = 0; i < 50; i++) {
+          if (await check()) return;
+          await sp.waitForTimeout(200);
+        }
+        throw new Error(what);
+      };
+
+      await healthAfter(() => sp.goto(`${site}/recipe/shakshuka`, { waitUntil: "networkidle" }));
+      await sp.getByText("von Alte Fassung", { exact: false }).first().waitFor({ timeout: 10_000 });
+      if ((await removeButtons().count()) !== 0) failures.push("„Bewertung zurücknehmen“ ohne eigene Sterne");
+      await star(4).nth(0).click();
+      await starsUntil(async () => (await recipeRating())?.mine === 4, "Sterne für das Rezept nicht auf dem Server");
+      await star(2).nth(1).click();
+      await starsUntil(async () => (await legacyPhoto())?.myRating === 2, "Sterne für das Foto nicht auf dem Server");
+      await starsUntil(async () => (await removeButtons().count()) === 2, "„Bewertung zurücknehmen“ fehlt beim Rezept oder beim Foto");
+
+      // Älterer Server: kennt DELETE …/rating nicht und nennt es nicht in /api/health – dann keine Knöpfe.
+      await starsContext.route(`${API}/api/health`, async (route) => {
+        const response = await route.fetch();
+        const { ratings: _ratings, ...older } = await response.json();
+        await route.fulfill({ response, json: older });
+      });
+      await healthAfter(() => sp.reload({ waitUntil: "networkidle" }));
+      await sp.getByText("von Alte Fassung", { exact: false }).first().waitFor({ timeout: 10_000 });
+      await sp.waitForTimeout(300);
+      if ((await removeButtons().count()) !== 0) failures.push("„Bewertung zurücknehmen“ bei einem Server, der es nicht kennt");
+      await starsContext.unroute(`${API}/api/health`);
+      await healthAfter(() => sp.reload({ waitUntil: "networkidle" }));
+      await starsUntil(async () => (await removeButtons().count()) === 2, "Nach dem Neuladen fehlt „Bewertung zurücknehmen“");
+
+      // Zurücknehmen: zuerst beim Rezept (steht oben), dann beim Foto. Die Sterne aus der alten Datei bleiben.
+      await removeButtons().nth(0).click();
+      await starsUntil(async () => (await recipeRating())?.mine === null, "Sterne für das Rezept nicht zurückgenommen");
+      await starsUntil(async () => (await removeButtons().count()) === 1, "„Bewertung zurücknehmen“ beim Rezept nach dem Zurücknehmen noch da");
+      await removeButtons().nth(0).click();
+      await starsUntil(async () => (await legacyPhoto())?.myRating === null, "Sterne für das Foto nicht zurückgenommen");
+      await starsUntil(async () => (await removeButtons().count()) === 0, "„Bewertung zurücknehmen“ beim Foto nach dem Zurücknehmen noch da");
+      const recipeAfter = await recipeRating();
+      const photoAfter = await legacyPhoto();
+      if (recipeAfter?.count !== 1 || recipeAfter.avg !== 5) failures.push(`Sterne anderer für das Rezept: ${JSON.stringify(recipeAfter)}`);
+      if (photoAfter?.count !== 1 || photoAfter.avg !== 5) failures.push(`Sterne anderer für das Foto: ${JSON.stringify(photoAfter)}`);
+      await sp.getByText("5 ★ · 1 Bewertungen", { exact: false }).first().waitFor({ timeout: 10_000 }).catch(() => failures.push("Schnitt nach dem Zurücknehmen nicht angezeigt"));
+      await starsContext.close();
+      step("„Bewertung zurücknehmen“ für Rezept und Foto: älterer Server ohne Knopf, fremde Sterne bleiben");
+    }
 
     // Umzug: Eine ältere Version speicherte die Anmeldung im übrigen Zustand – sie muss erhalten bleiben und in den
     // eigenen Speicher wandern, ohne dass das Token im übrigen Zustand bleibt.
@@ -380,6 +599,9 @@ async function main() {
     });
     if (!rated.ok) failures.push(`Bewerten ohne Konto: HTTP ${rated.status}`);
 
+    // Jeder Abgleich mit dem Konto aus diesem Browser (POST /api/sync) – vor „Ja, abgleichen“ darf keiner kommen.
+    let dataSyncs = 0;
+    page.on("request", (r) => r.url().endsWith("/api/sync") && r.method() === "POST" && dataSyncs++);
     await field("Passwort").fill(first);
     await button("Konto anlegen").click();
     await see("Angemeldet als Nachtschicht", "nach der Registrierung");
@@ -389,16 +611,44 @@ async function main() {
     const ratings = await (await fetch(`${API}/api/recipes/ratings`, { headers: { "X-Device-Id": deviceId ?? "", Authorization: `Bearer ${token}` } })).json();
     if (ratings.shakshuka?.mine !== 4) failures.push(`Sterne ohne Konto nicht im Konto: ${JSON.stringify(ratings.shakshuka)}`);
     step("Gerätedaten beim Registrieren ins Konto übernommen (Sterne ohne Konto gehören dem Konto, Hinweis im Profil)");
-    // Das Tagebuch des Geräts kommt im Hintergrund ins Konto (Übernahme bzw. erster Abgleich mit dem Konto).
+    // Erst nach „Ja, sichern“ kommt das Tagebuch des Geräts ins Konto (erster Abgleich mit dem Konto, Backlog V0.2 Teil 2).
+    await page.waitForTimeout(1500);
     const account = await (await fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })).json();
     if (!account.id) failures.push(`Konto nicht abrufbar: ${JSON.stringify(account)}`);
+    if (recordsOf(path.join(dataDir, "foodtracker.db"), `user:${account.id}`) !== 0) failures.push("Tagebuch ohne Einwilligung im Konto");
+
+    // Abgleich mit dem Konto erst nach „Ja, abgleichen“ (Backlog V0.2 Teil 3b): Die Frage steht nach dem Registrieren oben
+    // im Profil; bis zur Antwort geht nichts an /api/sync, im Profil steht „nur auf diesem Gerät“. Das Ja weist der Server
+    // beim Konto nach – in den frischen Browsern weiter unten gilt es ohne neue Frage.
+    const syncConsentOf = async (bearerToken) =>
+      (await (await fetch(`${API}/api/consents`, { headers: { Authorization: `Bearer ${bearerToken}` } })).json()).consents?.sync ?? null;
+    await see("Mit deinem Konto abgleichen?", "Frage nach dem Abgleich nach dem Registrieren");
+    await see("Unverträglichkeiten und Körperdaten verraten etwas über deine Gesundheit", "Gesundheitsdaten in der Frage nach dem Abgleich");
+    await see("Mit deinem Konto gleicht FoodTracker sie erst ab, wenn du zustimmst", "Profil vor der Antwort zum Abgleich");
+    if (dataSyncs !== 0) failures.push(`Vor „Ja, abgleichen“: ${dataSyncs} Abgleich(e) mit dem Konto`);
+    if (accountDataOf(path.join(dataDir, "foodtracker.db"), `user:${account.id}`) !== 0) failures.push("Daten ohne Einwilligung im Konto");
+    if ((await syncConsentOf(token)) !== null) failures.push("Einwilligung in den Abgleich vor der Antwort");
+    await button("🔄 Ja, abgleichen").click();
+    await page.getByText("Mit deinem Konto abgleichen?", { exact: true }).waitFor({ state: "detached", timeout: 10_000 });
+    await see("sind auf allen deinen Geräten gleich", "Abgleich nach „Ja, abgleichen“");
+    const syncGiven = await syncConsentOf(token);
+    if (syncGiven?.action !== "given" || syncGiven?.version !== 1) failures.push(`Einwilligung in den Abgleich nicht beim Konto: ${JSON.stringify(syncGiven)}`);
+    // Noch ohne Fragebogen hat das Gerät nichts hochzuladen (Voreinstellungen gehen erst danach, lib/dataSync.ts) – Plan
+    // und Essgewohnheiten kommen weiter unten ins Konto.
+    if (dataSyncs === 0) failures.push("Nach „Ja, abgleichen“ kein Abgleich mit dem Konto");
+    step("Abgleich mit dem Konto erst nach „Ja, abgleichen“: Frage oben im Profil, vorher kein /api/sync, danach Abgleich und Einwilligung beim Konto");
+    await see("Deine Historie liegt nur auf diesem Gerät", "Sicherung vor der Einwilligung");
+    await button("☁️ Automatische Sicherung einschalten").click();
+    await button("☁️ Ja, sichern").click();
     let inAccount = [];
     for (let i = 0; i < 50 && !inAccount.some((r) => r.id === "e2e-tagebuch-1"); i++) {
       await page.waitForTimeout(200);
       inAccount = await diaryOf({ "X-Device-Id": "e2e-geraet-0001", Authorization: `Bearer ${token}` });
     }
     if (inAccount.find((r) => r.id === "e2e-tagebuch-1")?.entry?.title !== "Kaspressknödel") failures.push(`Tagebuch nicht im Konto: ${JSON.stringify(inAccount)}`);
-    step("Tagebuch vom Gerät in der Datenbank beim Konto");
+    const accountConsent = (await (await fetch(`${API}/api/consents`, { headers: { Authorization: `Bearer ${token}` } })).json()).consents?.diary;
+    if (accountConsent?.action !== "given") failures.push(`Einwilligung nicht beim Konto: ${JSON.stringify(accountConsent)}`);
+    step("Tagebuch vom Gerät nach „Ja, sichern“ in der Datenbank beim Konto, die Einwilligung dazu ebenso");
     await page.reload({ waitUntil: "networkidle" });
     await see("Angemeldet als Nachtschicht", "nach dem Neuladen");
     const storage = await page.evaluate(() => ({ session: localStorage.getItem("foodtracker.session.v1"), state: localStorage.getItem("foodtracker/state/v2") }));
@@ -456,7 +706,7 @@ async function main() {
       const res = await fetch(`${API}/api/sync`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearerToken}` },
-        body: JSON.stringify({ kinds: { settings: { since: 0 }, plan: { since: 0 }, pantry: { since: 0 }, recipes: { since: 0 }, favorites: { since: 0 }, texts: { since: 0 }, photos: { since: 0 } } }),
+        body: JSON.stringify({ kinds: { settings: { since: 0 }, plan: { since: 0 }, pantry: { since: 0 }, recipes: { since: 0 }, favorites: { since: 0 }, texts: { since: 0 }, photos: { since: 0 }, history: { since: 0 } } }),
       });
       return res.ok ? (await res.json()).kinds : {};
     };
@@ -476,8 +726,33 @@ async function main() {
     for (let i = 0; i < 5; i++) await tapOn(page, "Weiter");
     await tapOn(page, "Monatsplan erstellen");
     await page.getByText(/^Woche 1/).first().waitFor({ timeout: 60_000 });
+    // „Liefern lassen“ nur mit einem Anbieter des Servers (Backlog V0.1 Teil 3): Dieser Server läuft ohne
+    // DELIVERY_DEMO=1 und nennt keinen – also keine Karte. Nennt er einen (hier nachgestellt), erscheint sie.
+    const providersPath = `${API}/api/delivery/providers`;
+    const providersAsked = page.waitForResponse((r) => r.url() === providersPath && r.request().method() === "GET", { timeout: 15_000 });
     await tapOn(page, "Einkauf");
     await page.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });
+    const offered = await (await providersAsked).json();
+    if (!Array.isArray(offered) || offered.length !== 0) failures.push(`Lieferdienste ohne DELIVERY_DEMO=1: ${JSON.stringify(offered)}`);
+    await page.waitForTimeout(500);
+    if (await page.getByText(/Liefern lassen/).filter({ visible: true }).count()) failures.push("„Liefern lassen“, obwohl der Server keinen Anbieter nennt");
+    await page.route(providersPath, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers: { "Access-Control-Allow-Origin": new URL(site).origin },
+            body: JSON.stringify([{ id: "demo", name: "Demo-Lieferdienst", description: "Simuliert Bestellung und Lieferung – zum Ausprobieren ohne echten Anbieter." }]),
+          })
+        : route.fallback(),
+    );
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });
+    await see("Liefern lassen", "Karte „Liefern lassen“ mit Anbieter");
+    await see("Demo-Lieferdienst", "Anbieter unter „Liefern lassen“");
+    if ((await button("Einkauf bestellen").count()) !== 1) failures.push("Kein „Einkauf bestellen“ unter „Liefern lassen“");
+    await page.unroute(providersPath);
+    step("Einkauf: ohne Anbieter des Servers kein „Liefern lassen“, mit Anbieter die Karte samt „Einkauf bestellen“");
     await page.getByRole("checkbox").nth(0).click();
     await page.getByRole("checkbox").nth(1).click();
     await tapOn(page, "🧺 Abgehaktes in den Vorrat (2)");
@@ -501,6 +776,8 @@ async function main() {
     await other.getByLabel("Passwort", { exact: true }).fill(second);
     await other.getByRole("button", { name: "Anmelden", exact: true }).last().click();
     await other.getByText(/^Woche 1/).first().waitFor({ timeout: 15_000 });
+    // Das Konto hat dem Abgleich schon zugestimmt (erster Browser): keine neue Frage, Plan und Essgewohnheiten kommen gleich.
+    if (await other.getByText("Mit deinem Konto abgleichen?", { exact: true }).count()) failures.push("Frage nach dem Abgleich im zweiten Browser, obwohl das Konto zugestimmt hat");
     await tapOn(other, "Einkauf");
     await other.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });
     const otherRows = other.getByRole("checkbox");
@@ -514,6 +791,52 @@ async function main() {
     await other.goto(`${site}/profile`, { waitUntil: "networkidle" });
     await other.getByText("sind auf allen deinen Geräten gleich", { exact: false }).first().waitFor({ timeout: 15_000 });
     await waitForServer((k) => marksOn(k, "c:") === 3);
+
+    // Aufgabe 13: Wünsche im Plan und Anzeigename kommen vom anderen Gerät auch in Felder, die gerade offen sind. Im
+    // ersten Browser ist das Feld offen, im zweiten ändert sich der Wert, im ersten folgt der Abgleich wie beim
+    // Zurückkehren in den Tab: Das Feld zeigt den neuen Text, Weitertippen baut darauf auf – vorher blieb der alte
+    // stehen und ging mit der Eingabe zurück ins Konto.
+    const wishesIn = (p) => p.getByPlaceholder(/Wünsche für neue KI-Rezepte/);
+    const nameIn = (p) => p.getByLabel("Anzeigename", { exact: true });
+    const settingsOnServer = (k) => k.settings?.changes?.[0]?.data ?? {};
+    const valueBecomes = async (locator, expected) => {
+      for (let i = 0; i < 60; i++) {
+        if ((await locator.inputValue()) === expected) return true;
+        await page.waitForTimeout(250);
+      }
+      return false;
+    };
+    const syncFirst = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    // Anzeigename: Profil im ersten Browser offen (neu laden, damit es den Knopf „Profil“ nur im Plan gibt).
+    await page.goto(`${site}/plan`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "Profil", exact: true }).click();
+    await page.waitForURL(/\/profile$/);
+    await nameIn(page).waitFor({ timeout: 10_000 });
+    await nameIn(other).fill("Zweites Gerät");
+    await waitForServer((k) => settingsOnServer(k).displayName === "Zweites Gerät");
+    await syncFirst();
+    if (!(await valueBecomes(nameIn(page), "Zweites Gerät"))) failures.push(`Offenes Feld „Anzeigename“ zeigt nach dem Abgleich „${await nameIn(page).inputValue()}“`);
+    await nameIn(page).press("End");
+    await nameIn(page).pressSequentially(" 2");
+    const renamed = settingsOnServer(await waitForServer((k) => settingsOnServer(k).displayName !== "Zweites Gerät"));
+    if (renamed.displayName !== "Zweites Gerät 2") failures.push(`Weitertippen im Anzeigenamen schreibt „${renamed.displayName}“ ins Konto`);
+    // Wünsche: Plan im ersten Browser offen, dort schon etwas getippt (ein Feld, in das nie getippt wurde, folgt im
+    // Browser auch ohne Änderung dem neuen Wert).
+    await page.goBack();
+    await wishesIn(page).fill("Mehr Gemüse");
+    await waitForServer((k) => settingsOnServer(k).preferences === "Mehr Gemüse");
+    await other.goto(`${site}/plan`, { waitUntil: "networkidle" });
+    await wishesIn(other).fill("Mehr Linsen");
+    await waitForServer((k) => settingsOnServer(k).preferences === "Mehr Linsen");
+    await syncFirst();
+    if (!(await valueBecomes(wishesIn(page), "Mehr Linsen"))) failures.push(`Offenes Feld „Wünsche“ im Plan zeigt nach dem Abgleich „${await wishesIn(page).inputValue()}“`);
+    await wishesIn(page).press("End");
+    await wishesIn(page).pressSequentially(" und Tofu");
+    const wished = settingsOnServer(await waitForServer((k) => settingsOnServer(k).preferences !== "Mehr Linsen"));
+    if (wished.preferences !== "Mehr Linsen und Tofu") failures.push(`Weitertippen in den Wünschen schreibt „${wished.preferences}“ ins Konto`);
+    if (wished.displayName !== "Zweites Gerät 2") failures.push(`Anzeigename nach den Wünschen: „${wished.displayName}“`);
+    await tapOn(page, "Einkauf");
+    step("Wünsche im Plan und Anzeigename aus dem zweiten Browser erscheinen im ersten in den offenen Feldern, Weitertippen baut darauf auf");
     await freshContext.close();
     await page.reload({ waitUntil: "networkidle" });
     await page.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });
@@ -523,7 +846,7 @@ async function main() {
       failures.push("Im zweiten Browser abgehakte Zeile fehlt im ersten");
     }
     if (!(await page.getByRole("checkbox").nth(2).isChecked())) failures.push("Dritte Zeile im ersten Browser nicht als angehakt markiert");
-    step("Frischer Browser: Hinweis „Anmelden“ im Plan, danach Plan, Häkchen und Vorrat da; Häkchen von dort kommt im ersten an");
+    step("Frischer Browser: Hinweis „Anmelden“ im Plan, danach ohne neue Frage (Einwilligung des Kontos) Plan, Häkchen und Vorrat da; Häkchen von dort kommt im ersten an");
 
     // Eigene Rezepte mit Foto und Favoriten mit dem Konto (9.2 Teil 5): hier ein Katalogrezept favorisieren und als
     // eigenes Rezept mit eigenem Foto speichern, dann in einem frischen Browser anmelden – beides ist da, das Foto kommt
@@ -544,7 +867,7 @@ async function main() {
     const ownId = decodeURIComponent(new URL(page.url()).pathname.split("/").pop());
     const ownOnServer = (k) => (k.recipes?.changes ?? []).find((r) => r.id === ownId && r.data);
     const withRecipe = await waitForServer((k) => ownOnServer(k)?.data.recipe.media?.image?.uri?.startsWith("/api/images/") && (k.favorites?.changes ?? []).some((r) => r.id === "kaiserschmarrn" && r.data));
-    const ownPath = ownOnServer(withRecipe)?.data.recipe.media?.image?.uri;
+    let ownPath = ownOnServer(withRecipe)?.data.recipe.media?.image?.uri;
     if (ownOnServer(withRecipe)?.data.recipe.name !== "Nachtschicht-Schmarrn") failures.push(`Eigenes Rezept nicht im Konto: ${JSON.stringify(ownOnServer(withRecipe))}`);
     if (!ownPath?.startsWith("/api/images/")) failures.push(`Foto des eigenen Rezepts nicht im Bildspeicher: ${ownPath}`);
     if (JSON.stringify(withRecipe.recipes ?? {}).includes("base64")) failures.push("Foto als data-URI in der Datenbank");
@@ -567,7 +890,7 @@ async function main() {
     await button("Speichern").last().click();
     const galleryOnServer = (k) => (k.photos?.changes ?? []).find((r) => r.data?.recipeId === "kaiserschmarrn");
     const withGallery = await waitForServer((k) => galleryOnServer(k)?.data.uri?.startsWith("/api/images/"));
-    const galleryPath = galleryOnServer(withGallery)?.data.uri;
+    let galleryPath = galleryOnServer(withGallery)?.data.uri;
     if (!galleryPath?.startsWith("/api/images/") || galleryOnServer(withGallery)?.data.public !== false) failures.push(`Privates Galerie-Foto nicht im Konto: ${JSON.stringify(galleryOnServer(withGallery))}`);
     if (JSON.stringify(withGallery.photos ?? {}).includes("base64")) failures.push("Galerie-Foto als data-URI in der Datenbank");
     const galleryHere = async () => page.evaluate(() => (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").myPhotos ?? [])[0] ?? null);
@@ -679,6 +1002,118 @@ async function main() {
     await see("gespeichert (Downloads)", "Export");
     step("„Meine Daten exportieren“ als JSON ohne Passwort-Hash, mit Tagebuch, Essgewohnheiten, Plan, Vorrat, eigenem Rezept samt Foto, Favorit und „Nur ich“-Foto");
 
+    // Verlauf vergangener Plan-Tage mit dem Konto (V4.1 Teil 3): In einer Kopie dieses Browsers zwei Tage später
+    // (Playwrights Uhr) „Neu planen“ – die beiden vergangenen Tage des alten Plans kommen in den Verlauf und ins Konto.
+    // Ein frischer Browser, ebenfalls zwei Tage später, zeigt sie nach dem Anmelden unter „🕘 Verlauf“, und „Meine Daten
+    // exportieren“ enthält sie. Vorher blieb der Verlauf auf dem Gerät, auf dem neu geplant wurde.
+    const later = new Date(Date.now() + 2 * 86_400_000);
+    const historyOnServer = (k) => (k.history?.changes ?? []).filter((r) => r.data);
+    const pastContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+    const pastPage = await pastContext.newPage();
+    pastPage.on("pageerror", (e) => failures.push(`JavaScript-Fehler (zwei Tage später): ${e.message}`));
+    await pastPage.clock.setFixedTime(later);
+    await pastPage.goto(`${site}/plan`, { waitUntil: "networkidle" });
+    await pastPage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const oldPlan = await pastPage.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan);
+    const dayOfPlan = (d) => {
+      const [y, m, n] = oldPlan.startDate.split("-").map(Number);
+      const date = new Date(y, m - 1, n + d);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
+    const pastDays = [...new Set(oldPlan.weeks[0].meals.filter((m) => m.day < 2).map((m) => dayOfPlan(m.day)))].sort();
+    await pastPage.getByText("Neu planen", { exact: true }).last().click();
+    // Mit Wünschen (oben eingetragen) fragt die App vor der KI: „Nicht jetzt“ plant aus den vorhandenen Rezepten.
+    if (await pastPage.getByText("KI-Funktionen erlauben?", { exact: true }).waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
+      await pastPage.getByRole("button", { name: "Nicht jetzt", exact: true }).click();
+    }
+    await pastPage.waitForFunction((s) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.startDate !== s, oldPlan.startDate, { timeout: 60_000 });
+    const keptDays = historyOnServer(await waitForServer((k) => historyOnServer(k).length >= pastDays.length)).map((r) => r.id).sort();
+    if (pastDays.length !== 2 || JSON.stringify(keptDays) !== JSON.stringify(pastDays)) failures.push(`Verlauf im Konto: ${JSON.stringify(keptDays)} statt ${JSON.stringify(pastDays)}`);
+    await pastContext.close();
+
+    const laterContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    const laterPage = await laterContext.newPage();
+    laterPage.on("pageerror", (e) => failures.push(`JavaScript-Fehler (frischer Browser zwei Tage später): ${e.message}`));
+    await laterPage.clock.setFixedTime(later);
+    await laterPage.goto(`${site}/plan`, { waitUntil: "networkidle" });
+    await laterPage.getByText("Du nutzt FoodTracker schon auf einem anderen Gerät?", { exact: false }).first().waitFor({ timeout: 10_000 });
+    await laterPage.getByRole("button", { name: "Anmelden", exact: true }).click();
+    await laterPage.waitForURL(/\/login$/);
+    await laterPage.getByLabel("E-Mail", { exact: true }).fill(email);
+    await laterPage.getByLabel("Passwort", { exact: true }).fill(second);
+    await laterPage.getByRole("button", { name: "Anmelden", exact: true }).last().click();
+    await laterPage.getByText(/^Woche 1/).first().waitFor({ timeout: 15_000 });
+    await laterPage.getByRole("button", { name: "🕘 Verlauf", exact: true }).click();
+    const dayHeadings = laterPage.getByRole("heading").filter({ hasText: /^📅/ });
+    await dayHeadings.nth(Math.max(0, pastDays.length - 1)).waitFor({ timeout: 15_000 }).catch(() => {});
+    const shownDays = await dayHeadings.count();
+    if (shownDays !== pastDays.length) failures.push(`Frischer Browser zwei Tage später: „🕘 Verlauf“ zeigt ${shownDays} statt ${pastDays.length} Tage`);
+    const exportedHistory = (await (await fetch(`${API}/api/auth/export`, { headers: { Authorization: `Bearer ${await currentToken()}` } })).json()).planHistory ?? [];
+    if (JSON.stringify(exportedHistory.map((d) => d.date)) !== JSON.stringify(pastDays)) failures.push(`„Meine Daten exportieren“ ohne Verlauf: ${JSON.stringify(exportedHistory.map((d) => d.date))}`);
+    await laterContext.close();
+    step("Verlauf mit dem Konto: zwei Tage später neu geplant – beide vergangenen Tage im Konto, im frischen Browser unter „🕘 Verlauf“ und im Export");
+
+    // „Abgleich ausschalten“ (V0.2 Teil 3b): „Abbrechen“ in der Rückfrage löscht nichts; „Ausschalten“ widerruft – der
+    // Server löscht alles Abgeglichene samt Fotos, auf dem Gerät bleibt alles, und nichts geht mehr hoch, auch nicht nach
+    // dem Neuladen. „Abgleich mit dem Konto einschalten“ fragt wieder (mit „Abbrechen“); nach dem Ja gleicht die App von
+    // vorn ab – alles ist wieder im Konto, die Fotos unter neuen Pfaden.
+    {
+      const owner = `user:${account.id}`;
+      const dbFile = path.join(dataDir, "foodtracker.db");
+      const photoFileOf = (uri) => path.join(dataDir, "photos", uri.slice("/api/images/".length));
+      await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await see("sind auf allen deinen Geräten gleich", "Abgleich vor dem Ausschalten");
+      const before = accountDataOf(dbFile, owner);
+      if (before === 0) failures.push("Vor dem Ausschalten keine Daten im Konto");
+      page.once("dialog", (dialog) => dialog.dismiss());
+      await button("Abgleich ausschalten").click();
+      await page.waitForTimeout(500);
+      if (accountDataOf(dbFile, owner) !== before) failures.push("„Abbrechen“ hat Abgeglichenes gelöscht");
+      let question = "";
+      page.once("dialog", (dialog) => {
+        question = dialog.message();
+        dialog.accept();
+      });
+      await button("Abgleich ausschalten").click();
+      await see("Abgleich ausgeschaltet und auf dem Server gelöscht", "Bestätigung nach dem Ausschalten des Abgleichs");
+      if (!question.includes("Abgleich ausschalten?") || !question.includes("Auf diesem Gerät bleibt alles")) failures.push(`Rückfrage beim Abgleich: ${question}`);
+      if (accountDataOf(dbFile, owner) !== 0) failures.push(`Nach dem Ausschalten noch ${accountDataOf(dbFile, owner)} Datensätze im Konto`);
+      if (fs.existsSync(photoFileOf(ownPath)) || fs.existsSync(photoFileOf(galleryPath))) failures.push("Fotos nach dem Ausschalten noch im Bildspeicher");
+      if ((await syncConsentOf(await currentToken()))?.action !== "withdrawn") failures.push(`Widerruf des Abgleichs nicht beim Konto: ${JSON.stringify(await syncConsentOf(await currentToken()))}`);
+      await page.reload({ waitUntil: "networkidle" });
+      await see("der Abgleich mit deinem Konto ist ausgeschaltet", "Hinweis „aus“ nach dem Neuladen");
+      if (await page.getByText("Mit deinem Konto abgleichen?", { exact: true }).count()) failures.push("Frage nach dem Abgleich nach „Abgleich ausschalten“ wieder da");
+      const local = await page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+      if (!local.plan || !(local.myRecipes ?? []).some((r) => r.id === ownId)) failures.push("Plan oder eigenes Rezept nach dem Ausschalten nicht mehr auf dem Gerät");
+      dataSyncs = 0;
+      await page.goto(`${site}/recipe/linsen_dal`, { waitUntil: "networkidle" });
+      await button("♡ Favorit").click();
+      await button("♥ Favorit").waitFor({ timeout: 5_000 });
+      await page.waitForTimeout(2500);
+      if (dataSyncs !== 0 || accountDataOf(dbFile, owner) !== 0) failures.push(`Nach dem Ausschalten ging etwas zum Konto (${dataSyncs} Abgleich(e))`);
+      await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await button("🔄 Abgleich mit dem Konto einschalten").click();
+      await button("Abbrechen").click();
+      await button("🔄 Abgleich mit dem Konto einschalten").waitFor({ timeout: 10_000 });
+      if ((await syncConsentOf(await currentToken()))?.action !== "withdrawn" || dataSyncs !== 0) failures.push("„Abbrechen“ hat den Abgleich eingeschaltet");
+      await button("🔄 Abgleich mit dem Konto einschalten").click();
+      await button("🔄 Ja, abgleichen").click();
+      await see("sind auf allen deinen Geräten gleich", "Abgleich nach dem erneuten Einschalten");
+      const again = await waitForServer(
+        (k) =>
+          (k.favorites?.changes ?? []).some((r) => r.id === "linsen_dal" && r.data) &&
+          ownOnServer(k)?.data.recipe.media?.image?.uri?.startsWith("/api/images/") &&
+          galleryOnServer(k)?.data.uri?.startsWith("/api/images/"),
+      );
+      if (!(again.favorites?.changes ?? []).some((r) => r.id === "linsen_dal" && r.data)) failures.push("Nach dem erneuten Einschalten: neuer Favorit nicht im Konto");
+      if (!(again.plan?.changes ?? []).some((r) => r.id === "plan" && r.data)) failures.push("Nach dem erneuten Einschalten: Plan nicht im Konto");
+      ownPath = ownOnServer(again)?.data.recipe.media?.image?.uri;
+      galleryPath = galleryOnServer(again)?.data.uri;
+      if (!ownPath?.startsWith("/api/images/") || !galleryPath?.startsWith("/api/images/")) failures.push(`Nach dem erneuten Einschalten: Fotos nicht im Bildspeicher (${ownPath}, ${galleryPath})`);
+      if ((await syncConsentOf(await currentToken()))?.action !== "given") failures.push("Nach dem erneuten Einschalten: keine Einwilligung beim Konto");
+      step("„Abgleich ausschalten“: Rückfrage, der Server löscht alles Abgeglichene samt Fotos, auf dem Gerät bleibt es, nichts geht mehr hoch; wieder eingeschaltet (nach „Abbrechen“) gleicht die App von vorn ab");
+    }
+
     await button("🗑️ Konto löschen").click();
     await see("Das lässt sich nicht rückgängig machen.", "Rückfrage");
     await field("Zum Bestätigen: dein Passwort").fill(first);
@@ -687,6 +1122,13 @@ async function main() {
     await field("Zum Bestätigen: dein Passwort").fill(second);
     await button("Konto endgültig löschen").click();
     await see("Dein Konto ist gelöscht.", "Konto löschen");
+    // Danach geht das Tagebuch nicht unter der Geräte-Kennung wieder auf den Server (Backlog V0.2 Teil 2).
+    await see("Die automatische Sicherung ist auf diesem Gerät aus", "Sicherung nach „Konto löschen“");
+    await page.waitForTimeout(2000);
+    const deviceAfterDelete = await page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/server/v1") ?? "{}"));
+    for (const id of new Set([deviceId, ...Object.values(deviceAfterDelete.deviceIds ?? {})])) {
+      if (id && recordsOf(path.join(dataDir, "foodtracker.db"), `device:${id}`) !== 0) failures.push(`Nach „Konto löschen“ wieder unter der Geräte-Kennung gesichert (${id})`);
+    }
     if (accountsWith(path.join(dataDir, "foodtracker.db"), email) !== 0) failures.push("Konto steht nach dem Löschen noch auf dem Server");
     if (syncRecordsOf(path.join(dataDir, "foodtracker.db"), `user:${account.id}`) !== 0) failures.push("Tagebuch, Plan, Vorrat oder Rezepte des Kontos stehen nach dem Löschen noch auf dem Server");
     if (ownPath && fs.existsSync(path.join(dataDir, "photos", ownPath.slice("/api/images/".length)))) failures.push("Foto des eigenen Rezepts liegt nach dem Löschen noch im Bildspeicher");
@@ -696,7 +1138,7 @@ async function main() {
     await field("Passwort").fill(second);
     await button("Anmelden").last().click();
     await see("E-Mail-Adresse oder Passwort stimmt nicht.", "Anmelden nach dem Löschen");
-    step("Konto löschen (falsch, dann richtig), danach keine Anmeldung und weder Tagebuch noch Plan, Vorrat, Rezepte oder Fotos des Kontos mehr");
+    step("Konto löschen (falsch, dann richtig), danach keine Anmeldung und weder Tagebuch noch Plan, Vorrat, Rezepte oder Fotos des Kontos mehr; die Sicherung bleibt aus");
 
     // Einwilligung vor den KI-Funktionen: Ohne „Einverstanden“ geht keine KI-Anfrage an den Server.
     const improveRequests = [];
@@ -719,7 +1161,7 @@ async function main() {
     await see("KI-Funktionen erlauben?", "Frage nach „Nicht jetzt“ erneut");
     await button("Einverstanden").click();
     // Der Testserver hat keine KI: Die Anfrage kommt an (mit Einwilligung) und meldet das.
-    await see("Auf dem Server ist keine KI eingerichtet", "KI-Anfrage nach der Einwilligung");
+    await see("Auf diesem Server sind die KI-Funktionen nicht eingerichtet", "KI-Anfrage nach der Einwilligung");
     if (improveRequests.length !== 1 || improveRequests[0] !== String(AI_CONSENT_VERSION)) failures.push(`Nach „Einverstanden“: ${JSON.stringify(improveRequests)}`);
     const consent = await page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").aiConsent);
     if (consent?.version !== AI_CONSENT_VERSION || Number.isNaN(Date.parse(consent?.at))) failures.push(`Einwilligung nicht gespeichert: ${JSON.stringify(consent)}`);
@@ -766,6 +1208,8 @@ async function main() {
           body: JSON.stringify({ email: "wechsel@example.org", password: "Passwort zum Wechseln", name: "Wechsel" }),
         })
       ).json();
+      // Das Konto hat der Sicherung schon zugestimmt (z. B. auf einem anderen Gerät) – dann sichert die App ohne Frage.
+      await fetch(`${API}/api/consents/diary`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${switcher.token}` }, body: JSON.stringify({ version: 1 }) });
       const serverContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
       const sp = await serverContext.newPage();
       sp.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Server wechseln): ${e.message}`));
@@ -821,26 +1265,41 @@ async function main() {
       await until(async () => !(await sp.evaluate(() => localStorage.getItem("foodtracker.session.v1"))), "Sitzung nach dem Wechsel noch gespeichert");
       const me = await fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${switcher.token}` } });
       if (me.status !== 401) failures.push(`Beim bisherigen Server nicht abgemeldet (HTTP ${me.status})`);
-      await until(async () => (await diaryAt(OTHER, { "X-Device-Id": otherDevice })).includes("e2e-wechsel-1"), "Tagebuch nicht beim neuen Server");
-      if (recordsOf(path.join(otherDir, "foodtracker.db"), "device:e2e-wechsel-geraet") !== 0) failures.push("Der neue Server kennt die Geräte-ID des Standard-Servers");
+      // Ein anderer Server bekommt eine eigene Geräte-Kennung – dort fragt die App vor der Sicherung neu.
       await sp.goto(`${site}/profile`, { waitUntil: "networkidle" });
       await spSee("Nicht angemeldet", "Abgemeldet nach dem Wechsel");
+      await spSee("Deine Historie liegt nur auf diesem Gerät", "Neue Frage beim neuen Server");
+      await sp.getByRole("button", { name: "☁️ Automatische Sicherung einschalten", exact: true }).click();
+      await sp.getByRole("button", { name: "☁️ Ja, sichern", exact: true }).click();
+      await until(async () => (await diaryAt(OTHER, { "X-Device-Id": otherDevice })).includes("e2e-wechsel-1"), "Tagebuch nicht beim neuen Server");
+      if (recordsOf(path.join(otherDir, "foodtracker.db"), "device:e2e-wechsel-geraet") !== 0) failures.push("Der neue Server kennt die Geräte-ID des Standard-Servers");
       step("Profil → Server: andere Adresse geprüft und verwendet – abgemeldet (auch beim bisherigen Server), eigene Geräte-ID, Tagebuch beim neuen Server");
 
       // Der neue Server zieht auf eine leere Datenbank um (andere Kennung): Die App gleicht von vorn ab.
       await stopServer(otherServer);
       for (const f of fs.readdirSync(otherDir)) fs.rmSync(path.join(otherDir, f), { recursive: true, force: true });
       otherServer = await startServer(otherDir, otherPort);
-      if ((await diaryAt(OTHER, { "X-Device-Id": otherDevice })).length !== 0) failures.push("Neue Datenbank ist nicht leer");
+      const otherDb = path.join(otherDir, "foodtracker.db");
+      if (recordsOf(otherDb, `device:${otherDevice}`) !== 0) failures.push("Neue Datenbank ist nicht leer");
       await sp.reload({ waitUntil: "networkidle" });
+      // Die leere Datenbank kennt die Einwilligung nicht (V0.2 Teil 2b): Der Server lehnt ab (403 consent_required),
+      // die App fragt neu, statt still hochzuladen – nach dem Ja gleicht sie von vorn ab.
+      await spSee("Deine Historie liegt nur auf diesem Gerät", "Neue Frage nach dem Umzug auf eine leere Datenbank");
+      if (recordsOf(otherDb, `device:${otherDevice}`) !== 0) failures.push("Tagebuch ohne Einwilligung in der neuen Datenbank");
+      await sp.getByRole("button", { name: "☁️ Automatische Sicherung einschalten", exact: true }).click();
+      await sp.getByRole("button", { name: "☁️ Ja, sichern", exact: true }).click();
       await until(async () => (await diaryAt(OTHER, { "X-Device-Id": otherDevice })).includes("e2e-wechsel-1"), "Nach dem Umzug auf eine leere Datenbank fehlt das Tagebuch");
-      step("Umzug auf eine leere Datenbank: andere Kennung, die App gleicht von vorn ab – das Tagebuch ist wieder da");
+      step("Umzug auf eine leere Datenbank: andere Kennung und keine Einwilligung – die App fragt neu, nach dem Ja ist das Tagebuch wieder da");
 
       await sp.goto(`${site}/server`, { waitUntil: "networkidle" });
       await sp.getByRole("button", { name: "Zurück zur Standard-Adresse", exact: true }).click();
       await spSee(`Adresse: 127.0.0.1:${PORT}`, "Zurück zur Standard-Adresse");
       const back = await sp.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/server/v1") ?? "{}"));
       if (back.custom !== null || back.deviceIds?.[OTHER] !== otherDevice) failures.push(`Einstellung nach dem Zurückwechseln: ${JSON.stringify(back)}`);
+      // Zurück beim Standard-Server gilt wieder die alte Geräte-Kennung – ohne Konto mit eigener Einwilligung.
+      await sp.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await sp.getByRole("button", { name: "☁️ Automatische Sicherung einschalten", exact: true }).click();
+      await sp.getByRole("button", { name: "☁️ Ja, sichern", exact: true }).click();
       await until(async () => recordsOf(path.join(dataDir, "foodtracker.db"), "device:e2e-wechsel-geraet") === 1, "Tagebuch nach dem Zurückwechseln nicht unter der alten Geräte-ID");
       step("Zurück zur Standard-Adresse: alte Geräte-ID gilt wieder, Tagebuch dort unter ihr");
       await serverContext.close();

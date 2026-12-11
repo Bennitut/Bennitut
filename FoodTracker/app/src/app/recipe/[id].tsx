@@ -2,8 +2,9 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Image, Linking, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
+import { AiStarting } from "../../components/AiStarting";
 import { ComingSoonNote } from "../../components/ComingSoon";
-import { Button, Card, ErrorText, Muted, NutrientRow, Screen, colors, styles } from "../../components/ui";
+import { Button, Card, ErrorText, Muted, NutrientRow, Screen, useAppTheme } from "../../components/ui";
 import { api, hasServer } from "../../lib/api";
 import { ImproveCard, PhotoGallery, RatingCard } from "../../components/RecipeFeedback";
 import { communityCache } from "../../lib/communityCache";
@@ -13,10 +14,12 @@ import { ingredientEmoji } from "../../lib/emoji";
 import { useI18n } from "../../lib/i18n";
 import { recipeNutrients } from "../../lib/nutrition";
 import { newId } from "../../lib/pantry";
+import { serverRemovesRatings } from "../../lib/ratings";
 import { photoSource } from "../../lib/recipePhotos";
 import { needsTranslation } from "../../lib/recipeText";
 import { useStore } from "../../lib/store";
 import type { Recipe } from "../../lib/types";
+import { useServerHealth } from "../../lib/useServerHealth";
 import { videosForLanguage, youtubeSearchUrl } from "../../lib/videos";
 
 const OWN_KINDS: Recipe["source"]["kind"][] = ["eigen", "import"];
@@ -34,6 +37,7 @@ const searchLinks = (query: string) => {
 };
 
 export default function RecipeDetailScreen() {
+  const { colors, styles } = useAppTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
   const { recipes, ingredients, favoriteIds, myRecipes, shared, settings, isAdmin, catalogOverrides } = store;
@@ -42,6 +46,8 @@ export default function RecipeDetailScreen() {
   const [busy, setBusy] = useState<"translate" | "share" | "favorite" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const consent = useAiConsent();
+  // „Bewertung zurücknehmen“ (Sterne und Galerie) nur bei einem Server, der es kann – ältere kennen es nicht.
+  const removableRatings = serverRemovesRatings(useServerHealth());
 
   const cached = communityCache.get(id);
   const recipe = recipes.get(id) ?? cached?.recipe;
@@ -167,6 +173,7 @@ export default function RecipeDetailScreen() {
           {sourceUrl ? <Button label={t("recipes.openOriginal")} variant="secondary" onPress={() => Linking.openURL(sourceUrl)} /> : null}
         </View>
         {untranslated && !hasServer() ? <ComingSoonNote text={t("recipes.translateSoon")} /> : null}
+        {busy === "translate" ? <AiStarting /> : null}
         <ErrorText message={error} />
       </Card>
 
@@ -193,7 +200,7 @@ export default function RecipeDetailScreen() {
         </View>
       </Card>
 
-      <RatingCard recipe={recipe} />
+      <RatingCard recipe={recipe} removable={removableRatings} />
 
       <Card title={t("recipes.ingredients")} icon="🧺">
         {recipe.ingredients.map((ri) => {
@@ -228,7 +235,7 @@ export default function RecipeDetailScreen() {
         </Card>
       ) : null}
 
-      <PhotoGallery recipe={recipe} />
+      <PhotoGallery recipe={recipe} removable={removableRatings} />
       <ImproveCard recipe={recipe} />
 
       <Card>

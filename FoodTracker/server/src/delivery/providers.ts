@@ -60,10 +60,13 @@ export class DemoProvider implements DeliveryProvider {
   }
 }
 
-export const providers: DeliveryProvider[] = [new DemoProvider()];
-
-export function findProvider(id: string): DeliveryProvider | undefined {
-  return providers.find((p) => p.id === id);
+/**
+ * Lieferdienste, die der Server anbietet. Einen echten gibt es noch nicht, und „Liefern lassen“ erscheint in der App nur
+ * mit einem Anbieter (Benjamins Antwort 5 vom 10.12.2026, Backlog V0.1 Teil 3) – deshalb ohne Einstellung keiner. Den
+ * Demo-Anbieter, der Bestellung und Lieferung nur simuliert, gibt es zum Testen mit DELIVERY_DEMO=1.
+ */
+export function deliveryProvidersFromEnv(env: NodeJS.ProcessEnv = process.env): DeliveryProvider[] {
+  return env.DELIVERY_DEMO?.trim() === "1" ? [new DemoProvider()] : [];
 }
 
 export function linesFromShoppingList(items: ShoppingItem[]): OrderLine[] {

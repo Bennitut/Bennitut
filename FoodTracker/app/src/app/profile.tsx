@@ -1,15 +1,18 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { AccountManage } from "../components/AccountManage";
 import { ComingSoonNote } from "../components/ComingSoon";
+import { DiaryConsentQuestion } from "../components/DiaryConsent";
 import { legalDraftState } from "../components/Legal";
 import { StorageWarning } from "../components/StorageWarning";
-import { Badge, Button, Card, Chip, ChipRow, Field, Muted, NutrientRow, Screen, ShowMore, colors, styles } from "../components/ui";
+import { SyncConsentCard, SyncConsentQuestion } from "../components/SyncConsent";
+import { Badge, Button, Card, Chip, ChipRow, Field, Muted, NutrientRow, Screen, ShowMore, SyncedInput, useAppTheme } from "../components/ui";
 import type { TKey } from "../i18n";
 import { providerName } from "../lib/account";
 import { hasAiConsent } from "../lib/aiConsent";
 import { api, hasServer } from "../lib/api";
+import { confirmAction } from "../lib/confirmDialog";
 import type { DataKind } from "../lib/dataSync";
 import { formatDate, formatDay } from "../lib/dates";
 import { HISTORY_RANGES, backupFileName, diaryCsv, diaryJson, historySummary, type HistoryRange } from "../lib/history";
@@ -18,6 +21,7 @@ import { useI18n } from "../lib/i18n";
 import { serverLine, type ServerHealth } from "../lib/serverStatus";
 import { today } from "../lib/pantry";
 import { useStore } from "../lib/store";
+import { THEME_PREFERENCES } from "../lib/theme";
 
 const RANGE_LABELS: Record<HistoryRange, TKey> = { 7: "profile.days7", 30: "profile.days30", 365: "history.days365", all: "history.daysAll" };
 const BAR_LEGEND: Record<"day" | "week" | "month", TKey> = { day: "history.barsDay", week: "history.barsWeek", month: "history.barsMonth" };
@@ -30,11 +34,13 @@ const KIND_LABELS: Record<DataKind, TKey> = {
   favorites: "history.kindFavorites",
   texts: "history.kindTexts",
   photos: "history.kindPhotos",
+  history: "history.kindHistory",
 };
 /** Tage pro Seite in der Liste der vergangenen Tage. */
 const DAYS_PAGE = 30;
 
 export default function ProfileScreen() {
+  const { colors, styles, scheme } = useAppTheme();
   const {
     settings,
     updateSettings,
@@ -42,7 +48,13 @@ export default function ProfileScreen() {
     diaryState,
     importDiary,
     diarySync,
+    backupStatus,
+    switchOffDiaryBackup,
+    refreshConsents,
     dataSyncStatus,
+    syncStatus,
+    askSyncConsent,
+    switchOffSync,
     refreshSync,
     auth,
     setAuth,
@@ -50,21 +62,35 @@ export default function ProfileScreen() {
     deviceClaim,
     aiConsent,
     setAiConsent,
+    historyRange: range,
+    setHistoryRange,
   } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
-  const [range, setRange] = useState<HistoryRange>(7);
   const [shownDays, setShownDays] = useState(DAYS_PAGE);
   const [backupMessage, setBackupMessage] = useState<{ text: string; error: boolean } | null>(null);
+  /** Ergebnis von „Sicherung ausschalten“; `switchingOff`, solange der Server löscht. */
+  const [serverBackupMessage, setServerBackupMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [switchingOff, setSwitchingOff] = useState(false);
+  /** „Automatische Sicherung einschalten“: zeigt die Frage mit dem Kern von B5 (components/DiaryConsent.tsx). */
+  const [askingBackup, setAskingBackup] = useState(false);
+  /** „Abgleich mit dem Konto einschalten“: zeigt die Frage mit dem Kern von B6 (components/SyncConsent.tsx). */
+  const [askingSync, setAskingSync] = useState(false);
+  /** Ergebnis von „Abgleich ausschalten“; `switchingSyncOff`, solange der Server löscht. */
+  const [syncMessage, setSyncMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [switchingSyncOff, setSwitchingSyncOff] = useState(false);
   /** Bestätigung nach „Konto löschen“ (dann ist man abgemeldet). */
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   /** Bestätigung nach „Erlaubnis widerrufen“ (KI-Funktionen). */
   const [aiRevoked, setAiRevoked] = useState(false);
-  // Beim Öffnen holen, was andere Geräte geändert haben (Tagebuch; mit Konto auch Plan, Vorrat und Einstellungen).
+  // Beim Öffnen holen, was andere Geräte geändert haben (Tagebuch; mit Konto auch Plan, Vorrat und Einstellungen), und
+  // die Einwilligungen – mit Konto gilt die des Kontos, auch ein Widerruf auf einem anderen Gerät.
   useFocusEffect(
     useCallback(() => {
-      if (hasServer()) refreshSync();
-    }, [refreshSync]),
+      if (!hasServer()) return;
+      refreshSync();
+      refreshConsents();
+    }, [refreshSync, refreshConsents]),
   );
   // undefined = wird geprüft, null = keine Antwort. Bei jedem Öffnen neu, z. B. nachdem Ollama gestartet wurde.
   const [health, setHealth] = useState<ServerHealth | null | undefined>(undefined);
@@ -100,6 +126,10 @@ export default function ProfileScreen() {
     switch (diarySync.state) {
       case "off":
         return t("history.syncLocal");
+      case "unasked":
+        return t("diaryConsent.unasked");
+      case "disabled":
+        return t("history.syncDisabled");
       case "synced":
         return t("history.syncDone", { time: syncTime(diarySync.at) });
       case "syncing":
@@ -117,6 +147,10 @@ export default function ProfileScreen() {
         return null;
       case "local":
         return t("history.dataLocal");
+      case "unasked":
+        return t("syncConsent.unasked");
+      case "disabled":
+        return t("syncConsent.disabled");
       case "synced":
         // Ein älterer Server kennt nicht alles, was diese App abgleicht: sagen, was auf dem Gerät bleibt.
         if (dataSyncStatus.lacking.length > 0) {
@@ -162,6 +196,48 @@ export default function ProfileScreen() {
     } catch {
       setBackupMessage({ text: t("history.exportFailed"), error: true });
     }
+  };
+
+  // „Sicherung ausschalten“ mit und ohne Konto (lib/diaryBackup.ts): Widerruf der Einwilligung, der Server löscht die
+  // Sicherung – mit Konto für alle Geräte. Auf dem Gerät bleibt alles; einschalten lässt sie sich hier wieder.
+  const switchOffBackup = async () => {
+    setServerBackupMessage(null);
+    const sure = await confirmAction({
+      title: t("diaryConsent.switchOffTitle"),
+      message: t("diaryConsent.switchOffText"),
+      confirm: t("diaryConsent.switchOffConfirm"),
+      cancel: t("common.cancel"),
+    });
+    if (!sure) return;
+    setSwitchingOff(true);
+    const result = await switchOffDiaryBackup();
+    setSwitchingOff(false);
+    setServerBackupMessage(
+      result === "deleted" || result === "local"
+        ? { text: t(result === "deleted" ? "diaryConsent.switchedOff" : "diaryConsent.switchedOffLocal"), error: false }
+        : { text: t(result === "offline" ? "diaryConsent.switchOffOffline" : "diaryConsent.switchOffFailed"), error: true },
+    );
+  };
+
+  // „Abgleich ausschalten“ (lib/syncConsent.ts): Widerruf der Einwilligung, der Server löscht alles Abgeglichene – für
+  // alle Geräte des Kontos. Auf dem Gerät bleibt alles; einschalten lässt sich der Abgleich hier wieder.
+  const switchOffDataSync = async () => {
+    setSyncMessage(null);
+    const sure = await confirmAction({
+      title: t("syncConsent.switchOffTitle"),
+      message: t("syncConsent.switchOffText"),
+      confirm: t("syncConsent.switchOffConfirm"),
+      cancel: t("common.cancel"),
+    });
+    if (!sure) return;
+    setSwitchingSyncOff(true);
+    const result = await switchOffSync();
+    setSwitchingSyncOff(false);
+    setSyncMessage(
+      result === "deleted" || result === "local"
+        ? { text: t(result === "deleted" ? "syncConsent.switchedOff" : "syncConsent.switchedOffLocal"), error: false }
+        : { text: t(result === "offline" ? "syncConsent.switchOffOffline" : "syncConsent.switchOffFailed"), error: true },
+    );
   };
 
   const importHistory = async () => {
@@ -223,18 +299,23 @@ export default function ProfileScreen() {
         )}
         {hasServer() ? <Muted>{t(server.key, { model: server.model })}</Muted> : null}
       </Card>
+      {/* Nach der Anmeldung: vor dem Abgleich mit dem Konto fragen (lib/syncConsent.ts). */}
+      <SyncConsentCard />
       {auth ? <AccountManage auth={auth} onDeleted={() => setAccountNotice(t("account.deleted"))} /> : null}
 
       <Card title={t("profile.you")} icon="🙋">
-        <Field label={t("settings.displayName")} hint={t("settings.displayNameHint")}>
-          <TextInput
-            style={styles.input}
-            defaultValue={settings.displayName}
-            accessibilityLabel={t("settings.displayName")}
-            maxLength={40}
-            onChangeText={(text) => updateSettings({ displayName: text.trim() })}
-          />
-        </Field>
+        {/* Den Namen sehen andere nur beim Teilen und bei öffentlichen Fotos – beides geht nur mit Server. */}
+        {hasServer() ? (
+          <Field label={t("settings.displayName")} hint={t("settings.displayNameHint")}>
+            <SyncedInput
+              value={settings.displayName}
+              accessibilityLabel={t("settings.displayName")}
+              maxLength={40}
+              normalize={(text) => text.trim()}
+              onChangeValue={(displayName) => updateSettings({ displayName })}
+            />
+          </Field>
+        ) : null}
         <Text style={styles.text}>
           {t(`goals.${settings.goal}`)} · {t("profile.kcal", { kcal: target })}
         </Text>
@@ -265,6 +346,7 @@ export default function ProfileScreen() {
       </Card>
 
       <Card title={t("profile.history")} icon="📈" tint={colors.accentTint}>
+        {/* Standard „Alles“; welchen Zeitraum man zuletzt gewählt hat, merkt sich das Gerät (V4.1). */}
         <ChipRow>
           {HISTORY_RANGES.map((r) => (
             <Chip
@@ -272,12 +354,14 @@ export default function ProfileScreen() {
               label={t(RANGE_LABELS[r])}
               selected={range === r}
               onPress={() => {
-                setRange(r);
+                setHistoryRange(r);
                 setShownDays(DAYS_PAGE);
               }}
             />
           ))}
         </ChipRow>
+        {/* Nichts löscht Einträge von selbst (lib/diary.ts); was Browser oder Gerät löschen, deckt die Sicherung unten ab. */}
+        <Muted>{t("history.keptForever")}</Muted>
         {history.days.length === 0 ? (
           <Muted>{t("profile.noHistory")}</Muted>
         ) : (
@@ -305,7 +389,7 @@ export default function ProfileScreen() {
                     flex: 1,
                     height: Math.max(2, (bar.kcal / maxKcal) * 90),
                     borderRadius: history.bars.length > 60 ? 1 : 3,
-                    backgroundColor: bar.kcal > target * 1.1 ? "#d98b3a" : bar.logged > 0 ? colors.primary : colors.border,
+                    backgroundColor: bar.kcal > target * 1.1 ? colors.accent : bar.logged > 0 ? colors.primary : colors.border,
                   }}
                 />
               ))}
@@ -344,8 +428,46 @@ export default function ProfileScreen() {
 
       <Card title={t("history.backupTitle")} icon="💾">
         <Text style={styles.text}>{syncText}</Text>
-        {hasServer() ? <Muted>{t(auth ? "history.syncSignedIn" : "history.syncAccount")}</Muted> : null}
+        {hasServer() && backupStatus === "on" ? (
+          <>
+            <Muted>{t(auth ? "history.syncSignedIn" : "history.syncAccount")}</Muted>
+            <Button label={t("diaryConsent.switchOff")} variant="secondary" loading={switchingOff} onPress={switchOffBackup} />
+          </>
+        ) : null}
+        {/* Ohne Einwilligung: erst die Frage mit dem Kern von B5, dann „Ja, sichern“ (components/DiaryConsent.tsx). */}
+        {hasServer() && backupStatus !== "on" ? (
+          askingBackup ? (
+            <DiaryConsentQuestion onDone={() => setAskingBackup(false)} onCancel={() => setAskingBackup(false)} />
+          ) : (
+            <Button
+              label={t("diaryConsent.switchOn")}
+              onPress={() => {
+                setServerBackupMessage(null);
+                setAskingBackup(true);
+              }}
+            />
+          )
+        ) : null}
+        {serverBackupMessage ? <Text style={serverBackupMessage.error ? styles.error : styles.text}>{serverBackupMessage.text}</Text> : null}
         {dataText ? <Text style={styles.text}>{dataText}</Text> : null}
+        {/* Abgleich mit dem Konto: ohne Einwilligung erst die Frage mit dem Kern von B6 (oben, sonst hier hinter dem
+            Knopf), mit Einwilligung ausschaltbar (components/SyncConsent.tsx). */}
+        {auth && hasServer() ? (
+          syncStatus === "on" ? (
+            <Button label={t("syncConsent.switchOff")} variant="secondary" loading={switchingSyncOff} onPress={switchOffDataSync} />
+          ) : askingSync ? (
+            <SyncConsentQuestion onDone={() => setAskingSync(false)} onCancel={() => setAskingSync(false)} />
+          ) : askSyncConsent ? null : (
+            <Button
+              label={t("syncConsent.switchOn")}
+              onPress={() => {
+                setSyncMessage(null);
+                setAskingSync(true);
+              }}
+            />
+          )
+        ) : null}
+        {syncMessage ? <Text style={syncMessage.error ? styles.error : styles.text}>{syncMessage.text}</Text> : null}
         <Button label={t("history.exportCsv")} variant="secondary" onPress={() => exportHistory("csv")} />
         <Button label={t("history.exportJson")} variant="secondary" onPress={() => exportHistory("json")} />
         <Button label={t("history.importJson")} variant="secondary" onPress={importHistory} />
@@ -374,6 +496,16 @@ export default function ProfileScreen() {
           )}
         </Card>
       ) : null}
+
+      {/* Hell, dunkel oder wie das Gerät (lib/theme.ts); gilt sofort, mit Konto auch auf den anderen Geräten. */}
+      <Card title={t("settings.appearance")} icon="🌓">
+        <ChipRow>
+          {THEME_PREFERENCES.map((theme) => (
+            <Chip key={theme} label={t(`settings.themes.${theme}`)} selected={settings.theme === theme} onPress={() => updateSettings({ theme })} />
+          ))}
+        </ChipRow>
+        {settings.theme === "auto" ? <Muted>{t(scheme === "dark" ? "settings.themeAutoDark" : "settings.themeAutoLight")}</Muted> : null}
+      </Card>
 
       <Button label={`🌐 ${t("profile.settings")} ›`} variant="secondary" onPress={() => router.push("/settings")} />
       <Button label={`🖥️ ${t("server.title")} ›`} variant="secondary" onPress={() => router.push("/server")} />

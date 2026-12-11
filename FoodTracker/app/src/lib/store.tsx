@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from "react-native";
 import { isUILanguage, regionFromCode } from "../i18n";
 import { readAiConsent, type AiConsent } from "./aiConsent";
+import { recordConsent, switchOffConsent, unknownRoute } from "./consent";
 import {
   ApiError,
   DEFAULT_SERVER,
@@ -17,13 +18,33 @@ import {
   setServer as setApiServer,
 } from "./api";
 import { INGREDIENTS, RECIPES, applyOverrides } from "./catalog";
-import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, type DataKind, type DataSync } from "./dataSync";
+import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, withPastDaysKept, type DataKind, type DataSync } from "./dataSync";
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
 import { addEntry, emptyDiary, loadDiary, removeEntry, saveDiary, syncDiary, type DiaryState } from "./diary";
-import { importDiaryJson, type ImportResult } from "./history";
+import {
+  DEFAULT_DIARY_BACKUP,
+  DIARY_CONSENT_VERSION,
+  afterConsentRequired,
+  answerDiaryBackup,
+  consentRequired,
+  diaryBackupStatus,
+  forgetServerBackup,
+  fromServerConsent,
+  readDiaryBackup,
+  recordDiaryConsent,
+  removeServerBackup,
+  showDiaryQuestion,
+  switchOffDiaryBackup,
+  type DiaryBackup,
+  type DiaryBackupStatus,
+  type SwitchOffResult,
+} from "./diaryBackup";
+import { DEFAULT_HISTORY_RANGE, importDiaryJson, readHistoryRange, type HistoryRange, type ImportResult } from "./history";
 import { addToPantry, consumeMeal, migrateStock, newId, nowTime, setPantryAmount, today, type StockItem } from "./pantry";
+import { keepPastDays, loadPlanHistory, savePlanHistory, type PlanHistory } from "./planHistory";
 import { withStoredTexts } from "./recipeText";
+import { carryEaten, mealKey } from "./replan";
 import { loadSession, sessionFor, sessionWriter, type Session } from "./session";
 import {
   SERVER_KEY,
@@ -42,6 +63,19 @@ import { RECIPE_PHOTO_FILES } from "./recipePhotoFiles";
 import { withPhotoFile, type ShownImage } from "./recipePhotos";
 import { sessionStore } from "./sessionStore";
 import { checkedToBook, deliveryToBook } from "./shopping";
+import {
+  DEFAULT_SYNC_CONSENT,
+  SYNC_CONSENT_VERSION,
+  answerSyncConsent,
+  forgetSyncMarks,
+  fromServerSyncConsent,
+  readSyncConsent,
+  removeServerSync,
+  showSyncQuestion,
+  syncConsentStatus,
+  type SyncConsent,
+  type SyncConsentStatus,
+} from "./syncConsent";
 import type {
   DiaryEntry,
   Ingredient,
@@ -61,13 +95,19 @@ import type {
 /**
  * Zustand der App unter einem Schlüssel. Das Tagebuch gehört nicht dazu: Es liegt unter eigenen Schlüsseln
  * (lib/diary.ts), damit es auch gespeichert wird, wenn Fotos und importierte Rezepte den Speicher füllen, und damit
- * kein neuer Plan, Fragebogen oder Neustart des übrigen Zustands Einträge löschen kann.
+ * kein neuer Plan, Fragebogen oder Neustart des übrigen Zustands Einträge löschen kann. Ebenso der Verlauf vergangener
+ * Plan-Tage (`planHistory`, lib/planHistory.ts): Er gehört zum Zustand, wird aber unter eigenen Schlüsseln gespeichert.
  */
 interface PersistedState {
   deviceId: string;
   /** Lagerbestand in der Küche, je Einkauf ein Posten. */
   pantry: StockItem[];
   plan: MonthPlan | null;
+  /**
+   * Vergangene Tage früherer Pläne – was geplant war und ob es gegessen wurde. Kommt bei jeder Änderung an Plan oder
+   * Gegessenem dazu (`keepPastDays`), nichts daraus wird automatisch gelöscht.
+   */
+  planHistory: PlanHistory;
   /** Rezepte, die nur im aktuellen Plan vorkommen (z. B. KI-Vorschläge). */
   planRecipes: Recipe[];
   /** Gegessene Mahlzeiten im aktuellen Plan als "Tag:Mahlzeit". */
@@ -106,11 +146,25 @@ interface PersistedState {
   claimedFor: string | null;
   /** Einwilligung in die KI-Funktionen (lib/aiConsent.ts); null = noch nicht gefragt bzw. widerrufen. */
   aiConsent: AiConsent | null;
+  /** Zeitraum der Ernährungshistorie im Profil (lib/history.ts) – merkt sich nur dieses Gerät, kein Abgleich. */
+  historyRange: HistoryRange;
+  /**
+   * Antwort auf die Frage nach der Sicherung des Tagebuchs auf dem Server (lib/diaryBackup.ts): noch nicht gefragt,
+   * „Ja, sichern“ mit der Fassung der Einwilligung oder aus – je Besitzer (Konto bzw. Geräte-Kennung), kein Abgleich;
+   * mit Konto gilt die Einwilligung des Kontos (GET /api/consents).
+   */
+  diaryBackup: DiaryBackup;
+  /**
+   * Antwort auf die Frage nach dem Abgleich mit dem Konto (lib/syncConsent.ts): noch nicht gefragt, „Ja, abgleichen“ mit
+   * der Fassung der Einwilligung oder aus – je Konto, kein Abgleich; es gilt die Einwilligung des Kontos (GET
+   * /api/consents). Ohne Ja gleicht `dataSync` nichts ab.
+   */
+  syncConsent: SyncConsent;
   settings: Settings;
   /**
-   * Abgleich von Einstellungen, Plan mit Einkaufsliste, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten und eigenen
-   * Fotos mit dem Konto (lib/dataSync.ts): Zeitpunkt jeder Änderung, was noch hoch muss, letzter Abgleich. Steht hier, damit er immer
-   * zusammen mit diesen Daten gespeichert wird.
+   * Abgleich von Einstellungen, Plan mit Einkaufsliste, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten, eigenen
+   * Fotos und dem Verlauf der Plan-Tage mit dem Konto (lib/dataSync.ts): Zeitpunkt jeder Änderung, was noch hoch muss,
+   * letzter Abgleich. Steht hier, damit er immer zusammen mit diesen Daten gespeichert wird.
    */
   dataSync: DataSync;
 }
@@ -143,6 +197,7 @@ function defaultSettings(): Settings {
     cuisines: [],
     budget: "normal",
     variety: "normal",
+    theme: "auto",
   };
 }
 
@@ -151,6 +206,7 @@ function initialState(): PersistedState {
     deviceId: randomDeviceId(),
     pantry: [],
     plan: null,
+    planHistory: {},
     planRecipes: [],
     eatenMeals: [],
     shoppingChecked: [],
@@ -168,6 +224,9 @@ function initialState(): PersistedState {
     catalogOverrides: {},
     claimedFor: null,
     aiConsent: null,
+    historyRange: DEFAULT_HISTORY_RANGE,
+    diaryBackup: DEFAULT_DIARY_BACKUP,
+    syncConsent: DEFAULT_SYNC_CONSENT,
     settings: defaultSettings(),
     dataSync: emptyDataSync(),
   };
@@ -201,11 +260,16 @@ async function loadState(): Promise<{ state: PersistedState; legacyDiary: unknow
       ...base,
       ...saved,
       plan,
+      // Steht unter eigenen Schlüsseln und wird danach geladen (lib/planHistory.ts).
+      planHistory: base.planHistory,
       eatenMeals: plan ? (saved.eatenMeals ?? []).filter((e): e is string => typeof e === "string") : [],
       shoppingChecked: plan ? (saved.shoppingChecked ?? []).filter((e): e is string => typeof e === "string") : [],
       shoppingBooked: plan ? (saved.shoppingBooked ?? []).filter((e): e is string => typeof e === "string") : [],
       pantry: migrateStock(saved.pantry ?? []),
       aiConsent: readAiConsent(saved.aiConsent),
+      historyRange: readHistoryRange(saved.historyRange),
+      diaryBackup: readDiaryBackup(saved.diaryBackup),
+      syncConsent: readSyncConsent(saved.syncConsent),
       settings: { ...base.settings, ...saved.settings },
       dataSync: base.dataSync,
     };
@@ -233,15 +297,22 @@ async function loadState(): Promise<{ state: PersistedState; legacyDiary: unknow
   return { state: { ...state, dataSync: readDataSync(undefined, state) }, legacyDiary: old.diary };
 }
 
-/** Hinweis, wenn etwas nicht gespeichert werden konnte (Tagebuch: unlesbar bzw. Speichern gescheitert). */
+/**
+ * Hinweis, wenn etwas nicht gespeichert werden konnte (Tagebuch: unlesbar bzw. Speichern gescheitert; Verlauf der
+ * Plan-Tage: unlesbar oder Speichern gescheitert).
+ */
 export interface StorageIssues {
   diary: "unreadable" | "failed" | null;
   state: boolean;
+  history: boolean;
 }
 
-/** Sicherung des Tagebuchs auf dem Server: aus (kein Server), gleich, läuft, erledigt oder Server nicht erreichbar. */
+/**
+ * Sicherung des Tagebuchs auf dem Server: aus (kein Server), noch nicht gefragt (`unasked`), ausgeschaltet bzw. Nein
+ * (`disabled`, lib/diaryBackup.ts), gleich, läuft, erledigt oder Server nicht erreichbar.
+ */
 export interface DiarySyncStatus {
-  state: "off" | "waiting" | "syncing" | "synced" | "offline";
+  state: "off" | "unasked" | "disabled" | "waiting" | "syncing" | "synced" | "offline";
   pending: number;
   /** Letzter erfolgreicher Abgleich (ISO). */
   at: string | null;
@@ -249,10 +320,11 @@ export interface DiarySyncStatus {
 
 /**
  * Abgleich von Einstellungen, Plan, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten und eigenen Fotos mit dem Konto:
- * aus (kein Server), nur auf dem Gerät (ohne Konto), gleich, läuft, erledigt oder Server nicht erreichbar.
+ * aus (kein Server), nur auf dem Gerät (ohne Konto), mit Konto noch nicht gefragt (`unasked`) bzw. ausgeschaltet oder Nein
+ * (`disabled`, lib/syncConsent.ts), gleich, läuft, erledigt oder Server nicht erreichbar.
  */
 export interface DataSyncStatus {
-  state: "off" | "local" | "waiting" | "syncing" | "synced" | "offline";
+  state: "off" | "local" | "unasked" | "disabled" | "waiting" | "syncing" | "synced" | "offline";
   pending: number;
   /** Letzter erfolgreicher Abgleich aller Arten (ISO) – ohne die, die der Server nicht kennt (`lacking`). */
   at: string | null;
@@ -273,15 +345,52 @@ interface Store extends PersistedState {
   diaryState: DiaryState;
   /** Übernimmt eine Sicherung (JSON) ins Tagebuch, ohne Doppeltes. */
   importDiary: (text: string) => Omit<Extract<ImportResult, { ok: true }>, "state"> | Extract<ImportResult, { ok: false }>;
+  /** Zeitraum der Ernährungshistorie wählen; das Gerät merkt ihn sich. */
+  setHistoryRange: (range: HistoryRange) => void;
   diarySync: DiarySyncStatus;
+  /** Was für den angemeldeten Besitzer (Konto bzw. Gerät) bei der Sicherung gilt (lib/diaryBackup.ts). */
+  backupStatus: DiaryBackupStatus;
+  /** Die Frage nach der Sicherung auf „Heute“ zeigen (nach dem ersten Eintrag, mit Server, bis zur Antwort). */
+  askDiaryBackup: boolean;
+  /**
+   * Antwort auf die Frage: „Ja, sichern“ weist die Einwilligung auf dem Server nach (PUT /api/consents/diary), dann
+   * beginnt die Sicherung; „Nein“ merkt sich die Antwort und löscht eine Sicherung, die es schon geben kann (bisher
+   * automatisch). „offline“ bzw. „failed“: nicht geklappt, die Frage bleibt.
+   */
+  answerDiaryBackup: (yes: boolean) => Promise<"done" | "offline" | "failed">;
+  /**
+   * „Sicherung ausschalten“ (DELETE /api/consents/diary): Widerruf – der Server löscht die Sicherung, auf dem Gerät
+   * bleibt alles; mit Konto gilt das für alle Geräte des Kontos.
+   */
+  switchOffDiaryBackup: () => Promise<SwitchOffResult>;
+  /** Einwilligungen beim Server nachfragen (GET /api/consents) – z. B. beim Öffnen des Profils. */
+  refreshConsents: () => Promise<void>;
+  /** Was für das angemeldete Konto beim Abgleich gilt (lib/syncConsent.ts); ohne Konto ohne Bedeutung. */
+  syncStatus: SyncConsentStatus;
+  /** Die Frage nach dem Abgleich zeigen (angemeldet, Gerät übernommen, Einwilligung des Kontos bekannt, bis zur Antwort). */
+  askSyncConsent: boolean;
+  /**
+   * Antwort auf die Frage: „Ja, abgleichen“ weist die Einwilligung auf dem Server nach (PUT /api/consents/sync), dann
+   * beginnt der Abgleich; „Nein“ merkt sich die Antwort für das Konto und löscht, was schon abgeglichen sein kann (bisher
+   * ohne Frage). „offline“ bzw. „failed“: nicht geklappt, die Frage bleibt.
+   */
+  answerSyncConsent: (yes: boolean) => Promise<"done" | "offline" | "failed">;
+  /**
+   * „Abgleich ausschalten“ (DELETE /api/consents/sync): Widerruf – der Server löscht alles Abgeglichene samt Fotos, für
+   * alle Geräte des Kontos; auf dem Gerät bleibt alles.
+   */
+  switchOffSync: () => Promise<SwitchOffResult>;
   /** Abgleich von Einstellungen, Plan, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten und eigenen Fotos mit dem Konto. */
   dataSyncStatus: DataSyncStatus;
   /** Jetzt mit dem Server abgleichen – Tagebuch und alle Daten des Kontos (z. B. beim Öffnen des Profils). */
   refreshSync: () => void;
   storageIssues: StorageIssues;
   catalog: typeof baseCatalog;
-  /** Anmelden (Konto und Token speichern) bzw. mit null abmelden. */
-  setAuth: (auth: Session | null) => void;
+  /**
+   * Anmelden (Konto und Token speichern) bzw. mit null abmelden. Nach „Konto löschen“ (`accountDeleted`) bleibt die
+   * Sicherung des Tagebuchs aus, bis man sie wieder einschaltet – sonst ginge die Historie gleich wieder auf den Server.
+   */
+  setAuth: (auth: Session | null, options?: { accountDeleted?: boolean }) => void;
   /** Was nach der Anmeldung vom Gerät ins Konto übernommen wurde – nur wenn etwas dabei war, nur in dieser Sitzung. */
   deviceClaim: DeviceClaim | null;
   isAdmin: boolean;
@@ -355,7 +464,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [pendingPlan, setPendingPlan] = useState(false);
   const [topPhotos, setTopPhotos] = useState<Record<string, RecipePhoto>>({});
-  const [storageIssues, setStorageIssues] = useState<StorageIssues>({ diary: null, state: false });
+  const [storageIssues, setStorageIssues] = useState<StorageIssues>({ diary: null, state: false, history: false });
   const [syncState, setSyncState] = useState<"idle" | "syncing" | "offline">("idle");
   const [syncRequest, setSyncRequest] = useState(0);
   const [dataSyncState, setDataSyncState] = useState<"idle" | "syncing" | "offline">("idle");
@@ -367,21 +476,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
    */
   const [serverLacks, setServerLacks] = useState<DataKind[]>([]);
   const [deviceClaim, setDeviceClaim] = useState<DeviceClaim | null>(null);
+  /**
+   * Besitzer, für den GET /api/consents in dieser Sitzung beantwortet ist (bzw. ein älterer Server keine Einwilligungen
+   * kennt) – erst dann fragt die App nach dem Abgleich (lib/syncConsent.ts, showSyncQuestion).
+   */
+  const [consentsFor, setConsentsFor] = useState<string | null>(null);
+  /**
+   * Zählt jede Antwort auf dem Gerät (Ja, Nein, ausschalten): Eine Antwort von GET /api/consents, die vorher losging,
+   * überschreibt sie nicht mehr (z. B. ein alter Widerruf, während der Server nach dem Ja noch aufwacht).
+   */
+  const consentEpoch = useRef(0);
   /** Im Profil eingetragene Server-Adresse und Geräte-IDs je Adresse (eigener Schlüssel, lib/serverAddress.ts). */
   const [serverSetting, setServerSetting] = useState<ServerSetting>(emptyServerSetting);
   const server = useMemo(() => effectiveServer(serverSetting, DEFAULT_SERVER), [serverSetting]);
   // Speichern: was darf geschrieben werden (nach einem Lesefehler nichts, damit nichts überschrieben wird), was steht
   // schon im Speicher, und das Tagebuch vom alten Speicherort, bis es unter dem eigenen Schlüssel gespeichert ist.
+  // Dasselbe für den Verlauf der Plan-Tage (`history…`).
   const persist = useRef({
     main: true,
     diary: true,
     legacyDiary: undefined as unknown,
     written: new Map<string, string>(),
     queue: Promise.resolve(),
+    history: true,
+    historyWritten: new Map<string, string>(),
+    historyQueue: Promise.resolve(),
   });
-  const sync = useRef({ running: false, pulled: false, latest: emptyDiary() });
-  // Abgleich von Einstellungen, Plan und Vorrat: läuft gerade, schon einmal geholt (für dieses Konto), neuester Zustand.
-  const dataRef = useRef({ running: false, pulled: false, owner: "", latest: state });
+  // Abgleich des Tagebuchs: läuft gerade, schon einmal geholt, neuester Stand; `paused` hält neue Abgleiche an, während
+  // die Sicherung auf dem Server gelöscht wird, `idle` wird fertig, wenn der laufende Abgleich fertig ist.
+  const sync = useRef({ running: false, pulled: false, latest: emptyDiary(), paused: false, idle: Promise.resolve() });
+  // Abgleich von Einstellungen, Plan und Vorrat: läuft gerade, schon einmal geholt (für dieses Konto), neuester Zustand;
+  // `paused` und `idle` wie beim Tagebuch – für „Abgleich ausschalten“ (lib/syncConsent.ts).
+  const dataRef = useRef({ running: false, pulled: false, owner: "", latest: state, paused: false, idle: Promise.resolve() });
   // Gerade abgehakte Mahlzeiten (Plan-Start und Mahlzeit), damit ein schneller Doppeltipp nicht zweimal einträgt.
   const marked = useRef(new Set<string>());
 
@@ -413,6 +539,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         persist.current.legacyDiary = loaded.legacyDiary;
         setStorageIssues((i) => ({ ...i, diary: "unreadable" }));
       }
+      let planHistory: PlanHistory = {};
+      try {
+        const loadedHistory = await loadPlanHistory(AsyncStorage);
+        persist.current.historyWritten = loadedHistory.written;
+        planHistory = loadedHistory.history;
+      } catch {
+        // Speicher nicht lesbar: in dieser Sitzung den Verlauf nicht speichern, sonst wäre der gespeicherte weg.
+        persist.current.history = false;
+        setStorageIssues((i) => ({ ...i, history: true }));
+      }
       // Server-Adresse aus dem Profil (sonst die Standard-Adresse) und die Geräte-ID dafür – vor der ersten Anfrage.
       let setting = emptyServerSetting();
       try {
@@ -433,7 +569,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       serverReady();
       setServerSetting(ids.setting);
       setSession(loadedSession);
-      setState(loaded.state);
+      setState({ ...loaded.state, planHistory });
       setReady(true);
     })().finally(() => serverReady());
   }, []);
@@ -441,11 +577,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready || !persist.current.main) return;
     const legacyDiary = persist.current.legacyDiary;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(legacyDiary === undefined ? state : { ...state, diary: legacyDiary })).then(
+    // Der Verlauf der Plan-Tage hat eigene Schlüssel (unten).
+    const { planHistory: _planHistory, ...main } = state;
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(legacyDiary === undefined ? main : { ...main, diary: legacyDiary })).then(
       () => setStorageIssues((i) => (i.state ? { ...i, state: false } : i)),
       () => setStorageIssues((i) => (i.state ? i : { ...i, state: true })),
     );
   }, [state, ready]);
+
+  // Verlauf der Plan-Tage: nacheinander und nur, was sich geändert hat (lib/planHistory.ts).
+  const planHistory = state.planHistory;
+  useEffect(() => {
+    if (!ready || !persist.current.history) return;
+    const p = persist.current;
+    p.historyQueue = p.historyQueue
+      .then(() => savePlanHistory(AsyncStorage, planHistory, p.historyWritten))
+      .then(
+        () => setStorageIssues((i) => (i.history ? { ...i, history: false } : i)),
+        () => setStorageIssues((i) => (i.history ? i : { ...i, history: true })),
+      );
+  }, [planHistory, ready]);
 
   // Anmelden, Abmelden und neue Kontodaten (Name, Rolle) sofort merken – unabhängig vom übrigen Zustand.
   useEffect(() => {
@@ -470,13 +621,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   /**
    * Zustand ändern und merken, was davon mit dem Konto abgeglichen werden muss (lib/dataSync.ts). Alle Änderungen auf
-   * diesem Gerät laufen hierüber; nur das Übernehmen vom Server nicht (das muss nicht wieder hoch).
+   * diesem Gerät laufen hierüber; nur das Übernehmen vom Server nicht (das muss nicht wieder hoch). Ändern sich Plan
+   * oder Gegessenes, kommen die vergangenen Tage des bisherigen Plans in den Verlauf (lib/planHistory.ts).
    */
   const update = useCallback(
     (change: (s: PersistedState) => PersistedState) =>
       setState((s) => {
-        const next = change(s);
-        if (next === s) return s;
+        const changed = change(s);
+        if (changed === s) return s;
+        const next = keepPastDays(s, changed, today());
         const dataSync = trackChanges(next.dataSync, s, next);
         return dataSync === next.dataSync ? next : { ...next, dataSync };
       }),
@@ -506,19 +659,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [refreshSync, server.url]);
 
   // Sicherung auf dem Server: beim Start einmal abgleichen, danach kurz nach jeder Änderung und nach dem An- oder
-  // Abmelden (dann geht alles hoch und alles kommt zurück). Ohne Verbindung in einer Minute noch einmal.
+  // Abmelden (dann geht alles hoch und alles kommt zurück). Ohne Verbindung in einer Minute noch einmal. Nur mit
+  // Einwilligung für diesen Besitzer – Konto bzw. Gerät (lib/diaryBackup.ts).
   const deviceId = knownDeviceId(serverSetting, state.deviceId);
   const owner = session ? `user:${session.user.id}` : `device:${deviceId}`;
   const pendingCount = diary.pending.length;
   const syncedOwner = diary.sync?.owner;
+  const backupStatus = diaryBackupStatus(state.diaryBackup, owner);
+  const backupOn = backupStatus === "on";
   useEffect(() => {
-    if (!ready || !server.url) return;
+    if (!ready || !server.url || !backupOn) return;
     const s = sync.current;
     if (s.running || (s.pulled && pendingCount === 0 && syncedOwner === owner)) return;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(
       async () => {
+        // Gerade wird die Sicherung auf dem Server gelöscht: keinen Abgleich beginnen, der sie wieder anlegt.
+        if (s.paused) return;
         s.running = true;
+        let finished = () => {};
+        s.idle = new Promise<void>((resolve) => (finished = resolve));
         setSyncState("syncing");
         try {
           const apply = await syncDiary(s.latest, owner, api.diarySync);
@@ -528,6 +688,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // Während des Abgleichs Geändertes gleich hinterherschicken.
           setSyncRequest((n) => n + 1);
         } catch (e) {
+          const refused = consentRequired(e);
+          if (refused) {
+            // Der Server kennt für diesen Besitzer keine Einwilligung (mehr): nach einem Widerruf, etwa auf einem
+            // anderen Gerät des Kontos, bleibt die Sicherung aus; sonst (z. B. leere Datenbank) fragt die App neu
+            // (lib/diaryBackup.ts). Kein neuer Versuch – ohne Ja beginnt kein Abgleich.
+            setState((st) => {
+              const diaryBackup = afterConsentRequired(st.diaryBackup, owner, refused.consent);
+              return diaryBackup === st.diaryBackup ? st : { ...st, diaryBackup };
+            });
+            if (refused.consent?.action === "withdrawn") setDiary((d) => forgetServerBackup(d, owner));
+            setSyncState("idle");
+            return;
+          }
           if (e instanceof ApiError && e.code.startsWith("auth_")) {
             // Sitzung abgelaufen: abmelden, dann geht die Historie wieder unter der Geräte-ID in die Sicherung.
             setAuthToken(null);
@@ -538,6 +711,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setSyncState("offline");
         } finally {
           s.running = false;
+          finished();
         }
       },
       pendingCount > 0 ? 1500 : 0,
@@ -546,20 +720,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       if (retry) clearTimeout(retry);
     };
-  }, [ready, owner, pendingCount, syncedOwner, syncRequest, server.url]);
+  }, [ready, owner, pendingCount, syncedOwner, syncRequest, server.url, backupOn]);
 
   // Abgleich von Einstellungen, Plan mit Einkaufsliste, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten und eigenen
   // Fotos – nur mit Konto (lib/dataSync.ts): beim Start bzw. nach der Anmeldung einmal, danach kurz nach jeder Änderung;
   // ohne Verbindung in einer Minute noch einmal. Ein anderes Konto als beim letzten Mal bekommt alles vom Gerät und schickt alles zurück.
   // Arten, die der Server nicht kennt (`serverLacks`), zählen dabei nicht – sonst finge der Abgleich sofort wieder an.
   const signedIn = session !== null;
+  // Nur mit Einwilligung für dieses Konto (lib/syncConsent.ts, V0.2 Teil 3b) – ohne Ja bleibt alles auf dem Gerät.
+  const syncStatus = syncConsentStatus(state.syncConsent, owner);
+  const syncOn = signedIn && syncStatus === "on";
   const dataPending = pendingChanges(state.dataSync, serverLacks);
   const dataSyncedFor = syncedWith(state.dataSync, owner, serverLacks);
   useEffect(() => {
     dataRef.current.latest = state;
   }, [state]);
   useEffect(() => {
-    if (!ready || !server.url || !signedIn) return;
+    if (!ready || !server.url || !syncOn) return;
     const d = dataRef.current;
     if (d.owner !== owner) {
       d.owner = owner;
@@ -569,13 +746,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let retry: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(
       async () => {
+        // Gerade wird der Abgleich ausgeschaltet und auf dem Server gelöscht: keinen beginnen, der wieder etwas anlegt.
+        if (d.paused) return;
         d.running = true;
+        let finished = () => {};
+        d.idle = new Promise<void>((resolve) => (finished = resolve));
         setDataSyncState("syncing");
         try {
           const { apply, unknown } = await syncData(d.latest, owner, api.dataSync, { skip: serverLacks });
           d.pulled = true;
-          // Ohne update: Was vom Server kommt, muss nicht wieder hoch.
-          setState((current) => apply(current));
+          // Ohne update: Was vom Server kommt, muss nicht wieder hoch. Ersetzt es den Plan, bleiben dessen vergangene
+          // Tage im Verlauf (lib/planHistory.ts) – die gehen dann auch ins Konto.
+          setState((current) => withPastDaysKept(current, apply(current), today()));
           setServerLacks((lacks) => (sameKinds(lacks, unknown) ? lacks : unknown));
           setDataSyncState("idle");
           // Während des Abgleichs Geändertes gleich hinterherschicken.
@@ -591,6 +773,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setDataSyncState("offline");
         } finally {
           d.running = false;
+          finished();
         }
       },
       dataPending > 0 ? 1500 : 0,
@@ -599,17 +782,78 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       if (retry) clearTimeout(retry);
     };
-  }, [ready, owner, signedIn, dataPending, dataSyncedFor, dataSyncRequest, server.url, serverLacks]);
+  }, [ready, owner, syncOn, dataPending, dataSyncedFor, dataSyncRequest, server.url, serverLacks]);
+
+  /**
+   * Einwilligungen beim Server nachfragen (lib/diaryBackup.ts): Mit Konto gilt die des Kontos – auch eine Zustimmung
+   * oder ein Widerruf auf einem anderen Gerät. Nach einem Widerruf hat der Server die Sicherung gelöscht, die Marke des
+   * letzten Abgleichs gilt dann nicht mehr. Ältere Server ohne Einwilligungen bzw. ohne Verbindung: nichts ändert sich.
+   */
+  const refreshConsents = useCallback((): Promise<void> => {
+    if (!server.url) return Promise.resolve();
+    const who = owner;
+    const epoch = consentEpoch.current;
+    return api.consents().then(
+      ({ owner: answered, consents }) => {
+        if (answered !== who) return;
+        // Inzwischen auf dem Gerät geantwortet: Die Antwort des Servers ist älter.
+        if (consentEpoch.current === epoch) {
+          const diaryConsent = consents?.diary;
+          // Den Abgleich gibt es nur mit Konto (lib/syncConsent.ts); nach einem Widerruf hat der Server alles gelöscht,
+          // die Marken des letzten Abgleichs gelten dann nicht mehr.
+          const syncEvent = who.startsWith("user:") ? consents?.sync : undefined;
+          setState((s) => {
+            const diaryBackup = fromServerConsent(s.diaryBackup, who, diaryConsent);
+            const syncConsent = fromServerSyncConsent(s.syncConsent, who, syncEvent);
+            const dataSync = syncEvent?.action === "withdrawn" ? forgetSyncMarks(s.dataSync, who) : s.dataSync;
+            if (diaryBackup === s.diaryBackup && syncConsent === s.syncConsent && dataSync === s.dataSync) return s;
+            return { ...s, diaryBackup, syncConsent, dataSync };
+          });
+          if (diaryConsent?.action === "withdrawn") setDiary((d) => forgetServerBackup(d, who));
+        }
+        setConsentsFor(who);
+      },
+      (e) => {
+        // Ein älterer Server ohne Einwilligungen (404): Er weiß nichts dazu – die App fragt selbst.
+        if (unknownRoute(e)) setConsentsFor(who);
+      },
+    );
+  }, [server.url, owner]);
+
+  // Angemeldet und schon übernommen (z. B. beim Start): die Einwilligungen des Kontos holen – auf einem anderen Gerät kann
+  // es inzwischen geantwortet haben. Vorher fragt die App nicht nach dem Abgleich (showSyncQuestion).
+  const claimed = session !== null && state.claimedFor === session.user.id;
+  useEffect(() => {
+    if (!ready || !server.url || !claimed || consentsFor === owner) return;
+    refreshConsents();
+    // Nur beim Start bzw. für ein anderes Konto; einen Fehlschlag holen Profil und Rückkehr in die App nach.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, server.url, claimed, owner]);
+
+  // Zurück in der App bzw. im Browser-Tab: auch die Einwilligungen des Kontos nachfragen – etwa ein Ja oder ein Widerruf
+  // auf einem anderen Gerät.
+  useEffect(() => {
+    if (!server.url || !claimed) return;
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status === "active") refreshConsents();
+    });
+    return () => subscription.remove();
+  }, [refreshConsents, server.url, claimed]);
 
   // Nach jeder Anmeldung einmal: Was dieses Gerät ohne Konto auf dem Server hat (Fotos, Sterne, geteilte Rezepte,
-  // Favoriten, Meldungen, Sicherung des Tagebuchs), gehört danach dem Konto (lib/deviceClaim.ts). Ohne Verbindung beim
-  // nächsten Start noch einmal. setAuth setzt `claimedFor` zurück, damit auch kommt, was ohne Konto dazukam.
+  // Favoriten, Meldungen, Sicherung des Tagebuchs mit den Einwilligungen), gehört danach dem Konto
+  // (lib/deviceClaim.ts); danach gilt die Einwilligung des Kontos. Ohne Verbindung beim nächsten Start noch einmal.
+  // setAuth setzt `claimedFor` zurück, damit auch kommt, was ohne Konto dazukam.
   const accountId = session?.user.id ?? null;
   useEffect(() => {
     if (!ready || !server.url || !needsDeviceClaim(accountId, state.claimedFor)) return;
     let current = true;
     api.claimDevice().then(
-      (claim) => {
+      async (claim) => {
+        if (!current) return;
+        // Erst die Einwilligung des Kontos holen, dann als übernommen merken – sonst stünde die Frage nach der
+        // Sicherung auf „Heute“ kurz da, obwohl das Konto schon zugestimmt hat.
+        await refreshConsents();
         if (!current) return;
         setState((s) => ({ ...s, claimedFor: accountId }));
         if (!claimedAnything(claim)) return;
@@ -629,7 +873,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => {
       current = false;
     };
-  }, [ready, accountId, state.claimedFor, server.url]);
+  }, [ready, accountId, state.claimedFor, server.url, refreshConsents]);
 
   // Bewertungen, Galerie-Fotos, Admin-Änderungen und Konto einmal beim Start (und nach einem Wechsel des Servers)
   // laden; ohne Server gilt der gespeicherte Stand.
@@ -673,6 +917,66 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     for (const recipe of [...catalog.recipes, ...userRecipes]) {
       recipes.set(recipe.id, withStoredTexts(recipe, state.translations[recipe.id], state.textOverrides[recipe.id]));
     }
+    /**
+     * Sicherung für diesen Besitzer ausschalten und auf dem Server löschen (lib/diaryBackup.ts): erst aus, dann auf
+     * einen laufenden Abgleich warten, dann widerrufen – ein älterer Server ohne Einwilligungen löscht ohne Konto über
+     * DELETE /api/diary/device. Klappt es nicht, gilt der vorige Stand.
+     */
+    const switchOff = async (): Promise<SwitchOffResult> => {
+      consentEpoch.current++;
+      const previous = state.diaryBackup;
+      const who = owner;
+      const s = sync.current;
+      const result = await switchOffDiaryBackup({
+        switchOff: () => {
+          s.paused = true;
+          setState((st) => ({ ...st, diaryBackup: answerDiaryBackup(false, who) }));
+        },
+        idle: () => s.idle,
+        remove: () =>
+          removeServerBackup({
+            withdraw: () => api.withdrawConsent("diary"),
+            deleteDevice: session ? null : () => api.deleteDeviceBackup(),
+          }),
+        deleted: () => setDiary((d) => forgetServerBackup(d, who)),
+        restore: () => {
+          setState((st) => ({ ...st, diaryBackup: previous }));
+          setSyncRequest((n) => n + 1);
+        },
+      });
+      s.paused = false;
+      return result;
+    };
+    /**
+     * Abgleich für dieses Konto ausschalten und auf dem Server löschen (lib/syncConsent.ts): erst aus, dann auf einen
+     * laufenden Abgleich warten, dann widerrufen – der Server löscht alles Abgeglichene samt Fotos. Gelöscht: die Marken
+     * vergessen, nach dem Einschalten gleicht die App von vorn ab. Klappt es nicht, gilt der vorige Stand.
+     */
+    const switchOffSyncConsent = async (): Promise<SwitchOffResult> => {
+      consentEpoch.current++;
+      const previous = state.syncConsent;
+      const who = owner;
+      const d = dataRef.current;
+      const result = await switchOffConsent({
+        switchOff: () => {
+          d.paused = true;
+          setState((st) => ({ ...st, syncConsent: answerSyncConsent(false, who) }));
+        },
+        idle: () => d.idle,
+        remove: () => removeServerSync(() => api.withdrawConsent("sync")),
+        deleted: () =>
+          setState((st) => {
+            const dataSync = forgetSyncMarks(st.dataSync, who);
+            return dataSync === st.dataSync ? st : { ...st, dataSync };
+          }),
+        restore: () => {
+          setState((st) => ({ ...st, syncConsent: previous }));
+          setDataSyncRequest((n) => n + 1);
+        },
+      });
+      d.paused = false;
+      return result;
+    };
     return {
       ...state,
       ready,
@@ -697,16 +1001,80 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const { state: _state, ...counts } = result;
         return counts;
       },
+      // Ohne update: Die Wahl gilt nur auf diesem Gerät und geht nicht in den Abgleich (lib/dataSync.ts).
+      setHistoryRange: (historyRange) => setState((s) => (s.historyRange === historyRange ? s : { ...s, historyRange })),
+      // Ohne update: Die Antwort gilt nur für diesen Besitzer auf diesem Gerät und geht nicht in den Abgleich
+      // (lib/dataSync.ts); mit Konto kommt die des Kontos über GET /api/consents.
+      backupStatus,
+      askDiaryBackup: showDiaryQuestion({
+        server: hasServer(),
+        entries: diary.entries.length,
+        status: backupStatus,
+        signedIn: session !== null,
+        claimed: session !== null && state.claimedFor === session.user.id,
+      }),
+      answerDiaryBackup: async (yes) => {
+        const who = owner;
+        consentEpoch.current++;
+        if (yes) {
+          try {
+            await recordDiaryConsent(() => api.giveConsent("diary", DIARY_CONSENT_VERSION));
+          } catch (e) {
+            return e instanceof ApiError && e.code === "network" ? "offline" : "failed";
+          }
+          setState((st) => ({ ...st, diaryBackup: answerDiaryBackup(true, who) }));
+          sync.current.pulled = false;
+          setSyncRequest((n) => n + 1);
+          return "done";
+        }
+        // Nein: Ohne Konto und ohne bisherigen Abgleich gibt es auf dem Server nichts zu löschen.
+        if (!session && diary.sync?.owner !== who) {
+          setState((st) => ({ ...st, diaryBackup: answerDiaryBackup(false, who) }));
+          return "done";
+        }
+        const result = await switchOff();
+        return result === "offline" || result === "failed" ? result : "done";
+      },
+      switchOffDiaryBackup: () => switchOff(),
+      refreshConsents,
+      // Ohne update: Die Antwort gilt für das Konto und geht nicht in den Abgleich (lib/dataSync.ts); auf anderen Geräten
+      // kommt sie über GET /api/consents.
+      syncStatus,
+      askSyncConsent: showSyncQuestion({ server: hasServer(), signedIn, claimed, checked: consentsFor === owner, status: syncStatus }),
+      answerSyncConsent: async (yes) => {
+        if (!session) return "failed";
+        const who = owner;
+        consentEpoch.current++;
+        if (yes) {
+          try {
+            await recordConsent(() => api.giveConsent("sync", SYNC_CONSENT_VERSION));
+          } catch (e) {
+            return e instanceof ApiError && e.code === "network" ? "offline" : "failed";
+          }
+          setState((st) => ({ ...st, syncConsent: answerSyncConsent(true, who) }));
+          dataRef.current.pulled = false;
+          setDataSyncRequest((n) => n + 1);
+          return "done";
+        }
+        // Nein: Was vor V0.2 Teil 3b ohne Frage abgeglichen wurde, kann noch auf dem Server liegen – widerrufen und löschen.
+        const result = await switchOffSyncConsent();
+        return result === "offline" || result === "failed" ? result : "done";
+      },
+      switchOffSync: () => switchOffSyncConsent(),
       diarySync: {
         state: !hasServer()
           ? "off"
-          : syncState === "syncing"
-            ? "syncing"
-            : syncState === "offline"
-              ? "offline"
-              : diary.pending.length > 0 || diary.sync?.owner !== owner
-                ? "waiting"
-                : "synced",
+          : backupStatus === "unasked"
+            ? "unasked"
+            : backupStatus === "off"
+              ? "disabled"
+              : syncState === "syncing"
+                ? "syncing"
+                : syncState === "offline"
+                  ? "offline"
+                  : diary.pending.length > 0 || diary.sync?.owner !== owner
+                    ? "waiting"
+                    : "synced",
         pending: diary.pending.length,
         at: diary.sync?.at ?? null,
       },
@@ -715,13 +1083,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ? "off"
           : !session
             ? "local"
-            : dataSyncState === "syncing"
-              ? "syncing"
-              : dataSyncState === "offline"
-                ? "offline"
-                : pendingChanges(state.dataSync, serverLacks) > 0 || !syncedWith(state.dataSync, owner, serverLacks)
-                  ? "waiting"
-                  : "synced",
+            : syncStatus === "unasked"
+              ? "unasked"
+              : syncStatus === "off"
+                ? "disabled"
+                : dataSyncState === "syncing"
+                  ? "syncing"
+                  : dataSyncState === "offline"
+                    ? "offline"
+                    : pendingChanges(state.dataSync, serverLacks) > 0 || !syncedWith(state.dataSync, owner, serverLacks)
+                      ? "waiting"
+                      : "synced",
         pending: pendingChanges(state.dataSync, serverLacks),
         at: lastSynced(state.dataSync, serverLacks),
         lacking: hasServer() && session ? serverLacks : [],
@@ -738,13 +1110,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // KI-Rezepte aus dem alten Plan behalten, solange sie noch eingeplant sind.
           const used = new Set(plan.weeks.flatMap((w) => w.meals.map((m) => m.recipeId)));
           const planRecipes = [...s.planRecipes, ...extraRecipes].filter((r) => used.has(r.id));
-          // Gegessenes bleibt markiert, wenn derselbe Monat neu geplant wurde.
+          // Abgehakte Einkäufe bleiben, wenn derselbe Monat neu geplant wurde; Gegessenes bleibt beim Gericht, auch wenn
+          // der neue Plan heute beginnt (lib/replan.ts).
           const samePlan = s.plan?.startDate === plan.startDate;
           return {
             ...s,
             plan,
             planRecipes,
-            eatenMeals: samePlan ? s.eatenMeals : [],
+            eatenMeals: carryEaten(s.plan, plan, s.eatenMeals),
             shoppingChecked: samePlan ? s.shoppingChecked : [],
             shoppingBooked: samePlan ? s.shoppingBooked : [],
           };
@@ -854,17 +1227,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       removeMyPhoto: (id) => update((s) => ({ ...s, myPhotos: s.myPhotos.filter((p) => p.id !== id) })),
       auth: session,
       deviceClaim,
-      setAuth: (auth) => {
+      setAuth: (auth, options) => {
         setAuthToken(auth?.token ?? null);
         // Die Anmeldung gilt nur für den Server, bei dem sie entstand (lib/session.ts).
         setSession(auth ? { ...auth, server: serverKey(serverSetting) } : null);
         setDeviceClaim(null);
+        setConsentsFor(null);
         update((s) => ({
           ...s,
           // Nach jeder An- und Abmeldung übernimmt die nächste Anmeldung, was das Gerät dann ohne Konto hat.
           claimedFor: null,
           // Der Kontoname wird auch als Anzeigename für geteilte Rezepte genutzt.
           settings: auth && !s.settings.displayName ? { ...s.settings, displayName: auth.user.name } : s.settings,
+          // Nach „Konto löschen“ nicht gleich wieder unter der Geräte-Kennung sichern (lib/diaryBackup.ts).
+          diaryBackup: !auth && options?.accountDeleted ? answerDiaryBackup(false, `device:${deviceId}`) : s.diaryBackup,
         }));
       },
       isAdmin: session?.user.role === "admin",
@@ -912,6 +1288,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setAuthToken(null);
         setSession(null);
         setDeviceClaim(null);
+        setConsentsFor(null);
         setTopPhotos({});
         setServerSetting(next.setting);
         setState((s) => ({ ...s, claimedFor: null }));
@@ -924,7 +1301,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setDataSyncRequest((n) => n + 1);
       },
     };
-  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, owner, refreshSync, update, deviceClaim, serverSetting, server]);
+  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, owner, deviceId, backupStatus, syncStatus, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
@@ -934,6 +1311,3 @@ export function useStore(): Store {
   if (!store) throw new Error("useStore muss innerhalb von StoreProvider verwendet werden");
   return store;
 }
-
-/** Eindeutiger Schlüssel einer geplanten Mahlzeit im Monat. */
-export const mealKey = (meal: Pick<PlannedMeal, "day" | "mealType">) => `${meal.day}:${meal.mealType}`;

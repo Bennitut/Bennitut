@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Ai } from "../src/ai/provider.js";
 import { createApp, DEFAULT_WEB_APP_URL } from "../src/app.js";
+import { deliveryProvidersFromEnv } from "../src/delivery/providers.js";
 
 /** Ohne KI, egal ob auf dem Rechner ein Claude-Schlüssel gesetzt ist oder Ollama läuft (KI-Tests: ai.test.ts). */
 const noAi = new Ai({ hasAnthropicKey: false, ollama: { url: "http://ollama.test", model: "gemma4:e4b", numCtx: 1024, timeoutMs: 1000 } }, async () => {
@@ -159,6 +160,28 @@ describe("Bewertungen, Fotos und Meldungen", () => {
     expect((await request("DELETE", `/api/photos/${a.id}`)).status).toBe(204);
   });
 
+  it("nimmt eigene Sterne zurück – für Rezepte und Fotos (DELETE …/rating)", async () => {
+    await post("/api/recipes/shakshuka/rating", { stars: 4 });
+    await post("/api/recipes/shakshuka/rating", { stars: 2 }, DEVICE_B);
+    const back = await request("DELETE", "/api/recipes/shakshuka/rating");
+    expect(back.status).toBe(200);
+    expect(await back.json()).toEqual({ avg: 2, count: 1, mine: null });
+    expect((await (await request("GET", "/api/recipes/ratings")).json()).shakshuka).toEqual({ avg: 2, count: 1, mine: null });
+    expect((await (await request("GET", "/api/recipes/ratings", undefined, DEVICE_B)).json()).shakshuka).toEqual({ avg: 2, count: 1, mine: 2 });
+    expect((await request("DELETE", `/api/recipes/${"x".repeat(201)}/rating`)).status).toBe(400);
+
+    const theirs = await (await post("/api/recipes/linsen_dal/photos", { authorName: "Tom", uri: photo }, DEVICE_B)).json();
+    await post(`/api/photos/${theirs.id}/rating`, { stars: 5 });
+    const unrated = await request("DELETE", `/api/photos/${theirs.id}/rating`);
+    expect(unrated.status).toBe(200);
+    expect(await unrated.json()).toMatchObject({ id: theirs.id, count: 0, myRating: null });
+    expect((await request("DELETE", "/api/photos/gibt-es-nicht/rating")).status).toBe(404);
+  });
+
+  it("nennt „Bewertung zurücknehmen“ in /api/health – nur dann zeigt die App den Knopf (ältere Server kennen es nicht)", async () => {
+    expect(await (await request("GET", "/api/health")).json()).toMatchObject({ ratings: { remove: true } });
+  });
+
   it("nimmt nur Bilder als data-URI an", async () => {
     expect((await post("/api/recipes/shakshuka/photos", { uri: "https://example.com/x.jpg" })).status).toBe(400);
   });
@@ -247,24 +270,50 @@ describe("Konten, Rollen und Admin-Bereich", () => {
 });
 
 describe("Lieferdienst", () => {
-  it("bestellt beim Demo-Lieferdienst und bucht die Lieferung in den Vorrat", async () => {
-    const { plan } = await (await post("/api/plan", { ...basePlan, people: 1, mealTypes: ["dinner"] })).json();
+  // Benjamins Antwort 5 vom 10.12.2026 (Backlog V0.1 Teil 3): „Liefern lassen“ nur mit einem echten Anbieter. Den gibt es
+  // noch nicht; den Demo-Anbieter, der Bestellung und Lieferung nur simuliert, nennt der Server nur mit DELIVERY_DEMO=1.
+  const reis = { ingredientId: "reis", unit: "g", needed: 1, fromPantry: 0, packs: 1, packSize: 500, price: 1, leftover: 0, durable: true };
+  const demoApp = createApp({ ai: noAi, delivery: deliveryProvidersFromEnv({ DELIVERY_DEMO: "1" }) });
+  const atDemo = (method: string, path: string, body?: unknown) =>
+    demoApp.request(path, {
+      method,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { "Content-Type": "application/json", "X-Device-Id": DEVICE_A },
+    });
+
+  it("nennt ohne Einstellung keinen Lieferdienst und nimmt auch beim Demo-Anbieter nichts an", async () => {
+    const list = await request("GET", "/api/delivery/providers");
+    expect(list.status).toBe(200);
+    expect(await list.json()).toEqual([]);
+    expect((await post("/api/delivery/orders", { providerId: "demo", items: [reis] })).status).toBe(404);
+    const ordered = await (await atDemo("POST", "/api/delivery/orders", { providerId: "demo", items: [reis] })).json();
+    // Auch eine Bestellung, die ein Server mit Demo angenommen hat, kennt ein Server ohne Demo nicht.
+    expect((await request("GET", `/api/delivery/demo/orders/${ordered.id}`)).status).toBe(404);
+  });
+
+  it("nimmt den Demo-Anbieter nur mit DELIVERY_DEMO=1", () => {
+    expect(deliveryProvidersFromEnv({ DELIVERY_DEMO: "1" }).map((p) => p.id)).toEqual(["demo"]);
+    expect(deliveryProvidersFromEnv({ DELIVERY_DEMO: " 1 " }).map((p) => p.id)).toEqual(["demo"]);
+    for (const value of [undefined, "", "0", "true", "ja"]) expect(deliveryProvidersFromEnv({ DELIVERY_DEMO: value })).toEqual([]);
+  });
+
+  it("bestellt mit DELIVERY_DEMO=1 beim Demo-Lieferdienst und bucht die Lieferung in den Vorrat", async () => {
+    expect(await (await atDemo("GET", "/api/delivery/providers")).json()).toEqual([
+      { id: "demo", name: "Demo-Lieferdienst", description: "Simuliert Bestellung und Lieferung – zum Ausprobieren ohne echten Anbieter." },
+    ]);
+    const { plan } = await (await atDemo("POST", "/api/plan", { ...basePlan, people: 1, mealTypes: ["dinner"] })).json();
     const week = plan.weeks[0];
-    const orderRes = await post("/api/delivery/orders", { providerId: "demo", items: week.shoppingList });
+    const orderRes = await atDemo("POST", "/api/delivery/orders", { providerId: "demo", items: week.shoppingList });
     expect(orderRes.status).toBe(201);
     const order = await orderRes.json();
 
-    const { order: delivered, pantry } = await (await request("GET", `/api/delivery/demo/orders/${order.id}`)).json();
+    const { order: delivered, pantry } = await (await atDemo("GET", `/api/delivery/demo/orders/${order.id}`)).json();
     expect(delivered.status).toBe("geliefert");
     expect(pantry).toHaveLength(week.shoppingList.filter((i: { packs: number }) => i.packs > 0).length);
   });
 
   it("meldet unbekannte Lieferdienste", async () => {
-    const res = await post("/api/delivery/orders", {
-      providerId: "gibtsnicht",
-      items: [{ ingredientId: "reis", unit: "g", needed: 1, fromPantry: 0, packs: 1, packSize: 500, price: 1, leftover: 0, durable: true }],
-    });
-    expect(res.status).toBe(404);
+    expect((await atDemo("POST", "/api/delivery/orders", { providerId: "gibtsnicht", items: [reis] })).status).toBe(404);
   });
 });
 

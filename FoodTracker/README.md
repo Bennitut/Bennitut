@@ -12,25 +12,26 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Foto eines Kassenbons** | Claude liest jede Position (REWE, BILLA, Migros …), ordnet sie Zutaten zu und rechnet Mengen um → Vorrat. |
 | **Fragebogen** | Beim ersten Planen fragt die App nach Ernährungsweise (alles, pescetarisch, vegetarisch, vegan), religiösen Speiseregeln (halal, koscher), Unverträglichkeiten, Abneigungen, Ziel und Körperdaten (daraus der Kalorienbedarf), Personen, Mahlzeiten, Kochzeit, Lieblingsküchen, Budget und Abwechslung. |
 | **Monatsplan** | Plant immer 30 Tage in vier Wochenblöcken mit je eigener Einkaufsliste; Reste und Vorräte einer Woche gehen in die nächste. Der Plan richtet sich nach den Antworten aus dem Fragebogen. Optional schlägt Claude neue Rezepte nach Wunsch vor. |
-| **Profil (👤)** | Ernährungshistorie (7 Tage, 30 Tage, 1 Jahr oder alles – Kalorien pro Tag, Woche oder Monat, Durchschnitt pro erfasstem Tag, Makros, häufigste Gerichte, alle erfassten Tage zum Blättern), Essgewohnheiten jederzeit neu anpassen, Anzeigename, Sprache und Region. |
-| **Historie sichern** | Das Tagebuch wird nie automatisch gelöscht und liegt in einem eigenen Speicher (auch wenn Fotos den übrigen Speicher füllen; scheitert das Speichern, erscheint ein Hinweis). Mit Server wird es automatisch gesichert – mit Konto kommt es auf einem neuen Gerät oder nach dem Löschen der Browserdaten zurück. Ohne Server und Konto: Export als Tabelle (CSV) oder Sicherung (JSON) und Import ohne Duplikate. |
+| **Profil (👤)** | Ernährungshistorie (alles oder 7 Tage, 30 Tage, 1 Jahr – öffnet mit „Alles“, die Wahl merkt sich das Gerät; Kalorien pro Tag, Woche oder Monat, Durchschnitt pro erfasstem Tag, Makros, häufigste Gerichte, alle erfassten Tage zum Blättern), Essgewohnheiten jederzeit neu anpassen, Anzeigename, Sprache und Region. |
+| **Historie sichern** | Das Tagebuch wird für immer gespeichert – nichts löscht Einträge automatisch – und liegt in einem eigenen Speicher (auch wenn Fotos den übrigen Speicher füllen; scheitert das Speichern, erscheint ein Hinweis). Mit Server sichert die App es automatisch, sobald man zustimmt („Ja, sichern“ – gefragt wird auf „Heute“ nach dem ersten Eintrag und im Profil unter 💾 Sicherung) – mit Konto kommt es auf einem neuen Gerät oder nach dem Löschen der Browserdaten zurück; „Sicherung ausschalten“ im Profil widerruft die Einwilligung, der Server löscht die Sicherung (mit Konto für alle Geräte), danach bleibt sie aus, bis man sie wieder einschaltet. Ohne Server und Konto: Export als Tabelle (CSV) oder Sicherung (JSON) und Import ohne Duplikate. |
 | **Bilder & Videos** | Katalogrezepte haben frei lizenzierte Fotos (mit Urheber und Lizenz) und Links zu passenden YouTube-Kochvideos – je Sprache eines; die App zeigt nur Videos in der gewählten Sprache und sucht sonst auf YouTube in dieser Sprache. Dazu Suchlinks zu YouTube, TikTok und Instagram. Eigene Rezepte bekommen ein Foto (Kamera/Galerie) und einen Video-Link; importierte Rezepte behalten Vorschaubild und Originalbeitrag. |
-| **Fotos & Bewertungen** | Zu jedem Rezept eigene Fotos hinzufügen – privat oder öffentlich, mit Konto auf allen eigenen Geräten. Öffentliche Fotos landen in der Galerie des Rezepts und können bewertet werden; das bestbewertete wird allen als Rezeptbild gezeigt. Rezepte lassen sich mit 1–5 Sternen bewerten: gut bewertete stehen in „Entdecken“ oben und werden im Plan öfter eingeplant. |
-| **Konten & Rollen** | Konto mit E-Mail und Passwort oder Anmeldung mit Apple bzw. Google (optional – die App funktioniert auch anonym); Passwort ändern, Konto mit allen Daten löschen, Daten exportieren (im Profil unter „Konto verwalten“). Was das Gerät vorher ohne Konto auf dem Server hatte (Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen, Sicherung des Tagebuchs), gehört nach dem Anmelden dem Konto – ohne Doppeltes. Mit Konto sind **Plan, Einkaufsliste (mit Häkchen), Vorrat und Essgewohnheiten auf allen Geräten gleich** – auch nach dem Löschen der Browserdaten; ohne Konto bleiben sie auf dem Gerät. Nutzerverzeichnis aller Konten. **Admins** verwalten im Admin-Bereich Nutzer (Rollen vergeben, sperren), erledigen Meldungen, löschen Fotos und Community-Rezepte und können jedes Katalogrezept bearbeiten oder ausblenden – die Änderungen gelten für alle. |
+| **Fotos & Bewertungen** | Zu jedem Rezept eigene Fotos hinzufügen – privat oder öffentlich, mit Konto auf allen eigenen Geräten. Öffentliche Fotos landen in der Galerie des Rezepts und können bewertet werden; das bestbewertete wird allen als Rezeptbild gezeigt. Rezepte lassen sich mit 1–5 Sternen bewerten: gut bewertete stehen in „Entdecken“ oben und werden im Plan öfter eingeplant. Eigene Sterne für Rezepte und Fotos nimmt „Bewertung zurücknehmen“ wieder zurück (`DELETE /api/recipes/<id>/rating` bzw. `/api/photos/<id>/rating`; die App zeigt den Knopf nur, wenn der Server es in `/api/health` unter `ratings` nennt). |
+| **Konten & Rollen** | Konto mit E-Mail und Passwort oder Anmeldung mit Apple bzw. Google (optional – die App funktioniert auch anonym); Passwort ändern, Konto mit allen Daten löschen, Daten exportieren (im Profil unter „Konto verwalten“). Was das Gerät vorher ohne Konto auf dem Server hatte (Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen, Sicherung des Tagebuchs), gehört nach dem Anmelden dem Konto – ohne Doppeltes. Mit Konto sind **Plan, Einkaufsliste (mit Häkchen), Vorrat und Essgewohnheiten auf allen Geräten gleich** – auch nach dem Löschen der Browserdaten –, sobald man zustimmt („Ja, abgleichen“ – gefragt wird nach der Anmeldung auf „Heute“, im Plan und oben im Profil; das Ja gilt für das Konto auf allen Geräten); „Abgleich ausschalten“ im Profil widerruft, der Server löscht alles Abgeglichene. Ohne Konto bzw. ohne Ja bleiben sie auf dem Gerät. Nutzerverzeichnis aller Konten. **Admins** verwalten im Admin-Bereich Nutzer (Rollen vergeben, sperren), erledigen Meldungen, löschen Fotos und Community-Rezepte und können jedes Katalogrezept bearbeiten oder ausblenden – die Änderungen gelten für alle. |
 | **Rezepte verbessern** | „Problem melden“ markiert ein Rezept (Text, Mengen, Foto) zum späteren Verbessern (`GET /api/recipes/flags` listet die Meldungen). „Text mit KI verbessern“ lässt Claude Name, Schritte und Gewürze an Zutaten und Mengen anpassen; der neue Text kann übernommen oder verworfen werden. |
-| **Plan anpassen** | Einzelne Gerichte 🔒 fixieren oder ⇄ gegen ein passendes anderes Rezept tauschen; der Rest wird neu verteilt, damit trotzdem nichts übrig bleibt. Lieblingsrezepte werden bevorzugt eingeplant. |
+| **Plan anpassen** | Einzelne Gerichte 🔒 fixieren oder ⇄ gegen ein passendes anderes Rezept tauschen; der Rest wird neu verteilt, damit trotzdem nichts übrig bleibt. Vergangene Tage und Gegessenes bleiben dabei, wie sie waren. Lieblingsrezepte werden bevorzugt eingeplant. |
 | **Rezepte** | Eigene Rezepte anlegen und bearbeiten, Katalog- und Community-Rezepte als eigene Kopie anpassen, Favoriten markieren. |
 | **Instagram, TikTok & YouTube** | Link zu einem Koch-Video einfügen (Knopf „📋 Einfügen“ für einen kopierten Link, auf dem iPhone ohne Rückfrage; Tracking-Angaben wie `igsh` oder `si` fallen weg) oder über „Teilen“ an die installierte Web-App schicken (Android) → der Server holt die öffentlichen Angaben (Titel, Beschreibung, Vorschaubild), die KI liest daraus und (optional) aus dem gespeicherten Video – auch im Browser – ein Rezept mit Mengen. Das Video lädt die App mit Fortschritt hoch, der Server wertet Standbilder und Ton aus (mit Spracherkennung) und löscht es gleich danach; ältere Server bekommen 6 Einzelbilder daraus. Ohne lesbare Beschreibung rät die KI nicht aus dem Titel, sondern die App bittet um die Caption oder das Video. |
 | **Community** | Eigene Rezepte teilen, Rezepte anderer entdecken (beliebt/neu) und als Favorit speichern. Favoriten zählen als „Likes“. |
 | **Zero Waste** | Rezepte werden so kombiniert, dass gekaufte Packungen aufgebraucht werden; vorhandene Vorräte kommen zuerst dran; Verderbliches wird nur innerhalb der Haltbarkeit eingeplant; Reste geöffneter Dosen zählen als Verschwendung. Was trotzdem übrig wäre, wird als „♻️ Reste mitverwenden“ auf passende Gerichte verteilt. |
 | **Vorrat** | Eigener Tab mit dem aktuellen Lagerbestand der Küche, nach Kategorien sortiert, mit geschätzter Resthaltbarkeit („bald verbrauchen“), Mengen zum Nachzählen und Rezeptvorschlägen, die mit dem Vorhandenen kochbar sind. Was man in der Einkaufsliste abhakt, bucht ein Tipp auf „Abgehaktes in den Vorrat“ als ganze Packungen in den Vorrat – auch ohne Server; was später doch geliefert wird, kommt nicht doppelt dazu. |
-| **Lieferdienst** | Die Einkaufsliste wird mit einem Tipp bestellt. Gelieferte Ware landet automatisch im Vorrat. |
+| **Lieferdienst** | Vorbereitet, aber noch ohne echten Anbieter (dafür braucht es einen Partnervertrag): „Liefern lassen“ unter der Einkaufsliste erscheint nur, wenn der Server einen Anbieter nennt. Zum Testen gibt es den Demo-Lieferdienst mit `DELIVERY_DEMO=1` in `server/.env` – er bestellt die Einkaufsliste mit einem Tipp nur zum Schein, die „gelieferte“ Ware landet im Vorrat. |
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
+| **Darstellung** | Hell, dunkel oder wie das Gerät (Standard), unter 👤 Profil → 🌓 Darstellung. „Automatisch“ folgt dem iPhone, Android-Handy oder Browser und wechselt mit, sobald es sich umstellt; „Hell“ und „Dunkel“ gelten unabhängig davon – am Handy auch für Tastatur und Systemdialoge, im Browser auch für die Farbe der Browserleiste. Mit Konto gilt die Wahl auf allen eigenen Geräten. Schrift erreicht in beiden Farbschemata mindestens 4,5 : 1 Kontrast (WCAG AA). |
 | **Kontakt** | Unter 👤 Profil → ✉️ Kontakt (auch unter „Impressum & Datenschutz“): Thema, Nachricht, freiwillig Name und Antwortadresse. Mit Server per E-Mail an den Betreiber bzw. in den Admin-Bereich („Nachrichten“), ohne Server über die eigene E-Mail-App. Einzelheiten unter „Kontaktformular“. |
 | **Impressum & Datenschutz** | Unter 👤 Profil, in der Web-Version zusätzlich oben auf jeder Seite („Impressum“): Impressum (Angaben nach § 5 E-Commerce-Gesetz und Offenlegung nach § 25 Mediengesetz) und Datenschutzerklärung (Österreich, auf Deutsch). Die eigenen Angaben stehen an einer Stelle (`app/src/legal/angaben.ts`); solange eine fehlt, zeigt die App „Entwurf“, und die Web-Version für GitHub Pages wird nicht gebaut. |
 
-Kreislauf: **Plan → Einkaufsliste → Abhaken oder Bestellung → Vorrat → Kochen/Essen → Tagebuch.**
+Kreislauf: **Plan → Einkaufsliste → Abhaken → Vorrat → Kochen/Essen → Tagebuch.**
 
 ## Sprachen und Regionen
 
@@ -51,7 +52,8 @@ FoodTracker/
 │   ├── src/i18n/         Übersetzungen (de, en, fr, it, es)
 │   ├── src/legal/        Impressum und Datenschutzerklärung: angaben.ts (eigene Angaben, nur hier eintragen), texte.ts
 │   └── test/             Tests der App-Logik (Datum, Vorrat, Einkaufsliste → Vorrat, Nährwerte, Planer, Neuplanen, Übersetzungen, Rezepttexte, Rezeptlisten, Tagebuch und Historie, Abgleich mit dem Konto, Einwilligung vor der KI)
-├── docs/         SERVER-HOSTING.md (Server im Internet), MONETARISIERUNG.md (Konzept: kostenlos und Premium, Preise, KI-Kosten)
+├── docs/         SERVER-HOSTING.md (Server im Internet), GOOGLE-ANMELDUNG.md (Client-ID für „Mit Google anmelden“),
+│                 MONETARISIERUNG.md (Konzept: kostenlos und Premium, Preise, KI-Kosten)
 │   ├── store/    Store-Vorbereitung: Anleitung mit Kosten und Hürden (README.md), Texte für App Store und Google Play
 │   │             auf Deutsch und Englisch (de.md, en.md); die Bau-Profile stehen in app/eas.json
 │   └── recht/    Entwürfe für Impressum und Datenschutzerklärung (Österreich) mit Platzhaltern für die eigenen Angaben
@@ -92,7 +94,7 @@ Einmalig in PowerShell:
 winget install Git.Git
 winget install OpenJS.NodeJS.LTS
 winget install Ollama.Ollama
-winget install Gyan.FFmpeg     # für den Rezept-Import aus hochgeladenen Videos (Standbilder und Ton)
+# ffmpeg für den Video-Import installiert start-test.cmd beim ersten Start selbst (winget install --id Gyan.FFmpeg -e)
 # PowerShell schließen und neu öffnen, dann:
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   # sonst blockiert PowerShell npm
 ollama pull gemma4:e4b                                # KI-Modell, das auch Bilder versteht (rund 9,4 GB)
@@ -101,7 +103,8 @@ ollama pull gemma4:e4b                                # KI-Modell, das auch Bild
 Jedes Mal: **`FoodTracker\start-test.cmd` doppelklicken** – oder eine Verknüpfung darauf (Rechtsklick auf die Datei →
 „Weitere Optionen anzeigen“ → „Senden an“ → „Desktop (Verknüpfung erstellen)“). Das Skript holt zuerst selbst den
 neuesten Stand (`git pull`; ohne Aktualisieren: `start-test.cmd --ohne-pull`), installiert bei Bedarf die Pakete
-(`npm install` in `server` und `app`), legt beim ersten Mal `server\.env` aus `server\.env.example` an, startet den
+(`npm install` in `server` und `app`), legt beim ersten Mal `server\.env` aus `server\.env.example` an, installiert
+einmalig ffmpeg für den Video-Import, falls es fehlt (mit winget, siehe „Video-Import mit Ton“), startet den
 Server in einem eigenen Fenster und danach Expo. Im Expo-Fenster die Taste **`w`** öffnet die App im Browser; am iPhone
 den QR-Code mit der Kamera scannen, unter Android in Expo Go (Handy und Laptop im selben WLAN).
 
@@ -128,8 +131,8 @@ erst nach dem Server gestartet wird. Fest wählen mit `AI_PROVIDER=claude` oder 
 mit `OLLAMA_MODEL` (Alternative mit Bildverständnis: `qwen3-vl:8b`). Claude nimmt je Funktion das günstigste Modell, das
 taugt – Haiku 5.5 für Übersetzen und „Text verbessern“, Sonnet 5.5 für Foto, Kassenbon, Import und KI-Wünsche; ändern
 mit `CLAUDE_MODEL` bzw. `CLAUDE_MODEL_<FUNKTION>`. Bei jeder KI-Anfrage zeigt das Server-Fenster Modell, Dauer, Tokens
-und die geschätzten Kosten („rund 0,0078 $“, bei Ollama „kostenlos“). Lokal dauert eine Antwort oft 20–90 Sekunden, die
-erste länger (das Modell wird geladen). Kommt genau dieselbe Anfrage noch einmal – dasselbe Foto, derselbe Beitrag,
+und die geschätzten Kosten („rund 0,0078 $“, bei Ollama „kostenlos“). Lokal dauert eine Antwort oft 20–90 Sekunden;
+das Modell lädt der Server vorher eigens (siehe „KI ist langsam“ unten). Kommt genau dieselbe Anfrage noch einmal – dasselbe Foto, derselbe Beitrag,
 dasselbe Rezept in dieselbe Sprache, etwa nach einem Verbindungsabbruch –, antwortet der Server 24 Stunden lang aus dem
 Zwischenspeicher, ohne die KI erneut zu fragen (im Fenster „aus dem Zwischenspeicher … kostenlos“; nicht bei
 KI-Wünschen im Plan, die sollen bei jedem neuen Plan Neues bringen; `AI_CACHE_HOURS`, `0` = aus). Mit Claude gilt ein
@@ -142,12 +145,39 @@ Server ist keine KI eingerichtet“ – alles andere geht auch so. Alle Variable
 ersten KI-Funktion fragt die App einmal um Erlaubnis (widerrufbar im Profil unter „KI-Funktionen“); KI-Anfragen ohne
 Einwilligung lehnt der Server ab (`403 ai_consent_required`, Header `X-AI-Consent`).
 
+**KI ist langsam (Ollama):** Beim Start lädt der Server das Modell vor; das Server-Fenster meldet, sobald es bereit ist,
+und ob es auf der Grafikkarte rechnet („rechnet auf der Grafikkarte (5,3 von 6,6 GB im Grafikspeicher)“) oder
+größtenteils auf dem Prozessor – dann dauern Antworten oft Minuten statt Sekunden, und Importe können am Zeitlimit
+scheitern. Ein Teil im Arbeitsspeicher ist normal (im Beispiel der Ollama-Doku liegt rund ein Fünftel von gemma4
+dort). Dasselbe zeigt `ollama ps` in der Spalte PROCESSOR (z. B. „19%/81% CPU/GPU“), `/api/health` unter `ai.memory`
+und die Server-Zeile im Profil der App. Was helfen kann:
+
+1. Ollama und den NVIDIA-Treiber aktualisieren: `winget upgrade Ollama.Ollama`; Ollama braucht unter Windows einen
+   NVIDIA-Treiber ab 551.61 (`nvidia-smi` zeigt oben „Driver Version“). Danach Ollama neu starten (Symbol unten rechts →
+   Quit, dann aus dem Startmenü) und den Server ebenso.
+2. Laptop ans Netzteil und die Grafikkarte nicht abschalten (Energiesparmodus bzw. ein Modus „nur integrierte Grafik“
+   im Programm des Herstellers). Programme schließen, die viel Grafikspeicher belegen – `nvidia-smi` listet sie.
+3. Welche Grafikkarte Ollama gefunden hat, steht beim Start von Ollama in `%LOCALAPPDATA%\Ollama\server.log` (Win+R,
+   `explorer %LOCALAPPDATA%\Ollama`). Nimmt es die eingebaute Grafik statt der NVIDIA-Karte, laut Ollama-Doku die
+   Windows-Umgebungsvariable `GGML_VK_VISIBLE_DEVICES` auf die Nummer der NVIDIA-Karte setzen (oder Vulkan mit
+   `OLLAMA_VULKAN=0` ausschalten), dann Ollama neu starten.
+
+Fürs Laden hat der Server 5 Minuten, für die Antwort danach `OLLAMA_TIMEOUT_SECONDS` (Standard 240, höchstens 300). Das
+Modell bleibt nach der letzten Anfrage 30 Minuten im Speicher (`OLLAMA_KEEP_ALIVE`, z. B. `2h`, `-1` = bis Ollama beendet
+wird); danach lädt die nächste KI-Funktion es neu, und die App zeigt solange „Die KI wird gestartet …“.
+
 **Instagram:** Instagram gibt die Beschreibung ohne Anmeldung oft nicht heraus. Dann die Caption des Beitrags
 kopieren und beim Import ins Feld „Beschreibung“ einfügen – oder das Reel speichern bzw. beim Abspielen eine
 Bildschirmaufnahme machen und unter „Gespeichertes Video“ auswählen.
 
-**Video-Import mit Ton (optional):** Mit ffmpeg (oben) wertet der Server hochgeladene Videos selbst aus – Standbilder für
-Texteinblendungen, dazu den Ton. Damit die KI auch das **Gesprochene** bekommt, braucht es zusätzlich einen
+**Video-Import mit Ton (optional):** Mit ffmpeg wertet der Server hochgeladene Videos selbst aus – Standbilder für
+Texteinblendungen, dazu den Ton. ffmpeg (mit ffprobe) installiert `start-test.cmd` beim Start einmalig mit
+`winget install --id Gyan.FFmpeg -e`, falls `npm run ffmpeg:check` (im Ordner `server`) es nicht findet. Der Server sucht
+es im PATH und danach selbst in den Ordnern von winget (`%LOCALAPPDATA%\Microsoft\WinGet` bzw.
+`C:\Program Files\WinGet`) – der PATH dorthin gilt erst in neuen Fenstern und zeigt bei diesem Paket manchmal auf den
+falschen Ordner. Liegt ffmpeg woanders, in `server\.env` `FFMPEG_PATH` eintragen; dann sucht der Server nur dort. Aktuell
+halten mit `winget upgrade Gyan.FFmpeg` – der Server liest damit Videos von anderen, sobald er über den Tunnel erreichbar
+ist. Damit die KI auch das **Gesprochene** bekommt, braucht es zusätzlich einen
 Whisper-Server, z. B. [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (Open Source, kostenlos, läuft auf dem
 Prozessor oder der Grafikkarte): unter „Releases“ die Windows-Fassung herunterladen (mit NVIDIA-Grafikkarte die mit
 „cublas“ im Namen; welche Dateien eine Version anbietet, ändert sich), entpacken, ein mehrsprachiges Modell laden (z. B.
@@ -322,8 +352,9 @@ cloudflared tunnel --url http://127.0.0.1:11435     # zweites Fenster: https-Adr
 ```
 
 Beim Server im Internet `OLLAMA_URL` (Adresse des Tunnels), `OLLAMA_API_KEY` (= `OLLAMA_RELAY_KEY`) und
-`AI_PROVIDER=ollama` setzen. Die Weiterleitung lässt nur `GET /api/tags`, `GET /api/version` und `POST /api/chat` durch
-(kein Herunterladen oder Löschen von Modellen), nur mit `Authorization: Bearer <Schlüssel>`, bis 32 MB pro Anfrage, und
+`AI_PROVIDER=ollama` setzen. Die Weiterleitung lässt nur `GET /api/tags`, `GET /api/version`, `GET /api/ps` und
+`POST /api/chat` durch, dazu `POST /api/generate` nur zum Laden des Modells (kein Prompt; kein Herunterladen oder Löschen
+von Modellen), nur mit `Authorization: Bearer <Schlüssel>`, bis 32 MB pro Anfrage, und
 gibt weder den Schlüssel noch andere Header an Ollama weiter. Lehnt sie den Schlüssel ab, sagen es die Startmeldung und
 `/api/health` (`reason: "unauthorized"`). Einzelheiten und Grenzen (wechselnde Adresse beim Quick Tunnel, Cloudflare
 bricht nach 125 Sekunden ohne Antwort ab): [`docs/SERVER-HOSTING.md`](docs/SERVER-HOSTING.md), „KI vom Laptop“.
@@ -361,7 +392,7 @@ Server eine andere Datenbank als beim letzten Abgleich, gleicht die App von vorn
 
 **Ohne Server** funktionieren Rezepte, Ernährungsplan, Tauschen/Fixieren, Vorrat und Tagebuch trotzdem:
 Katalog und Zero-Waste-Planer sind in die App eingebaut. Den Server braucht man nur für Foto-/Bon-Erkennung,
-KI-Rezepte, Import, Übersetzen, Community und Bestellungen.
+KI-Rezepte, Import, Übersetzen und Community.
 
 **Im Browser:** In `npx expo start` die Taste `w` drücken (Entwicklung, nutzt den Server auf demselben Rechner).
 `npm run web:export` baut die statische Web-Version nach `app/dist/` – eine Single-Page-App, die ohne Server
@@ -372,9 +403,9 @@ gehen überall, HEVC-Videos vom iPhone nur, wo der Browser sie abspielen kann), 
 App. Installiert auf Android, erscheint FoodTracker im „Teilen“-Menü (Web Share Target): Ein geteilter Link öffnet den
 Rezept-Import. Ohne fest eingetragenen
 Server (`EXPO_PUBLIC_API_URL` beim Export) fragt die Web-Version keinen Server an; Foto-/Bon-Erkennung, Import,
-Übersetzen, Community, Bestellungen, Bewertungen, „Problem melden“, „Text mit KI verbessern“ und die Anmeldung zeigen
-dann „🚧 Bald verfügbar“ statt einer Fehlermeldung, eigene Fotos bleiben privat, das Feld für KI-Wünsche im Plan ist
-ausgeblendet. Lokal ansehen: `npm run web:export`, dann `npx expo serve` (liefert `dist/` aus; bei `/` anfangen,
+Übersetzen, Community, Bewertungen, „Problem melden“, „Text mit KI verbessern“ und die Anmeldung zeigen
+dann „🚧 Bald verfügbar“ statt einer Fehlermeldung, eigene Fotos bleiben privat, das Feld für KI-Wünsche im Plan und
+„Liefern lassen“ sind ausgeblendet. Lokal ansehen: `npm run web:export`, dann `npx expo serve` (liefert `dist/` aus; bei `/` anfangen,
 Direktlinks geben dort 404).
 
 **Online (GitHub Pages):** https://bennitut.github.io/Bennitut/ – der Workflow `.github/workflows/foodtracker-pages.yml`
@@ -405,6 +436,7 @@ cd app && npm run web:account   # Konten und Einwilligung vor der KI im Browser 
                                 # leere Daten im Temp-Ordner)
 cd app && npm run web:e2e       # Ende zu Ende wie beim Ausprobieren: Konto, Daten, abmelden, Browserdaten löschen,
                                 # anmelden – alles wieder da; Rezept aus einem Testvideo mit Ton (Port 3919, braucht ffmpeg)
+cd app && npm run web:google    # „Mit Google anmelden“ im Browser mit nachgebautem Google und Testschlüssel (Port 3921)
 cd server && npm run docker:smoke   # Docker-Image bauen und als Container prüfen (braucht Docker und curl)
 ```
 
@@ -412,7 +444,8 @@ Einzeln: `npm run typecheck` und `npm test` (in beiden Ordnern) bzw. `npm run li
 Die Tests der App (`app/test/`) laufen mit dem Test-Runner von Node (`node:test`, TypeScript über `tsx`) in wenigen
 Sekunden – ohne Simulator und ohne native Module. Sie prüfen die Datumslogik in mehreren Zeitzonen (auch an den Tagen
 der Zeitumstellung), Vorrat und Haltbarkeit, Nährwerte und Kalorienbedarf, den Planer so, wie die App ihn ohne Server
-aufruft (mit den Einkaufslisten ist jedes Gericht kochbar), Neuplanen und Tauschen (Startdatum, fixierte Gerichte),
+aufruft (mit den Einkaufslisten ist jedes Gericht kochbar), Neuplanen und Tauschen (Startdatum, fixierte Gerichte,
+Vergangenes und Gegessenes bleibt ohne 🔒, der Haken „Gegessen“ wandert mit dem Gericht),
 die Übersetzungen (gleiche Platzhalter in allen Sprachen, kein doppeltes Emoji in Kartentiteln), die Rezepttexte
 je Sprache (Fallback auf Englisch, wann „Übersetzen“ erscheint, mit KI verbesserte Texte), die langen Rezeptlisten
 („Entdecken“ und Tauschen zeigen zuerst 30 Rezepte, Sortierung nach Bewertung), die Links beim Rezept-Import (Link in
@@ -420,7 +453,7 @@ geteiltem Text finden, Plattform nach Host ohne Täuschung, Tracking entfernen, 
 Einzelbilder aus Videos (Zeitpunkte, Größe, Dauer im Browser in Sekunden) und „Abgehaktes in den Vorrat“ (ganze
 Packungen, nichts doppelt – auch nicht, wenn danach eine Bestellung geliefert wird) sowie Tagebuch und Historie (Umzug
 aus dem alten Speicherort, nichts wird automatisch gelöscht, Löschmarken, Abgleich mit dem echten Server-Speicher,
-Auswertung bis „Alles“, CSV und Import ohne Duplikate), Impressum/Datenschutz (Platzhalter erkennen, vollständige
+Auswertung bis „Alles“, „Alles“ als Standard und die gemerkte Wahl, CSV und Import ohne Duplikate), Impressum/Datenschutz (Platzhalter erkennen, vollständige
 Texte ohne Server, Teil B nur mit Server, lückenlose Nummerierung) und die Anmeldung (Sitzung im eigenen Speicher, Umzug
 vom alten Speicherort, gesperrter Schlüsselbund; Passwortlänge genau wie im Server, E-Mail-Adresse, Wartezeit nach zu
 vielen Versuchen) sowie die Einwilligung vor der KI (gilt nur für die aktuelle Fassung, Unlesbares heißt „nicht erlaubt“,
@@ -451,8 +484,9 @@ gleichzeitige Versuche mit dem Code, Umzug aus `users.json`), Community-Rezepte,
 Admin-Änderungen auf beiden Datenbanken (Fotos als Dateien, nur echte Bilder, Bilddateien verschwinden mit dem Foto,
 dem Rezept bzw. dem Konto, Übernahme ins Konto ohne Doppeltes, Umzug aus `community.json`, `feedback.json` und
 `recipe-overrides.json`), die Auslieferung der Bilder, Planer, KI-Anbieter mit nachgebautem Ollama (auch mit Schlüssel
-über die Weiterleitung `ollama:relay`: nur drei Pfade, nur mit Schlüssel, nichts davon an Ollama, Größengrenze, Ollama
-aus oder zu langsam, kein Schlüssel über http ins Internet), CORS, den Dev-Login (nie über einen Proxy oder Tunnel),
+über die Weiterleitung `ollama:relay`: nur die nötigen Pfade, Laden ohne Prompt, nur mit Schlüssel, nichts davon an Ollama, Größengrenze, Ollama
+aus oder zu langsam, kein Schlüssel über http ins Internet; Modell vor der ersten Antwort mit eigenem Zeitlimit laden,
+nur einmal bei gleichzeitigen Anfragen, Grafikkarte oder Prozessor im Server-Fenster und in `/api/health`), CORS, den Dev-Login (nie über einen Proxy oder Tunnel),
 den Betrieb im Container (Lebenszeichen ohne KI, Health-Check samt Zeitlimit gegen den echten Server, Dev-Login nur zum Testen,
 Startmeldung ohne WLAN und ohne Zugangsdaten aus `OLLAMA_URL`, Dockerfile und `.dockerignore`), den Objektspeicher für
 Fotos (Signatur mit den Beispielen der AWS-Doku; Speichern, Lesen, Löschen und seitenweises Auflisten gegen einen
@@ -475,7 +509,10 @@ Einwilligung keine Anfrage an die KI geht (`403 ai_consent_required` für jede K
 geprüft, Planen ohne Wünsche braucht keine), den Monatsdeckel für die KI-Kosten (`aiBudget.test.ts`: Zählung je Konto,
 ohne Konto gemeinsam und für alle in SQLite und Postgres, `429 ai_budget_exceeded` mit Bereich und Tag, Abbruch vor dem
 Laden eines Beitrags, Zwischenspeicher und Ollama kostenlos, unbrauchbare Antworten zählen mit, Export, Konto löschen
-und Löschen nach dem Folgemonat) sowie die Sicherheit im Internet (`security.test.ts`: nur über https mit
+und Löschen nach dem Folgemonat), die Speicherfristen (`retention.test.ts`: Sicherung ohne Konto nach 12 Monaten ohne
+Anfrage samt Löschmarken und Revision, auf den Tag genau, jede Anfrage des Geräts verlängert, Geräte ohne Sicherung
+bleiben unbekannt, Meldungen nach 12 Monaten, je Gerät und Tag ein Schreiben, in SQLite und Postgres) sowie die
+Sicherheit im Internet (`security.test.ts`: nur über https mit
 Umleitung bzw. `403 https_required` und HSTS, Header jeder Antwort, Größengrenzen mit und ohne Content-Length,
 `TRUST_PROXY` in allen Varianten – gefälschte Header helfen nicht am Rate-Limit vorbei –, Hinweise ohne Adressen,
 Rate-Limits für alle Anfragen, KI je Adresse und Konto, Uploads und die Sicherung ohne Konto, Protokolle ohne
@@ -483,9 +520,11 @@ E-Mail-Adressen, Tokens und Passwörter, kaputtes JSON als 400 ohne Protokoll) u
 enthält (`repoSecrets.test.ts`: Schlüssel, Passwörter in Adressen, private Schlüssel, `.env`-Dateien und Datenbanken in
 allen eingecheckten Dateien).
 Der Web-Rauchtest öffnet jede Seite in headless Chromium und spielt Fragebogen → Monatsplan → Einkauf (zwei Zeilen
-abhaken und in den Vorrat buchen) → Vorrat durch, danach „Entdecken“ und Tauschen (nicht alle Fotos auf einmal),
+abhaken und in den Vorrat buchen) → Vorrat durch, danach „Entdecken“ und Tauschen (nicht alle Fotos auf einmal;
+Gegessenes bleibt, und mit Playwrights Uhr drei Tage später auch die vergangenen Tage; zwei Tage später „Neu planen“
+stehen die alten Tage unter „🕘 Verlauf“),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
-Ernährungshistorie (Umzug in den eigenen Speicher, „Alles“, Export, Import nach gelöschten Browserdaten, Hinweis bei
+Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
 vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
 Rezept-Import mit einem nachgestellten Server (`page.route`): Link über „Teilen“ (`share_target` im Manifest) und aus
 der Zwischenablage ohne Tracking, YouTube je nach `import.platforms`, 6 Einzelbilder aus einer Video-Datei (WebM, mit
@@ -494,11 +533,17 @@ ffmpeg erzeugt – ohne ffmpeg übersprungen), Anfrage mit Einwilligung, Rezept 
 Abfangen keine Dateien sieht), die Schritte der Auswertung, „Abbrechen“ und zu große Videos; er braucht Playwright (einmalig
 im App-Ordner: `npm install --no-save playwright && npx playwright install chromium`).
 `npm run web:account` baut die Web-Version für einen Server auf Port 3917, startet ihn mit leeren Daten und spielt im
-Browser durch: Umzug einer Tagebuch-Sicherung aus `data/diary/` beim Start, Umzug von Community-Rezepten, Fotos mit
+Browser durch: Umzug einer Tagebuch-Sicherung aus `data/diary/` beim Start, die Sicherung des Tagebuchs ohne Konto erst
+nach „Ja, sichern“ (Frage auf „Heute“, „Nein“ löscht eine ältere Sicherung, „Sicherung ausschalten“ widerruft und löscht,
+nach dem Neuladen kein Abgleich, älterer Server ohne Einwilligungen), Umzug von Community-Rezepten, Fotos mit
 Sternen und Admin-Änderungen aus den JSON-Dateien (die App zeigt die Fotos danach vom Server: Galerie, Foto eines
 geteilten Rezepts, geändertes Katalogrezept), Umzug der Anmeldung aus einer älteren Version, Fehler vor dem Absenden, Hinweis zur Zustimmung eines Elternteils, Registrieren (Sterne, die das
-Gerät vorher ohne Konto vergeben hat, und sein Tagebuch gehören danach dem Konto), Anmeldung nach dem Neuladen, Passwort ändern, Abmelden, altes und neues Passwort, „Passwort vergessen?“ bis zum (falschen) Code, „Meine
-Daten exportieren“ (mit Tagebuch) und Konto löschen (danach ist auch das Tagebuch des Kontos weg); dazwischen Fragebogen, Monatsplan und zwei
+Gerät vorher ohne Konto vergeben hat, und sein Tagebuch gehören danach dem Konto), der Abgleich mit dem Konto erst nach
+„Ja, abgleichen“ (Frage oben im Profil, vorher kein `/api/sync`; in frischen Browsern gilt das Ja des Kontos ohne neue
+Frage), Anmeldung nach dem Neuladen, Passwort ändern, Abmelden, altes und neues Passwort, „Passwort vergessen?“ bis zum (falschen) Code, „Meine
+Daten exportieren“ (mit Tagebuch), „Abgleich ausschalten“ (Rückfrage, der Server löscht alles Abgeglichene samt Fotos,
+danach geht nichts mehr hoch; wieder eingeschaltet gleicht die App von vorn ab) und Konto löschen (danach ist auch das
+Tagebuch des Kontos weg); dazwischen Fragebogen, Monatsplan und zwei
 gebuchte Zeilen, die in einem frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurückkommen, und eine dort
 abgehakte Zeile, die im ersten Browser ankommt; ein älterer Server ohne `photos` (nachgestellt: lehnt ab wie bis
 03.12.2026) – ein Favorit kommt an, ein neues Foto wartet, keine Anfragen in Schleife, Hinweis im Profil, nach dem
@@ -512,12 +557,22 @@ App gleicht von vorn ab; zurück zur Standard-Adresse gilt die alte Geräte-ID.
 halbe Minute plus Bauen): Konto anlegen; Fragebogen und Monatsplan, eine Mahlzeit „Gegessen“, zwei Zeilen der
 Einkaufsliste abhaken und in den Vorrat buchen, ein Favorit; warten, bis alles beim Server ist; abmelden, Browserdaten
 löschen (alles, was die Seite gespeichert hat), neu anmelden – Plan, Tagebuch, Häkchen, Vorrat und Favorit sind
-wieder da. Dann ein Rezept aus einem selbst erzeugten Testvideo mit Ton (8 Sekunden WebM): Die App lädt es hoch, der
-Server zieht mit echtem ffmpeg 6 Standbilder und den Ton heraus und schickt den Ton an Whisper, Bilder, Gesprochenes
+wieder da. Dann ein Rezept aus einem selbst erzeugten Testvideo mit Ton (8 Sekunden WebM): Das nachgebaute Ollama hat
+das Modell inzwischen entladen, der Server lädt es neu (die App zeigt solange „Die KI wird gestartet …“, das
+Server-Fenster danach „rechnet auf der Grafikkarte“), die App lädt das Video hoch, der Server zieht mit echtem ffmpeg
+6 Standbilder und den Ton heraus (außer unter Windows liegt ffmpeg dabei nur in einem nachgebauten Ordner von winget,
+nicht im PATH – wie direkt nach der Installation durch `start-test.cmd`) und schickt den Ton an Whisper, Bilder, Gesprochenes
 und Beschreibung an die KI – beide sind nachgebaut, damit der Test ohne Grafikkarte und ohne Kosten läuft; danach
 liegt nichts mehr vom Video auf dem Server. Zum Schluss noch einmal Browserdaten löschen und anmelden: Das importierte
 Rezept ist mit dem Konto wieder da. Der Test-Server bekommt eine leere Datenbank im Temp-Ordner; Werte aus
 `server/.env`, die den Test verfälschen würden (Datenbank, Objektspeicher, KI, Proxy), überschreibt das Skript.
+`npm run web:google` prüft „Mit Google anmelden“ im Browser, ohne dass etwas zu Google geht: Das Skript von Google
+beantwortet Playwright mit einem Nachbau, die ID-Tokens signiert der Test mit einem eigenen Schlüssel, und dem Server
+gibt ein Vorlademodul diesen Schlüssel statt der Schlüssel von Google (sonst prüft er wie im Betrieb). Geprüft wird:
+vor dem Tippen keine Anfrage nach draußen, ein gesperrtes Skript ergibt eine Meldung und beim nächsten Tippen einen
+neuen Versuch, das Skript lädt je Seite einmal; eine neue Google-Adresse bekommt ein neues Konto; zu einer Adresse mit
+Konto mit Passwort fragt die App nach dem Passwort (falsch abgelehnt, richtig verknüpft, danach ohne Frage im selben
+Konto); „Eigenes Konto nur für Google anlegen“ ergibt ein zweites Konto.
 `npm run docker:smoke` baut das Image, startet es mit einem Volume, wartet, bis der Health-Check „healthy“ meldet, und
 prüft: im Image nur `dist/`, `node_modules/` (ohne Werkzeuge zum Bauen und Testen) und `package.json`, der Server läuft
 nicht als root, Lebenszeichen und `/api/health`, CORS für die Web-Version (und nicht für fremde Websites), Dev-Login aus
@@ -543,7 +598,13 @@ Offene Aufgaben und Ideen stehen in [BACKLOG.md](BACKLOG.md).
 Der Monatsplan besteht aus vier Blöcken (7, 7, 8 und 8 Tage). Jeder Block wird so geplant und
 bekommt die haltbaren Reste und den Vorrat des vorherigen Blocks; Gerichte der Vorwoche werden
 etwas seltener gewählt, damit der Monat abwechslungsreich bleibt. Beim Tauschen wird nur ab der
-betroffenen Woche neu geplant. Auf dem Handy rechnet die App Woche für Woche mit Fortschrittsanzeige.
+betroffenen Woche neu geplant; schon vergangene Tage und Gegessenes behandelt der Planer dabei wie fixierte Gerichte
+(ohne 🔒, `app/src/lib/replan.ts`). „Neu planen“ beginnt einen neuen Monat ab heute und nimmt das Gegessene von heute
+mit. Auf dem Handy rechnet die App Woche für Woche mit Fortschrittsanzeige.
+Ersetzt ein neuer Plan den alten (auf dem Gerät oder über den Abgleich), bleiben dessen vergangene Tage im **Verlauf**:
+im Plan neben den Wochen unter „🕘 Verlauf“, neueste zuerst, je Tag die Gerichte mit Portionen, kcal und „✓ Gegessen“,
+in Seiten zu 30 Tagen. Nichts daraus wird automatisch gelöscht; gespeichert wird er wie das Tagebuch unter eigenen
+Schlüsseln, ein Teil pro Jahr (`app/src/lib/planHistory.ts`). Abgleich mit dem Konto: kommt mit V4.1 Teil 3.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
@@ -579,16 +640,24 @@ Der Server liest außerdem diese Umgebungsvariablen:
 |---|---|
 | `ADMIN_EMAILS` | Kommagetrennte E-Mail-Adressen, die bei der Anmeldung automatisch Admin werden (z. B. deine eigene). Konten mit Passwort erst mit bestätigter Adresse (bisher durch einmal „Passwort vergessen?“), sonst könnte sich jede:r mit dieser Adresse registrieren. Weitere Admins vergibst du danach im Admin-Bereich. |
 | `APPLE_BUNDLE_IDS` | Bundle-IDs für „Mit Apple anmelden“. Standard `host.exp.Exponent` (Expo Go); für die eigene App `com.bennitut.foodtracker` ergänzen. |
-| `GOOGLE_CLIENT_IDS` | OAuth-Client-IDs aus der Google Cloud Console (iOS, Android, Web), kommagetrennt. |
+| `GOOGLE_WEB_CLIENT_ID` | Client-ID vom Typ „Webanwendung“ aus der Google Cloud Console für „Mit Google anmelden“ im Browser (anlegen: [`docs/GOOGLE-ANMELDUNG.md`](docs/GOOGLE-ANMELDUNG.md)); die App bekommt sie über `/api/auth/config`. Den Clientschlüssel (`GOCSPX-…`) nimmt der Server hier nicht an – die App bekäme ihn –, die Startmeldung sagt es. Hat die von Google bestätigte Adresse schon ein Konto mit Passwort, legt der Server nicht still ein zweites Konto an: Die App fragt einmal nach dem Passwort und verbindet Google mit diesem Konto (oder legt auf ausdrücklichen Wunsch ein eigenes an). |
+| `GOOGLE_CLIENT_IDS` | Weitere OAuth-Client-IDs aus der Google Cloud Console (iOS, Android für einen eigenen Build), kommagetrennt. |
 | `ALLOW_DEV_LOGIN` | `1` erlaubt eine Test-Anmeldung nur mit Name/E-Mail – **nur zum Ausprobieren, nie auf einem öffentlichen Server**. Anfragen über einen Tunnel oder Proxy (Header wie `CF-Connecting-IP` oder `X-Forwarded-For`) lehnt der Server dafür ab, im Betrieb (`NODE_ENV=production`) wirkt die Variable gar nicht. |
 
-In der App kommen die Google-Client-IDs aus `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`
-und `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (z. B. in `app/.env`).
+Die App holt die Client-ID für Websites vom Server (`/api/auth/config`); nur wenn der Server keine nennt, nimmt sie
+`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (z. B. in `app/.env`).
 
 - **Apple** funktioniert auf dem iPhone auch in Expo Go. Für die eigene App braucht es die Funktion „Sign in with Apple“
   im Apple-Developer-Konto (in `app.json` schon aktiviert).
-- **Google** braucht einen eigenen Build der App (`npx expo run:ios` bzw. EAS Build) und die Client-IDs; in Expo Go
-  ist die Google-Anmeldung nicht möglich.
+- **Google** geht im Browser („Google Identity Services“, der Knopf von Google): über https (z. B. die Web-Version auf
+  GitHub Pages) oder auf dem Laptop selbst unter `http://localhost:8081`. Die Client-ID dafür legst du einmal kostenlos
+  in der Google Cloud Console an – Schritt für Schritt in [`docs/GOOGLE-ANMELDUNG.md`](docs/GOOGLE-ANMELDUNG.md); das
+  Serverfenster zeigt unter „Google-Anmeldung“, ob sie wirkt. Das Skript von Google lädt die App erst, wenn
+  jemand auf „Mit Google anmelden“ tippt; danach zeigt sie den Knopf von Google. Über `http://192.168.…` (z. B. vom
+  Handy im WLAN) lässt Google es nicht zu, dort steht ein Hinweis. **In Expo Go geht die Google-Anmeldung nicht**
+  (Expo: „Expo Go cannot be used for local development and testing of OAuth“); die App sagt dort, warum, und bietet E-Mail
+  und Passwort an. Im Browser lässt sich Google danach mit demselben Konto verknüpfen. Eine Anmeldung in der eigenen App
+  bräuchte eine native Bibliothek und damit einen eigenen Build (unter „Ideen und Erkenntnisse“ im Backlog).
 - Zum Ausprobieren: `ALLOW_DEV_LOGIN=1 ADMIN_EMAILS=du@example.com npm start` und in der App unter 👤 → „Anmelden
   oder registrieren“ die Test-Anmeldung mit dieser E-Mail nutzen – du bist dann Admin.
 
@@ -673,6 +742,13 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
     löscht die der Galerie nie – die verschwindet mit dem Foto in der Galerie. So zeigen auch die anderen Geräte des
     Kontos das Foto (im Rezept und als Rezeptbild) und können es löschen; „Öffentlich machen“ geht nur auf dem Gerät,
     auf dem das Foto liegt.
+  - `history` – der Verlauf vergangener Plan-Tage („🕘 Verlauf“ im Plan, `app/src/lib/planHistory.ts`), ebenfalls nur
+    mit Konto: je Tag ein Eintrag mit dem Datum als ID (`2026-12-08`) und `{ meals }` – je Mahlzeit Rezept (ID und
+    Name), Portionen, kcal pro Portion und ob gegessen; höchstens 40.000 Tage (rund 109 Jahre). Über den Abgleich
+    verschwindet nichts daraus: Die App schickt keine Löschmarken und übernimmt keine. Kommt eine neuere Fassung eines
+    Tages, behält die App die Mahlzeiten, die nur sie an dem Tag kennt, und schickt den Tag zusammen wieder hoch. Ersetzt
+    ein Abgleich den Plan, kommen dessen vergangene Tage in den Verlauf und gehen ebenfalls ins Konto. Nur „Konto
+    löschen“ löscht den Verlauf auf dem Server; „Meine Daten exportieren“ enthält ihn (`planHistory`, nach Datum).
 - **Fotos** (Galerie der Rezepte, Foto eines geteilten bzw. eigenen Rezepts) speichert der Server als Bilddateien in
   `server/data/photos/` (anderer Ort mit `PHOTOS_DIR`), in der Datenbank steht nur ihr Schlüssel. Die App bekommt
   einen Pfad (`/api/images/<Schlüssel>`) statt der früheren data-URI und setzt erst beim Anzeigen die Adresse des
@@ -704,6 +780,45 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   stimmen dann auch). Wer eine **ältere Sicherung** einspielt, löscht die Kennung, damit alle Geräte einmal von vorn
   abgleichen: bei Postgres `DELETE FROM storage_meta WHERE key = 'database_id';`, bei der SQLite-Datei dasselbe mit
   einem SQLite-Werkzeug (der Server legt beim nächsten Abgleich eine neue an).
+- **Speicherfristen** (`src/storage/retention.ts`, Datenschutzerklärung B4 und B5): Die Sicherung des Tagebuchs eines
+  Geräts ohne Konto löscht der Server samt Löschmarken und Revision, wenn 12 Monate keine Anfrage dieses Geräts kam.
+  Dafür merkt er sich je Gerät mit Sicherung bzw. Einwilligung den Tag der letzten Anfrage (Tabelle `device_activity`,
+  Migration 7; je Gerät höchstens ein Schreiben am Tag, für andere Geräte nichts). Meldungen („Problem melden“) löscht er beim
+  Erledigen, spätestens nach 12 Monaten. Beides beim Start und einmal am Tag; die Startmeldung nennt, was gelöscht
+  wurde. `DELETE /api/diary/device` löscht die Sicherung unter der Geräte-Kennung sofort (nie die eines Kontos). Gleicht
+  ein Gerät danach mit einer Revision ab, die der Server nicht mehr hat, antwortet er mit `reset`, und die App lädt
+  alles wieder hoch. Die App nutzt das nur noch bei älteren Servern ohne Einwilligungen; sonst löscht „Sicherung
+  ausschalten“ über den Widerruf (unten).
+- **Einwilligungen nachweisen** (`src/consent/store.ts`, Tabelle `consent_events`, Migration 8; Art. 7 Abs. 1 DSGVO):
+  Je Konto, ohne Konto je Gerät, und je Art – `diary` (Sicherung des Tagebuchs, Datenschutzerklärung B5), `sync`
+  (Abgleich mit dem Konto, B6, nur mit Konto), `ai` (KI-Funktionen, B3) – speichert der Server jedes Zustimmen und jeden
+  Widerruf mit der Fassung des Texts und dem Zeitpunkt, ohne Inhalte und ohne IP-Adresse; es gilt das neueste Ereignis
+  je Art, höchstens 50 bleiben je Art. Schnittstelle: `GET /api/consents`, `PUT /api/consents/:kind` mit
+  `{ "version": 1 }` (dieselbe oder eine ältere Fassung noch einmal ändert nichts), `DELETE /api/consents/:kind`. Ein
+  Widerruf löscht gleich, was darauf beruht: beim Tagebuch die Sicherung (`DELETE /api/diary/device` zählt jetzt auch
+  als Widerruf), beim Abgleich alles Abgeglichene samt Fotos – Tagebuch und Konto bleiben, auf den Geräten alles. Beim
+  Anmelden kommen die Einwilligungen des Geräts ins Konto (je Art gilt danach das neueste Ereignis aus beiden); mit dem
+  Konto werden sie gelöscht, die eines Geräts wie dessen Sicherung nach 12 Monaten ohne Anfrage. „Meine Daten
+  exportieren“ enthält sie, `/api/health` nennt die Arten unter `consents`. Seit V0.2 Teil 2a fragt die App vor der
+  Sicherung des Tagebuchs (`app/src/lib/diaryBackup.ts`, `app/src/components/DiaryConsent.tsx`): „Ja, sichern“ →
+  `PUT /api/consents/diary`, erst dann beginnt der Abgleich; „Sicherung ausschalten“ → `DELETE /api/consents/diary`
+  (erst aus, dann auf einen laufenden Abgleich warten, dann widerrufen); mit Konto gilt die Einwilligung des Kontos
+  (`GET /api/consents` nach der Anmeldung und beim Öffnen des Profils). Die Antwort gilt je Konto bzw. Geräte-Kennung
+  des Servers. Ein älterer Server ohne `/api/consents` (404): Einwilligung nur auf dem Gerät. Seit V0.2 Teil 2b nimmt
+  `POST /api/diary/sync` das Tagebuch nur mit geltender Einwilligung an (`whileConsented`), sonst `403
+  consent_required` mit `kind` und dem letzten Ereignis; fällt ein Widerruf mitten in einen Abgleich, löscht der Server,
+  was der Abgleich danach noch schrieb. Die App fragt darauf neu (keine Einwilligung, z. B. leere Datenbank) bzw. bleibt
+  nach einem Widerruf aus. Beim Anmelden kommt die Sicherung des Geräts nur ins Konto, wenn dort danach eine
+  Einwilligung gilt (`merged`), sonst löscht der Server sie. Seit V0.2 Teil 3b fragt die App auch vor dem Abgleich mit
+  dem Konto (`app/src/lib/syncConsent.ts`, `app/src/components/SyncConsent.tsx`; gemeinsame Teile in
+  `app/src/lib/consent.ts`): Nach der Anmeldung steht die Frage auf „Heute“, im Plan (neues Gerät) und oben im Profil –
+  erst, wenn die App die Einwilligung des Kontos kennt (`GET /api/consents` beim Start, nach der Anmeldung, beim Öffnen
+  des Profils und beim Zurückkehren in die App). „Ja, abgleichen“ → `PUT /api/consents/sync`, erst dann `POST
+  /api/sync`; „Nein“ bzw. „Abgleich ausschalten“ → `DELETE /api/consents/sync` (erst aus, dann auf einen laufenden
+  Abgleich warten, dann widerrufen; der Server löscht alles Abgeglichene, die App vergisst ihre Marken und gleicht nach
+  dem nächsten Ja von vorn ab). Wer vor Teil 3b ohne Frage abglich, wird gefragt; bis zur Antwort gleicht die App nichts
+  mehr ab. Teil 3c lässt den Server `/api/sync` nur noch mit Einwilligung annehmen. Die Einwilligung in die
+  KI-Funktionen liegt bis V0.2 Teil 4 nur auf dem Gerät.
 - **Neuere App, älterer Server:** Bringt eine App eine Art mit, die der Server noch nicht kennt (z. B. `photos` an ein
   noch offenes älteres Server-Fenster oder einen Server im Internet, der noch nicht neu gebaut ist), übergeht er sie und
   antwortet nur zu den übrigen; Server bis 03.12.2026 lehnten so eine Anfrage ganz ab (400 mit `unrecognized_keys`) –
@@ -768,7 +883,9 @@ Sperren, kein Herunterladen der Videos (Werkzeuge wie yt-dlp verstoßen gegen di
   KI-Funktionen nehmen weiter Fassung 2 an – die App fragt seit 04.12.2026 Fassung 3 ab, ältere Apps funktionieren dort
   weiter. `GET /api/health` nennt den Video-Import unter `import.video` (`maxBytes`, `maxSeconds`, `transcription`) –
   nur dann lädt die App das Video hoch, älteren Servern schickt sie weiter Einzelbilder. Ohne ffmpeg gibt es keinen
-  Video-Import (`503 video_import_unavailable`).
+  Video-Import (`503 video_import_unavailable`). ffmpeg und ffprobe sucht der Server beim Start mit `FFMPEG_PATH` nur
+  dort, sonst im PATH und danach in den Ordnern von winget (`Links`, dann Pakete mit „ffmpeg“ im Namen, neueste Fassung
+  zuerst; `server/src/video/tools.ts`); `npm run ffmpeg:check` macht dieselbe Suche für `start-test.cmd`.
 - **Spracherkennung (`WHISPER_URL`):** eine austauschbare Stelle (`server/src/ai/whisper.ts`): whisper.cpp
   (`whisper-server`, Adresse ohne Pfad = `/inference`, Sprache „auto“) oder ein OpenAI-kompatibler Server
   (`…/v1/audio/transcriptions`, Modell aus `WHISPER_MODEL`, z. B. Speaches mit faster-whisper; auch die kostenpflichtige
@@ -795,15 +912,19 @@ Lebensmittel-Lieferdienste (REWE, Knuspr, Picnic, Flink in Deutschland; BILLA, g
 Österreich; Migros, Coop in der Schweiz) bieten keine offenen Bestell-Schnittstellen; eine
 echte Anbindung braucht einen Partnervertrag mit dem Anbieter. Dafür gibt es das Interface
 `DeliveryProvider` in `server/src/delivery/providers.ts`: pro Anbieter eine Klasse mit
-`createCart` (Warenkorb anlegen, Checkout-Link zurückgeben) und `getOrder` (Lieferstatus).
-Bis dahin simuliert der **Demo-Lieferdienst** Bestellung und Lieferung.
+`createCart` (Warenkorb anlegen, Checkout-Link zurückgeben) und `getOrder` (Lieferstatus); `createApp` bekommt die
+Anbieter als `delivery`. Ohne Anbieter antwortet `GET /api/delivery/providers` mit einer leeren Liste, und die App
+blendet „Liefern lassen“ aus (Benjamins Entscheidung vom 10.12.2026) – auch ältere Bestellungen fragen dann ihren
+Status nicht mehr ab. Zum Testen simuliert der **Demo-Lieferdienst** Bestellung und Lieferung; ihn bietet der Server
+nur mit `DELIVERY_DEMO=1` an (das Serverfenster sagt es unter „Lieferdienst“). Kommt ein echter Anbieter dazu, braucht
+die Datenschutzerklärung wieder einen Abschnitt dazu.
 
 ## Grenzen dieser Version
 
 - Alles, was der Server speichert, liegt in der Datenbank (SQLite oder Postgres), Fotos als Dateien in
   `data/photos/` bzw. auf Cloud-Diensten ohne dauerhafte Dateien in einem Objektspeicher (`S3_*`). Plan,
   Einkaufsliste, Vorrat, eigene Rezepte (mit Foto), Favoriten, Rezepttexte, eigene Fotos der Galerie und
-  Essgewohnheiten gleicht die App mit Konto ab. Ohne Anmeldung zählt weiter eine anonyme Geräte-ID.
+  Essgewohnheiten gleicht die App mit Konto ab, sobald man zustimmt. Ohne Anmeldung zählt weiter eine anonyme Geräte-ID.
 - Ein privates Foto der Galerie lässt sich nur auf dem Gerät öffentlich machen, auf dem es aufgenommen wurde.
 - Abgleich: Kocht man auf zwei Geräten ohne Verbindung aus demselben Vorratsposten, gilt danach die zuletzt geänderte
   Menge (der andere Abzug fehlt); plant man auf zwei Geräten gleichzeitig neu, gilt der neuere Plan.

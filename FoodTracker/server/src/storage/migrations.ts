@@ -185,6 +185,64 @@ export const MIGRATIONS: readonly Migration[] = [
       "CREATE INDEX ai_spend_by_payer ON ai_spend (payer)",
     ],
   },
+  {
+    version: 6,
+    name: "Google mit einem Konto mit Passwort verknüpft",
+    // Weitere Anmeldungen eines Kontos (auth/users.ts, loginGoogle): Meldet sich jemand mit Google an, dessen von Google
+    // bestätigte Adresse schon ein Konto mit Passwort hat, und bestätigt das mit dem Passwort, meldet diese
+    // Google-Kennung (provider_sub = „sub“ im Token) danach immer dieses Konto an. Geht mit dem Konto.
+    up: [
+      `CREATE TABLE user_logins (
+        provider TEXT NOT NULL,
+        provider_sub TEXT NOT NULL,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (provider, provider_sub)
+      )`,
+      "CREATE INDEX user_logins_by_user ON user_logins (user_id)",
+    ],
+  },
+  {
+    version: 7,
+    name: "Tag der letzten Anfrage je Gerät mit Sicherung (Speicherfrist)",
+    // Speicherfrist der Tagebuch-Sicherung ohne Konto (storage/retention.ts, Datenschutzerklärung B5): Tag (UTC,
+    // JJJJ-MM-TT) der letzten Anfrage je Geräte-Kennung, nur für Geräte mit Sicherung. Kam 12 Monate keine Anfrage,
+    // löscht der Server die Sicherung samt dieser Zeile; ist die Sicherung weg, auch nur die Zeile.
+    up: [
+      `CREATE TABLE device_activity (
+        device TEXT PRIMARY KEY,
+        last_seen TEXT NOT NULL
+      )`,
+      "CREATE INDEX device_activity_by_last_seen ON device_activity (last_seen)",
+    ],
+  },
+  {
+    version: 8,
+    name: "Einwilligungen mit Fassung, Zeitpunkt und Widerruf (Nachweis)",
+    // Nachweis der Einwilligungen (Art. 7 Abs. 1 DSGVO, consent/store.ts): je Besitzer („user:<id>“ bzw.
+    // „device:<Geräte-Kennung>“) und Art (diary, sync, ai) jedes Zustimmen und jeder Widerruf mit der Fassung des Texts
+    // und dem Zeitpunkt – ohne Inhalte. `at` ist je Besitzer und Art streng steigend (ISO mit Millisekunden, Textvergleich
+    // = Zeitvergleich). Geht mit dem Konto; die eines Geräts löscht die Speicherfrist (storage/retention.ts).
+    up: [
+      `CREATE TABLE consent_events (
+        owner TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        at TEXT NOT NULL,
+        action TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        PRIMARY KEY (owner, kind, at)
+      )`,
+    ],
+  },
+  {
+    version: 9,
+    name: "Nach dem Löschen von vorn abgleichen (Grenze je Besitzer und Art)",
+    // Widerruf mit Konto (storage/sync.ts, clear): Der Server löscht die Datensätze, behält aber den Zähler – er springt
+    // um eins weiter, und cleared_rev merkt sich diese Grenze. Kennt eine App nur Revisionen davor, hat sie vor dem
+    // Löschen abgeglichen und gleicht von vorn ab (reset); sonst ginge, was sie schon hochgeladen hatte, nie wieder hoch.
+    // 0 = nie gelöscht.
+    up: ["ALTER TABLE sync_revisions ADD COLUMN cleared_rev INTEGER NOT NULL DEFAULT 0"],
+  },
 ];
 
 /** Die Datenbank wurde schon von einer neueren Server-Fassung umgebaut – lieber nicht starten als Daten verderben. */

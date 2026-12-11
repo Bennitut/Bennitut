@@ -9,6 +9,7 @@ dist/
 dist-pages/
 dist-account/
 dist-e2e/
+dist-google/
 web-build/
 expo-env.d.ts
 
