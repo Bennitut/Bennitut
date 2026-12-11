@@ -108,8 +108,10 @@ Speicherdauer in B6), seit 11 Uhr **Schritt 2** („Bewertung zurücknehmen“ f
 Anbieter nennt, den Demo-Lieferdienst nur mit `DELIVERY_DEMO=1`; der Abschnitt zum Lieferdienst in Teil B ist entfallen,
 **seitdem heißen B6–B8 jetzt B5–B7** – ältere Einträge hier nennen die alten Nummern). Seit 17 Uhr ist **V0.2 Teil 1
 fertig** (Server: Einwilligungen je Konto bzw. Gerät mit Fassung, Zeitpunkt und Widerruf nachweisbar, `/api/consents`;
-ein Widerruf löscht die Sicherung bzw. das Abgeglichene); weiter mit V0.2 Teil 2 (App: Einwilligung vor der Sicherung
-des Tagebuchs). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+ein Widerruf löscht die Sicherung bzw. das Abgeglichene). Seit 21 Uhr ist **V0.2 Teil 2a fertig** (App: das Tagebuch geht
+erst nach „Ja, sichern“ auf den Server – Frage auf „Heute“ und im Profil, „Sicherung ausschalten“ widerruft und löscht,
+mit Konto gilt die Einwilligung des Kontos; B5 ohne Platzhalter); weiter mit V0.2 Teil 2b (Server: Sicherung nur mit
+Einwilligung). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -268,23 +270,41 @@ Reihenfolge:
   und Abgleich – das kommt mit der App (Teile 2 und 3), sonst bräche die heutige App. Die Datenschutzerklärung beschreibt
   den Nachweis ab Teil 2, sobald die App ihn nutzt. 32 Server-Tests (632) in SQLite und Postgres; Server kurz mit
   frischer Datei gestartet und die Schnittstelle von Hand durchgespielt; `web:account` grün.
-- [ ] **V0.2 Teil 2 (App und Server): Einwilligung vor der Sicherung des Tagebuchs (B5, Benjamins Antwort 1).** Ohne Ja
-  keine Sicherung: `diaryBackup` bekommt die Fassung der Einwilligung, Voreinstellung „noch nicht gefragt“ statt an – das
-  gilt auch für alle, die bisher automatisch sicherten (deren Sicherung bleibt auf dem Server, bis sie Nein sagen). Frage
-  mit dem Kern von B5 (was gesichert wird, Gesundheitsdaten nach Art. 9, Widerruf jederzeit, Eltern-Hinweis aus
-  „Mindestalter“) als Karte auf „Heute“ nach dem ersten Eintrag, sobald ein Server eingestellt ist, und im Profil unter
-  💾 Sicherung; „Ja, sichern“ → `PUT /api/consents/diary`, „Nein“ merkt sich die Antwort (die Karte kommt nicht wieder,
-  im Profil bleibt „Einschalten“). Mit Konto gilt die des Kontos (`GET /api/consents` nach der Anmeldung und beim
-  Öffnen des Profils; ein Widerruf auf einem anderen Gerät hält die Sicherung hier an). Im Profil mit und ohne Konto
-  „Sicherung ausschalten“ mit Rückfrage → `DELETE /api/consents/diary` (löscht die Sicherung auf dem Server; ersetzt
-  „Sicherung auf dem Server löschen“). Nach „Konto löschen“ aus (Idee „Nach „Konto löschen“ geht die Historie wieder in
-  die Sicherung pro Gerät“). Server: `/api/diary/sync` nur mit geltender Einwilligung (403 `consent_required`, die App
-  fragt dann neu); die Übernahme beim Anmelden nimmt die Sicherung des Geräts nur mit, wenn danach im Konto eine
-  Einwilligung gilt, sonst löscht sie sie (das Gerät hat ja alles). Älterer Server ohne `consents` in `/api/health`:
-  Einwilligung nur auf dem Gerät, die App fragt trotzdem. B5: „Rechtsgrundlage“ statt Platzhalter, Absatz zum Nachweis
-  (was der Server zu jeder Einwilligung speichert, wie lange), B1 „Tag der letzten Anfrage“ auch bei Einwilligung.
-  `web:account` und `web:e2e` stimmen vorher zu; Texte in fünf Sprachen; Idee „Sicherung der Historie startet ohne
-  Nachfrage“ (Teil Tagebuch).
+- [x] **V0.2 Teil 2a (App): Einwilligung vor der Sicherung des Tagebuchs (B5, Benjamins Antwort 1)** – erledigt
+  11.12.2026: Ohne „Ja, sichern“ geht kein Tagebuch mehr auf den Server. `lib/diaryBackup.ts` neu: Antwort je Besitzer
+  (Konto bzw. Geräte-Kennung des Servers – ein anderes Konto oder ein anderer Server fragt neu) mit der Fassung der
+  Einwilligung (`DIARY_CONSENT_VERSION` 1), Voreinstellung „noch nicht gefragt“ – auch für alle, die bisher automatisch
+  sicherten (`{ on, at }` von vor V0.2 gilt als nicht gefragt, nur „aus nach dem Löschen“ bleibt aus). Neu
+  `components/DiaryConsent.tsx`: die Frage mit dem Kern von B5 (was gesichert wird, Gesundheitsdaten nach Art. 9,
+  Widerruf jederzeit, Eltern-Hinweis bis 18, Link zur Datenschutzerklärung) als Karte auf „Heute“ nach dem ersten Eintrag,
+  sobald ein Server eingestellt ist (mit Konto erst nach der Übernahme des Geräts, damit sie nicht kurz aufblitzt), und im
+  Profil unter 💾 Sicherung hinter „☁️ Automatische Sicherung einschalten“ (dort mit „Abbrechen“ statt „Nein“). „Ja,
+  sichern“ → `PUT /api/consents/diary`, erst danach beginnt der Abgleich; ein älterer Server ohne `/api/consents` (404,
+  `ApiError` hat jetzt den HTTP-Status) → Einwilligung nur auf dem Gerät. „Nein“ merkt sich die Antwort (die Karte kommt
+  nicht wieder); gibt es schon eine Sicherung (mit Konto bzw. nach einem Abgleich von vor V0.2), widerruft es auch auf
+  dem Server und löscht sie. „Sicherung ausschalten“ mit Rückfrage, mit und ohne Konto → `DELETE /api/consents/diary`
+  (ersetzt „Sicherung auf dem Server löschen“; ein älterer Server löscht ohne Konto über `DELETE /api/diary/device`,
+  sonst „ausgeschaltet, kann noch nicht löschen“). Mit Konto gilt die Einwilligung des Kontos: `GET /api/consents` nach
+  der Übernahme beim Anmelden und beim Öffnen des Profils – eine Zustimmung auf einem anderen Gerät schaltet hier ein, ein
+  Widerruf hält die Sicherung hier an. Nach „Konto löschen“ bleibt sie aus. Texte in fünf Sprachen (`diaryConsent.*`, die
+  Texte zu „Sicherung auf dem Server löschen“ entfallen). B5 in App und `docs/recht/`: Rechtsgrundlage ausdrückliche
+  Einwilligung statt Platzhalter, Absatz zum Nachweis (Art, Fassung, Zeitpunkt, ohne Inhalte und IP-Adresse, wie lange),
+  „Tag der letzten Anfrage“ auch bei Einwilligung, „Sicherung ausschalten“ und „Konto löschen“; „Kurz gesagt“ und B2
+  angepasst – mit `FOODTRACKER_API_URL` bricht `web:pages` jetzt mit 3 statt 4 offenen Punkten ab. App-Tests 449 (22 mehr:
+  Antwort je Besitzer, ältere Werte, Einwilligung des Kontos, Frage auf „Heute“, Nachweis, Ausschalten, B5). `web:account`
+  spielt es mit echtem Server durch (ohne Antwort nichts auf dem Server, Frage auf „Heute“,
+  „Abbrechen“, „Ja, sichern“ mit Nachweis, eine Sicherung von vor V0.2 bleibt bis „Nein“ und wird dann gelöscht,
+  ausschalten mit Rückfrage, bleibt nach dem Neuladen aus, älterer Server ohne Einwilligungen; Registrieren erst nach dem
+  Ja mit Tagebuch im Konto; nach „Konto löschen“ keine Sicherung unter der Geräte-Kennung; Server-Wechsel fragt neu),
+  `web:e2e` antwortet auf „Heute“ mit „Ja, sichern“ und bekommt das Tagebuch nach dem Löschen der Browserdaten zurück.
+  Vorläufige Entscheidung: Teil 2 geteilt – die Pflicht im Server kommt mit Teil 2b, damit jeder Stand für sich läuft.
+- [ ] **V0.2 Teil 2b (Server): Sicherung nur mit Einwilligung.** `/api/diary/sync` nur mit geltender Einwilligung
+  (403 `consent_required` mit dem letzten Ereignis; die App fragt dann neu bzw. bleibt nach einem Widerruf aus – auch
+  gegen einen Abgleich, der beim Widerruf auf einem anderen Gerät gerade lief). Die Übernahme beim Anmelden nimmt die
+  Sicherung des Geräts nur mit, wenn danach im Konto eine Einwilligung gilt, sonst löscht sie sie (das Gerät hat ja
+  alles). Zieht der Server auf eine leere Datenbank um, fehlt dort die Einwilligung – die App fragt dann neu (Test im
+  Server-Wechsel von `web:account`). Direkte Abgleiche in `web:account` stimmen vorher zu. Idee „Sicherung der Historie
+  startet ohne Nachfrage“ (Teil Tagebuch) danach abhaken.
 - [ ] **V0.2 Teil 3 (App und Server): Einwilligung vor dem Abgleich mit dem Konto (B6, Antwort 1).** Abgleich von
   Fragebogen (mit Unverträglichkeiten und Körperdaten), Plan, Vorrat, Rezepten und Fotos erst nach dem Ja: Frage nach
   der Anmeldung bzw. vor dem ersten Abgleich mit dem Kern von B6, `PUT /api/consents/sync`; ohne Ja bleibt alles auf dem
@@ -2400,10 +2420,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Letzter Admin bei Postgres:** Entmachten sich zwei Admins gleichzeitig gegenseitig, kann das bei Postgres beides
   klappen (Standard-Isolation READ COMMITTED); bei SQLite laufen Transaktionen nacheinander. Unwahrscheinlich, bei Bedarf
   mit `SELECT … FOR UPDATE` lösen. (27.11.2026)
-- **Nach „Konto löschen“ geht die Historie wieder in die Sicherung pro Gerät:** Ohne Konto sichert die App das Tagebuch
+- ✅ **Nach „Konto löschen“ geht die Historie wieder in die Sicherung pro Gerät:** Ohne Konto sichert die App das Tagebuch
   automatisch unter der Geräte-ID (so gewünscht, 8.2). Wer sein Konto löscht, damit seine Daten vom Server verschwinden,
   hat die Historie danach also wieder dort, nur unter der Geräte-ID. Zusammen mit „Sicherung der Historie startet ohne
-  Nachfrage“ lösen: Sicherung abschaltbar machen und beim Löschen mit ausschalten. (26.11.2026)
+  Nachfrage“ lösen: Sicherung abschaltbar machen und beim Löschen mit ausschalten. (26.11.2026) Erledigt 11.12.2026: Die
+  Sicherung läuft nur nach „Ja, sichern“, nach „Konto löschen“ bleibt sie aus, bis man sie im Profil wieder einschaltet
+  (V0.2 Teil 2a; `web:account` prüft, dass danach nichts unter der Geräte-Kennung auf dem Server landet).
 - ✅ **Geräte-ID ließ sich als fremdes Konto ausgeben:** Der Server nahm als `X-Device-Id` jede Zeichenkette mit 8 bis
   100 Zeichen. Ohne Anmeldung handelt er unter der Geräte-ID, mit Anmeldung unter „user:<Konto-ID>“ – und die Konto-IDs
   stehen im Nutzerverzeichnis. Mit `X-Device-Id: user:<ID>` konnte man so ohne Passwort die Fotos und geteilten Rezepte
@@ -2521,7 +2543,8 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   KI-Funktionen fragen und im Profil abschaltbar machen – Ernährungsdaten können Gesundheitsdaten sein (Art. 9 DSGVO,
   im Datenschutz-Entwurf B5, bis 11.12.2026 B6, als `[[PRÜFEN]]`). (24.11.2026) Seit 27.11.2026 gilt dasselbe für den
   Abgleich von Essgewohnheiten (Unverträglichkeiten, Körperdaten), Plan und Vorrat mit dem Konto (B6, bis 11.12.2026
-  B7) – beides zusammen lösen.
+  B7) – beides zusammen lösen. Stand 11.12.2026: Das Tagebuch fragt die App seit V0.2 Teil 2a vorher, der Server
+  verlangt die Einwilligung mit Teil 2b; der Abgleich mit dem Konto folgt mit Teil 3.
 - **Eigene Fotos füllen den Speicher:** Eigene Rezeptfotos stehen als data-URI (je etwa 60–120 KB) im übrigen Zustand;
   im Browser (localStorage, meist etwa 5 MB pro Adresse) ist nach einigen Dutzend Fotos Schluss. Seit 8.2 erscheint
   dann ein Hinweis, und das Tagebuch ist nicht betroffen, aber Plan und Vorrat werden nicht mehr gespeichert. Lösung:
