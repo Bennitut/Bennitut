@@ -3,12 +3,12 @@ import { batches, placeholders, type Db } from "./db.js";
 
 // Speicherfristen (Backlog V0.1 Teil 2, Benjamins Antworten vom 10.12.2026 zu Teil B der Datenschutzerklärung): Die
 // Sicherung des Tagebuchs eines Geräts ohne Konto bleibt, bis sie gelöscht wird oder 12 Monate keine Anfrage dieses
-// Geräts kam (B6). Meldungen („Problem melden“) löscht der Server, sobald ein Admin sie erledigt (FeedbackStore.
+// Geräts kam (B5). Meldungen („Problem melden“) löscht der Server, sobald ein Admin sie erledigt (FeedbackStore.
 // resolveFlags), spätestens nach 12 Monaten (B4). Alles andere bleibt, bis es selbst bzw. das Konto gelöscht wird.
 // index.ts ruft purgeExpired beim Start und einmal am Tag auf – wie bei den Nachrichten aus dem Kontaktformular und
 // den gezählten KI-Kosten.
 
-/** Nach so vielen Monaten ohne Anfrage dieses Geräts löscht der Server die Sicherung des Tagebuchs ohne Konto (B6). */
+/** Nach so vielen Monaten ohne Anfrage dieses Geräts löscht der Server die Sicherung des Tagebuchs ohne Konto (B5). */
 export const DEVICE_BACKUP_KEEP_MONTHS = 12;
 /** Meldungen löscht der Server spätestens nach so vielen Monaten – erledigte schon beim Erledigen (B4). */
 export const FLAG_KEEP_MONTHS = 12;

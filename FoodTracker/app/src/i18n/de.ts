@@ -188,7 +188,7 @@ export const de = {
     waste: "♻️ Reste: {pct} % der verderblichen Einkäufe",
     price: "💶 {price}",
     avgKcal: "Ø {kcal} kcal pro Person und Tag",
-    spoilage: "⚠️ {name} hält nur {days} Tage, wird aber an Tag {day} gebraucht – zweite Lieferung einplanen.",
+    spoilage: "⚠️ {name} hält nur {days} Tage, wird aber an Tag {day} gebraucht – zweiten Einkauf einplanen.",
     day: "Tag {n}",
     extras: "♻️ Reste mitverwenden: {list}",
     eaten: "✓",
@@ -349,7 +349,6 @@ export const de = {
     useSoon: "⚠️ bald verbrauchen ({days} Tage)",
     deliver: "Liefern lassen",
     order: "Einkauf bestellen",
-    deliverSoon: "Bestellen beim Lieferdienst kommt bald. Bis dahin: abhaken, was im Wagen liegt, und mit „Abgehaktes in den Vorrat“ buchen.",
     orders: "Bestellungen",
     articles: "{date} · {n} Artikel",
     status: {
@@ -359,14 +358,13 @@ export const de = {
     },
     checkStatus: "Status prüfen",
     pantry: "Vorrat",
-    pantryEmpty: "Leer. Gelieferte Bestellungen und fotografierte Kassenbons landen automatisch hier.",
     providers: {
       demo: "Demo-Lieferdienst",
       demoDescription: "Simuliert Bestellung und Lieferung – zum Ausprobieren ohne echten Anbieter.",
     },
   },
   pantry: {
-    empty: "Noch nichts im Vorrat. Buche Abgehaktes aus der Einkaufsliste, füge Lebensmittel hinzu, fotografiere einen Kassenbon oder lass dir eine Bestellung liefern.",
+    empty: "Noch nichts im Vorrat. Buche Abgehaktes aus der Einkaufsliste, füge Lebensmittel hinzu oder fotografiere einen Kassenbon.",
     add: "＋ Lebensmittel hinzufügen",
     items: "{n} Lebensmittel",
     soon: "Bald verbrauchen",

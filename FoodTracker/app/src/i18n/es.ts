@@ -188,7 +188,7 @@ export const es: Dictionary = {
     waste: "♻️ Sobras: {pct} % de la compra perecedera",
     price: "💶 {price}",
     avgKcal: "Ø {kcal} kcal por persona y día",
-    spoilage: "⚠️ {name} solo dura {days} días pero se necesita el día {day}: planifica una segunda entrega.",
+    spoilage: "⚠️ {name} solo dura {days} días pero se necesita el día {day}: planifica una segunda compra.",
     day: "Día {n}",
     extras: "♻️ Aprovechar sobras: {list}",
     eaten: "✓",
@@ -349,7 +349,6 @@ export const es: Dictionary = {
     useSoon: "⚠️ consumir pronto ({days} días)",
     deliver: "Pedir a domicilio",
     order: "Hacer el pedido",
-    deliverSoon: "Los pedidos a domicilio llegarán pronto. Mientras tanto, marca lo que ya está en el carro y toca «Añadir lo marcado a la despensa».",
     orders: "Pedidos",
     articles: "{date} · {n} artículos",
     status: {
@@ -359,14 +358,13 @@ export const es: Dictionary = {
     },
     checkStatus: "Ver estado",
     pantry: "Despensa",
-    pantryEmpty: "Vacía. Los pedidos entregados y los tiques escaneados aparecen aquí automáticamente.",
     providers: {
       demo: "Reparto de demostración",
       demoDescription: "Simula pedido y entrega, para probar sin un proveedor real.",
     },
   },
   pantry: {
-    empty: "Tu despensa está vacía. Añade lo marcado en la lista de la compra, añade alimentos, escanea un tique o pide la compra a domicilio.",
+    empty: "Tu despensa está vacía. Añade lo marcado en la lista de la compra, añade alimentos o escanea un tique.",
     add: "＋ Añadir alimento",
     items: "{n} alimentos",
     soon: "Consumir pronto",

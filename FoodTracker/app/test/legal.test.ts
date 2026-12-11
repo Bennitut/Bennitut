@@ -193,7 +193,7 @@ describe("Texte der App", () => {
     assert.ok(missingLegalInfo({ withServer: true }, COMPLETE, { weg: "b", ki: "claude" }).length > 0, "auch mit Weg und KI");
     const text = allText(datenschutz({ withServer: true }, COMPLETE, OFFEN));
     assert.ok(text.includes("Teil B – Funktionen mit Server"));
-    assert.ok(text.includes("B6. Sicherung der Ernährungshistorie"));
+    assert.ok(text.includes("B5. Sicherung der Ernährungshistorie"));
   });
 
   it("nennen mit Server kein Mindestalter, aber die Zustimmung eines Elternteils und die Einwilligung vor der KI", () => {
@@ -263,28 +263,28 @@ describe("Kontaktformular in Impressum und Datenschutzerklärung (Vorrang 2, Ant
     assert.equal(parseInline("[x](//example.org)").some((s) => s.kind === "link"), false);
   });
 
-  it("erklärt E-Mails und das Formular in Teil A und mit Server in B8", () => {
+  it("erklärt E-Mails und das Formular in Teil A und mit Server in B7", () => {
     const verantwortlich = datenschutz({ withServer: false }, COMPLETE).find((s) => s.title === "1. Verantwortlich")!;
     assert.ok(verantwortlich.blocks.some((b) => b.includes("„✉️ Kontakt“") && b.includes("Art. 6 Abs. 1 lit. f DSGVO")), JSON.stringify(verantwortlich.blocks));
-    assert.equal(datenschutz({ withServer: false }, COMPLETE).some((s) => s.title.startsWith("B8.")), false);
-    const b8 = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B8. Kontaktformular");
-    assert.ok(b8, "B8 fehlt");
-    const text = b8.blocks.join("\n");
+    assert.equal(datenschutz({ withServer: false }, COMPLETE).some((s) => s.title.startsWith("B7.")), false);
+    const b7 = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B7. Kontaktformular");
+    assert.ok(b7, "B7 fehlt");
+    const text = b7.blocks.join("\n");
     for (const expected of ["Thema", "Antwort", "Geräte-Kennung", "IP-Adresse", "180 Tage", "Meine Daten exportieren", "Konto löschen", "per E-Mail"]) {
-      assert.ok(text.includes(expected), `B8 nennt nicht: ${expected}`);
+      assert.ok(text.includes(expected), `B7 nennt nicht: ${expected}`);
     }
     // Ohne Angabe ist der Mail-Dienst derselbe Platzhalter wie in B2 – kein neuer offener Punkt.
-    const labels = (withB8: boolean) => missingLegalInfo({ withServer: withB8 }, COMPLETE, { weg: "a", ki: "ollama" }).map((p) => p.label);
+    const labels = (withB7: boolean) => missingLegalInfo({ withServer: withB7 }, COMPLETE, { weg: "a", ki: "ollama" }).map((p) => p.label);
     assert.equal(labels(true).filter((l) => l.startsWith("Mail-Dienst")).length, 1);
   });
 
-  it("nennt mit Brevo den Mail-Dienst in B2 und B8 samt Vertrag und Serverstandort – ohne Platzhalter (Antwort 4 vom 10.12.2026)", () => {
+  it("nennt mit Brevo den Mail-Dienst in B2 und B7 samt Vertrag und Serverstandort – ohne Platzhalter (Antwort 4 vom 10.12.2026)", () => {
     const betrieb: Betrieb = { weg: "b", ki: "keine", mail: "brevo" };
     const sections = datenschutz({ withServer: true }, COMPLETE, betrieb);
     const blocks = (title: string) => sections.find((s) => s.title === title)?.blocks ?? [];
-    assert.ok(blocks("B2. Konto (freiwillig)").some((b) => b.includes("über den Mail-Dienst Brevo (B8)")), "B2 verweist auf B8");
-    const brevo = blocks("B8. Kontaktformular").filter((b) => b.includes("Brevo"));
-    assert.equal(brevo.length, 1, "ein Absatz zu Brevo in B8");
+    assert.ok(blocks("B2. Konto (freiwillig)").some((b) => b.includes("über den Mail-Dienst Brevo (B7)")), "B2 verweist auf B7");
+    const brevo = blocks("B7. Kontaktformular").filter((b) => b.includes("Brevo"));
+    assert.equal(brevo.length, 1, "ein Absatz zu Brevo in B7");
     for (const expected of [
       "Brevo SAS (früher Sendinblue), Paris, Frankreich",
       "„Passwort vergessen?“ (B2)",
@@ -377,11 +377,11 @@ describe("„Mit Google anmelden“ in der Datenschutzerklärung (Backlog V3.3 T
   });
 });
 
-describe("Speicherdauer der Tagebuch-Sicherung (B6, Backlog V0.1 Teil 2b)", () => {
-  const b6 = () => datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B6. Sicherung der Ernährungshistorie")?.blocks ?? [];
+describe("Speicherdauer der Tagebuch-Sicherung (B5, Backlog V0.1 Teil 2b)", () => {
+  const b5 = () => datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B5. Sicherung der Ernährungshistorie")?.blocks ?? [];
 
   it("nennt die Fristen aus Benjamins Antwort 2 vom 10.12.2026 statt des Platzhalters", () => {
-    const text = b6().join("\n");
+    const text = b5().join("\n");
     assert.ok(!text.includes("[[ANGABE: Speicherdauer"), text);
     for (const expected of [
       "mit Konto, bis du dein Konto löschst (B2)",
@@ -395,7 +395,7 @@ describe("Speicherdauer der Tagebuch-Sicherung (B6, Backlog V0.1 Teil 2b)", () =
   });
 
   it("sagt, wie man die Sicherung ohne Konto löscht und dass sie danach aus bleibt", () => {
-    const text = b6().join("\n");
+    const text = b5().join("\n");
     for (const expected of ["„Sicherung auf dem Server löschen“", "Auf dem Gerät bleibt dein Tagebuch", "bis du sie dort wieder einschaltest"]) {
       assert.ok(text.includes(expected), `fehlt: ${expected}`);
     }
@@ -404,7 +404,7 @@ describe("Speicherdauer der Tagebuch-Sicherung (B6, Backlog V0.1 Teil 2b)", () =
   it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
     const flat = (text: string) => text.replace(/\s+/g, " ").trim();
     const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
-    for (const block of b6()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+    for (const block of b5()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
   });
 });
 
@@ -461,18 +461,32 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
     assert.ok(!text.includes("Cloudflare Tunnel"), "ohne KI vom Laptop kein Tunnel");
   });
 
-  it("lassen danach nur offen, was noch gebaut wird: Lieferdienst (B5), Einwilligung (B6, B7)", () => {
-    // Die Speicherfristen in B4 und B6 stehen seit V0.1 Teil 2b. Teil 3 blendet den Demo-Lieferdienst aus (B5 entfällt),
-    // V0.2 fragt vor Sicherung und Abgleich nach der Einwilligung (B6, B7). Danach entfällt der Hinweis oben in Teil B.
+  it("lassen danach nur offen, was noch gebaut wird: Einwilligung (B5, B6)", () => {
+    // Die Speicherfristen in B4 und B5 stehen seit V0.1 Teil 2b, seit Teil 3 gibt es keinen Abschnitt zum Lieferdienst
+    // mehr. V0.2 fragt vor Sicherung und Abgleich nach der Einwilligung (B5, B6). Danach entfällt der Hinweis oben in Teil B.
     const open = datenschutz({ withServer: true }, COMPLETE)
       .filter((s) => s.blocks.some((b) => b.includes("[[")))
       .map((s) => s.title);
     assert.deepEqual(open, [
       "Teil B – Funktionen mit Server",
-      "B5. Lieferdienst",
-      "B6. Sicherung der Ernährungshistorie",
-      "B7. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)",
+      "B5. Sicherung der Ernährungshistorie",
+      "B6. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)",
     ]);
+  });
+
+  it("hat ohne echten Lieferdienst keinen Abschnitt dazu und zählt Teil B ohne Lücke (Antwort 5 vom 10.12.2026)", () => {
+    // „Liefern lassen“ gibt es nur mit einem echten Anbieter (Backlog V0.1 Teil 3) – den gibt es noch nicht.
+    for (const betrieb of VARIANTEN) {
+      const all = sections(betrieb);
+      const partB = all.slice(all.findIndex((s) => s.title === "Teil B – Funktionen mit Server") + 1).filter((s) => s.level === 3);
+      assert.deepEqual(
+        partB.map((s) => s.title.split(".")[0]),
+        partB.map((_, i) => `B${i + 1}`),
+        `${JSON.stringify(betrieb)}: ${partB.map((s) => s.title).join(" | ")}`,
+      );
+      assert.ok(partB.length >= 7, "B1 bis B7");
+      assert.ok(!/Lieferdienst|liefern lassen|Bestellung/i.test(allText(all)), `${JSON.stringify(betrieb)}: nennt noch einen Lieferdienst`);
+    }
   });
   const VARIANTEN: Betrieb[] = [
     OFFEN,
@@ -586,7 +600,7 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
       const summary = section(betrieb, "Kurz gesagt");
       assert.ok(!summary.includes("Ich bekomme diese Daten nicht"), JSON.stringify(betrieb));
       assert.ok(!summary.includes("„Kurz gesagt“ nicht mehr ganz"), "alter Prüfpunkt ist erledigt");
-      for (const expected of ["(B6)", "(B2, B7)", "(B1)", "(B3)", "keine Cookies", "(Abschnitt 3)", "(Abschnitt 4)"]) {
+      for (const expected of ["(B5)", "(B2, B6)", "(B1)", "(B3)", "keine Cookies", "(Abschnitt 3)", "(Abschnitt 4)"]) {
         assert.ok(summary.includes(expected), `${JSON.stringify(betrieb)}: fehlt ${expected}`);
       }
     }

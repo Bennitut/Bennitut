@@ -25,7 +25,7 @@ import {
 import { CommunityStore } from "./community/store.js";
 import { DiaryFullError, DiaryStore } from "./diary/store.js";
 import { INGREDIENTS, RECIPES, ingredientById } from "./data/catalog.js";
-import { findProvider, linesFromShoppingList, pantryFromOrder, providers } from "./delivery/providers.js";
+import { linesFromShoppingList, pantryFromOrder, type DeliveryProvider } from "./delivery/providers.js";
 import { MONTH_DAYS, planMonth } from "./planner/monthPlanner.js";
 import { PlanError, matchesPreferences, recipeDiet } from "./planner/zeroWastePlanner.js";
 import { corsMiddleware } from "./http/cors.js";
@@ -300,6 +300,7 @@ export function createApp({
   trustProxy = false,
   social = socialOptionsFromEnv(),
   video = null,
+  delivery = [],
   warn = console.warn,
 }: {
   /**
@@ -347,6 +348,11 @@ export function createApp({
    * nicht (ffmpeg fehlt oder VIDEO_MAX_MB=0) – index.ts prüft beim Start, ob ffmpeg läuft.
    */
   video?: VideoImportSettings | null;
+  /**
+   * Lieferdienste für „Liefern lassen“ (delivery/providers.ts); ohne Angabe keiner – index.ts nimmt den Demo-Anbieter nur
+   * mit DELIVERY_DEMO=1.
+   */
+  delivery?: DeliveryProvider[];
   /** Hinweise fürs Fenster bzw. Protokoll, z. B. wenn TRUST_PROXY nicht zum Weg der Anfragen passt. */
   warn?: (message: string) => void;
 } = {}) {
@@ -369,6 +375,7 @@ export function createApp({
   const activity = new DeviceActivity(db);
   /** Katalog inklusive Änderungen der Admins. */
   const catalogRecipes = () => overrides.apply(RECIPES);
+  const findProvider = (id: string) => delivery.find((p) => p.id === id);
   /** Hintergrundaufträge für den Import aus hochgeladenen Videos (video/jobs.ts), nacheinander ausgewertet. */
   const videoJobs = video
     ? new VideoJobs<VideoImportInput, VideoImportResult>({
@@ -451,7 +458,7 @@ export function createApp({
   });
   // Größengrenze je Schnittstelle (vorher 30 MB für alles).
   app.use("/api/*", bodyLimits());
-  // Speicherfrist der Tagebuch-Sicherung ohne Konto (storage/retention.ts, Datenschutzerklärung B6): Jede Anfrage mit
+  // Speicherfrist der Tagebuch-Sicherung ohne Konto (storage/retention.ts, Datenschutzerklärung B5): Jede Anfrage mit
   // Geräte-Kennung setzt bei Geräten mit Sicherung den Tag der letzten Anfrage, je Gerät höchstens einmal am Tag. Ein
   // Fehler dabei hält die Anfrage nicht auf.
   app.use("/api/*", async (c, next) => {
@@ -859,7 +866,7 @@ export function createApp({
     }
   });
 
-  // „Sicherung auf dem Server löschen“ ohne Konto (Datenschutzerklärung B6): löscht die Sicherung unter der
+  // „Sicherung auf dem Server löschen“ ohne Konto (Datenschutzerklärung B5): löscht die Sicherung unter der
   // Geräte-Kennung samt dem Tag der letzten Anfrage – nie die eines Kontos, auch nicht angemeldet (die geht mit dem
   // Konto). Gleicht die App danach mit ihrer alten Revision ab, sagt der Server reset (diary/store.ts).
   app.delete("/api/diary/device", async (c) => {
@@ -1211,8 +1218,9 @@ export function createApp({
     (await community.remove(await actorId(c), c.req.param("id"))) ? c.body(null, 204) : c.json({ error: "not_found" }, 404),
   );
 
+  // Ohne Anbieter eine leere Liste – die App blendet „Liefern lassen“ dann aus (delivery/providers.ts).
   app.get("/api/delivery/providers", (c) =>
-    c.json(providers.map(({ id, name, description }) => ({ id, name, description }))),
+    c.json(delivery.map(({ id, name, description }) => ({ id, name, description }))),
   );
 
   app.post("/api/delivery/orders", async (c) => {

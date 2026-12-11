@@ -11,7 +11,8 @@
 //                                     # vergeben hat, gehören danach dem Konto), Anmeldung bleibt nach dem Neuladen
 //                                     # (eigener Schlüssel, nicht im übrigen Zustand), Passwort ändern (falsch/richtig),
 //                                     # Abmelden, Anmelden mit altem und neuem Passwort, „Passwort vergessen?“ bis zum
-//                                     # falschen Code; Fragebogen, Monatsplan und zwei gebuchte Zeilen kommen in einem
+//                                     # falschen Code; „Liefern lassen“ nur, wenn der Server einen Anbieter nennt (ohne
+//                                     # DELIVERY_DEMO=1 keiner); Fragebogen, Monatsplan und zwei gebuchte Zeilen kommen in einem
 //                                     # frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurück, eine dort
 //                                     # abgehakte Zeile kommt im ersten an, Wünsche im Plan und Anzeigename von
 //                                     # dort erscheinen im ersten in offenen Feldern (Aufgabe 13); ein Favorit, eine Kopie mit eigenem
@@ -634,8 +635,33 @@ async function main() {
     for (let i = 0; i < 5; i++) await tapOn(page, "Weiter");
     await tapOn(page, "Monatsplan erstellen");
     await page.getByText(/^Woche 1/).first().waitFor({ timeout: 60_000 });
+    // „Liefern lassen“ nur mit einem Anbieter des Servers (Backlog V0.1 Teil 3): Dieser Server läuft ohne
+    // DELIVERY_DEMO=1 und nennt keinen – also keine Karte. Nennt er einen (hier nachgestellt), erscheint sie.
+    const providersPath = `${API}/api/delivery/providers`;
+    const providersAsked = page.waitForResponse((r) => r.url() === providersPath && r.request().method() === "GET", { timeout: 15_000 });
     await tapOn(page, "Einkauf");
     await page.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });
+    const offered = await (await providersAsked).json();
+    if (!Array.isArray(offered) || offered.length !== 0) failures.push(`Lieferdienste ohne DELIVERY_DEMO=1: ${JSON.stringify(offered)}`);
+    await page.waitForTimeout(500);
+    if (await page.getByText(/Liefern lassen/).filter({ visible: true }).count()) failures.push("„Liefern lassen“, obwohl der Server keinen Anbieter nennt");
+    await page.route(providersPath, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers: { "Access-Control-Allow-Origin": new URL(site).origin },
+            body: JSON.stringify([{ id: "demo", name: "Demo-Lieferdienst", description: "Simuliert Bestellung und Lieferung – zum Ausprobieren ohne echten Anbieter." }]),
+          })
+        : route.fallback(),
+    );
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });
+    await see("Liefern lassen", "Karte „Liefern lassen“ mit Anbieter");
+    await see("Demo-Lieferdienst", "Anbieter unter „Liefern lassen“");
+    if ((await button("Einkauf bestellen").count()) !== 1) failures.push("Kein „Einkauf bestellen“ unter „Liefern lassen“");
+    await page.unroute(providersPath);
+    step("Einkauf: ohne Anbieter des Servers kein „Liefern lassen“, mit Anbieter die Karte samt „Einkauf bestellen“");
     await page.getByRole("checkbox").nth(0).click();
     await page.getByRole("checkbox").nth(1).click();
     await tapOn(page, "🧺 Abgehaktes in den Vorrat (2)");

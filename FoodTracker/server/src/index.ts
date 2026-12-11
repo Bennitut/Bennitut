@@ -8,6 +8,7 @@ import { whisperConfigProblem, whisperSettingsFromEnv } from "./ai/whisper.js";
 import { createApp } from "./app.js";
 import { parseGoogleClients } from "./auth/googleClients.js";
 import { ContactStore, parseContactEmail } from "./contact/messages.js";
+import { deliveryProvidersFromEnv } from "./delivery/providers.js";
 import { normalizeOrigins } from "./http/cors.js";
 import { parseTrustProxy } from "./http/proxy.js";
 import { defaultRequestLimits, parseAiPerHour } from "./http/rateLimit.js";
@@ -193,7 +194,7 @@ const purgeSpending = () =>
 await purgeSpending();
 setInterval(purgeSpending, 24 * 60 * 60_000).unref();
 
-// Speicherfristen (storage/retention.ts, Datenschutzerklärung B4 und B6): die Sicherung des Tagebuchs von Geräten ohne
+// Speicherfristen (storage/retention.ts, Datenschutzerklärung B4 und B5): die Sicherung des Tagebuchs von Geräten ohne
 // Konto nach 12 Monaten ohne Anfrage, Meldungen nach 12 Monaten – beim Start und einmal am Tag.
 const purgeExpiredData = () =>
   purgeExpired(db)
@@ -212,6 +213,8 @@ const ai = new Ai(aiSettings);
 const mailer = mailerFromEnv();
 // Den Clientschlüssel statt der Client-ID nimmt der Server nicht an – die App bekäme ihn (auth/googleClients.ts).
 const google = parseGoogleClients(process.env.GOOGLE_WEB_CLIENT_ID, process.env.GOOGLE_CLIENT_IDS);
+// „Liefern lassen“ nur mit einem Anbieter – einen echten gibt es noch nicht, den Demo-Anbieter nur mit DELIVERY_DEMO=1.
+const delivery = deliveryProvidersFromEnv();
 const app = createApp({
   db,
   images,
@@ -230,6 +233,7 @@ const app = createApp({
   limits: defaultRequestLimits(perHour),
   aiBudget: budgetSettings,
   video,
+  delivery,
 });
 const server = serve({ fetch: app.fetch, port }, async () => {
   const status = await ai.status();
@@ -254,6 +258,7 @@ const server = serve({ fetch: app.fetch, port }, async () => {
       ...(ai.settings.cache ? { aiCache: ai.settings.cache } : {}),
       ...(spent ? { aiBudget: { settings: budgetSettings, spent } } : {}),
       video: { tools: videoCheck, whisper, maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds },
+      delivery,
     }),
   );
   if (devLogin.allowed) {

@@ -20,10 +20,10 @@ Stand: [[ANGABE: Datum]]
 
 - FoodTracker funktioniert ohne Konto und ohne Anmeldung.
 - Was du eingibst, bleibt auf deinem Gerät – bis auf das, was die Funktionen mit Server brauchen (Teil B): Dein
-  Ernährungstagebuch sichert FoodTracker automatisch auf dem Server (B6), geteilte Rezepte, öffentliche Fotos,
+  Ernährungstagebuch sichert FoodTracker automatisch auf dem Server (B5), geteilte Rezepte, öffentliche Fotos,
   Bewertungen und Meldungen liegen dort (B4).
 - Mit einem Konto gleicht FoodTracker deine Daten über den Server zwischen deinen Geräten ab, auch Gesundheitsangaben
-  wie Unverträglichkeiten (B2, B7). Im Profil kannst du sie exportieren und mit dem Konto löschen.
+  wie Unverträglichkeiten (B2, B6). Im Profil kannst du sie exportieren und mit dem Konto löschen.
 - Für „Mit Google anmelden“ in der Web-Version lädt FoodTracker das Anmeldefenster von Google erst, wenn du darauf
   tippst (B2).
 - KI-Funktionen schicken Daten nur mit deiner Einwilligung an [[ENTSCHEIDUNG: je nach KI des Servers „Claude von
@@ -250,15 +250,15 @@ bzw. Google an. Der Server speichert: die Anmeldeart, deine E-Mail-Adresse (bei 
 Weiterleitungsadresse), bei Apple und Google deine Kennung beim Anbieter, deinen Namen, deine Rolle, ob das Konto
 gesperrt ist, sowie Zeitpunkt der Registrierung und der letzten Anmeldung. Dein Passwort speichert er nicht, nur einen
 Prüfwert (scrypt), mit dem er es bei der Anmeldung prüft. Für „Passwort vergessen?“ schickt er einen Code an deine
-E-Mail-Adresse – über den Mail-Dienst Brevo (B8) – und speichert davon höchstens 30 Minuten lang nur einen Prüfwert. Von
+E-Mail-Adresse – über den Mail-Dienst Brevo (B7) – und speichert davon höchstens 30 Minuten lang nur einen Prüfwert. Von
 Sitzungen speichert er nur einen Prüfwert des Sitzungsschlüssels; eine Sitzung gilt 30 Tage. Auf deinem Gerät liegt die
 Anmeldung im Schlüsselbund bzw. Keystore, im Browser in localStorage.
 
 > **Für Benjamin:** Der Mail-Dienst kommt in der App aus `BETRIEB.mail` in `app/src/legal/angaben.ts` („brevo“, deine
-> Antwort 4 vom 10.12.2026). Ohne Angabe steht hier und in B8 ein Platzhalter; ein anderer Dienst braucht eigene Sätze.
+> Antwort 4 vom 10.12.2026). Ohne Angabe steht hier und in B7 ein Platzhalter; ein anderer Dienst braucht eigene Sätze.
 
 Meldest du dich an, gehört dem Konto danach auch, was dieses Gerät vorher ohne Konto auf dem Server gespeichert hat:
-Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und die Sicherung deines Tagebuchs (B4, B6). Die Sicherung unter
+Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und die Sicherung deines Tagebuchs (B4, B5). Die Sicherung unter
 der Geräte-Kennung wird dabei gelöscht.
 
 Im Nutzerverzeichnis sehen andere angemeldete Nutzer:innen deinen Namen, deine Rolle, seit wann du dabei bist und wie
@@ -268,7 +268,7 @@ E-Mail-Adresse und letzte Anmeldung.
 Im Profil unter „Konto verwalten“ kannst du dein Passwort ändern, alles, was der Server zu deinem Konto speichert, als
 Datei herunterladen („Meine Daten exportieren“) und dein Konto löschen – mit allem, was der Server dazu speichert
 (Sicherung des Tagebuchs, Plan, Einkaufsliste, Vorrat und Essgewohnheiten, geteilte Rezepte, Favoriten, Fotos, Sterne,
-Meldungen und Nachrichten aus dem Kontaktformular, B8). Auf deinem Gerät bleibt dabei alles erhalten.
+Meldungen und Nachrichten aus dem Kontaktformular, B7). Auf deinem Gerät bleibt dabei alles erhalten.
 
 Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO). Speicherdauer: bis du dein Konto
 löschst.
@@ -437,12 +437,7 @@ mein berechtigtes Interesse an richtigen Rezepten und an einer Community ohne Mi
 DSGVO). Speicherdauer: Fotos, geteilte Rezepte, Favoriten und Sterne, bis du sie oder dein Konto löschst (B2);
 Meldungen höchstens 12 Monate – dann löscht der Server sie von selbst, ein Admin kann sie vorher als erledigt löschen.
 
-### B5. Lieferdienst
-
-[[ANGABE: Lieferdienst – entschieden am 10.12.2026: den Demo-Lieferdienst ohne echte Lieferung ausblenden, dann
-entfällt B5]]
-
-### B6. Sicherung der Ernährungshistorie
+### B5. Sicherung der Ernährungshistorie
 
 Sobald FoodTracker einen Server erreicht, sichert es dein Tagebuch dort automatisch: Tag und Uhrzeit, Name des
 Gerichts, Kalorien, Eiweiß, Kohlenhydrate und Fett, woher der Eintrag stammt (Foto, Plan, von Hand) und wann er
@@ -472,7 +467,7 @@ Geräte-Kennung mit Sicherung den Tag der letzten Anfrage (ohne Uhrzeit) und lö
 Unabhängig vom Server kannst du deine Historie im Profil jederzeit als Datei speichern und wieder importieren
 (Abschnitt 2).
 
-### B7. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)
+### B6. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)
 
 Bist du angemeldet, gleicht FoodTracker diese Daten zwischen deinen Geräten ab, damit du überall denselben Stand hast:
 deine Antworten aus dem Fragebogen (Abschnitt 2, auch Unverträglichkeiten und Körperdaten), Sprache, Region und
@@ -504,7 +499,7 @@ Rechtsgrundlage: [[PRÜFEN: Rechtsgrundlage – Bereitstellung des gewünschten 
 die Gesundheitsdaten deine ausdrückliche Einwilligung (Art. 9 Abs. 2 lit. a DSGVO); der Satz kommt mit der
 Einwilligung]] Speicherdauer: bis du dein Konto löschst; „Meine Daten exportieren“ enthält diese Daten (B2).
 
-### B8. Kontaktformular
+### B7. Kontaktformular
 
 Mit Server schickt „✉️ Kontakt“ deine Nachricht an den Server: das Thema, die Nachricht, freiwillig deinen Namen und
 eine E-Mail-Adresse für die Antwort, dazu die Sprache der App und ob du FoodTracker auf iOS, Android oder im Browser

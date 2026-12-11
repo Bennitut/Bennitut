@@ -188,7 +188,7 @@ export const en: Dictionary = {
     waste: "♻️ Leftovers: {pct} % of perishable groceries",
     price: "💶 {price}",
     avgKcal: "Ø {kcal} kcal per person per day",
-    spoilage: "⚠️ {name} only keeps {days} days but is needed on day {day} – plan a second delivery.",
+    spoilage: "⚠️ {name} only keeps {days} days but is needed on day {day} – plan a second shopping trip.",
     day: "Day {n}",
     extras: "♻️ Use up leftovers: {list}",
     eaten: "✓",
@@ -349,7 +349,6 @@ export const en: Dictionary = {
     useSoon: "⚠️ use soon ({days} days)",
     deliver: "Get it delivered",
     order: "Order groceries",
-    deliverSoon: "Grocery delivery is coming soon. Until then, tick off what's in your cart and tap “Add ticked items to pantry”.",
     orders: "Orders",
     articles: "{date} · {n} items",
     status: {
@@ -359,14 +358,13 @@ export const en: Dictionary = {
     },
     checkStatus: "Check status",
     pantry: "Pantry",
-    pantryEmpty: "Empty. Delivered orders and scanned receipts end up here automatically.",
     providers: {
       demo: "Demo delivery service",
       demoDescription: "Simulates ordering and delivery – to try things out without a real provider.",
     },
   },
   pantry: {
-    empty: "Your pantry is empty. Add ticked items from your shopping list, add food, scan a receipt or get an order delivered.",
+    empty: "Your pantry is empty. Add ticked items from your shopping list, add food or scan a receipt.",
     add: "＋ Add food",
     items: "{n} items",
     soon: "Use soon",

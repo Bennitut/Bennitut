@@ -78,19 +78,21 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
 4. ✅ **Teil B: deine Antworten vom 10.12.2026** (im Chat per Auswahlmenü, Backlog V0.1). Die ausdrückliche
    Einwilligung vor den KI-Funktionen (Art. 9 DSGVO) fragt die App seit 26.11.2026 vor der ersten Nutzung ab (im Profil
    widerrufbar); Konto löschen gibt es seit 26.11.2026 in App und Server (Recht auf Löschung, Art. 17 DSGVO). Umgesetzt
-   am 11.12.2026: Brevo als Mail-Dienst in B2 und B8 (Antwort 4), fürs Laden des Anmeldefensters von Google die
+   am 11.12.2026: Brevo als Mail-Dienst in B2 und B7 (Antwort 4), fürs Laden des Anmeldefensters von Google die
    Einwilligung durch das Tippen mit Hinweis auf die gemeinsame Verantwortung (Antwort 6, dazu der Satz unter dem Knopf),
-   Neon und das Protokoll bei Render in B1 (Antwort 7), dazu die Speicherdauer der Tagebuch-Sicherung in B6 (Antwort 2:
+   Neon und das Protokoll bei Render in B1 (Antwort 7), dazu die Speicherdauer der Tagebuch-Sicherung in B5 (Antwort 2:
    mit Konto bis zum Löschen des Kontos, ohne Konto bis „Sicherung auf dem Server löschen“ im Profil oder 12 Monate ohne
    Anfrage dieses Geräts; der Server löscht dann selbst) und in B4 (Antwort 3: Fotos, geteilte Rezepte, Favoriten und
    Sterne, bis man sie oder das Konto löscht – Sterne mit „Bewertung zurücknehmen“ –, Meldungen höchstens 12 Monate).
-   Noch zu bauen, bis dahin Platzhalter: das Ausblenden des Demo-Lieferdienstes, dann entfällt B5 (Antwort 5), und die
-   ausdrückliche Einwilligung vor Sicherung und Abgleich in B6 und B7 (Antwort 1, Backlog V0.2).
+   Seit 11.12.2026 auch der Demo-Lieferdienst ausgeblendet (Antwort 5): „Liefern lassen“ gibt es nur mit einem echten
+   Anbieter, der Abschnitt zum Lieferdienst ist entfallen – seitdem heißen die Abschnitte danach B5 (Sicherung der
+   Ernährungshistorie), B6 (Abgleich mit Konto) und B7 (Kontaktformular), vorher B6 bis B8. Noch zu bauen, bis dahin
+   Platzhalter: die ausdrückliche Einwilligung vor Sicherung und Abgleich in B5 und B6 (Antwort 1, Backlog V0.2).
 5. ✅ **Betrieb des Servers: Weg (b) ohne KI** (entschieden am 10.12.2026, vorher seit 04.12.2026 Weg a): Für das
    Testteam läuft der Server bei Render, Datenbank und Fotos bei Neon, beides in Frankfurt
    ([`../SERVER-HOSTING.md`](../SERVER-HOSTING.md)), vorerst ohne KI; E-Mails gehen über Brevo. Eingetragen in
    `app/src/legal/angaben.ts` unter `BETRIEB` (`weg: "b"`, `ki: "keine"`, `mail: "brevo"`), `stand` auf den
-   11. Dezember 2026; die App zeigt in „Kurz gesagt“, B1, B2, B3 und B8 nur die passenden Sätze. Kommt die KI dazu,
+   11. Dezember 2026; die App zeigt in „Kurz gesagt“, B1, B2, B3 und B7 nur die passenden Sätze. Kommt die KI dazu,
    dort `ki` umstellen („ollama-laptop“ = KI vom Laptop oder „claude“) und `stand` neu setzen – die Texte zu Anthropic
    und zur KI vom Laptop sind fertig; die App fragt vor der nächsten KI-Funktion neu, sobald die Nachtschicht die
    Fassung der Einwilligung erhöht (zuletzt am 04.12.2026 auf 3, für den Video-Import).

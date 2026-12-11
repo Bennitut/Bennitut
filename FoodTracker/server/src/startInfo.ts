@@ -178,6 +178,17 @@ export function contactLine({ mail, address }: { mail: boolean; address: boolean
 }
 
 /**
+ * Lieferdienste für „Liefern lassen“ (delivery/providers.ts): Ohne Anbieter blendet die App die Karte aus; den
+ * Demo-Anbieter gibt es nur zum Testen mit DELIVERY_DEMO=1 (Backlog V0.1 Teil 3).
+ */
+export function deliveryLine(providers: readonly { id: string; name: string }[], container = false): string {
+  if (providers.length === 0) {
+    return `keiner – „Liefern lassen“ ist in der App ausgeblendet (Demo zum Testen: DELIVERY_DEMO=1 ${container ? "als Umgebungsvariable" : "in server/.env"})`;
+  }
+  return providers.map((p) => (p.id === "demo" ? `${p.name} (DELIVERY_DEMO=1) – nur zum Testen, bestellt und liefert nichts wirklich` : p.name)).join(", ");
+}
+
+/**
  * „Mit Google anmelden“ beim Start (auth/googleClients.ts): an im Browser, nur für eigene Builds oder aus – mit dem
  * nächsten Schritt. Steht der Clientschlüssel statt der Client-ID in GOOGLE_WEB_CLIENT_ID, nennt die Zeile ihn nicht.
  */
@@ -233,6 +244,8 @@ export function startupMessage(input: {
   aiBudget?: { settings: AiBudgetSettings; spent: AiMonthSpend };
   /** Rezept-Import aus hochgeladenen Videos (ffmpeg, Whisper); ohne Angabe keine Zeile dazu. */
   video?: VideoStartInfo;
+  /** Lieferdienste für „Liefern lassen“ (delivery/providers.ts); ohne Angabe keine Zeile dazu. */
+  delivery?: readonly { id: string; name: string }[];
 }): string {
   const { port, addresses, container = false } = input;
   const lines = [
@@ -257,6 +270,7 @@ export function startupMessage(input: {
         ]),
     ...(input.google ? [`  Google-Anmeldung:    ${googleLine(input.google, container)}`] : []),
     ...(input.contact ? [`  Kontaktformular:     ${contactLine({ mail: input.mail === true, address: input.contact.address }, container)}`] : []),
+    ...(input.delivery ? [`  Lieferdienst:        ${deliveryLine(input.delivery, container)}`] : []),
     ...(input.storage ? [`  Daten:               ${input.storage}`] : []),
     ...(input.photos ? [`  Fotos:               ${input.photos}`] : []),
     ...(input.corsOrigins ? [`  Browser (CORS):      ${corsLine(input.corsOrigins)}`] : []),

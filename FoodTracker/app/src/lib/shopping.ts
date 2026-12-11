@@ -1,4 +1,4 @@
-import type { Order, PantryItem, ShoppingItem } from "./types";
+import type { DeliveryProviderInfo, Order, PantryItem, ShoppingItem } from "./types";
 
 /*
  * Einkaufsliste → Vorrat (Benjamins Entscheidung vom 24.11.2026, Variante b): Ein Knopf unter der Einkaufsliste bucht
@@ -37,4 +37,13 @@ export function deliveryToBook(delivered: PantryItem[], forWeek: Order["forWeek"
   if (!forWeek || forWeek.planStart !== planStart) return { items: delivered, keys: [] };
   const items = delivered.filter((d) => !booked.includes(shoppingKey(forWeek.week, d.ingredientId)));
   return { items, keys: [...new Set(items.map((d) => shoppingKey(forWeek.week, d.ingredientId)))] };
+}
+
+/**
+ * „Status prüfen“ nur, solange der Server den Anbieter der Bestellung nennt und noch nicht geliefert ist. „Liefern
+ * lassen“ gibt es nur mit einem Anbieter des Servers (Backlog V0.1 Teil 3, Demo-Anbieter nur mit DELIVERY_DEMO=1) –
+ * eine ältere Bestellung beim Demo-Anbieter kennt ein Server ohne ihn nicht mehr.
+ */
+export function canCheckOrder(order: Order, providers: readonly DeliveryProviderInfo[]): boolean {
+  return order.status !== "geliefert" && providers.some((p) => p.id === order.providerId);
 }

@@ -205,7 +205,7 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     version: 7,
     name: "Tag der letzten Anfrage je Gerät mit Sicherung (Speicherfrist)",
-    // Speicherfrist der Tagebuch-Sicherung ohne Konto (storage/retention.ts, Datenschutzerklärung B6): Tag (UTC,
+    // Speicherfrist der Tagebuch-Sicherung ohne Konto (storage/retention.ts, Datenschutzerklärung B5): Tag (UTC,
     // JJJJ-MM-TT) der letzten Anfrage je Geräte-Kennung, nur für Geräte mit Sicherung. Kam 12 Monate keine Anfrage,
     // löscht der Server die Sicherung samt dieser Zeile; ist die Sicherung weg, auch nur die Zeile.
     up: [

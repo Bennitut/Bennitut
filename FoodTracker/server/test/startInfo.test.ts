@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiLine, contactLine, corsLine, displayUrl, googleLine, lanAddresses, startupMessage, videoLine } from "../src/startInfo.js";
+import { aiLine, contactLine, corsLine, deliveryLine, displayUrl, googleLine, lanAddresses, startupMessage, videoLine } from "../src/startInfo.js";
 
 const OLLAMA = { url: "http://127.0.0.1:11434", model: "gemma4:e4b" };
 const nic = (address: string, internal = false) => ({ address, family: "IPv4" as const, internal, netmask: "255.255.255.0", mac: "00:00:00:00:00:00", cidr: null });
@@ -127,6 +127,16 @@ describe("Startmeldung des Servers", () => {
     const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
     expect(startupMessage({ ...base, mail: true, contact: { address: true } })).toContain("Kontaktformular:     per E-Mail an CONTACT_EMAIL");
     expect(startupMessage(base)).not.toContain("Kontaktformular");
+  });
+
+  it("sagt, ob es einen Lieferdienst gibt – den Demo-Anbieter nur mit DELIVERY_DEMO=1 (Backlog V0.1 Teil 3)", () => {
+    expect(deliveryLine([])).toBe("keiner – „Liefern lassen“ ist in der App ausgeblendet (Demo zum Testen: DELIVERY_DEMO=1 in server/.env)");
+    expect(deliveryLine([], true)).toBe("keiner – „Liefern lassen“ ist in der App ausgeblendet (Demo zum Testen: DELIVERY_DEMO=1 als Umgebungsvariable)");
+    expect(deliveryLine([{ id: "demo", name: "Demo-Lieferdienst" }])).toBe("Demo-Lieferdienst (DELIVERY_DEMO=1) – nur zum Testen, bestellt und liefert nichts wirklich");
+    expect(deliveryLine([{ id: "laden", name: "Laden ums Eck" }])).toBe("Laden ums Eck");
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    expect(startupMessage({ ...base, delivery: [] })).toContain("Lieferdienst:        keiner");
+    expect(startupMessage(base)).not.toContain("Lieferdienst");
   });
 
   it("sagt, ob „Mit Google anmelden“ eingerichtet ist, und verweist sonst auf die Anleitung (Backlog V3.3)", () => {

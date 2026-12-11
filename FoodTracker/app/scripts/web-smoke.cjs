@@ -2,8 +2,8 @@
 //
 //   npm run web:export                # baut die statische Web-Version nach dist/
 //   npm run web:smoke                 # öffnet jede Seite und spielt Fragebogen (Chips melden ihren Zustand) → Monatsplan
-//                                     # → Einkauf (zwei Zeilen abhaken, „Abgehaktes in den Vorrat“, „Liefern lassen“
-//                                     # zeigt „Bald verfügbar“) → Vorrat → „Gegessen“ durch, danach „Entdecken“
+//                                     # → Einkauf (zwei Zeilen abhaken, „Abgehaktes in den Vorrat“, ohne Server kein
+//                                     # „Liefern lassen“) → Vorrat → „Gegessen“ durch, danach „Entdecken“
 //                                     # (Community „Bald verfügbar“), die Tab-Leiste bei 360 px in fünf Sprachen und Tauschen
 //                                     # (zuerst 30 Rezepte, nicht alle Fotos auf einmal; Gegessenes bleibt mit „✓“ und
 //                                     # ohne 🔒, wenn ein anderes Gericht getauscht wird), den „🕘 Verlauf“ vergangener
@@ -285,9 +285,11 @@ async function main() {
     await tap("🧺 Abgehaktes in den Vorrat (2)");
     await page.getByText("✓ 2 Lebensmittel in den Vorrat gebucht.", { exact: true }).waitFor({ timeout: 5_000 });
     await page.getByText("🧺 Abgehaktes in den Vorrat (0)", { exact: true }).waitFor({ timeout: 5_000 });
-    // Ohne Server: „Liefern lassen“ zeigt „Bald verfügbar“ statt „Keine Verbindung zum Server.“
-    await page.getByText("🚧 Bald verfügbar", { exact: true }).waitFor({ timeout: 5_000 });
-    if (await page.getByText("Keine Verbindung zum Server.", { exact: true }).count()) throw new Error("„Liefern lassen“ zeigt „Keine Verbindung zum Server.“");
+    // „Liefern lassen“ nur mit einem Anbieter des Servers (Backlog V0.1 Teil 3) – ohne Server also gar nicht, weder mit
+    // „Bald verfügbar“ noch mit „Keine Verbindung zum Server.“
+    for (const text of [/Liefern lassen/, /Bald verfügbar/, /Keine Verbindung zum Server/]) {
+      if (await page.getByText(text).filter({ visible: true }).count()) throw new Error(`Einkauf ohne Server zeigt „${text.source}“`);
+    }
     await tap("Vorrat");
     const stocked = () => page.getByText("2 Lebensmittel", { exact: true }).first().waitFor({ timeout: 10_000 });
     await stocked();
@@ -301,7 +303,7 @@ async function main() {
     await eaten.waitFor({ timeout: 5_000 });
     const eatenState = `${await eaten.getAttribute("aria-pressed")} ${await eaten.getAttribute("aria-disabled")}`;
     if (eatenState !== "true true") throw new Error(`„✓“ (gegessen) meldet aria-pressed/aria-disabled „${eatenState}“ statt „true true“`);
-    console.log("Ablauf Fragebogen → Plan → Einkauf → Vorrat ok: Chips melden ihren Zustand, 2 abgehakte Zeilen gebucht, „Liefern lassen“ zeigt „Bald verfügbar“, Plan und Vorrat bleiben nach dem Neuladen.");
+    console.log("Ablauf Fragebogen → Plan → Einkauf → Vorrat ok: Chips melden ihren Zustand, 2 abgehakte Zeilen gebucht, ohne Server kein „Liefern lassen“, Plan und Vorrat bleiben nach dem Neuladen.");
   } catch (e) {
     failures.push(`Ablauf: ${e.message.split("\n")[0]}`);
     await page.screenshot({ path: path.join(DIST, "web-smoke-fehler.png") }).catch(() => {});

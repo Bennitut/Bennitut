@@ -188,7 +188,7 @@ export const fr: Dictionary = {
     waste: "♻️ Restes : {pct} % des achats périssables",
     price: "💶 {price}",
     avgKcal: "Ø {kcal} kcal par personne et par jour",
-    spoilage: "⚠️ {name} ne se conserve que {days} jours mais sert le jour {day} – prévoyez une seconde livraison.",
+    spoilage: "⚠️ {name} ne se conserve que {days} jours mais sert le jour {day} – prévoyez un deuxième passage en magasin.",
     day: "Jour {n}",
     extras: "♻️ Utiliser les restes : {list}",
     eaten: "✓",
@@ -349,7 +349,6 @@ export const fr: Dictionary = {
     useSoon: "⚠️ à consommer vite ({days} jours)",
     deliver: "Se faire livrer",
     order: "Commander les courses",
-    deliverSoon: "La livraison à domicile arrive bientôt. En attendant, cochez ce qui est dans votre panier et touchez « Ajouter les articles cochés aux provisions ».",
     orders: "Commandes",
     articles: "{date} · {n} articles",
     status: {
@@ -359,14 +358,13 @@ export const fr: Dictionary = {
     },
     checkStatus: "Vérifier le statut",
     pantry: "Provisions",
-    pantryEmpty: "Vide. Les commandes livrées et les tickets scannés arrivent ici automatiquement.",
     providers: {
       demo: "Service de livraison de démo",
       demoDescription: "Simule commande et livraison – pour essayer sans vrai fournisseur.",
     },
   },
   pantry: {
-    empty: "Vos provisions sont vides. Ajoutez les articles cochés de la liste de courses, ajoutez des aliments, scannez un ticket ou faites-vous livrer.",
+    empty: "Vos provisions sont vides. Ajoutez les articles cochés de la liste de courses, ajoutez des aliments ou scannez un ticket.",
     add: "＋ Ajouter un aliment",
     items: "{n} aliments",
     soon: "À consommer bientôt",

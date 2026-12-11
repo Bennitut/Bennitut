@@ -55,7 +55,7 @@ export const ANGABEN: Angaben = {
 // Betrieb des Servers – nur für Teil B der Datenschutzerklärung (erscheint nur, wenn die App einen Server kennt).
 //
 // Keine persönlichen Angaben, nur wie dein Server für andere läuft (docs/SERVER-HOSTING.md). Danach richten sich
-// „Kurz gesagt“, B1 (Server), B3 (KI-Funktionen) sowie B2 und B8 (Mail-Dienst) in texte.ts. Leer heißt „noch nicht
+// „Kurz gesagt“, B1 (Server), B3 (KI-Funktionen) sowie B2 und B7 (Mail-Dienst) in texte.ts. Leer heißt „noch nicht
 // entschieden“: Dann steht dort ein Platzhalter, und Teil B bleibt ein „Entwurf“ (mit fester Server-Adresse bricht
 // `npm run web:pages` ab). Ändert sich etwas (anderer Weg, andere KI, anderer Mail-Dienst), hier umstellen und `stand`
 // oben neu setzen.
@@ -77,7 +77,7 @@ export interface Betrieb {
   /**
    * Über welchen Mail-Dienst der Server E-Mails verschickt (Codes für „Passwort vergessen?“, Nachrichten aus dem
    * Kontaktformular; `SMTP_*` in server/.env bzw. bei Render): "brevo" = Brevo (Brevo SAS, Paris). Fehlt die Angabe,
-   * steht in B2 und B8 ein Platzhalter. Ein anderer Dienst braucht eigene Texte in texte.ts.
+   * steht in B2 und B7 ein Platzhalter. Ein anderer Dienst braucht eigene Texte in texte.ts.
    */
   mail?: "" | "brevo";
 }

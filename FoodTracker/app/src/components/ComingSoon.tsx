@@ -14,7 +14,7 @@ export function ComingSoon() {
 }
 
 /**
- * Derselbe Hinweis innerhalb einer Karte, z. B. unter „Liefern lassen“: Abzeichen „🚧 Bald verfügbar“ und ein Satz,
+ * Derselbe Hinweis innerhalb einer Karte, z. B. unter „Teilen“ im Rezept: Abzeichen „🚧 Bald verfügbar“ und ein Satz,
  * was bis dahin ohne Server geht.
  */
 export function ComingSoonNote({ text }: { text: string }) {

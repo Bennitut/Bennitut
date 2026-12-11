@@ -8,7 +8,7 @@ import { migrate } from "../src/storage/migrations.js";
 import { DEVICE_BACKUP_KEEP_MONTHS, DeviceActivity, FLAG_KEEP_MONTHS, monthsBefore, purgeExpired, utcDay } from "../src/storage/retention.js";
 
 // Speicherfristen (Backlog V0.1 Teil 2, Benjamins Antworten vom 10.12.2026 zu Teil B der Datenschutzerklärung):
-// Sicherung des Tagebuchs ohne Konto nach 12 Monaten ohne Anfrage dieses Geräts (B6), Meldungen nach 12 Monaten (B4).
+// Sicherung des Tagebuchs ohne Konto nach 12 Monaten ohne Anfrage dieses Geräts (B5), Meldungen nach 12 Monaten (B4).
 
 function pgMem(): Db {
   const { Pool } = newDb().adapters.createPg();

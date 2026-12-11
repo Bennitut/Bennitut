@@ -9,7 +9,7 @@
 // Katalogfotos verkleinert aus dem eigenen Projekt (app/assets/recipes, lib/recipePhotos.ts) – Abschnitt 4 sagt das.
 // Deine Angaben kommen aus angaben.ts; fehlt eine, steht dort ein Platzhalter [[ANGABE: …]]. Wie der Server läuft
 // (Weg a oder b aus docs/SERVER-HOSTING.md, welche KI, welcher Mail-Dienst), steht dort unter BETRIEB – danach richten
-// sich „Kurz gesagt“ mit Server, B1, B3 und der Mail-Dienst in B2 und B8. Angaben zu Cloudflare, Render und Anthropic:
+// sich „Kurz gesagt“ mit Server, B1, B3 und der Mail-Dienst in B2 und B7. Angaben zu Cloudflare, Render und Anthropic:
 // Stand laut deren Seiten, abgerufen am 27.11.2026; zu Neon (Verträge), dem Protokoll bei Render und Brevo am
 // 11.12.2026 nach Benjamins Antworten vom 10.12.2026 (Quellen in docs/recht/README.md).
 import { contactLine, missingIn, orPlaceholder, type LegalSection, type Placeholder } from "../lib/legal";
@@ -176,10 +176,10 @@ function summaryWithServer(b: Betrieb): string[] {
   return [
     "- FoodTracker funktioniert ohne Konto und ohne Anmeldung.",
     "- Was du eingibst, bleibt auf deinem Gerät – bis auf das, was die Funktionen mit Server brauchen (Teil B): Dein " +
-      "Ernährungstagebuch sichert FoodTracker automatisch auf dem Server (B6), geteilte Rezepte, öffentliche Fotos, " +
+      "Ernährungstagebuch sichert FoodTracker automatisch auf dem Server (B5), geteilte Rezepte, öffentliche Fotos, " +
       "Bewertungen und Meldungen liegen dort (B4).",
     "- Mit einem Konto gleicht FoodTracker deine Daten über den Server zwischen deinen Geräten ab, auch Gesundheitsangaben " +
-      "wie Unverträglichkeiten (B2, B7). Im Profil kannst du sie exportieren und mit dem Konto löschen.",
+      "wie Unverträglichkeiten (B2, B6). Im Profil kannst du sie exportieren und mit dem Konto löschen.",
     GOOGLE_SUMMARY,
     ai,
     `- Den Server betreibe ich ${hosting} (B1).`,
@@ -227,7 +227,7 @@ const GOOGLE_BLOCKS = [
     "speichert, ist die Rechtsgrundlage die Bereitstellung der von dir gewählten Anmeldung (Art. 6 Abs. 1 lit. b DSGVO).",
 ];
 
-// ── Mail-Dienst (BETRIEB.mail in angaben.ts) für B2 und B8 ──────────────────────────────────────────────────────────
+// ── Mail-Dienst (BETRIEB.mail in angaben.ts) für B2 und B7 ──────────────────────────────────────────────────────────
 
 const MAIL_OFFEN = "[[ANGABE: Mail-Dienst, über den der Server sendet, z. B. Gmail]]";
 
@@ -247,9 +247,9 @@ const BREVO_TEXT =
   "stützen.";
 
 /** Wie der Code für „Passwort vergessen?“ zu dir kommt (B2), in einem Satzteil. */
-const resetCodeVia = (b: Betrieb) => (b.mail === "brevo" ? "– über den Mail-Dienst Brevo (B8) –" : MAIL_OFFEN);
+const resetCodeVia = (b: Betrieb) => (b.mail === "brevo" ? "– über den Mail-Dienst Brevo (B7) –" : MAIL_OFFEN);
 
-/** B8: Weiterleitung per E-Mail und was sonst mit der Nachricht passiert. */
+/** B7: Weiterleitung per E-Mail und was sonst mit der Nachricht passiert. */
 function contactForwardText(b: Betrieb): string {
   const withAccount =
     "Mit Konto gehört die Nachricht zu deinem Konto: „Meine Daten exportieren“ enthält sie, „Konto löschen“ löscht sie " +
@@ -565,7 +565,7 @@ function partB(b: Betrieb): LegalSection[] {
           "des Sitzungsschlüssels; eine Sitzung gilt 30 Tage. Auf deinem Gerät liegt die Anmeldung im Schlüsselbund bzw. " +
           "Keystore, im Browser in localStorage.",
         "Meldest du dich an, gehört dem Konto danach auch, was dieses Gerät vorher ohne Konto auf dem Server gespeichert " +
-          "hat: Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und die Sicherung deines Tagebuchs (B4, B6). Die " +
+          "hat: Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und die Sicherung deines Tagebuchs (B4, B5). Die " +
           "Sicherung unter der Geräte-Kennung wird dabei gelöscht.",
         "Im Nutzerverzeichnis sehen andere angemeldete Nutzer:innen deinen Namen, deine Rolle, seit wann du dabei bist " +
           "und wie viele Fotos und Rezepte du geteilt hast – nicht deine E-Mail-Adresse. Admins sehen im Admin-Bereich " +
@@ -573,7 +573,7 @@ function partB(b: Betrieb): LegalSection[] {
         "Im Profil unter „Konto verwalten“ kannst du dein Passwort ändern, alles, was der Server zu deinem Konto " +
           "speichert, als Datei herunterladen („Meine Daten exportieren“) und dein Konto löschen – mit allem, was der " +
           "Server dazu speichert (Sicherung des Tagebuchs, Plan, Einkaufsliste, Vorrat und Essgewohnheiten, geteilte " +
-          "Rezepte, Favoriten, Fotos, Sterne, Meldungen und Nachrichten aus dem Kontaktformular, B8). Auf deinem Gerät " +
+          "Rezepte, Favoriten, Fotos, Sterne, Meldungen und Nachrichten aus dem Kontaktformular, B7). Auf deinem Gerät " +
           "bleibt dabei alles erhalten.",
         "Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO). Speicherdauer: bis du dein " +
           "Konto löschst.",
@@ -640,15 +640,7 @@ function partB(b: Betrieb): LegalSection[] {
       ],
     },
     {
-      title: "B5. Lieferdienst",
-      level: 3,
-      blocks: [
-        "[[ANGABE: Lieferdienst – entschieden am 10.12.2026: den Demo-Lieferdienst ohne echte Lieferung ausblenden, " +
-          "dann entfällt B5]]",
-      ],
-    },
-    {
-      title: "B6. Sicherung der Ernährungshistorie",
+      title: "B5. Sicherung der Ernährungshistorie",
       level: 3,
       blocks: [
         "Sobald FoodTracker einen Server erreicht, sichert es dein Tagebuch dort automatisch: Tag und Uhrzeit, Name des " +
@@ -672,7 +664,7 @@ function partB(b: Betrieb): LegalSection[] {
       ],
     },
     {
-      title: "B7. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)",
+      title: "B6. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)",
       level: 3,
       blocks: [
         "Bist du angemeldet, gleicht FoodTracker diese Daten zwischen deinen Geräten ab, damit du überall denselben Stand " +
@@ -703,7 +695,7 @@ function partB(b: Betrieb): LegalSection[] {
       ],
     },
     {
-      title: "B8. Kontaktformular",
+      title: "B7. Kontaktformular",
       level: 3,
       blocks: [
         "Mit Server schickt „✉️ Kontakt“ deine Nachricht an den Server: das Thema, die Nachricht, freiwillig deinen Namen " +
