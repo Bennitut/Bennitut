@@ -117,8 +117,8 @@ Konto, sonst löscht der Server sie); weiter mit V0.2 Teil 3 (Einwilligung vor d
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 11.12., 21 Uhr: 104 von 236, weiter in Katalogreihenfolge ab
-`vg_eiermuffins`).
+seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 11.12., 23 Uhr: 117 von 236, weiter in Katalogreihenfolge ab
+`m_koenigsberger_klopse`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -1278,7 +1278,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 104**
+Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 117**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1567,6 +1567,20 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   olio e peperoncino mit Brokkoli ohne Mandeln, Erbsenrisotto ohne Zitrone, gefüllte Auberginen mit Seitan, Tajine mit
   Basmatireis statt Couscous, Mapo Tofu mit pflanzlichem Hack, Burger aus Quinoa und schwarzen Bohnen. Neue Untergrenze
   im Server-Test: 104. Weiter mit `vg_eiermuffins`.
+- 11.12.2026 (23 Uhr): it +13 (Eiermuffins bis Gemüse-Fajitas, vegetarische Rezepte), alle per oEmbed geprüft, Titel und
+  Kanal per Skript aus der oEmbed-Antwort, ohne Fleisch und Fisch im Titel; kleinere Etappe nach V0.2 Teil 2b, damit der
+  Lauf im Nutzungslimit bleibt. Ohne passendes Video: Eiermuffins mit Spinat und Feta (den einzigen italienischen
+  Treffer lehnt oEmbed mit 404 ab), Ricotta-Toast mit Birne (nur Ricotta mit Honig und Nüssen bzw. Kuchen), Waffeln mit
+  Beeren (nur „Ricetta Waffle Fit“ eines Kanals mit englischem Namen, ohne Beeren im Titel), Masala-Omelett, Eier-Curry
+  und Enchiladas (nur Englisch), Frühstücks-Burrito (italienisch nur mit Hackfleisch), Gemüse-Fajitas (nur Englisch,
+  Französisch und Spanisch), Rahmspinat mit Spiegeleiern (nichts zum Gericht), Kasnocken (nur die „Gnocchetti al
+  formaggio“ des mehrsprachigen Kanals „Tirol“, wie bisher übergangen), Eiernockerl (Titel dreisprachig); nicht
+  gesucht, weil es schon auf Spanisch und Französisch keins gab: Schupfnudeln mit Sauerkraut, Senfeier, Halloumi auf
+  Tomaten-Bulgur. Übergangen: Zwiebelkuchen – die Treffer („Torta di Cipolle“, „Crostata rustica tedesca
+  Zwiebelkuchen“) sagen nicht, ob Speck drin ist, und der klassische hat welchen. Nahe Varianten: Canederli al formaggio
+  (rund statt gepresst) für die Kaspressknödel, Wirsingrouladen mit Reis ohne Pilze im Titel für die Krautwickel,
+  Zucchine ripiene con riso ohne Feta im Titel, Aubergine mit gewürztem Joghurt ohne Kichererbsen, Palak/Saag Paneer
+  für Palak mit Halloumi. Neue Untergrenze im Server-Test: 117. Weiter mit `m_koenigsberger_klopse`.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
