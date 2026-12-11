@@ -610,6 +610,27 @@ in `server/src/data/ingredients.ts`, ohne Quellenangabe).
   - **Messen:** Im Tagesbericht festhalten, wie viele Testbeschreibungen (eine Liste mit mindestens 100 typischen
     Sätzen in den Tests) ohne KI einen passenden Treffer bekommen; Ziel mindestens 90 %.
 
+- [ ] **V6.9 Kleine Fotoerkennung direkt auf dem Gerät, ohne KI-Server** (Benjamins Auswahl vom 11.12.2026, 11:49 Uhr,
+  im Chat per Auswahlmenü: „kleine Fotoerkennung“; abgelehnt bzw. nicht gewählt: Apple Intelligence/Gemini Nano und ein
+  Sprachmodell im Browser). Ziel: Der Laptop muss für Fotos von auswärts nicht laufen. Nach V6.8 a–f.
+  - Ein kleines Bildklassifizierungsmodell (Richtwert 10–30 MB, z. B. MobileNet/EfficientNet-Lite, auf Essen trainiert)
+    läuft auf dem Gerät und liefert die 3–5 wahrscheinlichsten Gerichte; diese werden auf Einträge im Gerichte-Katalog
+    (V6.8 a) abgebildet und als Vorschläge zum Antippen gezeigt, Menge wählt die Person (klein/mittel/groß). Mengen und
+    Nährwerte kommen nie vom Modell, nur aus dem Katalog.
+  - **Lizenz zuerst prüfen** (Modell und Trainingsdaten müssen kommerzielle Nutzung erlauben, sonst ein anderes Modell
+    suchen oder per Auswahlmenü fragen); Herkunft und Lizenz in der App nennen.
+  - **Zuerst in der Web-Version** (z. B. ONNX Runtime Web oder transformers.js mit WebAssembly/WebGPU). In Expo Go
+    nur Pakete, die Expo Go enthält: dort über `react-native-webview` mit derselben Web-Laufzeit versuchen; geht das
+    nicht flüssig, ehrlich „Fotoerkennung erst in der Web-Version bzw. mit eigenem Build“ zeigen. Vorher Expo-Doku zu
+    SDK 58 prüfen.
+  - Modell erst beim ersten Gebrauch laden (Hinweis mit Größe, nur im WLAN als Standard), danach offline im Cache.
+    Foto verlässt das Gerät nicht.
+  - Ist kein Vorschlag sicher genug (Schwelle festlegen und testen), gleich die Katalogsuche öffnen; „🤖 Mit KI schätzen“
+    (V6.8 g) bleibt der letzte Schritt.
+  - Testen mit einer kleinen Sammlung frei lizenzierter Essensfotos (Wikimedia, wie bei den Rezeptfotos); Trefferquote
+    (richtiges Gericht unter den Top 3) im Tagesbericht nennen; Ladezeit und Dauer auf einem älteren Gerät messen
+    (Benjamins iPhone 12 mini als Maßstab, sonst Browser mit gedrosselter CPU).
+
 ## Offene Fragen
 
 Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gilt. Kommt eine Antwort, hier
