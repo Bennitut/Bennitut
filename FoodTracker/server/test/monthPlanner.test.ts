@@ -186,7 +186,7 @@ describe("Katalog-Medien", () => {
     expect(Object.keys(RECIPE_VIDEOS.es).length).toBeGreaterThanOrEqual(201);
     // Stand 11.12.2026, 11 Uhr: 200 französische Videos – alle Katalogrezepte durchgesehen (Porridge mit Beeren bis Jerk Chicken).
     expect(Object.keys(RECIPE_VIDEOS.fr).length).toBeGreaterThanOrEqual(200);
-    // Stand 11.12.2026, 15 Uhr: 39 italienische Videos (Porridge mit Beeren bis Rote-Bete-Salat, dazu Gnocchi alla sorrentina).
-    expect(Object.keys(RECIPE_VIDEOS.it).length).toBeGreaterThanOrEqual(39);
+    // Stand 11.12.2026, 17 Uhr: 79 italienische Videos (Porridge mit Beeren bis Smoothie-Bowl, dazu Gnocchi alla sorrentina).
+    expect(Object.keys(RECIPE_VIDEOS.it).length).toBeGreaterThanOrEqual(79);
   });
 });
