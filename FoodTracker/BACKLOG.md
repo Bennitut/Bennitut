@@ -105,7 +105,7 @@ Konto nach 12 Monaten ohne Anfrage und Meldungen nach 12 Monaten), seit 9 Uhr **
 dem Server löschen“ im Profil ohne Konto, danach bleibt die Sicherung auf dem Gerät aus, bis man sie einschaltet;
 Speicherdauer in B6), seit 11 Uhr **Schritt 2** („Bewertung zurücknehmen“ für Rezepte und Fotos, Speicherdauer in B4)
 – damit ist V0.1 Teil 2 fertig; weiter mit Teil 3 (Demo-Lieferdienst ausblenden). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
-ändern), dann der Reihe nach Vorrang 4 und 5, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
 seit 11.12., 11 Uhr fertig: 200 von 236; als Nächstes Italienisch, in Katalogreihenfolge ab `porridge_beeren`).
@@ -525,6 +525,49 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   verloren gehen). Server: Tabellen und Migration, Rechte je Mitglied, Grenzen aus Aufgabe 19 je Haushalt, Datenexport und
   Kontolöschung berücksichtigen, Datenschutzerklärung ergänzen. Mit Tests und `web:e2e` mit zwei Konten. Passt zu V4.3:
   Gäste zählen nur für einen Tag, ein Haushalt dauerhaft (`settings.people` kann dann aus der Mitgliederzahl kommen).
+
+## Vorrang 6: Genauere Nährwerte für Fitness und Ernährung (Benjamins Wunsch vom 11.12.2026, 11:36 Uhr, im Chat)
+
+Benjamins Wortlaut: „genauere Fitness-Werte der Speisen einbauen, also Eiweiß, Fett und was sonst noch so wichtig ist für
+jemanden, der großen Wert auf Fitness und Ernährung legt“. Kommt nach Vorrang 5 und geht den Daueraufgaben vor. Pro Lauf
+ein grüner Teilschritt, in dieser Reihenfolge. Wie immer: fünf Sprachen, Abgleich mit Konto, Logik in `app/src/lib` bzw.
+`server/src` mit Tests, Web-Rauchtest, dunkler Modus und Kontrast, Screenshots in den Tagesbericht.
+
+Heute kennt die App je Zutat nur `[kcal, Eiweiß, Kohlenhydrate, Fett]` (`Nutrients` in `server/src/types.ts`, 125 Zutaten
+in `server/src/data/ingredients.ts`, ohne Quellenangabe).
+
+- [ ] **V6.1 Nährwerte erweitern (Datenmodell).** `Nutrients` um die Angaben der EU-Nährwerttabelle ergänzen:
+  **Ballaststoffe, Zucker, gesättigte Fettsäuren, Salz** (g). Alle neuen Felder optional, damit alte Tagebuch-,
+  Verlaufs- und Server-Einträge gültig bleiben (Migration bzw. Standard „unbekannt“, nicht 0). `recipeNutrients`,
+  Planer (`server/src/planner/nutrition.ts`), Tagebuch, Historie, Export/Import und Abgleich mitziehen. Die
+  Foto-Analyse (`server/src/ai/tasks.ts`, `NutrientsSchema`) fragt die neuen Felder mit ab, optional.
+- [ ] **V6.2 Werte aus einer offenen Quelle statt geschätzt.** Für alle 125 Zutaten die Werte (auch die bestehenden
+  vier prüfen) aus einer frei nutzbaren Nährwertdatenbank übernehmen, z. B. USDA FoodData Central (gemeinfrei) oder
+  Bundeslebensmittelschlüssel (BLS, frei verfügbar); Lizenz vorher prüfen. Je Zutat die Quelle mit Eintrag-ID im Code
+  vermerken, in der App unter „Nährwerte: Quelle“ nennen. **Keine Werte erfinden:** Kommt die Nachtschicht aus der
+  Cloud nicht an die Datenbank, zuerst einen GitHub-Actions-Workflow versuchen (wie bei den Rezeptfotos), sonst Frage
+  per Auswahlmenü. Abweichungen über 15 % bei den alten Werten im Tagesbericht auflisten.
+- [ ] **V6.3 Anzeige im Rezept, im Plan und auf „Heute“.** Rezept: Nährwerttabelle je Portion und je 100 g (kcal,
+  Eiweiß, Kohlenhydrate davon Zucker, Fett davon gesättigte, Ballaststoffe, Salz) sowie **Eiweiß pro 100 kcal**
+  (Eiweißdichte) und Makro-Verteilung in % der Kalorien als kleiner Balken. Plan: je Tag Summe gegen die Tagesziele
+  (Fortschrittsbalken für kcal, Eiweiß, Kohlenhydrate, Fett, Ballaststoffe). „Heute“: dieselben Balken für das
+  Gegessene. Mengen folgen der geplanten Personenzahl bzw. Portion (V4.3).
+- [ ] **V6.4 Tagesziele für Makros.** Im Profil Ziele für Eiweiß, Kohlenhydrate und Fett, wahlweise in g oder %.
+  Vorschlag aus den Körperdaten (`settings.body`) und dem Ziel: Eiweiß in g je kg Körpergewicht (Standard etwa 0,8–1,0;
+  bei „Muskelaufbau“ etwa 1,6–2,0, Spannen vorher an einer anerkannten Quelle prüfen und nennen), Ballaststoffe
+  mindestens 30 g, Salz höchstens 6 g, Zucker-Hinweis nach DGE/WHO. Nur Vorschläge, alles änderbar; keine extremen
+  Werte (Grenzen wie beim Kalorienziel), kein Diät-Versprechen. Gesundheitsdaten: nur mit Einwilligung, Datenschutz
+  ergänzen (wie V5.6).
+- [ ] **V6.5 Fitness-Funktionen im Planer und in der Suche.** Rezepte sortieren und filtern nach „viel Eiweiß“
+  (z. B. ≥ 25 g je Portion bzw. hohe Eiweißdichte), „wenig Zucker“, „viele Ballaststoffe“; Abzeichen am Rezept. Der
+  Planer berücksichtigt bei `proteinFocus` das Eiweißziel je Tag, nicht nur die Kalorien, und schlägt bei Lücken einen
+  Snack vor (z. B. Skyr, Hüttenkäse, Edamame – passend zu Ernährungsweise und Allergien). Optional Trainingstag vs.
+  Ruhetag (Einstellung „Trainingstage“, Standard aus): an Trainingstagen etwas mehr Kalorien und Kohlenhydrate.
+- [ ] **V6.6 Mikronährstoffe (danach, nur wenn V6.2 eine vollständige Quelle hat).** Eisen, Calcium, Magnesium,
+  Kalium, Zink, Vitamin B12, Vitamin D, Folat und Omega-3 je Rezept und Tag in % des Referenzwerts (D-A-CH). Wichtig
+  besonders für vegetarische und vegane Pläne (B12, Eisen, Zink, Omega-3): dann ein sachlicher Hinweis, keine
+  Heilversprechen, kein Ersatz für ärztlichen Rat. Fehlt ein Wert für eine Zutat, „unvollständig“ zeigen statt zu
+  rechnen.
 
 ## Offene Fragen
 
