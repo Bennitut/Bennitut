@@ -15,7 +15,8 @@ Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 PR #2 (Nachtschicht KW 48) ist am 08.12.2026 gemergt; seitdem ist #3 der offene Nachtschicht-PR
 (`claude/nightly` → `feature/food-tracker-app`). Die Web-Version läuft unter https://bennitut.github.io/Bennitut/.
-Antwort zur Telefonnummer im Impressum (08.12.2026): Variante 1 – sie bleibt bis Weg (b), dann aufs Kontaktformular umstellen.
+Antwort zur Telefonnummer im Impressum (08.12.2026): Variante 1 – sie bleibt bis Weg (b), dann aufs Kontaktformular umstellen
+(umgestellt am 18.12.2026 mit dem Schluss von V0.2; seitdem braucht der Pages-Workflow die Variable `FOODTRACKER_API_URL`).
 Die Nachtschicht läuft alle 2 Stunden (Benjamins Entscheidung vom 03.12.2026).
 
 **Stand 05.12.2026, 5 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
@@ -124,8 +125,10 @@ Expo bzw. zwei Wochen alte Fassungen wartet, ist Aufgabe 22, frühestens 30.12.2
 fertig** (die Einwilligung in die KI-Funktionen weist der Server nach; mit Konto gilt die des Kontos – wer sich mit einem
 anderen Konto anmeldet, wird gefragt –, eine ältere Zustimmung trägt die App einmal nach; B3). Seit 18.12.2026, 3 Uhr
 ist **V0.2 Teil 5 fertig** (ins Nutzerverzeichnis nur mit Zustimmung – beim Registrieren oder im Profil, voreingestellt
-aus; die Suche dort findet niemanden mehr über die E-Mail-Adresse; B2); weiter mit dem Schluss von V0.2 (Hinweis oben
-in Teil B, `zweiterKontakt`). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+aus; die Suche dort findet niemanden mehr über die E-Mail-Adresse; B2). Seit 5 Uhr ist **V0.2 fertig** (Schluss: Teil
+B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer – **vor dem Mergen muss die
+Repository-Variable `FOODTRACKER_API_URL` stehen**, sonst baut der Pages-Workflow keine neue Web-Version; anlegen
+Benjamin bzw. Claude im Chat); weiter mit V0.3 (Aufgabe 19). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -257,7 +260,7 @@ Reihenfolge:
   ohne Lieferdienst und ohne Lücke in der Nummerierung, 1 entfallen mit dem Hinweis); der Web-Rauchtest prüft den Einkauf
   ohne Server ohne „Liefern lassen“ (mit dem alten Stand rot), `web:account` mit echtem Server ohne Anbieter keine Karte
   und mit nachgestelltem Anbieter die Karte samt „Einkauf bestellen“. Damit ist V0.1 fertig.
-- [ ] **V0.2 = Aufgabe 18** (Datenschutz, bevor andere den Server nutzen), am 11.12.2026 in die Teilschritte unten
+- [x] **V0.2 = Aufgabe 18** (Teile 1 bis 5 und der Schluss fertig seit 18.12.2026.) (Datenschutz, bevor andere den Server nutzen), am 11.12.2026 in die Teilschritte unten
   zerlegt. Es gilt Benjamins Antwort (1) zu Teil B: ausdrückliche Einwilligung vor der Sicherung des Tagebuchs (B5) und
   vor dem Abgleich mit dem Konto (B6), erst nach dem Ja, im Profil abschaltbar. **Zum Schluss**, sobald Teil B keinen
   Platzhalter mehr hat: den Hinweis oben in Teil B entfernen und `zweiterKontakt` auf „Kontaktformular“ stellen
@@ -456,8 +459,22 @@ Reihenfolge:
   selbst nicht drinsteht – das zeigt von ihnen nichts. (2) Bestehende Konten stehen nach dem Update nicht mehr drin, bis
   sie zustimmen (voreingestellt aus, wie geplant). (3) Bei Google und Apple entsteht das Konto ohne Formular – dort
   nach der Anmeldung im Profil. Idee „Nutzerverzeichnis nur mit Zustimmung“.
-- [ ] **V0.2 Schluss:** Hinweis oben in Teil B entfernen, `zweiterKontakt` auf „Kontaktformular“; `web:pages` mit
-  `FOODTRACKER_API_URL` ohne offene Punkte. Aufgabe 18 abhaken.
+- [x] **V0.2 Schluss: Teil B ohne Platzhalter, Kontaktformular im Impressum** – erledigt 18.12.2026: Der Hinweis oben in
+  Teil B („… bis dahin nur zum Testen“) ist entfallen – Teil B hat für den Betrieb in `angaben.ts` (Weg b ohne KI,
+  Brevo) keinen Platzhalter mehr. `zweiterKontakt` ist jetzt „Kontaktformular“ (Benjamins Antwort vom 08.12.2026: Nummer
+  raus, sobald der Server eine feste Adresse hat – Render seit 10.12.2026), `stand` 18. Dezember 2026. Damit baut `npm
+  run web:pages` mit `FOODTRACKER_API_URL` (geprüft mit der Render-Adresse) ohne offenen Punkt; ohne Server-Adresse
+  bricht es ab und nennt jetzt die Variable statt „in angaben.ts eintragen“ (neu `contactFormNeedsServer` in
+  `texte.ts`). **Vor dem Mergen muss die Repository-Variable `FOODTRACKER_API_URL` stehen** (legen Benjamin bzw. Claude
+  im Chat an, nicht die Nachtschicht), sonst baut der Pages-Workflow keine neue Web-Version – die bisherige bleibt
+  online. `docs/recht/` (Hinweise für Benjamin, Entscheidungen, „Wichtig vor dem Mergen“), README,
+  `docs/SERVER-HOSTING.md` und die Kommentare im Pages-Workflow nachgezogen. App-Tests 506 (2 neu: echtes Impressum mit
+  Kontaktformular und was `web:pages` mit und ohne Server-Adresse findet, `contactFormNeedsServer`; „nur der Hinweis
+  oben offen“ jetzt „kein Platzhalter mehr“), Server 678 unverändert. Die Pages-Version mit Render-Adresse im Browser
+  geprüft (kein „Entwurf“, keine Telefonnummer, Teil B ohne Platzhalter, der Link führt zu `/Bennitut/contact`);
+  `web:account` prüft jetzt mit echtem Server das Impressum ohne „Entwurf“ und den Link zum Formular. Ohne Server zeigt
+  die App „Entwurf“ mit dem fehlenden zweiten Kontaktweg (der Web-Rauchtest erwartet das so). Damit ist V0.2 (Aufgabe
+  18) fertig.
 - [ ] **V0.3 = Aufgabe 19** (Grenzen für einen Server für andere), Teilschritte wie dort.
 - [ ] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
   statt Platzhalter; kurze Anleitung `docs/TESTER.md` in Deutsch und Englisch: Web-Version öffnen, am iPhone „Zum
@@ -2045,13 +2062,16 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - [ ] **17. Checks bei jedem Push:** GitHub-Actions-Workflow für Pushes auf `claude/nightly` und PRs mit `npm run check`
   in `app/` und `server/` (für öffentliche Repositories kostenlos) – Benjamin sieht im PR ein grünes Häkchen; später
   auch `web:smoke`. Idee „Checks bei jedem Push (GitHub Actions)“.
-- [ ] **18. Datenschutz, bevor andere den Server nutzen** (= V0.2, Teilschritte unter „Vorrang 0“; Teile 1 bis 5 seit
-  18.12.2026 fertig, es fehlt der Schluss): (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
+- [x] **18. Datenschutz, bevor andere den Server nutzen** (= V0.2, Teilschritte unter „Vorrang 0“; mit dem Schluss seit
+  18.12.2026 fertig): (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
   im Profil abschaltbar, nach „Konto löschen“ aus; (b) Einwilligung in die KI-Funktionen auf dem Server nachweisen
   (Fassung, Zeitpunkt, Widerruf je Konto bzw. Gerät, ohne Inhalte) und mit dem Konto verbinden; (c) im
   Nutzerverzeichnis nur Konten, die zustimmen. Teil B der Datenschutzerklärung nachziehen. In Teilschritten. Ideen
   „Sicherung der Historie startet ohne Nachfrage“, „Nach „Konto löschen“ geht die Historie wieder in die Sicherung pro
   Gerät“, „Einwilligung nachweisen“, „Einwilligung gilt pro Gerät“, „Nutzerverzeichnis nur mit Zustimmung“.
+  - 18.12.2026: fertig in den Teilschritten V0.2 Teile 1 bis 5 (11. bis 18.12.2026) und dem Schluss unter „Vorrang 0“ –
+    Einwilligungen vor Sicherung, Abgleich, KI-Funktionen und Nutzerverzeichnis, auf dem Server nachgewiesen und
+    widerrufbar; Teil B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer.
 - [ ] **19. Grenzen für einen Server für andere:** Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026, `413 sync_full`),
   öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung vorher auf etwa 1600 px verkleinern,
   fremde Bildadressen in Admin-Änderungen ablehnen, „Abbrechen“ beendet auch die laufende KI-Anfrage. Ideen
@@ -2414,10 +2434,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Server-Seite in Expo Go ungeprüft:** Tastatur für Adressen, „Prüfen und verwenden“ und der Wechsel sind im Browser
   geprüft (`npm run web:account` mit zweitem Test-Server), die Bundles für iOS und Android bauen – auf iPhone und Android
   selbst nicht. Benjamin im PR gebeten. (27.11.2026)
-- **Pages-Version mit Server:** Setzt Benjamin die Repository-Variable `FOODTRACKER_API_URL`, baut der Pages-Workflow
+- ✅ **Pages-Version mit Server:** Setzt Benjamin die Repository-Variable `FOODTRACKER_API_URL`, baut der Pages-Workflow
   mit Server – dann verlangt `npm run web:pages` auch Teil B der Datenschutzerklärung ohne Platzhalter und bricht sonst
   ab (gewollt). Vorher Teil B ausfüllen und `CORS_ORIGINS=https://bennitut.github.io` am Server setzen (9.3).
-  (27.11.2026)
+  (27.11.2026) – erledigt 18.12.2026: Teil B ist ohne Platzhalter (Schluss von V0.2), `CORS_ORIGINS` steht im
+  Docker-Image; seit dem Kontaktformular im Impressum ist die Variable Pflicht – anlegen muss sie Benjamin bzw. Claude
+  im Chat (steht im PR).
 - ✅ **Neuere App, älterer Server:** Kennt der Server eine Art des Abgleichs nicht (z. B. `photos` mit einem noch laufenden
   älteren Server-Fenster), lehnt er die ganze Anfrage mit 400 ab (`UserDataSyncBody` ist `strict`) – dann gleicht gar
   nichts ab, die App versucht es jede Minute. Nur den Server nachsichtig zu machen, reicht nicht: Die App zählt eine Art
