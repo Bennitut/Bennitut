@@ -1,9 +1,11 @@
 # Datenschutzerklärung – Entwurf
 
 > **Für Benjamin, vor dem Veröffentlichen löschen:** Alle `[[…]]` ausfüllen oder löschen. **Teil A** beschreibt
-> FoodTracker, wie es heute ist (Web-Version auf GitHub Pages und App ohne Server). **Teil B** beschreibt die
-> Funktionen, die einen Server brauchen und heute „Bald verfügbar“ zeigen – Teil B erst veröffentlichen und
-> vervollständigen, wenn ein Server läuft. Erklärungen, Entscheidungen und Quellen: [`README.md`](README.md).
+> FoodTracker ohne Server (Web-Version auf GitHub Pages ohne Server-Adresse, App ohne Server). **Teil B** beschreibt
+> die Funktionen mit Server; die App zeigt ihn, sobald sie einen Server kennt. Für den Betrieb in
+> `app/src/legal/angaben.ts` (Weg b ohne KI, E-Mails über Brevo) hat er dort seit 18.12.2026 keinen Platzhalter mehr –
+> die `[[ENTSCHEIDUNG]]`-Stellen hier stehen für die anderen Wege und KIs. Erklärungen, Entscheidungen und Quellen:
+> [`README.md`](README.md).
 
 Stand: [[ANGABE: Datum]]
 
@@ -140,10 +142,12 @@ bzw. Flickr (dann gilt dort die Datenschutzerklärung des jeweiligen Dienstes).
 
 ---
 
-## Teil B – Funktionen mit Server (noch nicht aktiv)
+## Teil B – Funktionen mit Server
 
-> [[ENTSCHEIDUNG: Teil B erst veröffentlichen, wenn ein Server läuft, und dann vervollständigen. Bis dahin zeigt
-> FoodTracker bei diesen Funktionen „Bald verfügbar“ und sendet nichts.]]
+> **Für Benjamin, vor dem Veröffentlichen löschen:** Gilt, sobald FoodTracker einen Server nutzt; ohne Server zeigt
+> FoodTracker bei diesen Funktionen „Bald verfügbar“ und sendet nichts. Der frühere Hinweis an dieser Stelle („bis
+> dahin nur zum Testen“) ist seit 18.12.2026 entfallen (Schluss von V0.2): Mit den Einwilligungen vor Sicherung,
+> Abgleich, KI-Funktionen und Nutzerverzeichnis ist Teil B für den Server bei Render vollständig.
 
 ### B1. Server
 

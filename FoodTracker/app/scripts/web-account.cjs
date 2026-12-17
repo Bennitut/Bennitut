@@ -1325,7 +1325,19 @@ async function main() {
     await page.waitForURL(/\/legal$/);
     await see("FoodTracker hat kein Mindestalter", "Abschnitt Mindestalter (mit Server)");
     if (improveRequests.length !== 2) failures.push(`Nach dem Widerruf trotzdem gesendet: ${JSON.stringify(improveRequests)}`);
-    step("Widerruf im Profil (auf dem Server nachgewiesen), danach fragt die App wieder; „Mindestalter“ in der Datenschutzerklärung");
+    // Seit dem Schluss von V0.2 sind die Texte mit Server fertig (kein „Entwurf“), und im Impressum steht das
+    // Kontaktformular als Link – beides nach den echten Angaben in src/legal/angaben.ts.
+    const legalTexts = require("tsx/cjs/api").require("../src/legal/texte.ts", __filename);
+    const serverDraft = legalTexts.missingLegalInfo({ withServer: true }).length > 0;
+    const draftShown = (await page.getByText("📝 Entwurf", { exact: true }).count()) > 0;
+    if (draftShown !== serverDraft) failures.push(`Impressum mit Server: „Entwurf“ ${draftShown ? "angezeigt" : "fehlt"}, erwartet ${serverDraft ? "ja" : "nein"}`);
+    if (legalTexts.contactFormNeedsServer()) {
+      if (await page.getByText(/^Telefon: /).count()) failures.push("Impressum mit Kontaktformular nennt noch eine Telefonnummer");
+      await page.getByText("in FoodTracker unter ✉️ Kontakt", { exact: true }).click();
+      await page.waitForURL(/\/contact$/);
+      await see("Deine Nachricht geht direkt an den Betreiber von FoodTracker.", "Kontaktformular aus dem Impressum");
+    }
+    step("Widerruf im Profil (auf dem Server nachgewiesen), danach fragt die App wieder; „Mindestalter“ in der Datenschutzerklärung, Impressum mit Kontaktformular ohne „Entwurf“");
 
     // Eine Einwilligung von vor V0.2 Teil 4 lag nur auf dem Gerät (und galt für alle darauf): Nach dem Update weist der
     // Server sie einmal nachträglich nach, für das Gerät. Wer sich auf dem Gerät registriert, nimmt sie ins Konto mit

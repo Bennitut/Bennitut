@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import { de } from "../src/i18n/de";
 import { bulletText, contactLine, describePlaceholder, isMissing, missingIn, orPlaceholder, parseInline, placeholdersIn } from "../src/lib/legal";
 import { ANGABEN, BETRIEB, type Angaben, type Betrieb } from "../src/legal/angaben";
-import { datenschutz, impressum, legalDocuments, missingLegalInfo } from "../src/legal/texte";
+import { contactFormNeedsServer, datenschutz, impressum, legalDocuments, missingLegalInfo } from "../src/legal/texte";
 
 /** Ausgedachte, vollständige Angaben – nur für die Tests. */
 const COMPLETE: Angaben = {
@@ -117,9 +117,10 @@ describe("Absätze zerlegen", () => {
 
 describe("Texte der App", () => {
   it("sind ohne Angaben ein Entwurf und nennen genau die fehlenden Angaben", () => {
-    const missing = missingLegalInfo({ withServer: false }, ANGABEN);
+    // Das Kontaktformular als zweiter Kontaktweg zählt nur, wo es einen Server gibt – das prüft der Abschnitt dazu unten.
+    const missing = missingLegalInfo({ withServer: false, contactForm: true }, ANGABEN);
     if (Object.values(ANGABEN).every((v) => !isMissing(v))) {
-      // Benjamin hat alles eingetragen: dann ist die Fassung ohne Server fertig.
+      // Benjamin hat alles eingetragen: dann sind Impressum und Teil A fertig.
       assert.deepEqual(missing, []);
       return;
     }
@@ -190,7 +191,7 @@ describe("Texte der App", () => {
   it("bleiben mit Server ein Entwurf, bis Teil B fertig ist", () => {
     const missing = missingLegalInfo({ withServer: true }, COMPLETE, OFFEN);
     assert.ok(missing.some((p) => p.type === "ENTSCHEIDUNG" && p.label.startsWith("Weg des Servers")));
-    assert.ok(missingLegalInfo({ withServer: true }, COMPLETE, { weg: "b", ki: "claude" }).length > 0, "auch mit Weg und KI");
+    assert.ok(missingLegalInfo({ withServer: true }, COMPLETE, { weg: "b", ki: "claude" }).length > 0, "mit Weg und KI ohne Mail-Dienst");
     const text = allText(datenschutz({ withServer: true }, COMPLETE, OFFEN));
     assert.ok(text.includes("Teil B – Funktionen mit Server"));
     assert.ok(text.includes("B5. Sicherung der Ernährungshistorie"));
@@ -251,6 +252,29 @@ describe("Kontaktformular in Impressum und Datenschutzerklärung (Vorrang 2, Ant
     assert.deepEqual(missingLegalInfo({ withServer: false, contactForm: true }, FORM), []);
     // Eine Telefonnummer bleibt eine Telefonnummer – mit und ohne Server.
     assert.ok(line(impressum(COMPLETE, { contactForm: true })).endsWith("Telefon: +43 660 1234567"));
+  });
+
+  it("steht im echten Impressum statt der Telefonnummer – seit der Server eine feste Adresse hat (Schluss von V0.2)", () => {
+    // Benjamins Antwort vom 08.12.2026: Nummer raus, sobald der Server eine feste Adresse hat – die hat er seit 10.12.2026
+    // (Render); umgestellt, sobald Teil B keinen Platzhalter mehr hatte (18.12.2026).
+    const real = impressum(ANGABEN, { contactForm: true });
+    assert.ok(line(real).endsWith("\nKontaktformular: [in FoodTracker unter ✉️ Kontakt](/contact)"), "Link zum Formular");
+    assert.ok(!allText(real).includes("Telefon"), "keine Telefonnummer mehr");
+    // `npm run web:pages` mit FOODTRACKER_API_URL baut damit ohne offenen Punkt; ohne Server-Adresse fehlt genau der
+    // zweite Kontaktweg (die Web-Version auf GitHub Pages braucht seitdem die Variable).
+    assert.deepEqual(missingLegalInfo({ withServer: true }, ANGABEN, BETRIEB), []);
+    assert.deepEqual(
+      missingLegalInfo({ withServer: false }, ANGABEN, BETRIEB).map((p) => p.label),
+      ["Zweiter Kontaktweg – das Kontaktformular braucht einen Server; ohne Server z. B. die Telefonnummer"],
+    );
+  });
+
+  it("sagt `npm run web:pages`, ob die Web-Version dafür eine Server-Adresse braucht", () => {
+    // Dann nennt das Skript ohne Server-Adresse die Variable FOODTRACKER_API_URL statt „in angaben.ts eintragen“.
+    assert.equal(contactFormNeedsServer(FORM), true);
+    assert.equal(contactFormNeedsServer({ ...COMPLETE, zweiterKontakt: " kontaktformular " }), true);
+    assert.equal(contactFormNeedsServer(COMPLETE), false, "Telefonnummer");
+    assert.equal(contactFormNeedsServer({ ...COMPLETE, zweiterKontakt: "" }), false, "fehlt ganz – das meldet die Liste");
   });
 
   it("verlinkt Seiten der App wie /contact", () => {
@@ -652,14 +676,16 @@ describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
     assert.ok(!text.includes("Cloudflare Tunnel"), "ohne KI vom Laptop kein Tunnel");
   });
 
-  it("lassen danach nur den Hinweis oben in Teil B offen (Schluss von V0.2)", () => {
+  it("haben danach keinen Platzhalter mehr, auch nicht oben in Teil B (Schluss von V0.2)", () => {
     // Die Speicherfristen in B4 und B5 stehen seit V0.1 Teil 2b, seit Teil 3 gibt es keinen Abschnitt zum Lieferdienst
     // mehr, seit V0.2 Teil 2 fragt die App vor der Sicherung des Tagebuchs (B5), seit Teil 3b vor dem Abgleich (B6).
-    // Der Hinweis oben in Teil B entfällt zum Schluss von V0.2.
-    const open = datenschutz({ withServer: true }, COMPLETE)
-      .filter((s) => s.blocks.some((b) => b.includes("[[")))
-      .map((s) => s.title);
-    assert.deepEqual(open, ["Teil B – Funktionen mit Server"]);
+    // Zum Schluss von V0.2 (18.12.2026) ist auch der Hinweis oben in Teil B („bis dahin nur zum Testen“) entfallen.
+    const sections = datenschutz({ withServer: true }, COMPLETE);
+    const open = sections.filter((s) => s.blocks.some((b) => b.includes("[["))).map((s) => s.title);
+    assert.deepEqual(open, []);
+    assert.deepEqual(missingLegalInfo({ withServer: true }, COMPLETE), []);
+    assert.ok(sections.some((s) => s.title === "Teil B – Funktionen mit Server"), "Teil B bleibt mit Überschrift");
+    assert.ok(!/nur zum Testen|noch nicht aktiv/.test(allText(sections)), "kein Hinweis auf einen Testbetrieb");
   });
 
   it("hat ohne echten Lieferdienst keinen Abschnitt dazu und zählt Teil B ohne Lücke (Antwort 5 vom 10.12.2026)", () => {

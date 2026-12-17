@@ -1,8 +1,9 @@
 # Rechtstexte – Entwürfe
 
-Stand: 24.11.2026 (Backlog-Punkt 7), Teil B zuletzt am 11.12.2026 ergänzt (Weg b ohne KI nach deinen Antworten vom
-10.12.2026: Verträge von Neon, Protokoll bei Render, Brevo als Mail-Dienst, Grundlage für „Mit Google anmelden“; davor am
-09.12.2026 „Mit Google anmelden“ in B2 und am 27.11.2026 der Betrieb des Servers: Cloudflare, Render, Neon, Anthropic).
+Stand: 24.11.2026 (Backlog-Punkt 7), Teil B zuletzt am 18.12.2026 fertiggestellt (Schluss von V0.2: kein Platzhalter
+mehr, im Impressum das Kontaktformular statt der Telefonnummer); davor am 11.12.2026 Weg b ohne KI nach deinen Antworten
+vom 10.12.2026 (Verträge von Neon, Protokoll bei Render, Brevo als Mail-Dienst, Grundlage für „Mit Google anmelden“), am
+09.12.2026 „Mit Google anmelden“ in B2 und am 27.11.2026 der Betrieb des Servers (Cloudflare, Render, Neon, Anthropic).
 Entwürfe für Österreich, geschrieben von der Nachtschicht – **keine Rechtsberatung**. Vor dem Veröffentlichen ausfüllen
 und am besten von jemandem mit Rechtskenntnis gegenlesen lassen.
 
@@ -46,10 +47,10 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    `zweiterKontakt: "Kontaktformular"` steht im Impressum statt der Nummer ein Link dorthin. Das Formular braucht einen
    Server – ohne Server-Adresse fehlt dann der zweite Kontaktweg (die App zeigt „Entwurf“, `npm run web:pages` bricht
    ab). Für die Web-Version auf GitHub Pages also erst mit fester Server-Adresse (`FOODTRACKER_API_URL`, Weg b aus
-   `docs/SERVER-HOSTING.md`); bei Weg a ändert sich die Adresse des Quick Tunnels bei jedem Start. Mit fester
-   Server-Adresse baut `npm run web:pages` aber nur, wenn auch Teil B fertig ist – deshalb stellt die Nachtschicht
-   `zweiterKontakt` erst in dem Schritt um, der den letzten Platzhalter in Teil B entfernt (Backlog V0.1); bis dahin
-   bleibt die Nummer, und die Web-Version lässt sich weiter ohne Server bauen.
+   `docs/SERVER-HOSTING.md`); bei Weg a ändert sich die Adresse des Quick Tunnels bei jedem Start. **Seit 18.12.2026
+   eingestellt** (deine Antwort vom 08.12.2026: Nummer raus, sobald der Server eine feste Adresse hat – Render seit
+   10.12.2026), zusammen mit dem letzten Platzhalter in Teil B (Schluss von V0.2). Seitdem braucht der
+   Pages-Workflow die Variable `FOODTRACKER_API_URL`; ohne sie bricht er ab und sagt das.
 5. Nur falls vorhanden (heute nicht): Gewerbe, Gewerbebehörde, Mitgliedschaft bei der Wirtschaftskammer,
    UID-Nummer, Firmenbuch – dann in `texte.ts` und `angaben.ts` ergänzen (Vorlage in `impressum.md`).
 6. Das **Datum** („Stand“) in beiden Texten.
@@ -100,8 +101,8 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    auf dem Server sagt B3, dass FoodTracker trotzdem fragt und der Server dann nur die Antwort speichert. Seit
    18.12.2026 steht im Nutzerverzeichnis nur, wer zustimmt (Backlog V0.2 Teil 5): B2 nennt dafür die Einwilligung als
    Rechtsgrundlage (Art. 6 Abs. 1 lit. a DSGVO, voreingestellt aus, jederzeit wieder heraus, Nachweis wie in B5) und
-   dass die Suche dort nur nach Namen geht; Admins sehen zum Verwalten weiter alle Konten. Als Platzhalter bleibt nur
-   der Hinweis oben in Teil B (Schluss von V0.2).
+   dass die Suche dort nur nach Namen geht; Admins sehen zum Verwalten weiter alle Konten. Seit 18.12.2026 ist auch der
+   Hinweis oben in Teil B entfallen (Schluss von V0.2) – Teil B hat für diesen Betrieb keinen Platzhalter mehr.
 5. ✅ **Betrieb des Servers: Weg (b) ohne KI** (entschieden am 10.12.2026, vorher seit 04.12.2026 Weg a): Für das
    Testteam läuft der Server bei Render, Datenbank und Fotos bei Neon, beides in Frankfurt
    ([`../SERVER-HOSTING.md`](../SERVER-HOSTING.md)), vorerst ohne KI; E-Mails gehen über Brevo. Eingetragen in
@@ -121,7 +122,9 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
 
 **Wichtig vor dem Mergen:** Nach dem Mergen geht die Web-Version auf GitHub Pages online. Dann muss das Impressum
 (Variante B) ausgefüllt und verlinkt sein – laut USP drohen bei fehlender Offenlegung bis zu 20.000 Euro
-(Verwaltungsübertretung).
+(Verwaltungsübertretung). Seit dem Kontaktformular im Impressum (18.12.2026) braucht der Pages-Workflow dafür die
+Repository-Variable `FOODTRACKER_API_URL` mit der Adresse des Servers (Settings → Secrets and variables → Actions →
+Variables); ohne sie baut er keine neue Web-Version, und die bisherige bleibt online.
 
 ## Was ich bewusst weggelassen habe
 

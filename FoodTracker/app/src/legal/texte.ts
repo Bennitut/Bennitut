@@ -3,8 +3,9 @@
 // Quelle sind die Entwürfe in docs/recht/ (dort mit Erklärungen, Varianten und Quellen) – Änderungen an beiden Stellen
 // nachziehen. Übernommen sind Impressum Variante B (Angaben nach § 5 E-Commerce-Gesetz und Offenlegung nach § 25
 // Mediengesetz; Benjamins Entscheidung vom 24.11.2026) und Teil A der Datenschutzerklärung (ohne Server). Teil B und
-// das Mindestalter erscheinen nur, wenn die App einen Server kennt – dort stehen die offenen Punkte noch als
-// Platzhalter, und die App zeigt „Entwurf“.
+// das Mindestalter erscheinen nur, wenn die App einen Server kennt. Für den Betrieb in angaben.ts (BETRIEB) ist Teil B
+// seit 18.12.2026 ohne Platzhalter; ein anderer Weg, eine andere KI oder ein fehlender Mail-Dienst bringen die
+// passenden Platzhalter zurück, und die App zeigt wieder „Entwurf“.
 // Rezeptfotos: Benjamin hat am 24.11.2026 „selbst ausliefern“ gewählt (Variante a). Seit 04.12.2026 kommen alle
 // Katalogfotos verkleinert aus dem eigenen Projekt (app/assets/recipes, lib/recipePhotos.ts) – Abschnitt 4 sagt das.
 // Deine Angaben kommen aus angaben.ts; fehlt eine, steht dort ein Platzhalter [[ANGABE: …]]. Wie der Server läuft
@@ -33,6 +34,12 @@ export interface LegalOptions {
 export const KONTAKTFORMULAR = "Kontaktformular";
 
 const isContactForm = (value: string) => value.trim().toLowerCase() === KONTAKTFORMULAR.toLowerCase();
+
+/**
+ * Ob im Impressum das Kontaktformular als zweiter Kontaktweg steht – dann braucht die Web-Version eine Server-Adresse
+ * (`npm run web:pages` nennt ohne sie die Variable FOODTRACKER_API_URL).
+ */
+export const contactFormNeedsServer = (a: Angaben = ANGABEN) => isContactForm(a.zweiterKontakt);
 
 /** Zweite Kontaktzeile im Impressum: Telefonnummer bzw. was eingetragen ist – oder das Formular, wenn es jemanden erreicht. */
 function secondContact(a: Angaben, contactForm: boolean): string {
@@ -518,15 +525,14 @@ export function datenschutz({ withServer }: LegalOptions, a: Angaben = ANGABEN, 
   return sections;
 }
 
-/** Teil B: Funktionen mit Server – noch mit Platzhaltern, bis ein Server für andere läuft. */
+/**
+ * Teil B: Funktionen mit Server, je nach Betrieb (angaben.ts). Seit dem Schluss von V0.2 (18.12.2026) ohne den Hinweis
+ * oben, dass Teil B erst zum Testen taugt – offen ist nur noch, was ein anderer Betrieb (Weg, KI, Mail-Dienst) verlangt.
+ */
 function partB(b: Betrieb): LegalSection[] {
   const ai = aiRecipient(b);
   return [
-    {
-      title: "Teil B – Funktionen mit Server",
-      level: 2,
-      blocks: ["[[ENTSCHEIDUNG: Teil B vervollständigen, bevor ein Server für andere läuft – bis dahin nur zum Testen.]]"],
-    },
+    { title: "Teil B – Funktionen mit Server", level: 2, blocks: [] },
     {
       title: "B1. Server",
       level: 3,

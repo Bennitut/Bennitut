@@ -10,7 +10,9 @@
 // 0. Impressum und Datenschutzerklärung müssen fertig sein: Steht in src/legal/angaben.ts noch ein Platzhalter (oder
 //    mit EXPO_PUBLIC_API_URL in Teil B der Datenschutzerklärung), bricht der Build mit einer Liste ab – sonst ginge eine
 //    Web-Version ohne Offenlegung nach § 25 Mediengesetz online. Die Prüfung nutzt dieselbe Logik wie die App
-//    (src/legal/texte.ts, src/lib/legal.ts, über tsx).
+//    (src/legal/texte.ts, src/lib/legal.ts, über tsx). Seit 18.12.2026 steht im Impressum das Kontaktformular als
+//    zweiter Kontaktweg – es braucht einen Server, ohne EXPO_PUBLIC_API_URL (im Workflow FOODTRACKER_API_URL) bricht
+//    der Build deshalb ab und sagt das.
 // 1. `expo export --platform web` mit WEB_BASE_PATH: app.config.js setzt daraus experiments.baseUrl, damit Expo
 //    Skripte, Bilder und Schriften unter /Bennitut/… lädt und expo-router den Unterpfad in den Adressen beachtet.
 // 2. Die Dateien aus public/ kopiert Expo unverändert. Ihre absoluten Pfade (/manifest.json, /icons/…, start_url,
@@ -39,14 +41,18 @@ const withBase = (p) => (typeof p === "string" && p.startsWith("/") && !p.starts
 
 // 0. Keine Web-Version ohne Impressum: fehlende Angaben auflisten und abbrechen.
 const tsx = require("tsx/cjs/api");
-const { missingLegalInfo } = tsx.require("../src/legal/texte.ts", __filename);
+const { contactFormNeedsServer, missingLegalInfo } = tsx.require("../src/legal/texte.ts", __filename);
 const { describePlaceholder } = tsx.require("../src/lib/legal.ts", __filename);
 // Mit fester Server-Adresse (EXPO_PUBLIC_API_URL, im Workflow aus der Variable FOODTRACKER_API_URL) gehört Teil B dazu;
 // „off“ heißt ohne Server (src/lib/serverAddress.ts).
 const apiUrl = (process.env.EXPO_PUBLIC_API_URL ?? "").trim();
-const missingLegal = missingLegalInfo({ withServer: apiUrl !== "" && apiUrl.toLowerCase() !== "off" });
+const withServer = apiUrl !== "" && apiUrl.toLowerCase() !== "off";
+const missingLegal = missingLegalInfo({ withServer });
 if (missingLegal.length > 0) {
   const list = missingLegal.map((p) => `  - ${describePlaceholder(p)}`).join("\n");
+  // Fehlt nur der zweite Kontaktweg, weil das Kontaktformular einen Server braucht, hilft kein Eintrag in angaben.ts,
+  // sondern die Server-Adresse.
+  const needsServerAddress = !withServer && contactFormNeedsServer() && missingLegalInfo({ withServer: false, contactForm: true }).length === 0;
   if (!allowDraft) {
     console.error(
       [
@@ -54,7 +60,13 @@ if (missingLegal.length > 0) {
         "Es fehlen:",
         list,
         "",
-        "Bitte in FoodTracker/app/src/legal/angaben.ts eintragen (Erklärungen: FoodTracker/docs/recht/README.md).",
+        ...(needsServerAddress
+          ? [
+              "Im Impressum steht das Kontaktformular als zweiter Kontaktweg – es erreicht nur mit Server jemanden.",
+              "Für GitHub Pages im Repository die Variable FOODTRACKER_API_URL mit der Adresse des Servers anlegen (Settings →",
+              "Secrets and variables → Actions → Variables), lokal: EXPO_PUBLIC_API_URL=https://… npm run web:pages",
+            ]
+          : ["Bitte in FoodTracker/app/src/legal/angaben.ts eintragen (Erklärungen: FoodTracker/docs/recht/README.md)."]),
         "Ohne vollständiges Impressum (§ 5 E-Commerce-Gesetz, § 25 Mediengesetz) soll keine Web-Version online gehen.",
         "Nur zum Ausprobieren auf dem eigenen Rechner: npm run web:pages -- --entwurf",
       ].join("\n"),

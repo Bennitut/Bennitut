@@ -28,9 +28,11 @@ export interface Angaben {
   /** E-Mail-Adresse, die du liest – auch für Anfragen nach der DSGVO. Tipp: eine eigene nur für FoodTracker. */
   email: string;
   /**
-   * Zweiter Kontaktweg neben der E-Mail (§ 5 ECG: „rasch und unmittelbar“; die WKO verlangt mindestens zwei), meist
-   * eine Telefonnummer, z. B. „+43 660 1234567“ – eine reine Nummer erscheint als „Telefon: …“. Anderes mit Art davor,
-   * z. B. „Kontaktformular: https://…“ (ein Formular bräuchte allerdings einen Server).
+   * Zweiter Kontaktweg neben der E-Mail (§ 5 ECG: „rasch und unmittelbar“; die WKO verlangt mindestens zwei).
+   * „Kontaktformular“ = das Formular in FoodTracker (👤 Profil → ✉️ Kontakt), im Impressum als Link. Es braucht einen
+   * Server: Ohne Server-Adresse fehlt der zweite Kontaktweg – die App zeigt „Entwurf“, `npm run web:pages` bricht ab, die
+   * Web-Version auf GitHub Pages braucht deshalb die Repository-Variable FOODTRACKER_API_URL. Sonst meist eine
+   * Telefonnummer, z. B. „+43 660 1234567“ – eine reine Nummer erscheint als „Telefon: …“ –, oder anderes mit Art davor.
    */
   zweiterKontakt: string;
   /** Ab wann die Texte gelten, z. B. „1. Dezember 2026“. Bei jeder Änderung der Texte neu setzen. */
@@ -46,8 +48,8 @@ export const ANGABEN: Angaben = {
   plz: "1220",
   ort: "Wien",
   email: "tut.benjamin@gmail.com",
-  zweiterKontakt: "+43 660 5551543",
-  stand: "11. Dezember 2026",
+  zweiterKontakt: "Kontaktformular",
+  stand: "18. Dezember 2026",
   webAdresse: "bennitut.github.io",
 };
 
@@ -84,8 +86,8 @@ export interface Betrieb {
 
 // Benjamins Antworten vom 10.12.2026: Testversion für das Testteam auf Weg b (Render mit Neon, beides Frankfurt),
 // vorerst ohne KI, E-Mails über Brevo (bei Render eingerichtet). Vorher (04.12.2026) Weg a mit Ollama auf dem Laptop.
-// `zweiterKontakt` oben stellt die Nachtschicht erst auf KONTAKTFORMULAR um, wenn Teil B keinen Platzhalter mehr hat:
-// Vorher baute `npm run web:pages` weder ohne Server-Adresse (Formular erreicht niemanden) noch mit (Teil B fehlt).
+// Seit 18.12.2026 hat Teil B dafür keinen Platzhalter mehr, und `zweiterKontakt` oben ist das Kontaktformular
+// (Benjamins Antwort vom 08.12.2026: Nummer raus, sobald der Server eine feste Adresse hat).
 export const BETRIEB: Betrieb = {
   weg: "b",
   ki: "keine",
