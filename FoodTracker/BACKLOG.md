@@ -130,10 +130,10 @@ B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer –
 Repository-Variable `FOODTRACKER_API_URL` stehen**, sonst baut der Pages-Workflow keine neue Web-Version; anlegen
 Benjamin bzw. Claude im Chat); weiter mit V0.3 (Aufgabe 19). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
-die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
-231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
-seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 12.12., 5 Uhr fertig: 161 von 236; als Nächstes Deutsch, wo es
-fehlt – 223 von 236 seit 18.12.2026, 3 Uhr, weiter in Katalogreihenfolge ab `w_congee_haehnchen`).
+die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
+die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
+von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
+bis neue Katalogrezepte dazukommen (Idee „Videos: zweiter Durchgang für die Lücken“).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -1418,7 +1418,8 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 223** · **en: 231** · **es: 201** · **fr: 200** · **it: 161**
+Fortschritt (Rezepte mit Video, von 236): **de: 232** · **en: 231** · **es: 201** · **fr: 200** · **it: 161** – erster
+Durchgang in allen fünf Sprachen fertig seit 18.12.2026.
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1765,6 +1766,17 @@ Fortschritt (Rezepte mit Video, von 236): **de: 223** · **en: 231** · **es: 20
   Thermomix, Hähnchen Cacciatore aus dem Multikocher (ohne Polenta im Titel), Ćevapčići mit Djuvec-Reis (=
   Paprikareis), Bouillabaisse für den provenzalischen Fischtopf. Neue Untergrenze im Server-Test: 223. Weiter mit
   `w_congee_haehnchen` (13 ohne Video, Tofu-Fajitas und Frühstücks-Burrito eingerechnet).
+- 18.12.2026 (5 Uhr): de +9 (Congee bis Picadillo, die letzten elf Rezepte in Katalogreihenfolge, Fleisch und Fisch),
+  alle per oEmbed geprüft (über die Shell), Titel und Kanal per Skript aus der oEmbed-Antwort; Kanäle mit weiteren
+  deutschen Titeln (yamyamfoods: „REZEPT: …“). Ohne passendes Video: Camarones a la diabla (nur englische und spanische
+  Treffer) und Arroz con pollo (übergangen: „Wie kann diese REISPFANNE so BEKANNT sein in Südamerika?“ von einem
+  deutschen Kanal – der Titel nennt das Gericht nicht, die Beschreibung ließ sich aus der Cloud nicht lesen). Nahe
+  Varianten: Fisch Molee aus Kerala für das Kerala-Fischcurry (Kanal „Malabar Küche“), Kafta bil Tahini ohne Bulgur im
+  Titel, Hähnchen-Tajine mit Salzzitronen ohne Couscous, Fisch-Tajine mit Chermoula statt Kabeljau mit Ofenkartoffeln,
+  Fisch-Tacos mit Limettensauce (Krautsalat nicht im Titel, FOOBY aus der Schweiz), Picadillo karibisch/lateinamerikanisch
+  in einer Paleo-Fassung (Urgeschmack). Neue Untergrenze im Server-Test: 232. **Damit ist Deutsch fertig: 232 von 236**
+  (ohne Video: Tofu-Fajitas, Frühstücks-Burrito, Camarones a la diabla, Arroz con pollo) – und der erste Durchgang in
+  allen fünf Sprachen. Die Daueraufgabe ruht, bis neue Katalogrezepte dazukommen.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
@@ -2106,6 +2118,10 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Videos: zweiter Durchgang für die Lücken:** Seit 18.12.2026 ist jede Sprache einmal ganz durchgesehen; ohne Video
+  sind noch it 75, fr 36, es 35, en 5 und de 4 Rezepte. Ein zweiter Durchgang mit anderen Suchbegriffen (Landesname,
+  Hauptzutat, „ricetta“/„recette“/„receta“) fände vor allem auf Italienisch noch manches – niedrige Priorität, die App
+  bietet dort schon die YouTube-Suche in der Sprache an. (18.12.2026)
 - **KI-Einwilligung nur erfragen, wenn der Server eine KI hat:** Ohne KI (Render, `BETRIEB.ki` „keine“) fragt FoodTracker
   vor der ersten KI-Funktion trotzdem, ob Daten an Claude oder ein Modell gehen dürfen, speichert das Ja seit V0.2 Teil 4
   zum Nachweis, und erst die Anfrage meldet „keine KI eingerichtet“ – für Tester:innen verwirrend. Besser: Meldet
