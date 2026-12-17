@@ -281,6 +281,11 @@ Was der Server selbst tut, damit er gefahrlos im Internet stehen kann (Vorrang 1
   andere 512 KB; darüber `413 payload_too_large`. Ausnahme: Das Video beim Rezept-Import schreibt der Server Stück für
   Stück in eine Datei und begrenzt es dabei selbst (`VIDEO_MAX_MB`) – die allgemeine Grenze puffert Anfragen ohne
   Content-Length ganz im Arbeitsspeicher.
+- **Platz für Fotos je Konto** (`PHOTO_QUOTA_MB`, Standard 50, `0` = ohne Grenze): Fotos eigener Rezepte, „Nur
+  ich“-Fotos, Fotos in der Galerie und geteilte Rezepte zählen zusammen (`storage/photoQuota.ts`; die Größe je Datei
+  steht in der Tabelle `image_sizes`). Darüber speichert der Abgleich das Rezept bzw. Foto ohne das neue Bild – es bleibt
+  auf dem Gerät, die Antwort nennt es unter `photoQuota` –, Galerie und Teilen antworten mit `413 storage_full`.
+  `GET /api/storage` nennt einem Konto den belegten Platz.
 - **Protokoll ohne Geheimnisse:** Unerwartete Fehler stehen ohne E-Mail-Adressen, Tokens, Passwörter, Schlüssel und
   Zugangsdaten in Adressen im Protokoll, nur mit dem Muster der Route (ohne Suchbegriffe). Kaputtes JSON ist ein
   `400 invalid_request` und landet gar nicht im Protokoll (die Meldung von `JSON.parse` enthält den Anfang des Textes).

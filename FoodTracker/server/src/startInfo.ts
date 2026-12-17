@@ -56,6 +56,10 @@ export function aiLine(status: AiStatus, ollama: { url: string; model: string },
 }
 
 const oneDecimal = (n: number) => n.toLocaleString("de-AT", { maximumFractionDigits: 1 });
+
+/** Speicherplatz für Fotos je Konto (storage/photoQuota.ts) für die Zeile „Fotos“. */
+export const photoQuotaLine = (bytes: number) =>
+  bytes > 0 ? `je Konto höchstens ${oneDecimal(bytes / (1024 * 1024))} MB (PHOTO_QUOTA_MB)` : "ohne Grenze je Konto (PHOTO_QUOTA_MB=0)";
 /** Gigabyte wie bei `ollama ps` (1 GB = 10⁹ Byte), eine Nachkommastelle. */
 const gb = (bytes: number) => (bytes > 0 && bytes < 50_000_000 ? "unter 0,1" : oneDecimal(bytes / 1e9));
 
@@ -232,6 +236,8 @@ export function startupMessage(input: {
   storage?: string;
   /** Wo die Fotos liegen (ImageStore.description), z. B. „Ordner data/photos“. */
   photos?: string;
+  /** Speicherplatz für Fotos je Konto in Bytes (PHOTO_QUOTA_MB, 0 = keine Grenze); steht hinter `photos`. */
+  photoQuotaBytes?: number;
   /** Weitere Websites aus CORS_ORIGINS (schon vereinheitlicht); ohne Angabe keine Zeile dazu. */
   corsOrigins?: readonly string[];
   /** Im Container (Dockerfile): Port statt WLAN-Adressen, Einstellungen als Umgebungsvariablen, kein Test am iPhone. */
@@ -272,7 +278,7 @@ export function startupMessage(input: {
     ...(input.contact ? [`  Kontaktformular:     ${contactLine({ mail: input.mail === true, address: input.contact.address }, container)}`] : []),
     ...(input.delivery ? [`  Lieferdienst:        ${deliveryLine(input.delivery, container)}`] : []),
     ...(input.storage ? [`  Daten:               ${input.storage}`] : []),
-    ...(input.photos ? [`  Fotos:               ${input.photos}`] : []),
+    ...(input.photos ? [`  Fotos:               ${input.photos}${input.photoQuotaBytes === undefined ? "" : ` – ${photoQuotaLine(input.photoQuotaBytes)}`}`] : []),
     ...(input.corsOrigins ? [`  Browser (CORS):      ${corsLine(input.corsOrigins)}`] : []),
     ...(input.limits ? [`  Rate-Limit:          ${limitsLine(input.limits)}`] : []),
     ...(input.aiCache ? [`  KI-Zwischenspeicher: ${aiCacheLine(input.aiCache)}`] : []),

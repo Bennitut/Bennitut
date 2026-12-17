@@ -35,6 +35,14 @@ describe("Startmeldung des Servers", () => {
     expect(startupMessage(base)).not.toContain("Fotos:");
   });
 
+  it("nennt den Platz für Fotos je Konto (PHOTO_QUOTA_MB)", () => {
+    const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
+    const line = (photoQuotaBytes: number) => startupMessage({ ...base, photos: "Ordner data/photos", photoQuotaBytes }).split("\n").find((l) => l.includes("Fotos:"));
+    expect(line(50 * 1024 * 1024)).toBe("  Fotos:               Ordner data/photos – je Konto höchstens 50 MB (PHOTO_QUOTA_MB)");
+    expect(line(0)).toBe("  Fotos:               Ordner data/photos – ohne Grenze je Konto (PHOTO_QUOTA_MB=0)");
+    expect(startupMessage({ ...base, photos: "Ordner data/photos" })).toContain("Fotos:               Ordner data/photos\n");
+  });
+
   it("nennt, wie lange gleiche KI-Anfragen aus dem Zwischenspeicher kommen (AI_CACHE_HOURS)", () => {
     const base = { port: 3000, addresses: [], ai: { provider: null, model: null, state: "not_configured" } as const, ollama: OLLAMA, envFile: null, platform: "linux" as const };
     const line = (aiCache: { ttlMs: number; maxEntries: number }) => startupMessage({ ...base, aiCache }).split("\n").find((l) => l.includes("KI-Zwischenspeicher:"));

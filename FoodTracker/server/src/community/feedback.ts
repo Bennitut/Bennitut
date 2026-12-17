@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { nowIso } from "../storage/clock.js";
 import { batches, placeholders, type Db, type Queryable } from "../storage/db.js";
 import { decodeDataUri, imageUri, newImageKey, toDataUri, type ImageStore } from "../storage/images.js";
+import type { PhotoQuota } from "../storage/photoQuota.js";
 
 export const FLAG_REASONS = ["text", "amounts", "image", "other"] as const;
 export type FlagReason = (typeof FLAG_REASONS)[number];
@@ -98,6 +99,8 @@ export class FeedbackStore {
   constructor(
     private readonly db: Db,
     private readonly images: ImageStore,
+    /** Speicherplatz für Fotos je Konto (storage/photoQuota.ts); ohne Angabe keine Grenze. */
+    private readonly quota?: PhotoQuota,
   ) {}
 
   async photos(recipeId: string, actor: string): Promise<PhotoView[]> {
@@ -130,10 +133,14 @@ export class FeedbackStore {
     return Object.fromEntries([...best].map(([recipeId, b]) => [recipeId, this.photoView(b.row, b.stats, actor)]));
   }
 
-  /** Neues Foto aus einer data-URI; "invalid", wenn es kein JPEG, PNG oder WebP ist, "limit" bei zu vielen Fotos. */
+  /**
+   * Neues Foto aus einer data-URI; "invalid", wenn es kein JPEG, PNG oder WebP ist, "limit" bei zu vielen Fotos. Hat
+   * `actor` keinen Platz mehr für Fotos, wirft es PhotoQuotaError (413 storage_full).
+   */
   async addPhoto(actor: string, recipeId: string, authorName: string, uri: string): Promise<PhotoView | "limit" | "invalid"> {
     const image = decodeDataUri(uri);
     if (!image) return "invalid";
+    await this.quota?.requireRoom(actor, image.bytes.length);
     const row: PhotoRow = { id: randomUUID(), recipe_id: recipeId, author: actor, author_name: authorName, image_key: newImageKey(image.type), created_at: nowIso() };
     // Erst das Bild, dann der Eintrag (in der Transaktion nichts Langsames); klappt der Eintrag nicht, kommt das Bild weg.
     await this.images.put(row.image_key, image);
@@ -153,6 +160,7 @@ export class FeedbackStore {
       await deleteImages(this.images, [row.image_key]);
       return "limit";
     }
+    await this.quota?.remember([[row.image_key, image.bytes.length]]);
     return this.photoView(row, NO_STATS, actor);
   }
 

@@ -70,6 +70,7 @@ export const es: Dictionary = {
     cannot_block_self: "No puedes bloquearte a ti mismo/a.",
     photo_limit: "Esta receta ya tiene suficientes fotos.",
     invalid_image: "No se pudo leer la foto. Elige otra (JPEG, PNG o WebP).",
+    storage_full: "Tu espacio para fotos en el servidor está lleno (hasta {limit} MB). Borra fotos o recetas propias con foto que ya no necesites y vuelve a intentarlo.",
     network: "No se puede conectar con el servidor.",
     internal: "Algo ha fallado. Inténtalo más tarde.",
     invalid_request: "Faltan datos o no son válidos.",

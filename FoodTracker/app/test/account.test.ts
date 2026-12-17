@@ -37,7 +37,7 @@ describe("Konto mit E-Mail und Passwort", () => {
   });
 
   it("nennt die Wartezeit nach zu vielen Versuchen in ganzen Minuten", () => {
-    const video = { mb: 90, max: 10 };
+    const video = { mb: 90, max: 10, limit: 50 };
     assert.deepEqual(errorParams({ retryAfter: 30 }), { minutes: 1, min: 10, ...video });
     assert.deepEqual(errorParams({ retryAfter: 900 }), { minutes: 15, min: 10, ...video });
     assert.deepEqual(errorParams({ retryAfter: 901, minLength: 12 }), { minutes: 16, min: 12, ...video });
@@ -45,8 +45,17 @@ describe("Konto mit E-Mail und Passwort", () => {
     assert.deepEqual(errorParams({}), { minutes: 1, min: 10, ...video });
     assert.deepEqual(errorParams({ retryAfter: "bald", minLength: -1 }), { minutes: 1, min: 10, ...video });
     // Grenzen für Videos (VIDEO_MAX_MB, VIDEO_MAX_MINUTES) in MB bzw. Minuten.
-    assert.deepEqual(errorParams({ maxBytes: 50 * 1024 * 1024, maxSeconds: 300 }), { minutes: 1, min: 10, mb: 50, max: 5 });
+    assert.deepEqual(errorParams({ maxBytes: 50 * 1024 * 1024, maxSeconds: 300 }), { minutes: 1, min: 10, mb: 50, max: 5, limit: 50 });
     assert.deepEqual(errorParams({ maxBytes: 0, maxSeconds: "lang" }), { minutes: 1, min: 10, ...video });
+  });
+
+  it("nennt beim vollen Platz für Fotos die Grenze des Servers in MB", () => {
+    // 413 storage_full mit usedBytes und limitBytes (PHOTO_QUOTA_MB im Server).
+    assert.equal(errorParams({ usedBytes: 209_000_000, limitBytes: 200 * 1024 * 1024 }).limit, 200);
+    assert.equal(errorParams({ usedBytes: 1_000_000, limitBytes: 1024 * 1024 }).limit, 1);
+    // Ohne (lesbare) Angabe die Standardgrenze des Servers.
+    assert.equal(errorParams({}).limit, 50);
+    assert.equal(errorParams({ limitBytes: "viel" }).limit, 50);
   });
 
   it("wählt beim aufgebrauchten KI-Budget den Text je Bereich und fällt sonst auf den allgemeinen zurück", () => {

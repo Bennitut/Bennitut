@@ -186,7 +186,9 @@ einigen hundert Millisekunden wieder auf – der Server fragt sie nur, wenn jema
 Monat für Datenbank und Fotos zusammen (jedes Foto, das der Server für die App holt, zählt mit); ist Rechenzeit oder
 Datentransfer aufgebraucht, pausiert die Datenbank bis zum nächsten Monat – es entstehen keine Kosten, die Daten
 bleiben. Wiederherstellen geht nur für die letzten 6 Stunden, dazu ein manueller Snapshot. Wegen Inaktivität löscht
-Neon laut FAQ nichts.
+Neon laut FAQ nichts. Damit ein einzelnes Konto den Bucket nicht füllt, nimmt der Server je Konto höchstens 50 MB Fotos
+an (eigene Rezepte, „Nur ich“-Fotos, Galerie und geteilte Rezepte zusammen; bei 5 GB reicht das für rund 100 volle
+Konten) – bei Render als Umgebungsvariable `PHOTO_QUOTA_MB` änderbar (`0` = ohne Grenze).
 
 ### 2. Server bei Render
 

@@ -14,6 +14,7 @@ import {
   translate,
   type TKey,
 } from "../src/i18n";
+import { errorParams } from "../src/lib/account";
 
 type Tree = { [key: string]: string | Tree };
 
@@ -100,6 +101,17 @@ describe("Übersetzungen", () => {
       for (const key of keys) assert.ok(translate(language, key).includes("{date}"), `${language} ${key}: Tag fehlt`);
       const button = translate(language, "account.signInOrRegister");
       assert.ok(translate(language, "errors.ai_budget_exceeded_anonymous").includes(button), `${language}: „${button}“ fehlt`);
+    }
+  });
+
+  it("sagt beim vollen Platz für Fotos, wie viel geht und was hilft", () => {
+    // 413 storage_full beim Foto für die Galerie bzw. beim Teilen eines Rezepts (Server: storage/photoQuota.ts).
+    const params = errorParams({ error: "storage_full", usedBytes: 52_000_000, limitBytes: 50 * 1024 * 1024 });
+    for (const language of UI_LANGUAGES) {
+      const text = translate(language, "errors.storage_full" as TKey, params);
+      assert.notEqual(text, "errors.storage_full", `${language}: Text fehlt`);
+      assert.match(text, /\b50\b/, `${language}: Grenze fehlt`);
+      assert.doesNotMatch(text, /\{/, `${language}: Platzhalter übrig`);
     }
   });
 

@@ -21,6 +21,7 @@ import type { ImageStore } from "./storage/images.js";
 import { importLegacyCommunity, importLegacyDiary, importLegacyFeedback, importLegacyOverrides, importLegacyUsers } from "./storage/legacy.js";
 import { migrate } from "./storage/migrations.js";
 import { imageStoreFromEnv, objectStorageHint } from "./storage/objectStorage.js";
+import { photoQuotaFromEnv } from "./storage/photoQuota.js";
 import { DEVICE_BACKUP_KEEP_MONTHS, FLAG_KEEP_MONTHS, purgeExpired } from "./storage/retention.js";
 import { removeStaleVideoDirs } from "./video/jobs.js";
 import { videoLimitsFromEnv } from "./video/settings.js";
@@ -52,14 +53,16 @@ if (whisperProblem) {
 }
 // Rate-Limits (http/proxy.ts, http/rateLimit.ts): welchem Header die Adresse entnommen wird und wie viele KI-Anfragen
 // pro Stunde gehen; der Monatsdeckel für die Kosten bei Claude (ai/budget.ts); dazu die Grenzen für Videos
-// (video/settings.ts). Unklare Werte lassen den Server nicht starten – lieber gar nicht als falsch geschützt.
+// (video/settings.ts) und den Platz für Fotos je Konto (storage/photoQuota.ts). Unklare Werte lassen den Server nicht
+// starten – lieber gar nicht als falsch geschützt.
 const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
 const aiPerHour = parseAiPerHour(process.env.AI_REQUESTS_PER_HOUR);
 const aiBudget = parseAiBudget(process.env);
 const videoLimits = videoLimitsFromEnv();
+const photoQuota = photoQuotaFromEnv();
 // Kontaktformular (contact/messages.ts): Weiterleitung an CONTACT_EMAIL – eine vertippte Adresse lieber gleich melden.
 const contactEmail = parseContactEmail(process.env.CONTACT_EMAIL);
-for (const setting of [trustProxy, aiPerHour, aiBudget, videoLimits, contactEmail]) {
+for (const setting of [trustProxy, aiPerHour, aiBudget, videoLimits, photoQuota, contactEmail]) {
   if (!setting.ok) {
     console.error(`\n${setting.problem}\n`);
     process.exit(1);
@@ -69,6 +72,7 @@ const trust = trustProxy.ok ? trustProxy.trust : false;
 const perHour = aiPerHour.ok ? aiPerHour.perHour : 0;
 const budgetSettings = aiBudget.ok ? aiBudget.budget : { totalUsd: 0, perAccountUsd: 0 };
 const { maxBytes: videoMaxBytes, maxSeconds: videoMaxSeconds } = videoLimits.ok ? videoLimits : { maxBytes: 0, maxSeconds: 0 };
+const photoQuotaBytes = photoQuota.ok ? photoQuota.bytes : 0;
 
 // Rezept-Import aus hochgeladenen Videos (video/): nur, wenn ffmpeg und ffprobe laufen (FFMPEG_PATH, sonst PATH oder ein
 // Ordner von winget, video/tools.ts); sonst schickt die App wie bisher Einzelbilder. Reste abgestürzter Aufträge im
@@ -237,6 +241,7 @@ const app = createApp({
   aiBudget: budgetSettings,
   video,
   delivery,
+  photoQuotaBytes,
 });
 const server = serve({ fetch: app.fetch, port }, async () => {
   const status = await ai.status();
@@ -255,6 +260,7 @@ const server = serve({ fetch: app.fetch, port }, async () => {
       google,
       storage: db.description,
       photos: images.description,
+      photoQuotaBytes,
       corsOrigins,
       container: runtime.container,
       limits: { trustProxy: trust, aiPerHour: perHour },

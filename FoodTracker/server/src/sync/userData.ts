@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { batches, placeholders, type Queryable } from "../storage/db.js";
 import { decodeDataUri, imageKeyOf, imageUri, newImageKey, toDataUri, type ImageStore } from "../storage/images.js";
+import type { PhotoQuota, PhotoSpace } from "../storage/photoQuota.js";
 import { SyncStore, type SyncKind, type SyncRecord, type SyncResult } from "../storage/sync.js";
 
 // Abgleich der Daten eines Kontos zwischen seinen Geräten (Vorrang 1, 9.2 Teil 4 bis 6; Gegenstück in der App:
@@ -304,6 +305,11 @@ export interface UserDataSyncResponse {
    */
   reset?: true;
   kinds: Partial<Record<UserDataKindName, SyncResult>>;
+  /**
+   * Nur, wenn in diesem Abgleich Fotos keinen Platz mehr hatten (Speicherplatz je Konto, storage/photoQuota.ts): Ihre
+   * Einträge sind ohne sie gespeichert – die App bekommt diese Fassung und behält das Foto auf dem Gerät.
+   */
+  photoQuota?: { refused: number; usedBytes: number; limitBytes: number };
 }
 
 // --------------------------------------------------------------------------------------------------------------
@@ -322,27 +328,32 @@ export function recipeImageKey(data: unknown): string | null {
  * anderen Eintrag, einem Community-Rezept oder der Galerie gehört (z. B. Kopie eines geteilten Rezepts), bekommen eine
  * eigene Datei – so bleibt das Foto, auch wenn das Original verschwindet. Fotos im Netz (https, z. B. Katalog) bleiben
  * verlinkt. Liefert die Adresse, die gespeichert wird (unverändert dieselbe), bzw. null, wenn das Foto wegfällt (eine
- * Datei auf dem Gerät, die der Server nicht lesen kann, ein unbekanntes Format). `created` sammelt die neuen Dateien
- * (zum Aufräumen, falls die Transaktion scheitert).
+ * Datei auf dem Gerät, die der Server nicht lesen kann, ein unbekanntes Format – oder mit `space` ein Foto, das keinen
+ * Platz mehr hat). `created` sammelt die neuen Dateien (zum Aufräumen, falls die Transaktion scheitert).
  */
-async function storeImage(images: ImageStore, uri: string, currentKey: string | null, created: string[]): Promise<string | null> {
+async function storeImage(images: ImageStore, uri: string, currentKey: string | null, created: string[], space?: PhotoSpace): Promise<string | null> {
   const key = imageKeyOf(uri);
   if (key !== null && key === currentKey) return uri;
   if (/^https:\/\//i.test(uri)) return uri;
   const stored = key !== null ? await images.get(key) : decodeDataUri(uri);
   if (!stored) return null;
   const fresh = newImageKey(stored.type);
+  if (space) {
+    // Das bisherige Foto des Eintrags fällt so oder so weg (ersetzt oder, ohne Platz, entfernt) – sein Platz zählt mit.
+    space.release(currentKey);
+    if (!space.take(fresh, stored.bytes.length)) return null;
+  }
   await images.put(fresh, stored);
   created.push(fresh);
   return imageUri(fresh);
 }
 
 /** Foto eines eigenen Rezepts zum Speichern (wie storeImage); ohne Änderung dasselbe Objekt. */
-async function storeOwnImage(images: ImageStore, change: SyncRecord, currentKey: string | null, created: string[]): Promise<SyncRecord> {
+async function storeOwnImage(images: ImageStore, change: SyncRecord, currentKey: string | null, created: string[], space?: PhotoSpace): Promise<SyncRecord> {
   const data = change.data as OwnRecipeData;
   const image = data.recipe.media?.image;
   if (!image) return change;
-  const uri = await storeImage(images, image.uri, currentKey, created);
+  const uri = await storeImage(images, image.uri, currentKey, created, space);
   if (uri === image.uri) return change;
   const next: RecipeImage | undefined = uri === null ? undefined : { ...image, uri };
   return { ...change, data: { ...data, recipe: withImage(data.recipe, next) } };
@@ -355,9 +366,20 @@ async function deleteImages(images: ImageStore, keys: readonly string[]) {
 
 /**
  * Abgleich einer Art mit Fotos im Bildspeicher (`kind.prepare` legt sie ab): Scheitert das Speichern, kommen die neuen
- * Dateien (`created`) wieder weg; danach die ersetzten und gelöschten (`obsolete`).
+ * Dateien (`created`) wieder weg; sonst merkt sich der Server ihre Größe (`space`), und die ersetzten und gelöschten
+ * (`obsolete`) kommen weg.
  */
-async function syncWithImages(store: SyncStore, images: ImageStore, kind: SyncKind, owner: string, since: number, changes: readonly SyncRecord[], created: string[], obsolete: string[]) {
+async function syncWithImages(
+  store: SyncStore,
+  images: ImageStore,
+  kind: SyncKind,
+  owner: string,
+  since: number,
+  changes: readonly SyncRecord[],
+  created: string[],
+  obsolete: string[],
+  space: PhotoSpace | undefined,
+) {
   let result: SyncResult;
   try {
     result = await store.sync(kind, owner, since, changes);
@@ -365,24 +387,32 @@ async function syncWithImages(store: SyncStore, images: ImageStore, kind: SyncKi
     await deleteImages(images, created);
     throw e;
   }
+  await space?.remember(created);
   await deleteImages(images, obsolete);
   return result;
 }
 
+/** Ein Foto des Eintrags fällt weg (ersetzt, entfernt, gelöscht): nach der Transaktion löschen, sein Platz ist frei. */
+function dropOld(old: string | null, kept: string | null, obsolete: string[], space: PhotoSpace | undefined) {
+  if (old === null || old === kept) return;
+  obsolete.push(old);
+  space?.release(old);
+}
+
 /** Abgleich eigener Rezepte mit ihren Fotos: neue Fotos in den Bildspeicher, ersetzte und gelöschte danach weg. */
-async function syncRecipes(store: SyncStore, images: ImageStore, owner: string, since: number, changes: readonly SyncRecord[]) {
+async function syncRecipes(store: SyncStore, images: ImageStore, owner: string, since: number, changes: readonly SyncRecord[], space?: PhotoSpace) {
   const created: string[] = [];
   const obsolete: string[] = [];
   const kind: SyncKind = {
     ...USER_DATA.recipes,
     prepare: async (change, current) => {
       const old = current?.data ? recipeImageKey(current.data) : null;
-      const next = change.data === null ? change : await storeOwnImage(images, change, old, created);
-      if (old !== null && old !== recipeImageKey(next.data)) obsolete.push(old);
+      const next = change.data === null ? change : await storeOwnImage(images, change, old, created, space);
+      dropOld(old, recipeImageKey(next.data), obsolete, space);
       return next;
     },
   };
-  return syncWithImages(store, images, kind, owner, since, changes, created, obsolete);
+  return syncWithImages(store, images, kind, owner, since, changes, created, obsolete, space);
 }
 
 // --------------------------------------------------------------------------------------------------------------
@@ -416,7 +446,15 @@ function withPhotoUri(change: SyncRecord, uri: string | null): SyncRecord {
  * (noch) zum selben Rezept gibt, sonst steht der Eintrag ohne Foto da; die Datei der Galerie fasst er nicht an. Ohne
  * `gallery` (z. B. in Tests) kennt er keine öffentlichen Fotos.
  */
-async function syncPhotos(store: SyncStore, images: ImageStore, gallery: GalleryLookup | undefined, owner: string, since: number, changes: readonly SyncRecord[]) {
+async function syncPhotos(
+  store: SyncStore,
+  images: ImageStore,
+  gallery: GalleryLookup | undefined,
+  owner: string,
+  since: number,
+  changes: readonly SyncRecord[],
+  space?: PhotoSpace,
+) {
   const remoteIds = changes.flatMap((c) => {
     const data = c.data as OwnPhotoData | null;
     return data?.public && data.remoteId ? [data.remoteId] : [];
@@ -435,24 +473,40 @@ async function syncPhotos(store: SyncStore, images: ImageStore, gallery: Gallery
         const photo = data.remoteId ? published.get(data.remoteId) : undefined;
         next = withPhotoUri(change, photo?.recipeId === data.recipeId ? photo.uri : null);
       } else if (data?.uri !== undefined) {
-        next = withPhotoUri(change, await storeImage(images, data.uri, old, created));
+        next = withPhotoUri(change, await storeImage(images, data.uri, old, created, space));
       }
-      if (old !== null && old !== photoImageKey(next.data)) obsolete.push(old);
+      dropOld(old, photoImageKey(next.data), obsolete, space);
       return next;
     },
   };
-  return syncWithImages(store, images, kind, owner, since, changes, created, obsolete);
+  return syncWithImages(store, images, kind, owner, since, changes, created, obsolete, space);
+}
+
+/** Ob ein Abgleich neue Dateien in den Bildspeicher legen könnte: Fotos als data-URI oder Pfad (Fotos im Netz nicht). */
+function bringsImages(request: UserDataSyncRequest): boolean {
+  const local = (uri: unknown) => typeof uri === "string" && !/^https:\/\//i.test(uri);
+  const recipes = request.kinds.recipes?.changes ?? [];
+  const photos = request.kinds.photos?.changes ?? [];
+  return recipes.some((c) => local(recipeUri(c.data))) || photos.some((c) => local(privatePhotoUri(c.data)));
 }
 
 /**
  * Gleicht jede genannte Art ab (je Art eine Transaktion, siehe SyncStore.sync). Wirft SyncFullError, wenn das Konto bei
  * einer Art zu viele Einträge hätte – die Arten davor sind dann schon gespeichert; die App schickt beim nächsten Mal
  * alles noch einmal, das schadet nicht. `images`: Bildspeicher für die Fotos eigener Rezepte und eigene Fotos der
- * Galerie; `gallery`: findet öffentliche Fotos in der Galerie (FeedbackStore.galleryPhotos). Nennt die App eine andere
- * Kennung der Datenbank (`request.database`), übernimmt der Server nichts und antwortet mit `reset` – sonst landeten
- * etwa Pfade zu Fotos, die diese Datenbank nicht kennt, ohne Foto im Konto, bevor die App von vorn abgleicht.
+ * Galerie; `gallery`: findet öffentliche Fotos in der Galerie (FeedbackStore.galleryPhotos); `quota`: Speicherplatz für
+ * Fotos je Konto – was nicht mehr passt, steht ohne Foto im Konto (`photoQuota` in der Antwort). Nennt die App eine
+ * andere Kennung der Datenbank (`request.database`), übernimmt der Server nichts und antwortet mit `reset` – sonst
+ * landeten etwa Pfade zu Fotos, die diese Datenbank nicht kennt, ohne Foto im Konto, bevor die App von vorn abgleicht.
  */
-export async function syncUserData(store: SyncStore, owner: string, request: UserDataSyncRequest, images: ImageStore, gallery?: GalleryLookup): Promise<UserDataSyncResponse> {
+export async function syncUserData(
+  store: SyncStore,
+  owner: string,
+  request: UserDataSyncRequest,
+  images: ImageStore,
+  gallery?: GalleryLookup,
+  quota?: PhotoQuota,
+): Promise<UserDataSyncResponse> {
   const database = await store.databaseId();
   const reset: UserDataSyncResponse = { owner, database, reset: true, kinds: {} };
   if (request.database !== undefined && request.database !== database) return reset;
@@ -463,13 +517,18 @@ export async function syncUserData(store: SyncStore, owner: string, request: Use
     const since = Object.fromEntries(USER_DATA_KINDS.flatMap((name) => (request.kinds[name] ? [[name, request.kinds[name].since]] : [])));
     if (await store.stale(owner, since)) return reset;
   }
+  // Platz für Fotos vor den Transaktionen rechnen (darin fragt der Server die Datenbank nur über deren `tx`).
+  const space = quota && bringsImages(request) ? await quota.space(owner) : undefined;
   const kinds: UserDataSyncResponse["kinds"] = {};
   for (const name of USER_DATA_KINDS) {
     const body = request.kinds[name];
     if (!body) continue;
-    if (name === "recipes") kinds[name] = await syncRecipes(store, images, owner, body.since, body.changes);
-    else if (name === "photos") kinds[name] = await syncPhotos(store, images, gallery, owner, body.since, body.changes);
+    if (name === "recipes") kinds[name] = await syncRecipes(store, images, owner, body.since, body.changes, space);
+    else if (name === "photos") kinds[name] = await syncPhotos(store, images, gallery, owner, body.since, body.changes, space);
     else kinds[name] = await store.sync(USER_DATA[name], owner, body.since, body.changes);
+  }
+  if (space && space.refused > 0) {
+    return { owner, database, kinds, photoQuota: { refused: space.refused, usedBytes: space.usedBytes, limitBytes: space.limitBytes } };
   }
   return { owner, database, kinds };
 }

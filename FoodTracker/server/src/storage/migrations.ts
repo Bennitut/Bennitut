@@ -243,6 +243,14 @@ export const MIGRATIONS: readonly Migration[] = [
     // 0 = nie gelöscht.
     up: ["ALTER TABLE sync_revisions ADD COLUMN cleared_rev INTEGER NOT NULL DEFAULT 0"],
   },
+  {
+    version: 10,
+    name: "Größe der Fotos im Bildspeicher (Platz je Konto)",
+    // Speicherplatz für Fotos je Konto (storage/photoQuota.ts, Backlog Aufgabe 19): je Datei im Bildspeicher ihre Größe,
+    // ohne Besitzer – wem ein Foto gehört, steht weiter nur bei den Daten selbst. Fotos von vor dieser Migration liest der
+    // Server beim ersten Zählen einmal aus dem Bildspeicher.
+    up: ["CREATE TABLE image_sizes (image_key TEXT PRIMARY KEY, bytes INTEGER NOT NULL)"],
+  },
 ];
 
 /** Die Datenbank wurde schon von einer neueren Server-Fassung umgebaut – lieber nicht starten als Daten verderben. */

@@ -40,6 +40,7 @@ import { IMPORT_PLATFORMS, SocialFetchError, detectPlatform, fetchSocialPost, so
 import { openSqlite, type Db } from "./storage/db.js";
 import { MemoryImageStore, isImageKey, type ImageStore } from "./storage/images.js";
 import { migrate } from "./storage/migrations.js";
+import { DEFAULT_PHOTO_QUOTA_MB, PhotoQuota, PhotoQuotaError } from "./storage/photoQuota.js";
 import { DeviceActivity } from "./storage/retention.js";
 import { SyncFullError, SyncStore } from "./storage/sync.js";
 import { DatabaseIdField, IsoTime, UserDataSyncBody, exportUserData, removeSyncedData, removeUserData, syncUserData } from "./sync/userData.js";
@@ -307,6 +308,7 @@ export function createApp({
   social = socialOptionsFromEnv(),
   video = null,
   delivery = [],
+  photoQuotaBytes = DEFAULT_PHOTO_QUOTA_MB * 1024 * 1024,
   warn = console.warn,
 }: {
   /**
@@ -359,13 +361,20 @@ export function createApp({
    * mit DELIVERY_DEMO=1.
    */
   delivery?: DeliveryProvider[];
+  /**
+   * Speicherplatz für Fotos je Konto in Bytes (storage/photoQuota.ts, PHOTO_QUOTA_MB); 0 = keine Grenze. Ohne Angabe
+   * 50 MB (Benjamins Antwort vom 11.12.2026).
+   */
+  photoQuotaBytes?: number;
   /** Hinweise fürs Fenster bzw. Protokoll, z. B. wenn TRUST_PROXY nicht zum Weg der Anfragen passt. */
   warn?: (message: string) => void;
 } = {}) {
   const limits: RequestLimits = { ...defaultRequestLimits(), ...limitOverrides };
   const clients = new ClientAddresses(trustProxy === true ? 1 : trustProxy, warn);
-  const community = new CommunityStore(db, images);
-  const feedback = new FeedbackStore(db, images);
+  /** Speicherplatz für Fotos je Konto: Abgleich, Galerie und geteilte Rezepte zusammen (storage/photoQuota.ts). */
+  const photoQuota = new PhotoQuota(db, images, photoQuotaBytes);
+  const community = new CommunityStore(db, images, photoQuota);
+  const feedback = new FeedbackStore(db, images, photoQuota);
   const users = new UserStore(db, auth.adminEmails.map((e) => e.toLowerCase()), passwordCost);
   // Die Client-ID der Web-Version zählt immer mit – eine Zeile GOOGLE_WEB_CLIENT_ID in server/.env reicht zum Testen.
   const googleAudiences = [...new Set([...auth.googleAudiences, ...(auth.googleWebClientId ? [auth.googleWebClientId] : [])])];
@@ -485,6 +494,8 @@ export function createApp({
       c.header("Retry-After", String(err.retryAfter));
       return c.json({ error: "ai_budget_exceeded", scope: err.scope, resetAt: err.resetAt, retryAfter: err.retryAfter }, 429);
     }
+    // Kein Platz mehr für Fotos im Konto (storage/photoQuota.ts): wie viel belegt ist und wie viel geht.
+    if (err instanceof PhotoQuotaError) return c.json({ error: "storage_full", usedBytes: err.usedBytes, limitBytes: err.limitBytes }, 413);
     if (err instanceof InvalidJsonError) return c.json({ error: "invalid_request" }, 400);
     if (err instanceof z.ZodError) return c.json({ error: "invalid_request", details: err.issues }, 400);
     if (err instanceof AnalysisError) return c.json({ error: `analysis_${err.code}` }, 422);
@@ -952,6 +963,13 @@ export function createApp({
     return c.json(result);
   });
 
+  // Belegter Platz für Fotos im Konto und die Grenze (storage/photoQuota.ts; limitBytes 0 = keine Grenze) – für die
+  // Zeile im Profil. Nur mit Konto; ältere Server kennen die Schnittstelle nicht (404), dann zeigt die App nichts.
+  app.get("/api/storage", async (c) => {
+    const user = await requireUser(c);
+    return c.json({ photos: await photoQuota.usage(`user:${user.id}`) });
+  });
+
   // Abgleich von Einstellungen (Profil und Fragebogen), Plan mit Einkaufsliste, Vorrat, eigenen Rezepten (Fotos in den
   // Bildspeicher), Favoriten, Rezepttexten, eigenen Fotos der Galerie und dem Verlauf vergangener Plan-Tage zwischen den
   // Geräten eines Kontos (sync/userData.ts, in der App lib/dataSync.ts) – nur mit Konto, ohne bleiben diese Daten auf dem Gerät.
@@ -966,7 +984,7 @@ export function createApp({
       const outcome = await consents.whileConsented(
         owner,
         "sync",
-        async () => syncUserData(synced, owner, UserDataSyncBody.parse(await readJson(c)), images, (ids) => feedback.galleryPhotos(ids)),
+        async () => syncUserData(synced, owner, UserDataSyncBody.parse(await readJson(c)), images, (ids) => feedback.galleryPhotos(ids), photoQuota),
         () => removeSyncedData(synced, owner, images),
       );
       if (!outcome.allowed) return c.json({ error: "consent_required", kind: "sync", consent: outcome.consent }, 403);
