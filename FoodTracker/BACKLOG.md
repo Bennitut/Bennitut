@@ -122,8 +122,10 @@ Widerruf auf einem anderen Gerät bleibt die App auch hier aus, kennt der Server
 seit 21 Uhr auch **Aufgabe 21** (npm audit in `app/`: `cross-spawn` 7.1.2 und `minimatch` für ESLint; was noch auf
 Expo bzw. zwei Wochen alte Fassungen wartet, ist Aufgabe 22, frühestens 30.12.2026). Seit 23 Uhr ist **V0.2 Teil 4
 fertig** (die Einwilligung in die KI-Funktionen weist der Server nach; mit Konto gilt die des Kontos – wer sich mit einem
-anderen Konto anmeldet, wird gefragt –, eine ältere Zustimmung trägt die App einmal nach; B3); weiter mit V0.2 Teil 5
-(Nutzerverzeichnis nur mit Zustimmung, B2). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+anderen Konto anmeldet, wird gefragt –, eine ältere Zustimmung trägt die App einmal nach; B3). Seit 18.12.2026, 3 Uhr
+ist **V0.2 Teil 5 fertig** (ins Nutzerverzeichnis nur mit Zustimmung – beim Registrieren oder im Profil, voreingestellt
+aus; die Suche dort findet niemanden mehr über die E-Mail-Adresse; B2); weiter mit dem Schluss von V0.2 (Hinweis oben
+in Teil B, `zweiterKontakt`). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -431,9 +433,29 @@ Reihenfolge:
   anmeldet (siehe „Geteilte Geräte“). (3) „Einverstanden“ wartet auf den Server, statt erst lokal zuzustimmen und später
   nachzutragen – sonst könnte eine Antwort auf dem Gerät einen neueren Widerruf auf einem anderen Gerät überschreiben.
   Ideen „Einwilligung nachweisen“, „Einwilligung gilt pro Gerät“.
-- [ ] **V0.2 Teil 5: Nutzerverzeichnis nur mit Zustimmung (B2).** Neue Art `directory` (nur Konto): `/api/users` zeigt
-  nur Konten, die zustimmen; Schalter im Profil (Standard aus) und bei der Registrierung; B2 anpassen. Idee
-  „Nutzerverzeichnis nur mit Zustimmung“.
+- [x] **V0.2 Teil 5 (Server und App): Nutzerverzeichnis nur mit Zustimmung (B2)** – erledigt 18.12.2026: Neue Art
+  `directory` in `consent/store.ts`, nur mit Konto (sonst 401, neu `ACCOUNT_ONLY_CONSENTS` wie bei `sync`).
+  `/api/users` zeigt nur Konten, deren letzte Antwort ein Ja ist (neu `ConsentStore.consenting`), gesperrte weiter
+  nicht; „Im Nutzerverzeichnis zeigen“ gilt mit `PUT /api/consents/directory` sofort, `DELETE` nimmt das Konto sofort
+  heraus – außer dem Nachweis speichert der Server dazu nichts. Beim Registrieren mit E-Mail und Passwort nimmt
+  `/api/auth/register` die Fassung unter `directory` mit (eine ungültige: 400, ohne Konto anzulegen). Dabei gefunden und
+  behoben: Die Suche im Verzeichnis fand Konten auch über ihre E-Mail-Adresse – so ließ sich prüfen, wem eine Adresse
+  gehört; jetzt nur noch im Namen (`UserStore.list` mit `byEmail`, der Admin-Bereich sucht weiter auch nach Adressen).
+  App: neu `lib/directoryConsent.ts` (Fassung 1, Stand nur im Speicher aus `GET /api/consents` bzw. der Antwort auf
+  `PUT`/`DELETE`) und `components/DirectoryListing.tsx` – Chip „👥 Im Nutzerverzeichnis zeigen“ mit dem, was andere
+  dort sehen, beim Registrieren (voreingestellt aus), im Profil unter 🔐 Konto und oben im Verzeichnis; nur, wenn
+  `/api/health` die Art nennt (ältere Server zeigen alle Konten, dort kein Chip). Ein leeres Verzeichnis sagt „Niemand
+  gefunden – hier stehen nur Konten, die zugestimmt haben.“; der Hinweis beim Namen passt dazu. Texte in fünf Sprachen.
+  B2 in App und `docs/recht/` (README ergänzt): nur mit Zustimmung, voreingestellt aus, Suche nur nach Namen, jederzeit
+  wieder heraus, Nachweis wie in B5, Rechtsgrundlage Einwilligung (lit. a); Admins sehen zum Verwalten alle Konten.
+  8 neue Server-Tests (678) in SQLite und Postgres – gegen den alten Stand rot (alle Konten im Verzeichnis, Suche über
+  die Adresse) –, 11 neue App-Tests (504). `web:account` spielt es mit echtem Server durch (Haken beim Registrieren
+  voreingestellt aus und angehakt – gleich im Verzeichnis mit Nachweis –, im Profil heraus, oben im Verzeichnis wieder
+  hinein); Web-Rauchtest, `web:e2e`, `web:pages` (mit Render-Adresse wie bisher nur der Hinweis oben in Teil B offen)
+  und Bundles für iOS und Android grün. Vorläufige Entscheidungen: (1) Das Verzeichnis sehen alle Angemeldeten, auch wer
+  selbst nicht drinsteht – das zeigt von ihnen nichts. (2) Bestehende Konten stehen nach dem Update nicht mehr drin, bis
+  sie zustimmen (voreingestellt aus, wie geplant). (3) Bei Google und Apple entsteht das Konto ohne Formular – dort
+  nach der Anmeldung im Profil. Idee „Nutzerverzeichnis nur mit Zustimmung“.
 - [ ] **V0.2 Schluss:** Hinweis oben in Teil B entfernen, `zweiterKontakt` auf „Kontaktformular“; `web:pages` mit
   `FOODTRACKER_API_URL` ohne offene Punkte. Aufgabe 18 abhaken.
 - [ ] **V0.3 = Aufgabe 19** (Grenzen für einen Server für andere), Teilschritte wie dort.
@@ -2013,8 +2035,8 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - [ ] **17. Checks bei jedem Push:** GitHub-Actions-Workflow für Pushes auf `claude/nightly` und PRs mit `npm run check`
   in `app/` und `server/` (für öffentliche Repositories kostenlos) – Benjamin sieht im PR ein grünes Häkchen; später
   auch `web:smoke`. Idee „Checks bei jedem Push (GitHub Actions)“.
-- [ ] **18. Datenschutz, bevor andere den Server nutzen** (= V0.2, Teilschritte unter „Vorrang 0“; Teile 1 bis 4 seit
-  17.12.2026 fertig): (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
+- [ ] **18. Datenschutz, bevor andere den Server nutzen** (= V0.2, Teilschritte unter „Vorrang 0“; Teile 1 bis 5 seit
+  18.12.2026 fertig, es fehlt der Schluss): (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
   im Profil abschaltbar, nach „Konto löschen“ aus; (b) Einwilligung in die KI-Funktionen auf dem Server nachweisen
   (Fassung, Zeitpunkt, Widerruf je Konto bzw. Gerät, ohne Inhalte) und mit dem Konto verbinden; (c) im
   Nutzerverzeichnis nur Konten, die zustimmen. Teil B der Datenschutzerklärung nachziehen. In Teilschritten. Ideen
@@ -2772,9 +2794,10 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Tagebuch nur heute bearbeitbar:** Einträge lassen sich nur unter „Heute“ löschen, vergangene Tage im Profil weder
   löschen noch ändern; nachtragen geht nur am selben Tag. Der Abgleich kann Änderungen schon (`updatedAt`) – eine
   Bearbeitung im Profil wäre eine neue Funktion. (24.11.2026)
-- **Nutzerverzeichnis nur mit Zustimmung:** Heute steht jedes nicht gesperrte Konto mit Namen im Verzeichnis, das alle
+- ✅ **Nutzerverzeichnis nur mit Zustimmung:** Heute steht jedes nicht gesperrte Konto mit Namen im Verzeichnis, das alle
   Angemeldeten sehen. Datensparsamer: nur wer zustimmt oder etwas teilt. Vor dem Start der Anmeldung entscheiden.
-  (24.11.2026)
+  (24.11.2026) Erledigt 18.12.2026: Im Verzeichnis steht nur, wer zustimmt – beim Registrieren oder im Profil,
+  voreingestellt aus; die Suche dort geht nur noch nach Namen (V0.2 Teil 5).
 - **RIS und Wikimedia aus der Cloud nicht lesbar:** WebFetch meldet beim RIS (Gesetzestexte) „ROBOTS_UNREACHABLE“ und
   bei Wikimedia-Seiten „url_not_found“ – nicht auf anderem Weg holen. Für Rechtsfragen reichen meist die Erläuterungen
   von WKO und USP (beide lesbar). (24.11.2026)
