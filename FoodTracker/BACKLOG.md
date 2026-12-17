@@ -116,8 +116,10 @@ auch wenn der mitten in einen Abgleich fällt; beim Anmelden kommt die Sicherung
 Konto, sonst löscht der Server sie). Seit 12.12.2026, 3 Uhr ist **V0.2 Teil 3a fertig** (Server: Nach einem Widerruf mit
 Konto gleichen die anderen Geräte des Kontos von vorn ab – der Zähler bleibt als Grenze, Migration 9), seit 5 Uhr **Teil
 3b** (App: Abgleich mit dem Konto erst nach „Ja, abgleichen“ – Frage nach der Anmeldung auf „Heute“, im Plan und oben im
-Profil, „Abgleich ausschalten“ widerruft und löscht; B6 ohne Platzhalter); weiter mit V0.2 Teil 3c (der Server nimmt
-`/api/sync` nur mit Einwilligung an). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+Profil, „Abgleich ausschalten“ widerruft und löscht; B6 ohne Platzhalter). Seit 17.12.2026, 21 Uhr ist **V0.2 Teil 3
+fertig** (Teil 3c: der Server nimmt den Abgleich mit dem Konto nur mit dessen Einwilligung an, sonst 403 – nach einem
+Widerruf auf einem anderen Gerät bleibt die App auch hier aus, kennt der Server keine Einwilligung, fragt sie neu);
+weiter mit V0.2 Teil 4 (Einwilligung in die KI-Funktionen auf dem Server und mit dem Konto, B3). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -322,7 +324,8 @@ Reihenfolge:
   Vorläufige Entscheidungen: Jede Fassung der Einwilligung genügt dem Server (welche sie braucht, prüft die App selbst);
   Apps von vor Teil 2a sichern nicht mehr, bis sie aktualisiert sind – Render und GitHub Pages kommen mit demselben
   Merge, Expo Go lädt vom Laptop.
-- [ ] **V0.2 Teil 3 (App und Server): Einwilligung vor dem Abgleich mit dem Konto (B6, Antwort 1).** Abgleich von
+- [x] **V0.2 Teil 3 (App und Server): Einwilligung vor dem Abgleich mit dem Konto (B6, Antwort 1).** (Teile 3a bis 3c
+  fertig seit 17.12.2026.) Abgleich von
   Fragebogen (mit Unverträglichkeiten und Körperdaten), Plan, Vorrat, Rezepten und Fotos erst nach dem Ja: Frage nach
   der Anmeldung bzw. vor dem ersten Abgleich mit dem Kern von B6, `PUT /api/consents/sync`; ohne Ja bleibt alles auf dem
   Gerät (Profil: „Nur auf diesem Gerät“). Im Profil abschaltbar mit Rückfrage → `DELETE /api/consents/sync` (löscht das
@@ -376,9 +379,26 @@ Reihenfolge:
   Antwort 1 nennt die Einwilligung; „Nein“ widerruft auch auf dem Server (die anderen Geräte des Kontos fragen dann
   nicht wieder, und was vor 3b ohne Frage abgeglichen wurde, ist gelöscht); die Frage an drei Stellen, damit ein neues
   Gerät nicht den Fragebogen neu ausfüllt, statt Plan und Essgewohnheiten vom Konto zu holen.
-- [ ] **V0.2 Teil 3c (Server): Abgleich nur mit Einwilligung.** `/api/sync` nur mit geltender Einwilligung des Kontos,
-  sonst 403 `consent_required` (wie `/api/diary/sync`, `whileConsented` mit `removeSyncedData` als Rückgängig); die App
-  fragt dann neu bzw. bleibt nach einem Widerruf aus.
+- [x] **V0.2 Teil 3c (Server): Abgleich nur mit Einwilligung** – erledigt 17.12.2026: `POST /api/sync` nimmt den Abgleich
+  nur noch mit geltender Einwilligung des Kontos an, sonst 403 `consent_required` mit `kind: "sync"` und dem letzten
+  Ereignis (null, wenn es keins gibt) – wie `/api/diary/sync` über `whileConsented`, Rückgängig mit `removeSyncedData`:
+  Fällt ein Widerruf mitten in einen Abgleich (etwa am Laptop, während das Handy hochlädt), löscht der Server, was danach
+  noch ankam, samt Fotos. Bisher nahm der Server von einem Gerät, das vom Widerruf noch nichts wusste, alles wieder an
+  (nach `reset` sogar alles von vorn) – das ist damit zu. Neu in `whileConsented`: Scheitert der Abgleich, nachdem
+  währenddessen widerrufen wurde, macht der Server trotzdem rückgängig und antwortet mit 403 – der Abgleich speichert Art
+  für Art, ist das Konto bei einer späteren Art voll (`sync_full`), lagen die früheren schon da. App: Auf
+  `consent_required` vom Abgleich bleibt er nach einem Widerruf auch auf diesem Gerät aus (Profil „ausgeschaltet“, die
+  Marken gelten nicht mehr) statt „keine Verbindung“ mit einem neuen Versuch jede Minute; kennt der Server keine
+  Einwilligung (etwa weil ein älterer Server das Ja nicht speichern konnte – so bei Render bis zum Mergen), fragt die App
+  neu. Neu `afterSyncConsentRequired` in `lib/syncConsent.ts`, die Regel steht jetzt einmal in `lib/consent.ts`
+  (`afterConsentRefused`) und gilt auch fürs Tagebuch. B6 in App und `docs/recht/`: „auch was ein anderes Gerät gerade
+  noch hochlädt; danach nimmt er von keinem deiner Geräte mehr etwas an, bis du wieder zustimmst“. 5 neue Server-Tests
+  (670) in SQLite und Postgres – gegen den alten Stand rot (200 statt 403 bzw. der Fehler ging ohne Rückgängig weiter),
+  mit einem Rückgängig ohne Wirkung rot (Einstellungen und Rezept blieben); die übrigen Abgleich-Tests stimmen vorher
+  zu. 3 neue App-Tests (476), 2 Prüfungen mehr für B6. `web:account` spielt es mit echtem Server durch (Widerruf auf einem
+  anderen Gerät, die nächste Änderung bekommt 403, die App schaltet aus und sendet nichts mehr; nachgestellt ohne
+  Einwilligung fragt sie neu, nach dem Ja ist der Plan wieder im Konto) – mit der App von vor diesem Teil rot;
+  Web-Rauchtest, `web:e2e`, `web:pages` und Bundles für iOS und Android grün. Damit ist V0.2 Teil 3 fertig.
 - [ ] **V0.2 Teil 4 (App): Einwilligung in die KI-Funktionen auf dem Server und mit dem Konto (B3).** Zustimmung und
   Widerruf gehen an `PUT`/`DELETE /api/consents/ai` (eine schon gegebene Zustimmung einmal nachträglich); nach der
   Anmeldung gilt die des Kontos, wer sich auf einem fremden Gerät anmeldet, wird gefragt. B3 um den Nachweis ergänzen.
@@ -1955,8 +1975,8 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - [ ] **17. Checks bei jedem Push:** GitHub-Actions-Workflow für Pushes auf `claude/nightly` und PRs mit `npm run check`
   in `app/` und `server/` (für öffentliche Repositories kostenlos) – Benjamin sieht im PR ein grünes Häkchen; später
   auch `web:smoke`. Idee „Checks bei jedem Push (GitHub Actions)“.
-- [ ] **18. Datenschutz, bevor andere den Server nutzen** (= V0.2, Teilschritte unter „Vorrang 0“; Teil 1 seit 11.12.2026
-  fertig): (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
+- [ ] **18. Datenschutz, bevor andere den Server nutzen** (= V0.2, Teilschritte unter „Vorrang 0“; Teile 1 bis 3 seit
+  17.12.2026 fertig): (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
   im Profil abschaltbar, nach „Konto löschen“ aus; (b) Einwilligung in die KI-Funktionen auf dem Server nachweisen
   (Fassung, Zeitpunkt, Widerruf je Konto bzw. Gerät, ohne Inhalte) und mit dem Konto verbinden; (c) im
   Nutzerverzeichnis nur Konten, die zustimmen. Teil B der Datenschutzerklärung nachziehen. In Teilschritten. Ideen
@@ -2655,7 +2675,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **scrypt auf sehr kleinen Servern:** Eine Passwort-Prüfung kostet hier rund 0,2 s und 32 MiB; auf einem Gratis-Server
   mit 0,1 CPU eher 1–2 s. Falls das stört, die Kosten in `auth/password.ts` senken (alte Hashes werden beim nächsten
   Anmelden automatisch neu berechnet, `needsRehash`). (25.11.2026)
-- **Sicherung der Historie startet ohne Nachfrage:** Sobald ein Server erreichbar ist, geht das Tagebuch dorthin (so
+- ✅ **Sicherung der Historie startet ohne Nachfrage:** Sobald ein Server erreichbar ist, geht das Tagebuch dorthin (so
   gewünscht). Für Benjamins Laptop unkritisch; vor einem Server für andere zusammen mit der Einwilligung für die
   KI-Funktionen fragen und im Profil abschaltbar machen – Ernährungsdaten können Gesundheitsdaten sein (Art. 9 DSGVO,
   im Datenschutz-Entwurf B5, bis 11.12.2026 B6, als `[[PRÜFEN]]`). (24.11.2026) Seit 27.11.2026 gilt dasselbe für den
@@ -2663,7 +2683,8 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   B7) – beides zusammen lösen. Stand 11.12.2026: Teil Tagebuch erledigt – die App fragt seit V0.2 Teil 2a vorher, der
   Server verlangt die Einwilligung seit Teil 2b (23 Uhr); offen bleibt der Abgleich mit dem Konto (V0.2 Teil 3). Stand
   12.12.2026: Die App fragt seit V0.2 Teil 3b auch vor dem Abgleich mit dem Konto; offen bleibt die Pflicht im Server
-  (Teil 3c).
+  (Teil 3c). Erledigt 17.12.2026: Seit V0.2 Teil 3c verlangt der Server die Einwilligung auch für den Abgleich mit dem
+  Konto (403 `consent_required`); nach einem Widerruf auf einem anderen Gerät bleibt die App aus, sonst fragt sie neu.
 - **Eigene Fotos füllen den Speicher:** Eigene Rezeptfotos stehen als data-URI (je etwa 60–120 KB) im übrigen Zustand;
   im Browser (localStorage, meist etwa 5 MB pro Adresse) ist nach einigen Dutzend Fotos Schluss. Seit 8.2 erscheint
   dann ein Hinweis, und das Tagebuch ist nicht betroffen, aber Plan und Vorrat werden nicht mehr gespeichert. Lösung:
