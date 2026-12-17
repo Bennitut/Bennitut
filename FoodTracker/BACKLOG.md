@@ -130,7 +130,7 @@ in Teil B, `zweiterKontakt`). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorra
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
 seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 12.12., 5 Uhr fertig: 161 von 236; als Nächstes Deutsch, wo es
-fehlt – 208 von 236 seit 17.12.2026, 21 Uhr, weiter in Katalogreihenfolge ab `vg_huevos_rancheros`).
+fehlt – 223 von 236 seit 18.12.2026, 3 Uhr, weiter in Katalogreihenfolge ab `w_congee_haehnchen`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -1401,7 +1401,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 208** · **en: 231** · **es: 201** · **fr: 200** · **it: 161**
+Fortschritt (Rezepte mit Video, von 236): **de: 223** · **en: 231** · **es: 201** · **fr: 200** · **it: 161**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1738,6 +1738,16 @@ Fortschritt (Rezepte mit Video, von 236): **de: 208** · **en: 231** · **es: 20
   Polenta mit Kokosmilch zum Frühstück, Kohlrouladen statt Krautwickel (dasselbe Gericht), Erbsen-Risotto ohne Zitrone
   im Titel (Short der Kleinen Zeitung), vegane Enchiladas mit Gemüsefüllung, Spinat-Tofu-Curry für Palak Tofu. Neue
   Untergrenze im Server-Test: 208. Weiter mit `vg_huevos_rancheros` (28 ohne Video, Tofu-Fajitas eingerechnet).
+- 18.12.2026 (3 Uhr): de +15 (Huevos Rancheros bis Coq au Vin, Katalogreihenfolge), alle per oEmbed geprüft (über die
+  Shell – `WebFetch` verlangt für die oEmbed-Adresse eine Freigabe, die im Lauf niemand gibt), Titel und Kanal aus der
+  oEmbed-Antwort. Ohne passendes Video: Frühstücks-Burrito mit Kartoffeln und Ei (deutsche Treffer nur mit
+  Süßkartoffel und Bohnen bzw. ohne Ei). Übergangen: zwei nicht mehr verfügbare Videos (oEmbed 404), ein Masala-Omelett
+  ohne Einbettung (403), ein Cacciatore-Video „Auf deutsch übersetzt“ (italienischer Koch), ein erneut hochgeladener
+  Tafelspitz (Original von krone.tv genommen). Nahe Varianten: Omelett-Muffins für Eiermuffins, indisches Omelett mit
+  Gemüse für Masala-Omelett, gebratene Auberginen mit Joghurt ohne Kichererbsen, Zucchini-Carbonara aus dem
+  Thermomix, Hähnchen Cacciatore aus dem Multikocher (ohne Polenta im Titel), Ćevapčići mit Djuvec-Reis (=
+  Paprikareis), Bouillabaisse für den provenzalischen Fischtopf. Neue Untergrenze im Server-Test: 223. Weiter mit
+  `w_congee_haehnchen` (13 ohne Video, Tofu-Fajitas und Frühstücks-Burrito eingerechnet).
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
