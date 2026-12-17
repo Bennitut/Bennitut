@@ -46,10 +46,12 @@ die KI über die Weiterleitung vom Laptop („KI vom Laptop“ unten) oder vorer
   Auftragsverarbeitung (Art. 28 DSGVO) mit diesen Diensten. Die Texte für beide Wege und alle KI-Varianten sind fertig
   (Stand der Dienste 27.11.2026): In `app/src/legal/angaben.ts` stehen unter `BETRIEB` der Weg (`weg: "a"` oder
   `"b"`) und die KI (`ki: "claude"`, `"ollama"`, `"ollama-laptop"` oder `"keine"`), dann zeigt die App nur die
-  passenden Sätze. Seit deiner Entscheidung vom 04.12.2026 ist dort Weg (a) mit Ollama eingetragen; beim Umzug auf
-  Weg (b) 👤 umstellen (oder der Nachtschicht Bescheid geben). Übrig bleiben ein paar `[[PRÜFEN]]` (z. B. der Vertrag mit Cloudflare – nur mit Konto) und die
-  anderen Platzhalter in Teil B (`docs/recht/README.md`). Mit Server-Adresse in der Web-Version (`FOODTRACKER_API_URL`,
-  unten) bricht `npm run web:pages` ab, solange dort Platzhalter stehen – gewollt.
+  passenden Sätze. Seit deinen Antworten vom 10.12.2026 steht dort Weg (b) ohne KI mit Brevo als Mail-Dienst (vorher
+  seit 04.12.2026 Weg (a) mit Ollama); dafür hat Teil B seit 18.12.2026 keinen Platzhalter mehr, und im Impressum
+  steht das Kontaktformular statt der Telefonnummer. Bei einem anderen Weg oder einer anderen KI kommen passende
+  Platzhalter zurück, etwa ein `[[PRÜFEN]]` zum Vertrag mit Cloudflare (nur mit Konto) bei Weg (a) oder „KI vom
+  Laptop“ (`docs/recht/README.md`). Mit Server-Adresse in der Web-Version (`FOODTRACKER_API_URL`, unten) bricht
+  `npm run web:pages` ab, solange dort Platzhalter stehen – gewollt.
 - **Admin:** `ADMIN_EMAILS=<deine Adresse>`. Ein Konto mit Passwort wird damit erst Admin, wenn die Adresse bestätigt
   ist (einmal „Passwort vergessen?“ – braucht den Mail-Dienst).
 - **Claude-API für andere:** Nur falls du Claude nimmst: Vorher Anthropics Vorgaben für Produkte prüfen, die auch
@@ -227,8 +229,9 @@ Neon laut FAQ nichts.
 8. **In der App:** 👤 Profil → 🖥️ Server → Adresse eintragen → „Prüfen und verwenden“ (schläft der Server gerade,
    dauert es bis zu einer Minute; notfalls „Trotzdem verwenden“). **Web-Version mit fester Adresse:** im Repository
    unter Settings → Secrets and variables → Actions → Variables die Variable `FOODTRACKER_API_URL` mit der Adresse
-   anlegen; der Pages-Workflow baut dann mit dieser Adresse (vorher Teil B der Datenschutzerklärung ausfüllen, siehe
-   oben).
+   anlegen; der Pages-Workflow baut dann mit dieser Adresse. Seit 18.12.2026 ist sie Pflicht (im Impressum steht das
+   Kontaktformular, das einen Server braucht); Teil B der Datenschutzerklärung ist für Weg (b) ohne KI fertig, siehe
+   oben.
 
 **Grenzen von Render gratis:**
 

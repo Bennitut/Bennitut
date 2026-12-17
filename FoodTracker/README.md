@@ -380,7 +380,8 @@ Mit welchem Server die App spricht, steht unter 👤 Profil → **🖥️ Server
 
 Für die Web-Version auf GitHub Pages: im Repository unter Settings → Secrets and variables → Actions → **Variables**
 die Variable `FOODTRACKER_API_URL` mit der Adresse des Servers anlegen – der Pages-Workflow baut dann mit
-`EXPO_PUBLIC_API_URL`. Der Server braucht dafür https und `CORS_ORIGINS=https://bennitut.github.io` (im Docker-Image
+`EXPO_PUBLIC_API_URL`. Seit 18.12.2026 ist sie Pflicht: Im Impressum steht das Kontaktformular, und das braucht einen
+Server – ohne Variable bricht der Workflow ab und nennt sie. Der Server braucht dafür https und `CORS_ORIGINS=https://bennitut.github.io` (im Docker-Image
 voreingestellt; eine Seite über https darf keinen Server ohne https fragen, die App sagt das auch, wenn man so eine
 Adresse einträgt).
 
@@ -683,11 +684,11 @@ Antwort (angemeldet mit der Adresse des Kontos vorausgefüllt). Die App prüft d
   löscht sie mit). Ins Protokoll kommt bei einer gescheiterten Mail nur der Fehlercode.
 - **Ohne Server**, bei einem älteren Server oder wenn das Senden scheitert, öffnet „✉️ Mit der E-Mail-App senden“ eine
   fertige E-Mail (Betreff, Text, Name) an die Adresse aus dem Impressum.
-- **Impressum:** Mit `zweiterKontakt: "Kontaktformular"` in `app/src/legal/angaben.ts` steht dort statt der
-  Telefonnummer „Kontaktformular: in FoodTracker unter ✉️ Kontakt“ (Link). Das Formular braucht einen Server: Ohne
-  Server-Adresse fehlt dann der zweite Kontaktweg – die App zeigt „Entwurf“, `npm run web:pages` bricht ab. Für die
-  Web-Version auf GitHub Pages heißt das: erst mit fester Server-Adresse (`FOODTRACKER_API_URL`, Weg b aus
-  `docs/SERVER-HOSTING.md`).
+- **Impressum:** Mit `zweiterKontakt: "Kontaktformular"` in `app/src/legal/angaben.ts` (so eingestellt seit
+  18.12.2026) steht dort statt der Telefonnummer „Kontaktformular: in FoodTracker unter ✉️ Kontakt“ (Link). Das
+  Formular braucht einen Server: Ohne Server-Adresse fehlt dann der zweite Kontaktweg – die App zeigt „Entwurf“,
+  `npm run web:pages` bricht ab und nennt `FOODTRACKER_API_URL`. Die Web-Version auf GitHub Pages braucht deshalb die
+  feste Server-Adresse (`FOODTRACKER_API_URL`, Weg b aus `docs/SERVER-HOSTING.md`).
 
 ## Datenbank
 
