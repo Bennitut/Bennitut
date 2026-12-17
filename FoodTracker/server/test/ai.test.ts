@@ -357,13 +357,14 @@ describe("KI-Endpunkte", () => {
   it("melden in /api/health, welche KI aktiv ist und welche Links der Import liest", async () => {
     // Dazu `contact`: Der Server hat das Kontaktformular (sonst bietet die App die E-Mail an), `diary`: Er kann die
     // Sicherung eines Geräts löschen, `ratings`: Er nimmt eigene Sterne zurück (sonst zeigt die App die Knöpfe nicht),
-    // und `consents`: Er speichert diese Einwilligungen zum Nachweis (sonst bleiben sie nur auf dem Gerät).
+    // und `consents`: Er speichert diese Einwilligungen zum Nachweis (sonst bleiben sie nur auf dem Gerät) – mit
+    // `directory` zeigt er im Nutzerverzeichnis nur Konten, die zugestimmt haben.
     const platforms = {
       import: { platforms: ["instagram", "tiktok", "youtube"] },
       contact: true,
       diary: { deleteDevice: true },
       ratings: { remove: true },
-      consents: ["diary", "sync", "ai"],
+      consents: ["diary", "sync", "ai", "directory"],
     };
     expect(await (await offline().request("/api/health")).json()).toEqual({ ok: true, ai: { provider: null, model: null, state: "not_configured" }, ...platforms });
     const app = createApp({ ai: new Ai(settings(), fakeOllama().fetchFn) });

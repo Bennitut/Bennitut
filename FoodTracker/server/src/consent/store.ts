@@ -10,11 +10,15 @@ import { batches, type Db, type Queryable } from "../storage/db.js";
 //           Konto (B6) – nur mit Konto.
 //  - ai:    KI-Funktionen (B3) – die App fragt auf dem Gerät (app/src/lib/aiConsent.ts) und nennt die Fassung bei jeder
 //           KI-Anfrage (ai/consent.ts); hier steht sie zum Nachweis.
+//  - directory: Eintrag im Nutzerverzeichnis (B2) – nur mit Konto. /api/users zeigt nur Konten, für die sie gilt; ein
+//           Widerruf nimmt das Konto sofort heraus.
 // Was ein Widerruf außerdem auslöst (die Sicherung bzw. den Abgleich auf dem Server löschen), macht app.ts.
 
-export const CONSENT_KINDS = ["diary", "sync", "ai"] as const;
+export const CONSENT_KINDS = ["diary", "sync", "ai", "directory"] as const;
 export type ConsentKind = (typeof CONSENT_KINDS)[number];
 export type ConsentAction = "given" | "withdrawn";
+/** Arten, die es nur mit Konto gibt – ohne Konto antwortet der Server mit 401. */
+export const ACCOUNT_ONLY_CONSENTS: readonly ConsentKind[] = ["sync", "directory"];
 
 /** Ein Zustimmen oder ein Widerruf. Beim Widerruf ist `version` die Fassung, der bis dahin zugestimmt war. */
 export interface ConsentEvent {
@@ -67,6 +71,14 @@ export class ConsentStore {
     const state: ConsentState = {};
     for (const event of await this.history(owner)) state[event.kind] = event;
     return state;
+  }
+
+  /** Alle Besitzer, für die eine Einwilligung der Art `kind` gilt (ihr neuestes Ereignis ist ein Zustimmen). */
+  async consenting(kind: ConsentKind): Promise<Set<string>> {
+    // Je Besitzer sind die Zeitpunkte streng steigend – die letzte Zeile eines Besitzers ist sein neuestes Ereignis.
+    const rows = await this.db.all<{ owner: string; action: string }>("SELECT owner, action FROM consent_events WHERE kind = ? ORDER BY at", [kind]);
+    const latestAction = new Map(rows.map((r) => [r.owner, r.action] as const));
+    return new Set([...latestAction].filter(([, action]) => action === "given").map(([owner]) => owner));
   }
 
   /**

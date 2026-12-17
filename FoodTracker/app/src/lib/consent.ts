@@ -96,7 +96,7 @@ export const unknownRoute = (e: unknown) => (e as { status?: unknown } | null)?.
  * Die Zustimmung auf dem Server nachweisen (PUT /api/consents/:kind). Ein älterer Server ohne Einwilligungen antwortet
  * mit 404 – dann gilt die Einwilligung nur auf dem Gerät („local“), die App fragt trotzdem. Andere Fehler gehen weiter.
  */
-export async function recordConsent(give: () => Promise<void>): Promise<"recorded" | "local"> {
+export async function recordConsent(give: () => Promise<unknown>): Promise<"recorded" | "local"> {
   try {
     await give();
     return "recorded";
@@ -110,7 +110,7 @@ export async function recordConsent(give: () => Promise<void>): Promise<"recorde
  * Auf dem Server widerrufen (DELETE /api/consents/:kind) – was darauf beruht, löscht er dabei. Ein älterer Server ohne
  * Einwilligungen antwortet mit 404: „unsupported“. Andere Fehler gehen weiter.
  */
-export async function withdrawOnServer(withdraw: () => Promise<void>): Promise<"deleted" | "unsupported"> {
+export async function withdrawOnServer(withdraw: () => Promise<unknown>): Promise<"deleted" | "unsupported"> {
   try {
     await withdraw();
     return "deleted";

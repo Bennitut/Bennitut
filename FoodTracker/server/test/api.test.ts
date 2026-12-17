@@ -217,6 +217,8 @@ describe("Konten, Rollen und Admin-Bereich", () => {
   it("zeigt im Nutzerverzeichnis keine E-Mail-Adressen", async () => {
     const { token } = await devLogin("Paul", "paul@example.com");
     expect((await request("GET", "/api/users")).status).toBe(401);
+    // Ins Verzeichnis kommt nur, wer zustimmt (Backlog V0.2 Teil 5; Einzelheiten in consents.test.ts).
+    expect((await authed(token, "PUT", "/api/consents/directory", { version: 1 })).status).toBe(200);
     const list = await (await authed(token, "GET", "/api/users")).json();
     expect(list.some((u: { name: string }) => u.name === "Paul")).toBe(true);
     expect(JSON.stringify(list)).not.toContain("@example.com");

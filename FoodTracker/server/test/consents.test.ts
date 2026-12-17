@@ -2,6 +2,7 @@ import { newDb } from "pg-mem";
 import { describe, expect, it } from "vitest";
 import { Ai } from "../src/ai/provider.js";
 import { createApp } from "../src/app.js";
+import { UserStore } from "../src/auth/users.js";
 import { ConsentStore } from "../src/consent/store.js";
 import { DiaryStore, type DiaryRecord } from "../src/diary/store.js";
 import { openSqlite, postgresFromPool, type Db, type PgPoolLike } from "../src/storage/db.js";
@@ -190,6 +191,23 @@ describe.each(BACKENDS)("Einwilligungen speichern mit %s", (_name, open) => {
     await store.remove("user:u1");
     expect(await store.history("user:u1")).toEqual([]);
     expect(await store.current("user:u2")).toEqual({ diary: given("diary", 1, T0) });
+  });
+
+  it("nennt alle Besitzer, für die eine Einwilligung gilt – je Besitzer zählt das neueste Ereignis (Nutzerverzeichnis)", async () => {
+    const c = clock();
+    const store = new ConsentStore(await ready(open), c.now);
+    expect(await store.consenting("directory")).toEqual(new Set());
+    await store.give("user:u1", "directory", 1);
+    await store.give("user:u2", "directory", 1);
+    await store.give("user:u3", "diary", 1);
+    c.set("2026-12-11T09:00:00.000Z");
+    await store.withdraw("user:u2", "directory");
+    await store.give("user:u4", "directory", 1);
+    await store.withdraw("user:u4", "directory");
+    c.set("2026-12-11T10:00:00.000Z");
+    await store.give("user:u4", "directory", 2);
+    expect(await store.consenting("directory")).toEqual(new Set(["user:u1", "user:u4"]));
+    expect(await store.consenting("diary")).toEqual(new Set(["user:u3"]));
   });
 });
 
@@ -493,7 +511,70 @@ describe("Einwilligungen über die Schnittstelle", () => {
   it("nennt in /api/health, welche Einwilligungen der Server speichert", async () => {
     const s = server();
     const health = (await (await s.app.request("/api/health")).json()) as { consents?: unknown };
-    expect(health.consents).toEqual(["diary", "sync", "ai"]);
+    expect(health.consents).toEqual(["diary", "sync", "ai", "directory"]);
+  });
+});
+
+// V0.2 Teil 5 (Aufgabe 18 c, Datenschutzerklärung B2): Ins Nutzerverzeichnis kommt ein Konto nur mit seiner Zustimmung –
+// bei der Registrierung oder später im Profil, voreingestellt aus. Ein Widerruf nimmt es sofort heraus; außer dem
+// Nachweis speichert der Server dazu nichts.
+describe("Nutzerverzeichnis nur mit Zustimmung (/api/users)", () => {
+  const PASSWORD = "ein langes Passwort";
+  const names = async (s: ReturnType<typeof server>, token: string, query = "") =>
+    ((await (await s.request("GET", `/api/users?q=${encodeURIComponent(query)}`, "device-leserin01", token)).json()) as { name: string }[]).map((u) => u.name);
+  const register = (s: ReturnType<typeof server>, body: Record<string, unknown>) =>
+    s.request("POST", "/api/auth/register", "device-neu00001", undefined, { password: PASSWORD, ...body });
+
+  it("zeigt nur Konten, die zugestimmt haben – ein Widerruf nimmt sie sofort heraus", async () => {
+    const s = server();
+    const mia = await s.login("Mia", "device-mia00001");
+    const paul = await s.login("Paul", "device-paul0001");
+    expect(await names(s, paul.token)).toEqual([]);
+    expect((await s.give("directory", "device-mia00001", mia.token)).status).toBe(200);
+    expect(await names(s, paul.token)).toEqual(["Mia"]);
+    expect(await (await s.withdraw("directory", "device-mia00001", mia.token)).json()).toMatchObject({ changed: true, consent: { kind: "directory", action: "withdrawn", version: 1 } });
+    expect(await names(s, paul.token)).toEqual([]);
+  });
+
+  it("nimmt die Zustimmung nur mit Konto an", async () => {
+    const s = server();
+    expect((await s.give("directory", "device-ohnekonto")).status).toBe(401);
+    expect((await s.withdraw("directory", "device-ohnekonto")).status).toBe(401);
+    expect((await s.current("device-ohnekonto")).consents).toEqual({});
+  });
+
+  it("nimmt die Zustimmung schon bei der Registrierung an – ohne bleibt das Konto draußen", async () => {
+    const s = server();
+    const lena = (await (await register(s, { email: "lena@example.org", name: "Lena", directory: 1 })).json()) as { token: string };
+    const tom = (await (await register(s, { email: "tom@example.org", name: "Tom" })).json()) as { token: string };
+    expect(await names(s, tom.token)).toEqual(["Lena"]);
+    expect((await s.current("device-neu00001", lena.token)).consents).toMatchObject({ directory: { kind: "directory", action: "given", version: 1 } });
+    expect((await s.current("device-neu00001", tom.token)).consents).toEqual({});
+  });
+
+  it("legt mit einer ungültigen Fassung kein Konto an", async () => {
+    const s = server();
+    for (const directory of [0, 1.5, "1", true]) {
+      expect((await register(s, { email: "lena@example.org", name: "Lena", directory })).status).toBe(400);
+    }
+    expect((await register(s, { email: "lena@example.org", name: "Lena" })).status).toBe(201);
+  });
+
+  it("zeigt gesperrte Konten auch mit Zustimmung nicht", async () => {
+    const s = server();
+    const mia = await s.login("Mia", "device-mia00001");
+    const paul = await s.login("Paul", "device-paul0001");
+    await s.give("directory", "device-mia00001", mia.token);
+    await new UserStore(s.db).update(mia.user.id, { blocked: true });
+    expect(await names(s, paul.token)).toEqual([]);
+  });
+
+  it("sucht nur nach Namen – über eine E-Mail-Adresse findet man niemanden", async () => {
+    const s = server();
+    const lena = (await (await register(s, { email: "lena.berger@example.org", name: "Lena", directory: 1 })).json()) as { token: string };
+    expect(await names(s, lena.token, "len")).toEqual(["Lena"]);
+    expect(await names(s, lena.token, "berger")).toEqual([]);
+    expect(await names(s, lena.token, "lena.berger@example.org")).toEqual([]);
   });
 });
 

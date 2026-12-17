@@ -23,7 +23,7 @@ import {
   type ContactMessage,
 } from "./contact/messages.js";
 import { CommunityStore } from "./community/store.js";
-import { CONSENT_KINDS, ConsentStore, type ConsentKind } from "./consent/store.js";
+import { ACCOUNT_ONLY_CONSENTS, CONSENT_KINDS, ConsentStore, type ConsentKind } from "./consent/store.js";
 import { DiaryFullError, DiaryStore } from "./diary/store.js";
 import { INGREDIENTS, RECIPES, ingredientById } from "./data/catalog.js";
 import { linesFromShoppingList, pantryFromOrder, type DeliveryProvider } from "./delivery/providers.js";
@@ -914,12 +914,12 @@ export function createApp({
   /**
    * Einwilligungen nachweisen (Art. 7 Abs. 1 DSGVO, consent/store.ts): je Konto, ohne Konto je Gerät. Mit abgelaufener
    * Sitzung nicht still beim Gerät speichern, sondern melden (wie beim Tagebuch) – die App meldet dann ab. Den Abgleich
-   * mit dem Konto (`sync`) gibt es nur mit Konto.
+   * mit dem Konto (`sync`) und das Nutzerverzeichnis (`directory`) gibt es nur mit Konto.
    */
   const consentOwner = async (c: Context, kind?: ConsentKind): Promise<string> => {
     const user = await currentUser(c);
     if (bearer(c) && !user) throw new AuthError("invalid_token");
-    if (!user && kind === "sync") throw new AuthError("unauthorized");
+    if (!user && kind && ACCOUNT_ONLY_CONSENTS.includes(kind)) throw new AuthError("unauthorized");
     return user ? `user:${user.id}` : `device:${deviceId(c)}`;
   };
 
@@ -1040,13 +1040,20 @@ export function createApp({
 
   app.post("/api/auth/register", async (c) => {
     const body = z
-      .object({ email: EmailField.pipe(z.email()), password: PasswordField, name: z.string().trim().max(40).optional() })
+      .object({
+        email: EmailField.pipe(z.email()),
+        password: PasswordField,
+        name: z.string().trim().max(40).optional(),
+        // „Im Nutzerverzeichnis zeigen“ angehakt: Fassung des Texts, dem zugestimmt wurde (Einwilligung `directory`, B2).
+        directory: ConsentBody.shape.version.optional(),
+      })
       .parse(await readJson(c));
     const email = normalizeEmail(body.email);
     const wait = authLimits.register.hit(clients.key(c)) || authLimits.failures.wait(email);
     if (wait) return tooMany(c, wait);
     requireStrong(body.password);
     const { token, user, created } = await countingFailures(email, () => users.register({ email, password: body.password, name: body.name ?? null }));
+    if (body.directory !== undefined) await consents.give(`user:${user.id}`, "directory", body.directory);
     return c.json({ token, user: me(user), created }, created ? 201 : 200);
   });
 
@@ -1211,18 +1218,23 @@ export function createApp({
     return c.body(null, 204);
   });
 
-  /** Nutzerverzeichnis für angemeldete Nutzer:innen – ohne E-Mail-Adressen. */
   /** Wie viele Fotos und Rezepte jedes Konto geteilt hat (für Nutzerverzeichnis und Admin-Bereich). */
   const sharedCounts = async () => {
     const [photos, recipes] = await Promise.all([feedback.photoCountsByAuthor(), community.countsByAuthor()]);
     return (u: User) => ({ photos: photos.get(`user:${u.id}`) ?? 0, recipes: recipes.get(`user:${u.id}`) ?? 0 });
   };
 
+  /**
+   * Nutzerverzeichnis für angemeldete Nutzer:innen – nur Konten, die zugestimmt haben (Einwilligung `directory`, B2),
+   * ohne E-Mail-Adressen. Gesucht wird deshalb auch nur im Namen: Sonst ließe sich prüfen, wem eine Adresse gehört.
+   */
   app.get("/api/users", async (c) => {
     await requireUser(c);
-    const counts = await sharedCounts();
+    const [counts, listed] = await Promise.all([sharedCounts(), consents.consenting("directory")]);
     return c.json(
-      (await users.list(c.req.query("q") ?? "")).filter((u) => !u.blocked).map((u) => ({ ...UserStore.toPublic(u), ...counts(u) })),
+      (await users.list(c.req.query("q") ?? "", { byEmail: false }))
+        .filter((u) => !u.blocked && listed.has(`user:${u.id}`))
+        .map((u) => ({ ...UserStore.toPublic(u), ...counts(u) })),
     );
   });
 

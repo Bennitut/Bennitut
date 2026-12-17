@@ -25,6 +25,11 @@ export interface ServerHealth {
   diary?: { deleteDevice?: boolean };
   /** „Bewertung zurücknehmen“ (lib/ratings.ts): `remove`, wenn der Server DELETE …/rating kennt; ältere ohne. */
   ratings?: { remove?: boolean };
+  /**
+   * Arten von Einwilligungen, die der Server nachweist (/api/consents); ältere ohne. Mit „directory“ zeigt er im
+   * Nutzerverzeichnis nur Konten, die zugestimmt haben (lib/directoryConsent.ts).
+   */
+  consents?: string[];
 }
 
 export type ServerLineKey =

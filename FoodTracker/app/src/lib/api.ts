@@ -32,6 +32,7 @@ import type { DataSyncRequest, DataSyncResponse } from "./dataSync";
 import type { DeviceClaim } from "./deviceClaim";
 import type { DiarySyncRequest, DiarySyncResponse } from "./diary";
 import type { ConsentEvent } from "./diaryBackup";
+import { registrationBody } from "./directoryConsent";
 import { defaultServer, type ServerAddress } from "./serverAddress";
 import { resolveImageUri } from "./serverImages";
 import type { ServerHealth } from "./serverStatus";
@@ -124,7 +125,13 @@ export function setAiConsent(version: number | null) {
 }
 
 /** Arten von Einwilligungen, die der Server nachweist (server/src/consent/store.ts, CONSENT_KINDS). */
-export type ConsentKind = "diary" | "sync" | "ai";
+export type ConsentKind = "diary" | "sync" | "ai" | "directory";
+
+/** Antwort auf PUT und DELETE /api/consents/:kind: ob sich etwas geändert hat und was jetzt gilt (null: nie zugestimmt). */
+export interface ConsentChange {
+  changed: boolean;
+  consent: ConsentEvent | null;
+}
 
 /** Rezept-Import aus einem hochgeladenen Video (lib/videoJob.ts): Auftrag anlegen, dann …/<id>. */
 const VIDEO_IMPORT_PATH = "/api/recipes/import/video";
@@ -281,8 +288,8 @@ export const api = {
    * die Sicherung). Ältere Server antworten mit 404.
    */
   consents: () => request<{ owner: string; consents: Partial<Record<ConsentKind, ConsentEvent>> }>("/api/consents"),
-  giveConsent: (kind: ConsentKind, version: number) => send<void>("PUT", `/api/consents/${kind}`, { version }),
-  withdrawConsent: (kind: ConsentKind) => send<void>("DELETE", `/api/consents/${kind}`),
+  giveConsent: (kind: ConsentKind, version: number) => send<ConsentChange>("PUT", `/api/consents/${kind}`, { version }),
+  withdrawConsent: (kind: ConsentKind) => send<ConsentChange>("DELETE", `/api/consents/${kind}`),
 
   /** Einstellungen, Plan und Vorrat mit dem Konto abgleichen (siehe lib/dataSync.ts, syncData) – nur angemeldet. */
   dataSync: (body: DataSyncRequest) => post<DataSyncResponse>("/api/sync", body),
@@ -342,8 +349,9 @@ export const api = {
 
   // Konten
   authConfig: () => request<AuthConfig>("/api/auth/config"),
-  register: (email: string, password: string, name: string | undefined) =>
-    post<Login & { created: boolean }>("/api/auth/register", { email, password, ...(name ? { name } : {}) }),
+  /** `listInDirectory`: „Im Nutzerverzeichnis zeigen“ angehakt (lib/directoryConsent.ts). */
+  register: (email: string, password: string, name: string | undefined, listInDirectory = false) =>
+    post<Login & { created: boolean }>("/api/auth/register", registrationBody(email, password, name, listInDirectory)),
   loginPassword: (email: string, password: string) => post<Login>("/api/auth/login", { email, password }),
   /** Neues Passwort; andere Geräte werden abgemeldet, dieses bleibt angemeldet. */
   changePassword: (currentPassword: string, newPassword: string) => post<void>("/api/auth/password", { currentPassword, newPassword }),

@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import { AccountManage } from "../components/AccountManage";
 import { ComingSoonNote } from "../components/ComingSoon";
 import { DiaryConsentQuestion } from "../components/DiaryConsent";
+import { DirectoryListing } from "../components/DirectoryListing";
 import { legalDraftState } from "../components/Legal";
 import { StorageWarning } from "../components/StorageWarning";
 import { SyncConsentCard, SyncConsentQuestion } from "../components/SyncConsent";
@@ -13,6 +14,7 @@ import { providerName } from "../lib/account";
 import { api, hasServer } from "../lib/api";
 import { confirmAction } from "../lib/confirmDialog";
 import type { DataKind } from "../lib/dataSync";
+import { serverHasDirectoryConsent } from "../lib/directoryConsent";
 import { formatDate, formatDay } from "../lib/dates";
 import { HISTORY_RANGES, backupFileName, diaryCsv, diaryJson, historySummary, type HistoryRange } from "../lib/history";
 import { offerFile, pickBackupFile } from "../lib/historyFiles";
@@ -287,6 +289,8 @@ export default function ProfileScreen() {
               {auth.user.email ?? ""} {t("account.via", { provider: providerName(auth.user.provider, t("account.providerEmail")) })}
             </Muted>
             {deviceClaim ? <Text style={styles.text}>{t("account.deviceClaimed")}</Text> : null}
+            {/* Ins Verzeichnis nur mit Zustimmung (lib/directoryConsent.ts); ältere Server zeigen alle Konten. */}
+            <DirectoryListing offered={serverHasDirectoryConsent(health)} />
             <Button label={t("account.directory")} variant="secondary" onPress={() => router.push("/users")} />
             {isAdmin ? <Button label={t("account.adminArea")} onPress={() => router.push("/admin")} /> : null}
             <Button

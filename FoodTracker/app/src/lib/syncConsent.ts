@@ -89,7 +89,7 @@ export function showSyncQuestion(p: { server: boolean; signedIn: boolean; claime
  * Den Abgleich auf dem Server löschen: die Einwilligung widerrufen (DELETE /api/consents/sync, der Server löscht dabei
  * alles Abgeglichene samt Fotos). Ein älterer Server kennt das nicht (404): „unsupported“. Andere Fehler gehen weiter.
  */
-export function removeServerSync(withdraw: () => Promise<void>): Promise<"deleted" | "unsupported"> {
+export function removeServerSync(withdraw: () => Promise<unknown>): Promise<"deleted" | "unsupported"> {
   return withdrawOnServer(withdraw);
 }
 

@@ -345,11 +345,12 @@ export class UserStore {
     return this.get(id);
   }
 
-  async list(query = ""): Promise<User[]> {
+  /** Alle Konten, Admins zuerst; `query` sucht im Namen und – nur mit `byEmail` (Admin-Bereich) – in der E-Mail-Adresse. */
+  async list(query = "", { byEmail = true }: { byEmail?: boolean } = {}): Promise<User[]> {
     const q = query.trim().toLowerCase();
     return (await this.db.all<UserRow>(SELECT_USER))
       .map(toUser)
-      .filter((u) => !q || u.name.toLowerCase().includes(q) || (u.email ?? "").includes(q))
+      .filter((u) => !q || u.name.toLowerCase().includes(q) || (byEmail && (u.email ?? "").includes(q)))
       .sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === "admin" ? -1 : 1));
   }
 

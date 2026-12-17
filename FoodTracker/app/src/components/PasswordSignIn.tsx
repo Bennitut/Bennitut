@@ -3,8 +3,10 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import { PASSWORD_MIN_LENGTH, looksLikeEmail, passwordProblem } from "../lib/account";
 import { api, type AuthConfig } from "../lib/api";
+import { serverHasDirectoryConsent } from "../lib/directoryConsent";
 import { useI18n } from "../lib/i18n";
 import type { Session } from "../lib/session";
+import { useServerHealth } from "../lib/useServerHealth";
 import { Button, Chip, ChipRow, ErrorText, Field, Input, Muted, useAppTheme } from "./ui";
 
 export type PasswordMode = "signIn" | "register" | "forgot" | "reset";
@@ -86,6 +88,9 @@ export function PasswordSignIn({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // „Im Nutzerverzeichnis zeigen“, voreingestellt aus (lib/directoryConsent.ts) – nur, wenn der Server die Zustimmung kennt.
+  const directoryOffered = serverHasDirectoryConsent(useServerHealth());
+  const [listInDirectory, setListInDirectory] = useState(false);
 
   const switchTo = (next: Mode) => {
     setMode(next);
@@ -129,7 +134,7 @@ export function PasswordSignIn({
         setError(problem);
         return;
       }
-      void run(async () => onDone(await api.register(address, password, name.trim() || undefined)));
+      void run(async () => onDone(await api.register(address, password, name.trim() || undefined, directoryOffered && listInDirectory)));
     } else if (mode === "forgot") {
       void run(async () => {
         await api.forgotPassword(address, i18n.language);
@@ -229,6 +234,14 @@ export function PasswordSignIn({
 
       {mode === "register" ? (
         <>
+          {directoryOffered ? (
+            <>
+              <ChipRow>
+                <Chip label={t("account.directoryShow")} selected={listInDirectory} onPress={() => setListInDirectory((on) => !on)} />
+              </ChipRow>
+              <Muted>{t("account.directoryShowHint")}</Muted>
+            </>
+          ) : null}
           <ParentalNotice />
           <Muted>{t("account.privacyText")}</Muted>
           <Button label={`§ ${t("account.privacyLink")}`} variant="secondary" onPress={() => router.push("/legal")} />

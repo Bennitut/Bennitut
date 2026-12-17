@@ -104,7 +104,7 @@ export const recordDiaryConsent = recordConsent;
  * dabei die Sicherung). Ein älterer Server kennt das nicht – ohne Konto dann „Sicherung auf dem Server löschen“
  * (DELETE /api/diary/device, `deleteDevice`; mit Konto null). Kann er gar nicht löschen: „unsupported“.
  */
-export async function removeServerBackup(calls: { withdraw: () => Promise<void>; deleteDevice: (() => Promise<void>) | null }): Promise<"deleted" | "unsupported"> {
+export async function removeServerBackup(calls: { withdraw: () => Promise<unknown>; deleteDevice: (() => Promise<void>) | null }): Promise<"deleted" | "unsupported"> {
   try {
     await calls.withdraw();
     return "deleted";

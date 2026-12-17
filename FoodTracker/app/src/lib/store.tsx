@@ -72,6 +72,7 @@ import {
 import { resolveImage, resolveImageUri } from "./serverImages";
 import { RECIPE_PHOTO_FILES } from "./recipePhotoFiles";
 import { withPhotoFile, type ShownImage } from "./recipePhotos";
+import { DIRECTORY_CONSENT_VERSION, directoryStatus, fromServerDirectory, type DirectoryConsent, type DirectoryStatus } from "./directoryConsent";
 import { sessionStore } from "./sessionStore";
 import { checkedToBook, deliveryToBook } from "./shopping";
 import {
@@ -470,6 +471,13 @@ interface Store extends PersistedState {
    * nicht, bleibt die Erlaubnis (sonst brächte der nächste Blick auf den Server sie zurück).
    */
   switchOffAi: () => Promise<SwitchOffResult>;
+  /**
+   * Steht das angemeldete Konto im Nutzerverzeichnis (lib/directoryConsent.ts)? Laut der letzten Antwort des Servers;
+   * „unknown“ ohne Konto und bis GET /api/consents für das Konto beantwortet ist.
+   */
+  directoryStatus: DirectoryStatus;
+  /** „Im Nutzerverzeichnis zeigen“ an bzw. aus (PUT bzw. DELETE /api/consents/directory); wirft, wenn es nicht klappt. */
+  setDirectoryListing: (on: boolean) => Promise<void>;
   /** Server, mit dem die App spricht (lib/serverAddress.ts), und die Standard-Adresse ohne Eintrag. */
   server: ServerAddress;
   defaultServer: ServerAddress;
@@ -508,6 +516,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
    * kennt) – erst dann fragt die App nach dem Abgleich (lib/syncConsent.ts, showSyncQuestion).
    */
   const [consentsFor, setConsentsFor] = useState<string | null>(null);
+  /** Was der Server zuletzt zum Eintrag des Kontos im Nutzerverzeichnis gesagt hat – nur im Speicher (lib/directoryConsent.ts). */
+  const [directoryConsent, setDirectoryConsent] = useState<DirectoryConsent | null>(null);
   /**
    * Zählt jede Antwort auf dem Gerät (Ja, Nein, ausschalten): Eine Antwort von GET /api/consents, die vorher losging,
    * überschreibt sie nicht mehr (z. B. ein alter Widerruf, während der Server nach dem Ja noch aufwacht).
@@ -702,6 +712,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // neuen Besitzers – die KI-Anfragen nennen nur seine Fassung (lib/api.ts), ohne fragt die App vorher.
   const aiStatus = aiConsentStatus(state.aiConsent, owner);
   const aiVersion = aiConsentVersion(state.aiConsent, owner);
+  const directory = directoryStatus(directoryConsent, owner);
   useEffect(() => {
     if (ready) setApiAiConsent(aiVersion);
   }, [ready, aiVersion]);
@@ -865,6 +876,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             return { ...s, diaryBackup, syncConsent, dataSync, aiConsent };
           });
           if (diaryConsent?.action === "withdrawn") setDiary((d) => forgetServerBackup(d, who));
+          // Nutzerverzeichnis (nur mit Konto): Wer drinsteht, entscheidet der Server – die App zeigt nur den Schalter.
+          setDirectoryConsent(fromServerDirectory(who, consents?.directory));
           // Eine Zustimmung, die der Server nicht kennt (von vor V0.2 Teil 4 bzw. von einem älteren Server), einmal
           // nachträglich nachweisen; klappt es nicht, beim nächsten Nachfragen.
           const toRecord = aiConsentToRecord(dataRef.current.latest.aiConsent, who, aiEvent);
@@ -1376,6 +1389,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return "done";
       },
       switchOffAi: () => switchOffAiConsent(),
+      directoryStatus: directory,
+      setDirectoryListing: async (on: boolean) => {
+        const who = owner;
+        // Eine Antwort von GET /api/consents, die vorher losging, überschreibt diese nicht mehr.
+        consentEpoch.current++;
+        const { consent } = on ? await api.giveConsent("directory", DIRECTORY_CONSENT_VERSION) : await api.withdrawConsent("directory");
+        setDirectoryConsent(fromServerDirectory(who, consent));
+      },
       server,
       defaultServer: DEFAULT_SERVER,
       setServer: (custom) => {
@@ -1390,6 +1411,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setSession(null);
         setDeviceClaim(null);
         setConsentsFor(null);
+        setDirectoryConsent(null);
         setTopPhotos({});
         setServerSetting(next.setting);
         setState((s) => ({ ...s, claimedFor: null }));
@@ -1402,7 +1424,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setDataSyncRequest((n) => n + 1);
       },
     };
-  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, owner, deviceId, backupStatus, syncStatus, aiStatus, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
+  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, owner, deviceId, backupStatus, syncStatus, aiStatus, directory, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

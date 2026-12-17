@@ -596,6 +596,39 @@ describe("Einwilligung in die KI-Funktionen (B3, Backlog V0.2 Teil 4)", () => {
   });
 });
 
+describe("Nutzerverzeichnis nur mit Zustimmung (B2, Backlog V0.2 Teil 5)", () => {
+  const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+  const b2 = () => datenschutz({ withServer: true }, COMPLETE).find((s) => s.title.startsWith("B2."))?.blocks ?? [];
+
+  it("sagt, dass nur im Verzeichnis steht, wer zustimmt – voreingestellt aus, jederzeit wieder heraus", () => {
+    const text = b2().join("\n");
+    for (const expected of [
+      "Ins Nutzerverzeichnis kommst du nur, wenn du zustimmst",
+      "voreingestellt ist es aus",
+      "nicht deine E-Mail-Adresse",
+      "nimmst du dich jederzeit wieder heraus",
+      "deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO)",
+      "wie in B5 beschrieben (Art: Nutzerverzeichnis)",
+      "Admins sehen im Admin-Bereich alle Konten",
+    ]) {
+      assert.ok(text.includes(expected), `${expected}\n${text}`);
+    }
+    assert.ok(!text.includes("Im Nutzerverzeichnis sehen andere angemeldete Nutzer:innen deinen Namen"), "stand früher ohne Zustimmung drin");
+  });
+
+  it("nennt die Einwilligung auch in der Rechtsgrundlage von B2", () => {
+    const basis = b2().find((b) => b.startsWith("Rechtsgrundlage:")) ?? "";
+    assert.ok(basis.includes("für den Eintrag im Nutzerverzeichnis deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO)"), basis);
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    const blocks = b2().filter((b) => b.includes("Nutzerverzeichnis"));
+    assert.equal(blocks.length, 2);
+    for (const block of blocks) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+  });
+});
+
 describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
   const sections = (betrieb: Betrieb) => datenschutz({ withServer: true }, COMPLETE, betrieb);
   const section = (betrieb: Betrieb, title: string) => {

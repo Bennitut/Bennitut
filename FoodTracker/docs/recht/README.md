@@ -97,8 +97,11 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    bis du dein Konto löschst“. Seit 17.12.2026 weist der Server auch die Einwilligung in die KI-Funktionen nach (Backlog
    V0.2 Teil 4): B3 sagt, dass die Antwort mit Konto für das Konto gilt (wer sich mit einem anderen Konto anmeldet, wird
    selbst gefragt), ohne Konto für das Gerät, und dass der Server Zustimmung und Widerruf wie in B5 nachweist; ohne KI
-   auf dem Server sagt B3, dass FoodTracker trotzdem fragt und der Server dann nur die Antwort speichert. Als
-   Platzhalter bleibt nur der Hinweis oben in Teil B (Schluss von V0.2).
+   auf dem Server sagt B3, dass FoodTracker trotzdem fragt und der Server dann nur die Antwort speichert. Seit
+   18.12.2026 steht im Nutzerverzeichnis nur, wer zustimmt (Backlog V0.2 Teil 5): B2 nennt dafür die Einwilligung als
+   Rechtsgrundlage (Art. 6 Abs. 1 lit. a DSGVO, voreingestellt aus, jederzeit wieder heraus, Nachweis wie in B5) und
+   dass die Suche dort nur nach Namen geht; Admins sehen zum Verwalten weiter alle Konten. Als Platzhalter bleibt nur
+   der Hinweis oben in Teil B (Schluss von V0.2).
 5. ✅ **Betrieb des Servers: Weg (b) ohne KI** (entschieden am 10.12.2026, vorher seit 04.12.2026 Weg a): Für das
    Testteam läuft der Server bei Render, Datenbank und Fotos bei Neon, beides in Frankfurt
    ([`../SERVER-HOSTING.md`](../SERVER-HOSTING.md)), vorerst ohne KI; E-Mails gehen über Brevo. Eingetragen in

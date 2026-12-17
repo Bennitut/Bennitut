@@ -608,6 +608,11 @@ async function main() {
     let dataSyncs = 0;
     page.on("request", (r) => r.url().endsWith("/api/sync") && r.method() === "POST" && dataSyncs++);
     await field("Passwort").fill(first);
+    // Nutzerverzeichnis nur mit Zustimmung (Backlog V0.2 Teil 5): voreingestellt aus, hier angehakt – geprüft weiter unten.
+    const listMe = button("👥 Im Nutzerverzeichnis zeigen");
+    if ((await listMe.getAttribute("aria-pressed")) !== "false") failures.push("„Im Nutzerverzeichnis zeigen“ ist beim Registrieren nicht voreingestellt aus");
+    await see("nicht deine E-Mail-Adresse", "Hinweis, was das Nutzerverzeichnis zeigt");
+    await listMe.click();
     await button("Konto anlegen").click();
     await see("Angemeldet als Nachtschicht", "nach der Registrierung");
     await see("über E-Mail", "Anmeldeart");
@@ -654,6 +659,46 @@ async function main() {
     const accountConsent = (await (await fetch(`${API}/api/consents`, { headers: { Authorization: `Bearer ${token}` } })).json()).consents?.diary;
     if (accountConsent?.action !== "given") failures.push(`Einwilligung nicht beim Konto: ${JSON.stringify(accountConsent)}`);
     step("Tagebuch vom Gerät nach „Ja, sichern“ in der Datenbank beim Konto, die Einwilligung dazu ebenso");
+
+    // Nutzerverzeichnis nur mit Zustimmung (Backlog V0.2 Teil 5): Mit dem Haken beim Registrieren steht das Konto gleich
+    // drin (Nachweis beim Konto); im Profil nimmt es sich heraus, oben im Verzeichnis wieder hinein.
+    const directoryNames = async () =>
+      (await (await fetch(`${API}/api/users`, { headers: { Authorization: `Bearer ${token}` } })).json()).map((u) => u.name);
+    const directoryConsentOf = async () =>
+      (await (await fetch(`${API}/api/consents`, { headers: { Authorization: `Bearer ${token}` } })).json()).consents?.directory ?? null;
+    const listedSoon = async (listed) => {
+      for (let i = 0; i < 50; i++) {
+        if ((await directoryNames()).includes("Nachtschicht") === listed) return true;
+        await page.waitForTimeout(200);
+      }
+      return false;
+    };
+    if (!(await listedSoon(true))) failures.push("Nach dem Haken beim Registrieren nicht im Nutzerverzeichnis");
+    const listedAt = await directoryConsentOf();
+    if (listedAt?.action !== "given" || listedAt?.version !== 1) failures.push(`Zustimmung zum Verzeichnis nicht beim Konto: ${JSON.stringify(listedAt)}`);
+    await see("Du stehst im Nutzerverzeichnis.", "Profil nach dem Haken beim Registrieren");
+    await button("👥 Im Nutzerverzeichnis zeigen").click();
+    await see("Du stehst nicht im Nutzerverzeichnis.", "Profil nach dem Herausnehmen");
+    if (!(await listedSoon(false))) failures.push("Nach dem Herausnehmen im Profil noch im Nutzerverzeichnis");
+    if ((await directoryConsentOf())?.action !== "withdrawn") failures.push("Widerruf fürs Verzeichnis nicht beim Konto");
+    // Das Profil bleibt unter dem Verzeichnis im DOM (verborgen) – dort nur sichtbare Treffer nehmen.
+    await button("👥 Nutzerverzeichnis").click();
+    await page.waitForURL(/\/users$/);
+    const seeShown = async (text, what) => {
+      try {
+        await page.getByText(text, { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+      } catch {
+        throw new Error(`${what}: „${text}“ nicht gefunden`);
+      }
+    };
+    await seeShown("Du stehst nicht im Nutzerverzeichnis.", "Hinweis oben im Verzeichnis");
+    await seeShown("Niemand gefunden – hier stehen nur Konten, die zugestimmt haben.", "leeres Verzeichnis mit Hinweis");
+    await button("👥 Im Nutzerverzeichnis zeigen").filter({ visible: true }).click();
+    await seeShown("Nachtschicht (Du)", "eigenes Konto im Verzeichnis nach dem Einschalten dort");
+    await seeShown("Du stehst im Nutzerverzeichnis.", "Hinweis oben im Verzeichnis nach dem Einschalten");
+    if (!(await listedSoon(true))) failures.push("Nach dem Einschalten im Verzeichnis nicht drin");
+    step("Nutzerverzeichnis nur mit Zustimmung: Haken beim Registrieren (voreingestellt aus), im Profil heraus, im Verzeichnis wieder hinein");
+    await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
     await page.reload({ waitUntil: "networkidle" });
     await see("Angemeldet als Nachtschicht", "nach dem Neuladen");
     const storage = await page.evaluate(() => ({ session: localStorage.getItem("foodtracker.session.v1"), state: localStorage.getItem("foodtracker/state/v2") }));

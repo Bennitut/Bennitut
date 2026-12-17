@@ -263,17 +263,21 @@ Fotos, Sterne, geteilte Rezepte, Favoriten und Meldungen (B4) sowie deine Einwil
 Tagebuchs aber nur, wenn danach dort deine Einwilligung gilt (B5). Die Sicherung unter der Geräte-Kennung wird dabei
 gelöscht.
 
-Im Nutzerverzeichnis sehen andere angemeldete Nutzer:innen deinen Namen, deine Rolle, seit wann du dabei bist und wie
-viele Fotos und Rezepte du geteilt hast – nicht deine E-Mail-Adresse. Admins sehen im Admin-Bereich zusätzlich
-E-Mail-Adresse und letzte Anmeldung.
+Ins Nutzerverzeichnis kommst du nur, wenn du zustimmst: beim Registrieren mit E-Mail und Passwort über „Im
+Nutzerverzeichnis zeigen“ oder später im Profil; voreingestellt ist es aus. Dann sehen andere angemeldete Nutzer:innen
+dort deinen Namen, deine Rolle, seit wann du dabei bist und wie viele Fotos und Rezepte du geteilt hast – nicht deine
+E-Mail-Adresse; gesucht wird nur nach Namen. Im Profil oder im Verzeichnis nimmst du dich jederzeit wieder heraus, das
+gilt sofort. Deine Zustimmung weist der Server nach, wie in B5 beschrieben (Art: Nutzerverzeichnis). Admins sehen im
+Admin-Bereich alle Konten mit E-Mail-Adresse und letzter Anmeldung, auch wer nicht im Verzeichnis steht – zum Verwalten
+(Rollen vergeben, Konten sperren).
 
 Im Profil unter „Konto verwalten“ kannst du dein Passwort ändern, alles, was der Server zu deinem Konto speichert, als
 Datei herunterladen („Meine Daten exportieren“) und dein Konto löschen – mit allem, was der Server dazu speichert
 (Sicherung des Tagebuchs, Plan, Einkaufsliste, Vorrat und Essgewohnheiten, geteilte Rezepte, Favoriten, Fotos, Sterne,
 Meldungen und Nachrichten aus dem Kontaktformular, B7). Auf deinem Gerät bleibt dabei alles erhalten.
 
-Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO). Speicherdauer: bis du dein Konto
-löschst.
+Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO), für den Eintrag im
+Nutzerverzeichnis deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Speicherdauer: bis du dein Konto löschst.
 
 **Mit Google anmelden** gibt es nur in der Web-Version und nur, wenn der Server dafür eingerichtet ist. Erst wenn du auf
 „Mit Google anmelden“ tippst, lädt FoodTracker das Anmeldefenster von Google (Google Identity Services von
