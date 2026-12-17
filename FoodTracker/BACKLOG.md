@@ -126,7 +126,7 @@ Expo bzw. zwei Wochen alte Fassungen wartet, ist Aufgabe 22, frühestens 30.12.2
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
 seit 11.12., 11 Uhr fertig: 200 von 236; Italienisch seit 12.12., 5 Uhr fertig: 161 von 236; als Nächstes Deutsch, wo es
-fehlt – 193 von 236, weiter in Katalogreihenfolge ab `tofu_scramble`).
+fehlt – 208 von 236 seit 17.12.2026, 21 Uhr, weiter in Katalogreihenfolge ab `vg_huevos_rancheros`).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -1353,7 +1353,7 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 201** · **fr: 200** · **it: 161**
+Fortschritt (Rezepte mit Video, von 236): **de: 208** · **en: 231** · **es: 201** · **fr: 200** · **it: 161**
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -1680,6 +1680,16 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 20
   im Titel, Pho mit „Brodo di Carne“ statt ausdrücklich Rind, Fischtacos als Short von GialloZafferano (wie die
   Overnight Oats). Neue Untergrenze im Server-Test: 161. **Damit ist Italienisch fertig: 161 von 236.** Als Nächstes
   Deutsch, wo es fehlt (193 von 236, 43 ohne Video), in Katalogreihenfolge ab `tofu_scramble`.
+- 17.12.2026 (21 Uhr): de +15 (Tofu-Scramble bis Enchiladas mit Süßkartoffel, vegane und vegetarische Rezepte), alle
+  per oEmbed geprüft, Titel und Kanal aus der oEmbed-Antwort; bei veganen Rezepten Kanäle bzw. Titel, die ausdrücklich
+  vegan sind (Burrito-Bowl als Short von „VeganeWunder“ statt einer „Mexikanischen Burrito Bowl“ unbekannten Inhalts,
+  Mapo Tofu als Short „Der beste Vegan Mapo Tofu“, Nasi Goreng als „Veganes Nasi Goreng“). Ohne passendes Video:
+  Tofu-Fajitas (nur englische und spanische Treffer). Übergangen: „Ein einfaches und köstliches Abendessen! Pasta mit
+  Zucchini und Tomaten.“ (KAZAN, Titel erkennbar übersetzt, Kanal nicht deutschsprachig), zwei nicht mehr verfügbare
+  Videos (oEmbed 401 bzw. 403). Nahe Varianten: Pasta mit Gemüse in Tomaten-Sahnesauce (statt Tomaten-Zucchini-Sauce),
+  Polenta mit Kokosmilch zum Frühstück, Kohlrouladen statt Krautwickel (dasselbe Gericht), Erbsen-Risotto ohne Zitrone
+  im Titel (Short der Kleinen Zeitung), vegane Enchiladas mit Gemüsefüllung, Spinat-Tofu-Curry für Palak Tofu. Neue
+  Untergrenze im Server-Test: 208. Weiter mit `vg_huevos_rancheros` (28 ohne Video, Tofu-Fajitas eingerechnet).
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
