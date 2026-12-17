@@ -118,8 +118,10 @@ Konto gleichen die anderen Geräte des Kontos von vorn ab – der Zähler bleibt
 3b** (App: Abgleich mit dem Konto erst nach „Ja, abgleichen“ – Frage nach der Anmeldung auf „Heute“, im Plan und oben im
 Profil, „Abgleich ausschalten“ widerruft und löscht; B6 ohne Platzhalter). Seit 17.12.2026, 21 Uhr ist **V0.2 Teil 3
 fertig** (Teil 3c: der Server nimmt den Abgleich mit dem Konto nur mit dessen Einwilligung an, sonst 403 – nach einem
-Widerruf auf einem anderen Gerät bleibt die App auch hier aus, kennt der Server keine Einwilligung, fragt sie neu);
-weiter mit V0.2 Teil 4 (Einwilligung in die KI-Funktionen auf dem Server und mit dem Konto, B3). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+Widerruf auf einem anderen Gerät bleibt die App auch hier aus, kennt der Server keine Einwilligung, fragt sie neu),
+seit 21 Uhr auch **Aufgabe 21** (npm audit in `app/`: `cross-spawn` 7.1.2 und `minimatch` für ESLint; was noch auf
+Expo bzw. zwei Wochen alte Fassungen wartet, ist Aufgabe 22, frühestens 30.12.2026); weiter mit V0.2 Teil 4
+(Einwilligung in die KI-Funktionen auf dem Server und mit dem Konto, B3). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -1992,9 +1994,27 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   (Deutsch und Englisch, Beispieldaten). Für das App-Symbol einen Vorschlag machen und Benjamin per Auswahlmenü fragen.
   Ideen „Store-Builds ohne „Bald verfügbar““, „Datenschutz-Angaben für die Stores vorbereiten“, „Store-Screenshots mit
   Playwright“, „App-Symbol ist noch das Expo-Standardsymbol“.
-- [ ] **21. npm audit in `app/` (frühestens 13.12.2026, dann vor der obersten offenen Aufgabe):** `cross-spawn` 7.1.x
+- [x] **21. npm audit in `app/` (frühestens 13.12.2026, dann vor der obersten offenen Aufgabe):** `cross-spawn` 7.1.x
   und `minimatch` mit `npm audit fix` bzw. dem nächsten Expo-Patchstand anheben (nicht `--force`), alle Checks. Idee
   „npm audit in `app/`“.
+  - 17.12.2026: `npm update cross-spawn minimatch` statt `npm audit fix` – Letzteres hätte auch Unbeteiligtes neu
+    aufgelöst (etwa `noxcturnal` von `@expo/metro-config`); so ändern sich in `package-lock.json` genau zwei Einträge:
+    `cross-spawn` 7.0.6 → 7.1.2 (kritisch, nur Windows; veröffentlicht 29.11.2026) und `minimatch` für ESLint
+    (`@typescript-eslint/typescript-estree`) 11.0.9 → 11.0.13. Es bleibt `minimatch` 10.2.6 in `@expo/fingerprint`
+    (mittel): Eine behobene 10er-Fassung gibt es nicht, auch das neueste `@expo/fingerprint` (0.22.0) verlangt `^10.2.6`,
+    und `npm audit fix --force` setzte Expo auf SDK 52 zurück – das wartet auf Expo (Aufgabe 22). Den nächsten
+    Expo-Patchstand (expo 58.1.4, expo-router 58.1.1) gibt es erst seit 16.12.2026; damit nicht einen Tag alte Pakete
+    unbeaufsichtigt hineinkommen, ebenfalls Aufgabe 22. Checks: App-Typecheck, Lint und 476 Tests, Web-Export,
+    Web-Rauchtest, Bundles für iOS und Android grün; `npx expo-doctor` meldet nur die sieben Pakete hinter dem
+    neuesten Patchstand von SDK 58 (gab es schon vorher).
+- [ ] **22. Abhängigkeiten nachziehen (frühestens 30.12.2026, dann vor der obersten offenen Aufgabe):** In `app/`
+  `npx expo install --fix` auf den dann neuesten Patchstand von SDK 58 (am 17.12.2026: expo 58.1.4, expo-router
+  58.1.1, react-native 0.88.2, react-native-screens 4.31.0, expo-file-system 58.0.18, expo-secure-store 58.0.4,
+  expo-status-bar 58.0.6) und `npx expo-doctor` ohne Fehler; danach `npm audit` – verlangt ein neues
+  `@expo/fingerprint` ein behobenes `minimatch`, ist das mit erledigt. Im Server `npm audit fix` für `vite` (kritisch,
+  aber nur der Entwicklungsserver von Vite, den hier niemand startet; `vite` kommt als Peer von `vitest`, die Lösung
+  brächte am 17.12.2026 vite 8.4.4 vom 15.12. und rolldown 1.5.1 vom 16.12.). Alle Checks samt `web:account`,
+  `web:e2e` und Bundles. Idee „Abhängigkeiten erst nach zwei Wochen“.
 
 ## Ideen und Erkenntnisse
 
@@ -2104,11 +2124,18 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   `expo-dev-client`. Danach startet `npx expo start` im Modus für Development Builds, und der QR-Code öffnet nicht mehr
   Expo Go. Dann in `start-test.cmd` `npx expo start --go` nehmen (Batch-Regel beachten: alles nach `git pull` im
   Klammerblock) oder `expo-dev-client` erst gar nicht ins Repository nehmen. (05.12.2026)
-- **npm audit in `app/`:** `cross-spawn` 7.0.6 (kritisch, nur Windows: Befehle bzw. Argumente beim Starten von
+- ✅ **npm audit in `app/`:** `cross-spawn` 7.0.6 (kritisch, nur Windows: Befehle bzw. Argumente beim Starten von
   Batch-Dateien) über ESLint und `@expo/cli`, dazu `minimatch` in `@expo/fingerprint` (mittel). Betrifft Werkzeuge auf dem
   Laptop, nicht die App selbst; behoben in `cross-spawn` 7.1.x, veröffentlicht am 29.11.2026 vom bisherigen Maintainer.
   Ab etwa 13.12. (zwei Wochen alt) mit `npm audit fix` bzw. dem nächsten Expo-Update anheben und alle Checks laufen
-  lassen; der Server meldet nichts. (05.12.2026)
+  lassen; der Server meldet nichts. (05.12.2026) Erledigt 17.12.2026: `cross-spawn` 7.1.2 und `minimatch` 11.0.13 für
+  ESLint (Aufgabe 21); `minimatch` in `@expo/fingerprint` wartet auf Expo (Aufgabe 22).
+- **Abhängigkeiten erst nach zwei Wochen:** Am 17.12.2026 meldet `npm audit` im Server `vite` 8.3.4 als kritisch (der
+  Entwicklungsserver von Vite ist übers Netz angreifbar; hier läuft er nicht, `vite` kommt nur als Peer von `vitest`
+  mit), und `npx expo-doctor` in `app/` findet sieben Pakete hinter dem neuesten Patchstand von SDK 58. Die Lösungen
+  sind ein bis zwei Tage alt (vite 8.4.4, rolldown 1.5.1, expo 58.1.4, expo-router 58.1.1); wie bei `cross-spawn`
+  erst nach etwa zwei Wochen übernehmen, damit eine fehlerhafte oder kompromittierte Fassung nicht unbeaufsichtigt
+  hineinkommt – Aufgabe 22, frühestens 30.12.2026. (17.12.2026)
 - ✅ **Englische App-Texte mischen Schreibweisen:** `src/i18n/en.ts` hat „favourite“ und „favorite“, „catalogue“ und
   „catalog“ nebeneinander. Die Store-Texte nehmen amerikanisches Englisch (Eintrag „English (U.S.)“); die App bei
   Gelegenheit auf eine Schreibweise bringen. (05.12.2026) Erledigt 08.12.2026: alle App-Texte amerikanisch (favorite, catalog, analyze, recognize, canceled), ein Test findet britische Schreibweisen (Aufgabe 12). Rezepte und Zutaten auf Englisch sind noch britisch – eigener Punkt „Katalog auf Englisch britisch“.
