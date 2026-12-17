@@ -120,8 +120,10 @@ Profil, „Abgleich ausschalten“ widerruft und löscht; B6 ohne Platzhalter). 
 fertig** (Teil 3c: der Server nimmt den Abgleich mit dem Konto nur mit dessen Einwilligung an, sonst 403 – nach einem
 Widerruf auf einem anderen Gerät bleibt die App auch hier aus, kennt der Server keine Einwilligung, fragt sie neu),
 seit 21 Uhr auch **Aufgabe 21** (npm audit in `app/`: `cross-spawn` 7.1.2 und `minimatch` für ESLint; was noch auf
-Expo bzw. zwei Wochen alte Fassungen wartet, ist Aufgabe 22, frühestens 30.12.2026); weiter mit V0.2 Teil 4
-(Einwilligung in die KI-Funktionen auf dem Server und mit dem Konto, B3). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+Expo bzw. zwei Wochen alte Fassungen wartet, ist Aufgabe 22, frühestens 30.12.2026). Seit 23 Uhr ist **V0.2 Teil 4
+fertig** (die Einwilligung in die KI-Funktionen weist der Server nach; mit Konto gilt die des Kontos – wer sich mit einem
+anderen Konto anmeldet, wird gefragt –, eine ältere Zustimmung trägt die App einmal nach; B3); weiter mit V0.2 Teil 5
+(Nutzerverzeichnis nur mit Zustimmung, B2). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
 231 von 236, die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr fertig: 201 von 236; Französisch
@@ -401,9 +403,33 @@ Reihenfolge:
   anderen Gerät, die nächste Änderung bekommt 403, die App schaltet aus und sendet nichts mehr; nachgestellt ohne
   Einwilligung fragt sie neu, nach dem Ja ist der Plan wieder im Konto) – mit der App von vor diesem Teil rot;
   Web-Rauchtest, `web:e2e`, `web:pages` und Bundles für iOS und Android grün. Damit ist V0.2 Teil 3 fertig.
-- [ ] **V0.2 Teil 4 (App): Einwilligung in die KI-Funktionen auf dem Server und mit dem Konto (B3).** Zustimmung und
-  Widerruf gehen an `PUT`/`DELETE /api/consents/ai` (eine schon gegebene Zustimmung einmal nachträglich); nach der
-  Anmeldung gilt die des Kontos, wer sich auf einem fremden Gerät anmeldet, wird gefragt. B3 um den Nachweis ergänzen.
+- [x] **V0.2 Teil 4 (App): Einwilligung in die KI-Funktionen auf dem Server und mit dem Konto (B3)** – erledigt
+  17.12.2026: Die Antwort gilt jetzt je Besitzer wie bei Tagebuch und Abgleich (`lib/aiConsent.ts` auf `lib/consent.ts`):
+  mit Konto fürs Konto, ohne Konto fürs Gerät. „Einverstanden“ weist die Einwilligung zuerst auf dem Server nach (`PUT
+  /api/consents/ai`, Fassung 3; ein älterer Server ohne Einwilligungen, etwa Render bis zum Mergen, antwortet mit 404 –
+  dann nur auf dem Gerät), erst danach geht die KI-Anfrage los; klappt es nicht, bleibt der Dialog mit „Der Server ist
+  gerade nicht erreichbar …“ offen. „Erlaubnis widerrufen“ im Profil: sofort aus, dann `DELETE /api/consents/ai`; ohne
+  Verbindung bleibt die Erlaubnis mit Meldung (sonst brächte `GET /api/consents` sie zurück). Nach der Anmeldung gilt die
+  Einwilligung des Kontos (`GET /api/consents` nach der Übernahme des Geräts): Wer sich mit einem anderen Konto anmeldet,
+  wird gefragt; wer sich auf dem eigenen Gerät registriert, behält die des Geräts (der Server übernimmt sie beim Anmelden
+  wie seit Teil 1). Eine Zustimmung von vor Teil 4 (galt für das ganze Gerät) gehört dem, der beim ersten Start
+  angemeldet ist; kennt der Server für ihn keine, weist die App sie einmal nachträglich nach (`aiConsentToRecord` – ohne
+  Konto gleich beim Start, mit Konto nach dem Holen der Einwilligungen); kennt er eine Zustimmung oder einen Widerruf,
+  gilt seins. Im Profil mit Konto „Die Erlaubnis gilt für dein Konto …“. Texte in fünf Sprachen
+  (`aiConsent.profileAccount`, `revokeOffline`, `revokeFailed`). B3 in App und `docs/recht/`: für wen die Antwort gilt,
+  „Erlaubnis widerrufen“ mit Konto für alle Geräte, Nachweis wie in B5 (Art: KI-Funktionen); ohne KI auf dem Server ein
+  Satz, dass FoodTracker trotzdem fragt und der Server dann nur die Antwort speichert; B2: die Einwilligungen (B3, B5)
+  kommen beim Anmelden ins Konto. App-Tests 493 (17 neu: 13 für `aiConsent.ts`, 4 für B2 und B3), Server unverändert
+  (670). `web:account` spielt es mit echtem Server durch (Nachweis nach „Einverstanden“ für das Gerät, Widerruf auch auf
+  dem Server, eine ältere Zustimmung genau einmal nachgetragen und ohne neue Frage, Registrieren nimmt sie ins Konto mit,
+  ein anderes Konto auf demselben Gerät wird gefragt); Web-Rauchtest, `web:e2e`, `web:pages` und Bundles für iOS und
+  Android grün. Vorläufige Entscheidungen: (1) Vor KI-Anfragen prüft der Server weiter nur den Header, nicht den
+  gespeicherten Nachweis – zur KI speichert er nichts, was ein Widerruf löschen müsste, und eine Prüfung je Anfrage
+  bräuchte eine Abfrage mehr. (2) Die Einwilligung eines Geräts ohne Konto kommt beim Anmelden ins Konto (wie seit Teil 1
+  für alle Arten, wie Tagebuch und Sterne): „Wer sich auf einem fremden Gerät anmeldet, wird gefragt“ gilt damit für
+  Geräte, auf denen jemand mit seinem Konto zugestimmt hat; was ein Gerät ohne Konto hat, gehört dem, der sich darauf
+  anmeldet (siehe „Geteilte Geräte“). (3) „Einverstanden“ wartet auf den Server, statt erst lokal zuzustimmen und später
+  nachzutragen – sonst könnte eine Antwort auf dem Gerät einen neueren Widerruf auf einem anderen Gerät überschreiben.
   Ideen „Einwilligung nachweisen“, „Einwilligung gilt pro Gerät“.
 - [ ] **V0.2 Teil 5: Nutzerverzeichnis nur mit Zustimmung (B2).** Neue Art `directory` (nur Konto): `/api/users` zeigt
   nur Konten, die zustimmen; Schalter im Profil (Standard aus) und bei der Registrierung; B2 anpassen. Idee
@@ -1987,7 +2013,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - [ ] **17. Checks bei jedem Push:** GitHub-Actions-Workflow für Pushes auf `claude/nightly` und PRs mit `npm run check`
   in `app/` und `server/` (für öffentliche Repositories kostenlos) – Benjamin sieht im PR ein grünes Häkchen; später
   auch `web:smoke`. Idee „Checks bei jedem Push (GitHub Actions)“.
-- [ ] **18. Datenschutz, bevor andere den Server nutzen** (= V0.2, Teilschritte unter „Vorrang 0“; Teile 1 bis 3 seit
+- [ ] **18. Datenschutz, bevor andere den Server nutzen** (= V0.2, Teilschritte unter „Vorrang 0“; Teile 1 bis 4 seit
   17.12.2026 fertig): (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
   im Profil abschaltbar, nach „Konto löschen“ aus; (b) Einwilligung in die KI-Funktionen auf dem Server nachweisen
   (Fassung, Zeitpunkt, Widerruf je Konto bzw. Gerät, ohne Inhalte) und mit dem Konto verbinden; (c) im
@@ -2028,6 +2054,16 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **KI-Einwilligung nur erfragen, wenn der Server eine KI hat:** Ohne KI (Render, `BETRIEB.ki` „keine“) fragt FoodTracker
+  vor der ersten KI-Funktion trotzdem, ob Daten an Claude oder ein Modell gehen dürfen, speichert das Ja seit V0.2 Teil 4
+  zum Nachweis, und erst die Anfrage meldet „keine KI eingerichtet“ – für Tester:innen verwirrend. Besser: Meldet
+  `/api/health` `ai.state: "not_configured"`, gleich den Hinweis zeigen, ohne zu fragen; dann kann der Satz dazu in B3
+  (ohne KI) entfallen. Gesehen bei V0.2 Teil 4. (17.12.2026)
+- **Zeitlimit beim Aufwachen von Render:** Gewöhnliche Anfragen brechen nach 10 Sekunden ab (`lib/api.ts`), Render
+  braucht nach 15 Minuten Ruhe bis zu einer Minute zum Aufwachen. Tippt man gleich nach dem Öffnen „Einverstanden“, „Ja,
+  sichern“ oder „Anmelden“, kann die erste Antwort „Der Server ist gerade nicht erreichbar“ sein; der zweite Versuch
+  klappt. Für Einwilligungen und Anmeldung 60 Sekunden wie beim Abgleich, oder die App weckt den Server beim Start
+  (`/api/health/live`) und zeigt „Server wird geweckt …“. Gesehen bei V0.2 Teil 4. (17.12.2026)
 - **Verlauf: Rezeptnamen über 300 Zeichen:** Beim Laden kürzt der Verlauf Namen auf 300 Zeichen, beim Aufnehmen aus dem
   Plan (`daysBefore` in `lib/planHistory.ts`) noch nicht; eigene Rezepte dürfen bis 500 Zeichen heißen. Bis zum nächsten
   Start nähme der Server so einen Tag nicht an – die App lässt ihn dann auf dem Gerät, statt den ganzen Abgleich scheitern
@@ -2683,13 +2719,17 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   Anthropics Vorgaben für Produkte, die Minderjährige nutzen können
   (https://support.claude.com/en/articles/9307344) – die App hat kein Mindestalter (Vorrang 2, Antwort 3). Vor dem Start
   des Servers für andere prüfen. (25.11.2026)
-- **Einwilligung nachweisen:** Art. 7 Abs. 1 DSGVO verlangt, dass der Verantwortliche eine Einwilligung nachweisen kann.
+- ✅ **Einwilligung nachweisen:** Art. 7 Abs. 1 DSGVO verlangt, dass der Verantwortliche eine Einwilligung nachweisen kann.
   Heute liegt sie nur auf dem Gerät (Fassung und Zeitpunkt); der Server sieht sie bei jeder KI-Anfrage im Header
   `X-AI-Consent`, speichert sie aber nicht. Mit der Speicherschicht aus 9.2 je Konto bzw. Geräte-ID Fassung, Zeitpunkt
-  und Widerruf speichern (ohne Inhalte der Anfragen). (26.11.2026)
-- **Einwilligung gilt pro Gerät:** Wer sich auf einem fremden Gerät anmeldet, auf dem schon jemand den KI-Funktionen
+  und Widerruf speichern (ohne Inhalte der Anfragen). (26.11.2026) Erledigt 17.12.2026: Seit V0.2 Teil 1 speichert der
+  Server Zustimmung und Widerruf je Konto bzw. Gerät mit Fassung und Zeitpunkt, ohne Inhalte; seit Teil 4 schickt die App
+  auch die zu den KI-Funktionen hin und trägt eine ältere Zustimmung einmal nach.
+- ✅ **Einwilligung gilt pro Gerät:** Wer sich auf einem fremden Gerät anmeldet, auf dem schon jemand den KI-Funktionen
   zugestimmt hat, wird nicht noch einmal gefragt (wie bei „Geteilte Geräte“). Mit 9.2 könnte die Einwilligung zum Konto
-  wandern: beim Anmelden die des Kontos übernehmen bzw. fragen. (26.11.2026)
+  wandern: beim Anmelden die des Kontos übernehmen bzw. fragen. (26.11.2026) Erledigt 17.12.2026 (V0.2 Teil 4): Die
+  Antwort gilt je Besitzer; nach der Anmeldung gilt die des Kontos, wer sich mit einem anderen Konto anmeldet, wird
+  gefragt. Die Antwort eines Geräts ohne Konto kommt beim Anmelden ins Konto (wie Tagebuch und Sterne).
 - **Fassung der Einwilligung erhöhen:** Ändert sich, was an wen geht (z. B. ein neuer KI-Anbieter, der Reel-Import aus
   9.4 mit Ton und Standbildern), `AI_CONSENT_VERSION` in `app/src/lib/aiConsent.ts` und `server/src/ai/consent.ts`
   gemeinsam erhöhen und die Texte im Dialog (`aiConsent.*`, fünf Sprachen) und in B3 anpassen – dann fragt die App neu.
