@@ -58,6 +58,18 @@ export function applyServerConsent(answer: ConsentAnswer, owner: string, consent
   return status === "off" && answer.owner === owner ? answer : { on: false, version: null, at: consent.at, owner };
 }
 
+/**
+ * Was nach „consent_required“ (siehe consentRequired) gilt: Nach einem Widerruf – etwa auf einem anderen Gerät des Kontos,
+ * auch mitten in einem Abgleich – bleibt es aus. Kennt der Server keine Einwilligung (z. B. nach dem Umzug auf eine leere
+ * Datenbank oder weil ein älterer Server sie nicht speichern konnte), fragt die App neu. Gilt die Antwort inzwischen für
+ * einen anderen Besitzer (angemeldet, abgemeldet), ändert sich nichts.
+ */
+export function afterConsentRefused(answer: ConsentAnswer, owner: string, consent: ConsentEvent | null, current: number): ConsentAnswer {
+  if (answer.owner !== owner) return answer;
+  if (consent?.action === "withdrawn") return applyServerConsent(answer, owner, consent, current);
+  return answer.on ? UNASKED : answer;
+}
+
 export const isTime = (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value));
 
 const isConsentEvent = (value: unknown): value is ConsentEvent => {

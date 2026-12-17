@@ -8,6 +8,7 @@
 // anderen Gerät gilt die des Kontos (GET /api/consents). Ohne native Module, damit es in test/ läuft.
 import {
   UNASKED,
+  afterConsentRefused,
   answerConsent,
   applyServerConsent,
   consentStatus,
@@ -63,6 +64,16 @@ export function readSyncConsent(raw: unknown): SyncConsent {
  */
 export function fromServerSyncConsent(answer: SyncConsent, owner: string, consent: ConsentEvent | undefined, current = SYNC_CONSENT_VERSION): SyncConsent {
   return applyServerConsent(answer, owner, consent, current);
+}
+
+/**
+ * Was gilt, wenn der Server den Abgleich ablehnt (403 „consent_required“, V0.2 Teil 3c): Nach einem Widerruf – etwa auf
+ * einem anderen Gerät des Kontos, auch mitten in einem Abgleich – bleibt der Abgleich aus. Kennt der Server keine
+ * Einwilligung (z. B. weil ein älterer Server sie nicht speichern konnte), fragt die App neu. Gilt die Antwort
+ * inzwischen für ein anderes Konto, ändert sich nichts.
+ */
+export function afterSyncConsentRequired(answer: SyncConsent, owner: string, consent: ConsentEvent | null): SyncConsent {
+  return afterConsentRefused(answer, owner, consent, SYNC_CONSENT_VERSION);
 }
 
 /**

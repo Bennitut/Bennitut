@@ -278,6 +278,27 @@ describe.each(BACKENDS)("Nur mit Einwilligung (whileConsented) mit %s", (_name, 
     await expect(store.whileConsented("user:u1", "diary", async () => Promise.reject(new Error("voll")), undo)).rejects.toThrow("voll");
     expect(log).toEqual([]);
   });
+
+  it("macht auch rückgängig, wenn das Ausführen nach einem Widerruf scheitert – es kann vorher schon geschrieben haben", async () => {
+    // Der Abgleich mit dem Konto schreibt Art für Art (sync/userData.ts): Ist das Konto bei einer späteren Art voll
+    // (SyncFullError), sind die früheren schon gespeichert. Fiel währenddessen ein Widerruf, muss das trotzdem weg.
+    const c = clock();
+    const store = new ConsentStore(await ready(open), c.now);
+    const { log, undo } = calls();
+    await store.give("user:u1", "sync", 1);
+    const result = await store.whileConsented(
+      "user:u1",
+      "sync",
+      async () => {
+        c.set("2026-12-11T09:00:00.000Z");
+        await store.withdraw("user:u1", "sync");
+        throw new Error("voll");
+      },
+      undo,
+    );
+    expect(result).toEqual({ allowed: false, consent: withdrawn("sync", 1, "2026-12-11T09:00:00.000Z") });
+    expect(log).toEqual(["undo"]);
+  });
 });
 
 // --------------------------------------------------------------------------------------------------------------
@@ -578,6 +599,79 @@ describe("Sicherung des Tagebuchs nur mit Einwilligung (/api/diary/sync)", () =>
     expect((await s.diarySync("device-ohnekonto", undefined, [diaryEntry("e1")])).status).toBe(200);
     await s.withdraw("diary", "device-ohnekonto");
     expect(await s.db.all("SELECT owner FROM sync_revisions WHERE owner = ?", ["device:device-ohnekonto"])).toEqual([]);
+  });
+});
+
+// V0.2 Teil 3c (Benjamins Antwort 1 zu Teil B vom 10.12.2026): Den Abgleich mit dem Konto (B6) nimmt der Server nur mit
+// geltender Einwilligung des Kontos an – wie die Sicherung des Tagebuchs (Teil 2b).
+describe("Abgleich mit dem Konto nur mit Einwilligung (/api/sync)", () => {
+  const settings = (updatedAt = "2026-12-17T08:00:00.000Z") => ({
+    kinds: { settings: { since: 0, changes: [{ id: "settings", updatedAt, data: { onboarded: true, allergens: ["nuesse"] } }] } },
+  });
+  const dataSync = (s: ReturnType<typeof server>, device: string, token: string, body: unknown) => s.request("POST", "/api/sync", device, token, body);
+  const syncedKinds = (s: ReturnType<typeof server>, userId: string) => s.db.all("SELECT DISTINCT kind FROM sync_records WHERE owner = ? ORDER BY kind", [`user:${userId}`]);
+
+  it("nimmt ohne Einwilligung nichts an – 403 consent_required mit dem letzten Ereignis", async () => {
+    const s = server();
+    const { token, user } = await s.login("Ohne Ja", "device-mitkonto1");
+    const res = await dataSync(s, "device-mitkonto1", token, settings());
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "consent_required", kind: "sync", consent: null });
+    expect(await syncedKinds(s, user.id)).toEqual([]);
+
+    await s.give("sync", "device-mitkonto1", token);
+    expect((await dataSync(s, "device-mitkonto1", token, settings())).status).toBe(200);
+    expect(await syncedKinds(s, user.id)).toEqual([{ kind: "settings" }]);
+
+    await s.withdraw("sync", "device-mitkonto1", token);
+    const after = await dataSync(s, "device-mitkonto1", token, settings("2026-12-17T09:00:00.000Z"));
+    expect(after.status).toBe(403);
+    expect(await after.json()).toMatchObject({ error: "consent_required", kind: "sync", consent: { kind: "sync", action: "withdrawn", version: 1 } });
+    expect(await syncedKinds(s, user.id)).toEqual([]);
+  });
+
+  it("verlangt die Einwilligung in den Abgleich – die zum Tagebuch oder zur KI zählt dort nicht", async () => {
+    const s = server();
+    const { token, user } = await s.login("Nur Tagebuch", "device-mitkonto1");
+    await s.give("diary", "device-mitkonto1", token);
+    await s.give("ai", "device-mitkonto1", token, 3);
+    const res = await dataSync(s, "device-mitkonto1", token, settings());
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "consent_required", kind: "sync", consent: null });
+    expect(await syncedKinds(s, user.id)).toEqual([]);
+  });
+
+  it("löscht, was ein Abgleich während des Widerrufs auf einem anderen Gerät noch geschrieben hat – samt Fotos", async () => {
+    const { db, beforeNextTransaction } = interruptible(openSqlite(":memory:"));
+    const s = server(db);
+    const { token, user } = await s.login("Zwei Geräte", "device-handy0001");
+    await s.give("sync", "device-handy0001", token);
+    const jpeg = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 1, 2, 3, 4, 5]).toString("base64")}`;
+    const recipe = {
+      id: "eigen_spaetzle",
+      language: "de",
+      name: "Bärlauch-Spätzle",
+      steps: ["Spätzle kochen"],
+      otherIngredients: [],
+      mealTypes: ["dinner"],
+      ingredients: [{ ingredientId: "kartoffeln", amount: 300 }],
+      cookMinutes: 25,
+      tags: [],
+      source: { kind: "eigen" },
+      media: { image: { uri: jpeg } },
+    };
+    const body = { kinds: { ...settings().kinds, recipes: { since: 0, changes: [{ id: "eigen_spaetzle", updatedAt: "2026-12-17T08:00:00.000Z", data: { recipe } }] } } };
+
+    // Das Handy gleicht ab; nach der Prüfung, vor dem ersten Schreiben schaltet der Laptop den Abgleich aus (und der
+    // Server löscht, was es bis dahin gab) – danach schreibt das Handy noch Einstellungen und Rezept samt Foto.
+    let withdrawal = 0;
+    beforeNextTransaction(async () => void (withdrawal = (await s.withdraw("sync", "device-laptop001", token)).status));
+    const res = await dataSync(s, "device-handy0001", token, body);
+    expect(withdrawal).toBe(200);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "consent_required", kind: "sync", consent: { action: "withdrawn" } });
+    expect(await syncedKinds(s, user.id)).toEqual([]);
+    expect(s.images.keys()).toEqual([]);
   });
 });
 

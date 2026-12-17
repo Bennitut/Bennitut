@@ -19,8 +19,17 @@ const app = createApp({ db, auth: { appleAudiences: [], googleAudiences: [], adm
 const store = new SyncStore(db);
 
 const headers = (token?: string) => ({ "Content-Type": "application/json", "X-Device-Id": "device-aaaaaaaa", ...(token ? { Authorization: `Bearer ${token}` } : {}) });
-const devLogin = async (name: string) =>
-  (await (await app.request("/api/auth/dev", { method: "POST", body: JSON.stringify({ name }), headers: headers() })).json()) as { token: string; user: { id: string } };
+/**
+ * Anmelden und dem Abgleich zustimmen: Ohne Einwilligung des Kontos nimmt der Server nichts an (V0.2 Teil 3c, geprüft
+ * in consents.test.ts).
+ */
+const loginAndConsent = async (server: ReturnType<typeof createApp>, name: string) => {
+  const login = (await (await server.request("/api/auth/dev", { method: "POST", body: JSON.stringify({ name }), headers: headers() })).json()) as { token: string; user: { id: string } };
+  const consent = await server.request("/api/consents/sync", { method: "PUT", body: JSON.stringify({ version: 1 }), headers: headers(login.token) });
+  expect(consent.status).toBe(200);
+  return login;
+};
+const devLogin = (name: string) => loginAndConsent(app, name);
 const call = (body: unknown, token?: string) => app.request("/api/sync", { method: "POST", body: JSON.stringify(body), headers: headers(token) });
 const sync = async (body: unknown, token: string) => {
   const res = await call(body, token);
@@ -360,8 +369,7 @@ describe("Abgleich eigener Rezepte, Favoriten und Rezepttexte (/api/sync)", () =
   const photoDb = openSqlite(":memory:");
   const photoApp = createApp({ db: photoDb, images, auth: { appleAudiences: [], googleAudiences: [], adminEmails: [], allowDevLogin: true }, ai: noAi });
   const photoStore = new SyncStore(photoDb);
-  const login = async (name: string) =>
-    (await (await photoApp.request("/api/auth/dev", { method: "POST", body: JSON.stringify({ name }), headers: headers() })).json()) as { token: string; user: { id: string } };
+  const login = (name: string) => loginAndConsent(photoApp, name);
   const send = (body: unknown, token: string) => photoApp.request("/api/sync", { method: "POST", body: JSON.stringify(body), headers: headers(token) });
   const syncAs = async (body: unknown, token: string) => {
     const res = await send(body, token);
@@ -586,8 +594,7 @@ describe("Abgleich eigener Fotos der Galerie (/api/sync)", () => {
   const galleryDb = openSqlite(":memory:");
   const galleryApp = createApp({ db: galleryDb, images, auth: { appleAudiences: [], googleAudiences: [], adminEmails: [], allowDevLogin: true }, ai: noAi });
   const galleryStore = new SyncStore(galleryDb);
-  const login = async (name: string) =>
-    (await (await galleryApp.request("/api/auth/dev", { method: "POST", body: JSON.stringify({ name }), headers: headers() })).json()) as { token: string; user: { id: string } };
+  const login = (name: string) => loginAndConsent(galleryApp, name);
   const send = (body: unknown, token: string) => galleryApp.request("/api/sync", { method: "POST", body: JSON.stringify(body), headers: headers(token) });
   const syncAs = async (body: unknown, token: string) => {
     const res = await send(body, token);

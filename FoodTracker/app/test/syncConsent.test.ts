@@ -4,6 +4,7 @@ import { emptyDataSync, type DataSync } from "../src/lib/dataSync";
 import {
   DEFAULT_SYNC_CONSENT,
   SYNC_CONSENT_VERSION,
+  afterSyncConsentRequired,
   answerSyncConsent,
   forgetSyncMarks,
   fromServerSyncConsent,
@@ -87,6 +88,34 @@ describe("Einwilligung des Kontos zum Abgleich (GET /api/consents)", () => {
     const yes = answerSyncConsent(true, ACCOUNT);
     assert.equal(fromServerSyncConsent(yes, ACCOUNT, undefined), yes);
     assert.equal(fromServerSyncConsent(DEFAULT_SYNC_CONSENT, ACCOUNT, given, SYNC_CONSENT_VERSION + 1), DEFAULT_SYNC_CONSENT);
+  });
+});
+
+// V0.2 Teil 3c: Der Server nimmt den Abgleich nur mit Einwilligung des Kontos an – fehlt sie, antwortet er mit 403
+// „consent_required“ und dem letzten Ereignis (server/src/consent/store.ts, whileConsented).
+describe("Der Server verlangt die Einwilligung zum Abgleich (403 consent_required)", () => {
+  const withdrawn = { kind: "sync", action: "withdrawn" as const, version: SYNC_CONSENT_VERSION, at: "2026-12-17T11:00:00.000Z" };
+
+  it("fragt neu, wenn der Server keine Einwilligung kennt – z. B. weil ein älterer Server sie nicht speichern konnte", () => {
+    const yes = answerSyncConsent(true, ACCOUNT, at("2026-12-17T09:00:00Z"));
+    const after = afterSyncConsentRequired(yes, ACCOUNT, null);
+    assert.deepEqual(after, DEFAULT_SYNC_CONSENT);
+    assert.equal(syncConsentStatus(after, ACCOUNT), "unasked");
+  });
+
+  it("bleibt nach einem Widerruf aus – auch wenn er auf einem anderen Gerät mitten in einen Abgleich fiel", () => {
+    const yes = answerSyncConsent(true, ACCOUNT, at("2026-12-17T09:00:00Z"));
+    const after = afterSyncConsentRequired(yes, ACCOUNT, withdrawn);
+    assert.deepEqual(after, { on: false, version: null, at: withdrawn.at, owner: ACCOUNT });
+    assert.equal(syncConsentStatus(after, ACCOUNT), "off");
+  });
+
+  it("ändert nichts, wenn die Antwort inzwischen für ein anderes Konto gilt oder schon aus ist", () => {
+    const other = answerSyncConsent(true, OTHER);
+    assert.equal(afterSyncConsentRequired(other, ACCOUNT, null), other);
+    assert.equal(afterSyncConsentRequired(other, ACCOUNT, withdrawn), other);
+    const no = answerSyncConsent(false, ACCOUNT);
+    assert.equal(afterSyncConsentRequired(no, ACCOUNT, null), no);
   });
 });
 

@@ -516,9 +516,10 @@ fragt FoodTracker dann nicht noch einmal.
 
 Im Profil unter 💾 Sicherung schaltest du den Abgleich mit „Abgleich ausschalten“ jederzeit aus und widerrufst damit
 deine Einwilligung; der Server löscht dann alles, was er davon zu deinem Konto gespeichert hat, samt der Bilddateien –
-für alle deine Geräte. Er behält je Art nur eine Zahl ohne Inhalt – den Zählerstand des Abgleichs –, damit deine
-anderen Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2). Auf deinen Geräten bleibt
-alles erhalten.
+für alle deine Geräte, auch was ein anderes Gerät gerade noch hochlädt; danach nimmt er von keinem deiner Geräte mehr
+etwas an, bis du wieder zustimmst. Er behält je Art nur eine Zahl ohne Inhalt – den Zählerstand des Abgleichs –, damit
+deine anderen Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2). Auf deinen Geräten
+bleibt alles erhalten.
 
 Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn
 Unverträglichkeiten und Körperdaten sind Gesundheitsdaten. Der Widerruf gilt für die Zukunft; was bis dahin geschah,

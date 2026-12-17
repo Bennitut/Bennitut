@@ -495,6 +495,10 @@ describe("Abgleich mit dem Konto (B6, Backlog V0.2 Teil 3b)", () => {
       `„${de.syncConsent.switchOff}“`,
       "der Server löscht dann alles, was er davon zu deinem Konto gespeichert hat, samt der Bilddateien",
       "für alle deine Geräte",
+      // V0.2 Teil 3c: Der Server nimmt den Abgleich nur mit Einwilligung an – auch ein anderes Gerät, das gerade hochlädt
+      // oder vom Widerruf noch nichts weiß, legt danach nichts wieder an.
+      "auch was ein anderes Gerät gerade noch hochlädt",
+      "danach nimmt er von keinem deiner Geräte mehr etwas an, bis du wieder zustimmst",
       "den Zählerstand des Abgleichs",
       "Auf deinen Geräten bleibt alles erhalten",
       "Speicherdauer: bis du den Abgleich ausschaltest, spätestens bis du dein Konto löschst",

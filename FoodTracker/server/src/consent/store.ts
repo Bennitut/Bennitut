@@ -128,7 +128,8 @@ export class ConsentStore {
    * Fassung sie braucht, weiß die App). Danach ein zweiter Blick: Kam währenddessen ein Widerruf (etwa von einem anderen
    * Gerät des Kontos), hat der gelöscht, was es gab – `run` kann danach aber noch geschrieben haben. Dann läuft `undo`,
    * und das Ergebnis gilt nicht. Ohne Einwilligung: `allowed: false` mit dem letzten Ereignis (null, wenn es keins gibt).
-   * Wirft `run`, geht der Fehler weiter (`run` darf dann nichts geändert haben).
+   * Wirft `run`, geht der Fehler weiter – außer nach einem Widerruf: `run` kann vor dem Fehler schon geschrieben haben
+   * (der Abgleich mit dem Konto speichert Art für Art, bevor eine spätere zu voll ist), deshalb auch dann `undo`.
    */
   async whileConsented<T>(
     owner: string,
@@ -138,11 +139,22 @@ export class ConsentStore {
   ): Promise<{ allowed: true; value: T } | { allowed: false; consent: ConsentEvent | null }> {
     const before = await latest(this.db, owner, kind);
     if (before?.action !== "given") return { allowed: false, consent: before ?? null };
-    const value = await run();
-    const after = await latest(this.db, owner, kind);
-    if (after?.action === "given") return { allowed: true, value };
-    await undo();
-    return { allowed: false, consent: after ?? null };
+    /** Zweiter Blick: `null`, wenn die Einwilligung noch gilt, sonst das Ergebnis nach dem Rückgängigmachen. */
+    const withdrawnMeanwhile = async () => {
+      const after = await latest(this.db, owner, kind);
+      if (after?.action === "given") return null;
+      await undo();
+      return { allowed: false as const, consent: after ?? null };
+    };
+    let value: T;
+    try {
+      value = await run();
+    } catch (e) {
+      const refused = await withdrawnMeanwhile();
+      if (refused) return refused;
+      throw e;
+    }
+    return (await withdrawnMeanwhile()) ?? { allowed: true, value };
   }
 
   /** Alle Ereignisse eines Besitzers löschen – mit dem Konto bzw. nach der Speicherfrist des Geräts. */

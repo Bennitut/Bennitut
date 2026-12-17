@@ -9,6 +9,7 @@
 
 import {
   UNASKED,
+  afterConsentRefused,
   answerConsent,
   applyServerConsent,
   consentStatus,
@@ -83,9 +84,7 @@ export function fromServerConsent(backup: DiaryBackup, owner: string, consent: C
  * anderen Besitzer (angemeldet, abgemeldet), ändert sich nichts.
  */
 export function afterConsentRequired(backup: DiaryBackup, owner: string, consent: ConsentEvent | null): DiaryBackup {
-  if (backup.owner !== owner) return backup;
-  if (consent?.action === "withdrawn") return fromServerConsent(backup, owner, consent);
-  return backup.on ? DEFAULT_DIARY_BACKUP : backup;
+  return afterConsentRefused(backup, owner, consent, DIARY_CONSENT_VERSION);
 }
 
 /** Die Frage auf „Heute“: nach dem ersten Eintrag, sobald ein Server eingestellt ist, bis eine Antwort da ist. */

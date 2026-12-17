@@ -66,6 +66,7 @@ import { checkedToBook, deliveryToBook } from "./shopping";
 import {
   DEFAULT_SYNC_CONSENT,
   SYNC_CONSENT_VERSION,
+  afterSyncConsentRequired,
   answerSyncConsent,
   forgetSyncMarks,
   fromServerSyncConsent,
@@ -763,6 +764,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // Während des Abgleichs Geändertes gleich hinterherschicken.
           setDataSyncRequest((n) => n + 1);
         } catch (e) {
+          const refused = consentRequired(e);
+          if (refused) {
+            // Der Server kennt für dieses Konto keine Einwilligung (mehr) – V0.2 Teil 3c: Nach einem Widerruf, etwa auf
+            // einem anderen Gerät, bleibt der Abgleich auch hier aus, und die Marken gelten nicht mehr (der Server hat
+            // alles gelöscht); sonst (z. B. weil ein älterer Server das Ja nicht speichern konnte) fragt die App neu
+            // (lib/syncConsent.ts). Kein neuer Versuch – ohne Ja beginnt kein Abgleich.
+            setState((st) => {
+              const syncConsent = afterSyncConsentRequired(st.syncConsent, owner, refused.consent);
+              const dataSync = refused.consent?.action === "withdrawn" ? forgetSyncMarks(st.dataSync, owner) : st.dataSync;
+              return syncConsent === st.syncConsent && dataSync === st.dataSync ? st : { ...st, syncConsent, dataSync };
+            });
+            setDataSyncState("idle");
+            return;
+          }
           if (e instanceof ApiError && e.code.startsWith("auth_")) {
             // Sitzung abgelaufen: abmelden; Plan, Vorrat und Einstellungen bleiben auf dem Gerät.
             setAuthToken(null);

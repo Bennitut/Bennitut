@@ -30,7 +30,9 @@
 //                                     # Foto), Verlauf vergangener Plan-Tage (zwei Tage später neu geplant: im
 //                                     # Konto, in einem frischen Browser und im Export), „Abgleich ausschalten“ (der
 //                                     # Server löscht alles Abgeglichene samt Fotos, wieder einschalten gleicht von
-//                                     # vorn ab), Konto löschen
+//                                     # vorn ab), Widerruf auf einem anderen Gerät (der nächste Abgleich bekommt
+//                                     # 403, die App schaltet ihn aus; kennt der Server keine Einwilligung, fragt
+//                                     # sie neu), Konto löschen
 //                                     # (falsch/richtig, Fotos danach weg, die Sicherung bleibt danach aus);
 //                                     # dabei die Sicherung des Tagebuchs in der Datenbank (Umzug einer Datei aus
 //                                     # data/diary/ beim Start, Eintrag vom Gerät landet im Konto, im Export und ist
@@ -694,9 +696,11 @@ async function main() {
 
     // Plan, Einkaufsliste, Vorrat und Essgewohnheiten mit dem Konto (lib/dataSync.ts): hier anlegen, dann in einem
     // frischen Browser (wie nach gelöschten Browserdaten) anmelden – alles ist wieder da, Häkchen gehen in beide Richtungen.
-    // Ausnahme: der nachgestellte ältere Server weiter unten, der Anfragen mit „photos“ ablehnt.
+    // Ausnahmen: der nachgestellte ältere Server weiter unten, der Anfragen mit „photos“ ablehnt, und der Widerruf auf
+    // einem anderen Gerät (V0.2 Teil 3c), nach dem der Server den Abgleich mit 403 ablehnt.
     let olderServer = false;
-    page.on("response", (r) => r.url().endsWith("/api/sync") && r.status() !== 200 && r.status() !== 401 && !olderServer && failures.push(`Abgleich von Plan und Vorrat: HTTP ${r.status()}`));
+    let refusalExpected = false;
+    page.on("response", (r) => r.url().endsWith("/api/sync") && r.status() !== 200 && r.status() !== 401 && !olderServer && !refusalExpected && failures.push(`Abgleich von Plan und Vorrat: HTTP ${r.status()}`));
     const tapOn = async (p, text) => {
       await p.getByText(text, { exact: true }).last().click();
       await p.waitForTimeout(300);
@@ -1112,6 +1116,73 @@ async function main() {
       if (!ownPath?.startsWith("/api/images/") || !galleryPath?.startsWith("/api/images/")) failures.push(`Nach dem erneuten Einschalten: Fotos nicht im Bildspeicher (${ownPath}, ${galleryPath})`);
       if ((await syncConsentOf(await currentToken()))?.action !== "given") failures.push("Nach dem erneuten Einschalten: keine Einwilligung beim Konto");
       step("„Abgleich ausschalten“: Rückfrage, der Server löscht alles Abgeglichene samt Fotos, auf dem Gerät bleibt es, nichts geht mehr hoch; wieder eingeschaltet (nach „Abbrechen“) gleicht die App von vorn ab");
+    }
+
+    // Widerruf auf einem anderen Gerät, während dieses offen ist (V0.2 Teil 3c): Der Server nimmt den nächsten Abgleich
+    // nicht mehr an (403 consent_required mit dem Widerruf) – die App schaltet den Abgleich hier ebenfalls aus und sendet
+    // nichts mehr, statt „keine Verbindung“ zu zeigen und es jede Minute neu zu versuchen. Kennt der Server keine
+    // Einwilligung (nachgestellt, wie nach dem Update eines älteren Servers, der das Ja nicht speichern konnte), fragt die
+    // App neu; nach dem Ja gleicht sie wieder ab – von vorn, denn der Widerruf hat alles im Konto gelöscht.
+    {
+      const owner = `user:${account.id}`;
+      const dbFile = path.join(dataDir, "foodtracker.db");
+      const refusals = [];
+      const onRefusal = (r) => r.url().endsWith("/api/sync") && r.status() === 403 && refusals.push(r);
+      /** Die gespeicherte Antwort zum Abgleich, sobald sie `ready` erfüllt (der Zustand wird kurz nach der Änderung gespeichert). */
+      const storedSyncConsent = async (ready) => {
+        let value;
+        for (let i = 0; i < 20; i++) {
+          value = await page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").syncConsent);
+          if (ready(value)) break;
+          await page.waitForTimeout(100);
+        }
+        return value;
+      };
+      page.on("response", onRefusal);
+      refusalExpected = true;
+      await see("sind auf allen deinen Geräten gleich", "Abgleich vor dem Widerruf auf einem anderen Gerät");
+      const otherDevice = { Authorization: `Bearer ${await currentToken()}`, "X-Device-Id": "e2e-anderes-0001" };
+      const withdrawal = await fetch(`${API}/api/consents/sync`, { method: "DELETE", headers: otherDevice });
+      if (!withdrawal.ok) failures.push(`Widerruf auf dem anderen Gerät: HTTP ${withdrawal.status}`);
+      // Hier ohne Neuladen etwas ändern (die Darstellung gehört zu den Einstellungen): Der Abgleich danach bekommt 403.
+      dataSyncs = 0;
+      await button("Dunkel").click();
+      for (let i = 0; i < 50 && refusals.length === 0; i++) await page.waitForTimeout(200);
+      if (refusals.length === 0) failures.push("Nach dem Widerruf auf dem anderen Gerät kein abgelehnter Abgleich (403)");
+      else {
+        const refusal = await refusals[0].json();
+        if (refusal.error !== "consent_required" || refusal.consent?.action !== "withdrawn") failures.push(`Ablehnung des Abgleichs: ${JSON.stringify(refusal)}`);
+      }
+      await see("der Abgleich mit deinem Konto ist ausgeschaltet", "Hinweis „aus“ nach dem Widerruf auf einem anderen Gerät");
+      if (await page.getByText("Mit deinem Konto abgleichen?", { exact: true }).count()) failures.push("Nach dem Widerruf auf einem anderen Gerät fragt die App neu, statt aus zu bleiben");
+      const local = await storedSyncConsent((c) => c?.on === false && c?.at !== null);
+      if (local?.on !== false || local?.owner !== owner) failures.push(`Antwort zum Abgleich nach dem Widerruf: ${JSON.stringify(local)}`);
+      const sent = dataSyncs;
+      await button("Hell").click();
+      await page.waitForTimeout(3000);
+      if (dataSyncs !== sent) failures.push(`Nach dem Widerruf noch ${dataSyncs - sent} Abgleich(e) – die App versucht es weiter`);
+      if (accountDataOf(dbFile, owner) !== 0) failures.push(`Nach dem Widerruf auf dem anderen Gerät ${accountDataOf(dbFile, owner)} Datensätze im Konto`);
+      await button("Automatisch (wie das Gerät)").click();
+
+      // Der Server kennt keine Einwilligung (nachgestellt): Die App fragt neu, statt es weiter zu versuchen.
+      await page.route(`${API}/api/sync`, (route) =>
+        route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "consent_required", kind: "sync", consent: null }) }),
+      );
+      await button("🔄 Abgleich mit dem Konto einschalten").click();
+      await button("🔄 Ja, abgleichen").click();
+      for (let i = 0; i < 50 && refusals.length < 2; i++) await page.waitForTimeout(200);
+      await see("Mit deinem Konto abgleichen?", "Frage nach dem Abgleich, wenn der Server keine Einwilligung kennt");
+      const unasked = await storedSyncConsent((c) => c?.on === false && c?.at === null);
+      if (unasked?.on !== false || unasked?.at !== null) failures.push(`Antwort zum Abgleich, wenn der Server keine Einwilligung kennt: ${JSON.stringify(unasked)}`);
+      await page.unroute(`${API}/api/sync`);
+      await button("🔄 Ja, abgleichen").click();
+      await page.getByText("Mit deinem Konto abgleichen?", { exact: true }).waitFor({ state: "detached", timeout: 10_000 });
+      await see("sind auf allen deinen Geräten gleich", "Abgleich nach dem neuen Ja");
+      const back = await waitForServer((k) => (k.plan?.changes ?? []).some((r) => r.id === "plan" && r.data));
+      if (!(back.plan?.changes ?? []).some((r) => r.id === "plan" && r.data)) failures.push("Nach dem neuen Ja: Plan nicht wieder im Konto");
+      page.off("response", onRefusal);
+      refusalExpected = false;
+      step("Widerruf auf einem anderen Gerät: Der nächste Abgleich bekommt 403, die App schaltet ihn hier aus und sendet nichts mehr; kennt der Server keine Einwilligung, fragt sie neu, nach dem Ja gleicht sie von vorn ab");
     }
 
     await button("🗑️ Konto löschen").click();

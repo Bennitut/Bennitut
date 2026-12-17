@@ -958,9 +958,19 @@ export function createApp({
   app.post("/api/sync", async (c) => {
     const user = await currentUser(c);
     if (!user) throw new AuthError(bearer(c) ? "invalid_token" : "unauthorized");
-    const body = UserDataSyncBody.parse(await readJson(c));
+    const owner = `user:${user.id}`;
     try {
-      return c.json(await syncUserData(synced, `user:${user.id}`, body, images, (ids) => feedback.galleryPhotos(ids)));
+      // Nur mit Einwilligung des Kontos (Datenschutzerklärung B6, Backlog V0.2 Teil 3c). Ohne bzw. nach einem Widerruf,
+      // auch einem, der mitten in diesen Abgleich fällt: 403 mit dem letzten Ereignis, und was der Abgleich danach noch
+      // geschrieben hat, ist wieder weg; die App fragt dann neu bzw. bleibt aus (app/src/lib/syncConsent.ts).
+      const outcome = await consents.whileConsented(
+        owner,
+        "sync",
+        async () => syncUserData(synced, owner, UserDataSyncBody.parse(await readJson(c)), images, (ids) => feedback.galleryPhotos(ids)),
+        () => removeSyncedData(synced, owner, images),
+      );
+      if (!outcome.allowed) return c.json({ error: "consent_required", kind: "sync", consent: outcome.consent }, 403);
+      return c.json(outcome.value);
     } catch (e) {
       if (e instanceof SyncFullError) return c.json({ error: "sync_full" }, 413);
       throw e;

@@ -542,8 +542,10 @@ Gerät vorher ohne Konto vergeben hat, und sein Tagebuch gehören danach dem Kon
 „Ja, abgleichen“ (Frage oben im Profil, vorher kein `/api/sync`; in frischen Browsern gilt das Ja des Kontos ohne neue
 Frage), Anmeldung nach dem Neuladen, Passwort ändern, Abmelden, altes und neues Passwort, „Passwort vergessen?“ bis zum (falschen) Code, „Meine
 Daten exportieren“ (mit Tagebuch), „Abgleich ausschalten“ (Rückfrage, der Server löscht alles Abgeglichene samt Fotos,
-danach geht nichts mehr hoch; wieder eingeschaltet gleicht die App von vorn ab) und Konto löschen (danach ist auch das
-Tagebuch des Kontos weg); dazwischen Fragebogen, Monatsplan und zwei
+danach geht nichts mehr hoch; wieder eingeschaltet gleicht die App von vorn ab), ein Widerruf auf einem anderen Gerät
+(der nächste Abgleich bekommt 403, die App schaltet ihn auch hier aus und sendet nichts mehr; kennt der Server keine
+Einwilligung, fragt sie neu) und Konto löschen (danach ist auch das Tagebuch des Kontos weg); dazwischen Fragebogen,
+Monatsplan und zwei
 gebuchte Zeilen, die in einem frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurückkommen, und eine dort
 abgehakte Zeile, die im ersten Browser ankommt; ein älterer Server ohne `photos` (nachgestellt: lehnt ab wie bis
 03.12.2026) – ein Favorit kommt an, ein neues Foto wartet, keine Anfragen in Schleife, Hinweis im Profil, nach dem
@@ -817,8 +819,13 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   /api/sync`; „Nein“ bzw. „Abgleich ausschalten“ → `DELETE /api/consents/sync` (erst aus, dann auf einen laufenden
   Abgleich warten, dann widerrufen; der Server löscht alles Abgeglichene, die App vergisst ihre Marken und gleicht nach
   dem nächsten Ja von vorn ab). Wer vor Teil 3b ohne Frage abglich, wird gefragt; bis zur Antwort gleicht die App nichts
-  mehr ab. Teil 3c lässt den Server `/api/sync` nur noch mit Einwilligung annehmen. Die Einwilligung in die
-  KI-Funktionen liegt bis V0.2 Teil 4 nur auf dem Gerät.
+  mehr ab. Seit V0.2 Teil 3c nimmt der Server auch `POST /api/sync` nur mit geltender Einwilligung des Kontos an
+  (`whileConsented`, Rückgängig mit `removeSyncedData`), sonst `403 consent_required` mit `kind: "sync"` und dem letzten
+  Ereignis. Nach einem Widerruf auf einem anderen Gerät schaltet die App den Abgleich darauf auch hier aus und vergisst
+  ihre Marken; kennt der Server keine Einwilligung (etwa weil ein älterer Server das Ja nicht speichern konnte), fragt
+  sie neu. Scheitert ein Abgleich, nachdem währenddessen widerrufen wurde (z. B. ist das Konto bei einer späteren Art
+  voll), löscht der Server auch, was er davor schon geschrieben hatte. Die Einwilligung in die KI-Funktionen liegt bis
+  V0.2 Teil 4 nur auf dem Gerät.
 - **Neuere App, älterer Server:** Bringt eine App eine Art mit, die der Server noch nicht kennt (z. B. `photos` an ein
   noch offenes älteres Server-Fenster oder einen Server im Internet, der noch nicht neu gebaut ist), übergeht er sie und
   antwortet nur zu den übrigen; Server bis 03.12.2026 lehnten so eine Anfrage ganz ab (400 mit `unrecognized_keys`) –
