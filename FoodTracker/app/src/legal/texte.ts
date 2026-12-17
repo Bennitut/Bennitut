@@ -566,8 +566,8 @@ function partB(b: Betrieb): LegalSection[] {
           "des Sitzungsschlüssels; eine Sitzung gilt 30 Tage. Auf deinem Gerät liegt die Anmeldung im Schlüsselbund bzw. " +
           "Keystore, im Browser in localStorage.",
         "Meldest du dich an, gehört dem Konto danach auch, was dieses Gerät vorher ohne Konto auf dem Server gespeichert " +
-          "hat: Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und deine Einwilligungen (B4, B5), die Sicherung " +
-          "deines Tagebuchs aber nur, wenn danach dort deine Einwilligung gilt (B5). Die Sicherung unter der " +
+          "hat: Fotos, Sterne, geteilte Rezepte, Favoriten und Meldungen (B4) sowie deine Einwilligungen (B3, B5), die " +
+          "Sicherung deines Tagebuchs aber nur, wenn danach dort deine Einwilligung gilt (B5). Die Sicherung unter der " +
           "Geräte-Kennung wird dabei gelöscht.",
         "Im Nutzerverzeichnis sehen andere angemeldete Nutzer:innen deinen Namen, deine Rolle, seit wann du dabei bist " +
           "und wie viele Fotos und Rezepte du geteilt hast – nicht deine E-Mail-Adresse. Admins sehen im Admin-Bereich " +
@@ -591,6 +591,10 @@ function partB(b: Betrieb): LegalSection[] {
               "Dieser Server bietet keine KI-Funktionen an: Mahlzeit und Kassenbon erkennen, Rezepte importieren, " +
                 "übersetzen, „Text mit KI verbessern“ und Wünsche im Plan melden dann, dass keine KI eingerichtet ist, und " +
                 "FoodTracker schickt dafür nichts an eine KI.",
+              // Die App weiß vorher nicht, ob der Server eine KI hat (lib/aiConsent.ts) – sie fragt trotzdem.
+              "Vor der ersten Nutzung einer dieser Funktionen fragt FoodTracker trotzdem nach deiner Einwilligung in die " +
+                "KI-Funktionen; stimmst du zu, speichert der Server nur deine Antwort zum Nachweis, wie in B5 beschrieben " +
+                "(Art: KI-Funktionen).",
             ]
           : [
               ai.intro,
@@ -607,9 +611,14 @@ function partB(b: Betrieb): LegalSection[] {
               "Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Schreibst du Gesundheitsangaben in ein " +
                 "Wunschfeld oder zeigt ein Foto solche, gilt zusätzlich Art. 9 Abs. 2 lit. a DSGVO (ausdrückliche " +
                 "Einwilligung). FoodTracker fragt vor der ersten Nutzung einer KI-Funktion danach und schickt ohne deine " +
-                "Zustimmung nichts an die KI; ändert sich, was an wen geht, fragt FoodTracker erneut. Im Profil unter " +
-                "„KI-Funktionen“ kannst du die Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen; vor der " +
-                "nächsten KI-Funktion fragt FoodTracker dann wieder. Zum Alter siehe Abschnitt „Mindestalter“.",
+                "Zustimmung nichts an die KI; ändert sich, was an wen geht, fragt FoodTracker erneut. Bist du angemeldet, " +
+                "gilt deine Antwort für dein Konto – auf deinen anderen Geräten fragt FoodTracker dann nicht noch einmal, " +
+                "und wer sich mit einem anderen Konto anmeldet, wird selbst gefragt. Ohne Konto gilt sie für dieses Gerät; " +
+                "meldest du dich an, kommt sie wie in B2 beschrieben in dein Konto. Im Profil unter „KI-Funktionen“ kannst " +
+                "du die Einwilligung mit „Erlaubnis widerrufen“ jederzeit mit Wirkung für die Zukunft widerrufen, mit Konto " +
+                "für alle deine Geräte; vor der nächsten KI-Funktion fragt FoodTracker dann wieder. Deine Zustimmung und " +
+                "jeden Widerruf weist der Server nach, wie in B5 beschrieben (Art: KI-Funktionen). Zum Alter siehe " +
+                "Abschnitt „Mindestalter“.",
               "Für den Rezept-Import ruft der Server mit dem Link, den du eingibst, öffentliche Angaben zum Beitrag (Titel, " +
                 "Beschreibung, Vorschaubild) bei der jeweiligen Plattform ab: bei TikTok (tiktok.com), bei Instagram " +
                 "(instagram.com bzw. über die Schnittstelle von Meta, graph.facebook.com) oder bei YouTube von Google " +

@@ -781,6 +781,9 @@ export const fr: Dictionary = {
     profileNotYet: "Pas encore autorisées. FoodTracker vous demande avant qu'une fonction IA envoie des données pour la première fois.",
     revoke: "Retirer l'autorisation",
     revoked: "✓ Autorisation retirée. FoodTracker vous redemandera avant la prochaine fonction IA.",
+    revokeOffline: "Le serveur est injoignable pour le moment – l'autorisation reste active. Veuillez réessayer plus tard.",
+    revokeFailed: "L'autorisation n'a pas pu être retirée et reste active. Veuillez réessayer plus tard.",
+    profileAccount: "L'autorisation vaut pour votre compte – FoodTracker ne vous la redemandera pas sur vos autres appareils. Toute personne qui se connecte avec un autre compte est interrogée elle-même.",
   },
   diaryConsent: {
     title: "Sauvegarder votre journal sur le serveur ?",

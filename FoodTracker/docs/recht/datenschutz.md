@@ -259,8 +259,9 @@ Anmeldung im Schlüsselbund bzw. Keystore, im Browser in localStorage.
 > Antwort 4 vom 10.12.2026). Ohne Angabe steht hier und in B7 ein Platzhalter; ein anderer Dienst braucht eigene Sätze.
 
 Meldest du dich an, gehört dem Konto danach auch, was dieses Gerät vorher ohne Konto auf dem Server gespeichert hat:
-Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und deine Einwilligungen (B4, B5), die Sicherung deines Tagebuchs
-aber nur, wenn danach dort deine Einwilligung gilt (B5). Die Sicherung unter der Geräte-Kennung wird dabei gelöscht.
+Fotos, Sterne, geteilte Rezepte, Favoriten und Meldungen (B4) sowie deine Einwilligungen (B3, B5), die Sicherung deines
+Tagebuchs aber nur, wenn danach dort deine Einwilligung gilt (B5). Die Sicherung unter der Geräte-Kennung wird dabei
+gelöscht.
 
 Im Nutzerverzeichnis sehen andere angemeldete Nutzer:innen deinen Namen, deine Rolle, seit wann du dabei bist und wie
 viele Fotos und Rezepte du geteilt hast – nicht deine E-Mail-Adresse. Admins sehen im Admin-Bereich zusätzlich
@@ -326,7 +327,9 @@ speichert, ist die Rechtsgrundlage die Bereitstellung der von dir gewählten Anm
   KI-Modell (Ollama) auf meinem eigenen Rechner:“
 - **Ohne KI:** statt des ganzen Abschnitts „Dieser Server bietet keine KI-Funktionen an: Mahlzeit und Kassenbon
   erkennen, Rezepte importieren, übersetzen, „Text mit KI verbessern“ und Wünsche im Plan melden dann, dass keine KI
-  eingerichtet ist, und FoodTracker schickt dafür nichts an eine KI.“
+  eingerichtet ist, und FoodTracker schickt dafür nichts an eine KI. Vor der ersten Nutzung einer dieser Funktionen
+  fragt FoodTracker trotzdem nach deiner Einwilligung in die KI-Funktionen; stimmst du zu, speichert der Server nur
+  deine Antwort zum Nachweis, wie in B5 beschrieben (Art: KI-Funktionen).“
 
 | Funktion | Was übermittelt wird |
 |---|---|
@@ -387,19 +390,25 @@ exportieren“. Rechtsgrundlage: mein berechtigtes Interesse, die Kosten dieses 
 Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Schreibst du Gesundheitsangaben in ein Wunschfeld
 oder zeigt ein Foto solche, gilt zusätzlich Art. 9 Abs. 2 lit. a DSGVO (ausdrückliche Einwilligung). FoodTracker fragt
 vor der ersten Nutzung einer KI-Funktion danach und schickt ohne deine Zustimmung nichts an die KI; ändert sich, was an
-wen geht, fragt FoodTracker erneut. Im Profil unter „KI-Funktionen“ kannst du die Einwilligung jederzeit mit Wirkung
-für die Zukunft widerrufen; vor der nächsten KI-Funktion fragt FoodTracker dann wieder. Zum Alter siehe Abschnitt 7
-„Mindestalter“.
+wen geht, fragt FoodTracker erneut. Bist du angemeldet, gilt deine Antwort für dein Konto – auf deinen anderen Geräten
+fragt FoodTracker dann nicht noch einmal, und wer sich mit einem anderen Konto anmeldet, wird selbst gefragt. Ohne Konto
+gilt sie für dieses Gerät; meldest du dich an, kommt sie wie in B2 beschrieben in dein Konto. Im Profil unter
+„KI-Funktionen“ kannst du die Einwilligung mit „Erlaubnis widerrufen“ jederzeit mit Wirkung für die Zukunft widerrufen,
+mit Konto für alle deine Geräte; vor der nächsten KI-Funktion fragt FoodTracker dann wieder. Deine Zustimmung und jeden
+Widerruf weist der Server nach, wie in B5 beschrieben (Art: KI-Funktionen). Zum Alter siehe Abschnitt „Mindestalter“.
 
-> **Für Benjamin, vor dem Veröffentlichen löschen:** Die App merkt sich die Einwilligung (Fassung und Zeitpunkt) auf
-> dem Gerät und nennt dem Server bei jeder KI-Anfrage die Fassung (Header `X-AI-Consent`); ohne lehnt der Server ab
-> (`server/src/ai/consent.ts`). Ändert sich wesentlich, was an wen geht, die Fassung in `app/src/lib/aiConsent.ts` und
+> **Für Benjamin, vor dem Veröffentlichen löschen:** Die App merkt sich die Einwilligung (Fassung und Zeitpunkt) je
+> Konto bzw. Gerät und nennt dem Server bei jeder KI-Anfrage die Fassung (Header `X-AI-Consent`); ohne lehnt der Server
+> ab (`server/src/ai/consent.ts`). Ändert sich wesentlich, was an wen geht, die Fassung in `app/src/lib/aiConsent.ts` und
 > im Server erhöhen – dann fragt die App neu. Fassung 2 seit 27.11.2026: Der Dialog nennt „KI vom Laptop“ (ein Modell
 > auf einem Rechner des Betreibers, den der Server über Cloudflare erreicht) als dritte Möglichkeit neben Claude und
 > einem Modell auf dem Server. Fassung 3 seit 04.12.2026: Der Dialog nennt beim Rezept-Import das Video mit Ton,
 > Standbilder, die Spracherkennung (Whisper) und das Löschen gleich nach der Auswertung; der Server verlangt Fassung 3
-> nur für das Hochladen eines Videos. Auf dem Server gespeichert wird die Einwilligung bisher nicht (Nachweis nach Art. 7
-> Abs. 1 DSGVO, siehe `BACKLOG.md`).
+> nur für das Hochladen eines Videos. Seit 17.12.2026 (Backlog V0.2 Teil 4) weist der Server Zustimmung und Widerruf
+> nach (`PUT`/`DELETE /api/consents/ai`, Tabelle `consent_events`); eine ältere Zustimmung, die nur auf dem Gerät lag,
+> trägt die App einmal nachträglich ein. Ob eine KI-Anfrage gesendet werden darf, entscheidet der Server weiter nur nach
+> dem Header – ein Abgleich mit dem gespeicherten Nachweis wie bei Tagebuch und Abgleich ist nicht nötig, weil der Server
+> zur KI nichts speichert, was ein Widerruf löschen müsste.
 
 Für den Rezept-Import ruft der Server mit dem Link, den du eingibst, öffentliche Angaben zum Beitrag (Titel,
 Beschreibung, Vorschaubild) bei der jeweiligen Plattform ab: bei TikTok (tiktok.com), bei Instagram (instagram.com bzw.

@@ -13,7 +13,7 @@ import {
   applyServerConsent,
   consentStatus,
   isTime,
-  unknownRoute,
+  withdrawOnServer,
   type ConsentAnswer,
   type ConsentEvent,
   type ConsentStatus,
@@ -89,14 +89,8 @@ export function showSyncQuestion(p: { server: boolean; signedIn: boolean; claime
  * Den Abgleich auf dem Server löschen: die Einwilligung widerrufen (DELETE /api/consents/sync, der Server löscht dabei
  * alles Abgeglichene samt Fotos). Ein älterer Server kennt das nicht (404): „unsupported“. Andere Fehler gehen weiter.
  */
-export async function removeServerSync(withdraw: () => Promise<void>): Promise<"deleted" | "unsupported"> {
-  try {
-    await withdraw();
-    return "deleted";
-  } catch (e) {
-    if (unknownRoute(e)) return "unsupported";
-    throw e;
-  }
+export function removeServerSync(withdraw: () => Promise<void>): Promise<"deleted" | "unsupported"> {
+  return withdrawOnServer(withdraw);
 }
 
 /**

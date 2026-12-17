@@ -94,7 +94,11 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    (Antwort 1, Backlog V0.2 Teil 3b): B6 nennt die ausdrückliche Einwilligung als Rechtsgrundlage für den ganzen Abgleich
    (der Fragebogen enthält Unverträglichkeiten und Körperdaten, ein Schalter gilt für alles), den Nachweis wie in B5 und
    wie man mit „Abgleich ausschalten“ widerruft; die Speicherdauer heißt „bis du den Abgleich ausschaltest, spätestens
-   bis du dein Konto löschst“. Als Platzhalter bleibt nur der Hinweis oben in Teil B (Schluss von V0.2).
+   bis du dein Konto löschst“. Seit 17.12.2026 weist der Server auch die Einwilligung in die KI-Funktionen nach (Backlog
+   V0.2 Teil 4): B3 sagt, dass die Antwort mit Konto für das Konto gilt (wer sich mit einem anderen Konto anmeldet, wird
+   selbst gefragt), ohne Konto für das Gerät, und dass der Server Zustimmung und Widerruf wie in B5 nachweist; ohne KI
+   auf dem Server sagt B3, dass FoodTracker trotzdem fragt und der Server dann nur die Antwort speichert. Als
+   Platzhalter bleibt nur der Hinweis oben in Teil B (Schluss von V0.2).
 5. ✅ **Betrieb des Servers: Weg (b) ohne KI** (entschieden am 10.12.2026, vorher seit 04.12.2026 Weg a): Für das
    Testteam läuft der Server bei Render, Datenbank und Fotos bei Neon, beides in Frankfurt
    ([`../SERVER-HOSTING.md`](../SERVER-HOSTING.md)), vorerst ohne KI; E-Mails gehen über Brevo. Eingetragen in

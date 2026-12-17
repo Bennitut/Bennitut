@@ -781,6 +781,9 @@ export const en: Dictionary = {
     profileNotYet: "Not allowed yet. FoodTracker asks you before an AI feature sends data for the first time.",
     revoke: "Withdraw permission",
     revoked: "✓ Withdrawn. FoodTracker will ask again before the next AI feature.",
+    revokeOffline: "The server can't be reached right now – the permission stays in place. Please try again later.",
+    revokeFailed: "The permission couldn't be withdrawn and stays in place. Please try again later.",
+    profileAccount: "The permission applies to your account – FoodTracker won't ask again on your other devices. Anyone who signs in with a different account is asked themselves.",
   },
   diaryConsent: {
     title: "Back up your diary on the server?",

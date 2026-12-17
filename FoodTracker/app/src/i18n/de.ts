@@ -781,6 +781,9 @@ export const de = {
     profileNotYet: "Noch nicht erlaubt. Bevor eine KI-Funktion zum ersten Mal Daten schickt, fragt FoodTracker dich.",
     revoke: "Erlaubnis widerrufen",
     revoked: "✓ Widerrufen. Vor der nächsten KI-Funktion fragt FoodTracker wieder.",
+    revokeOffline: "Der Server ist gerade nicht erreichbar – die Erlaubnis bleibt. Bitte später noch einmal versuchen.",
+    revokeFailed: "Die Erlaubnis konnte nicht widerrufen werden und bleibt. Bitte später noch einmal versuchen.",
+    profileAccount: "Die Erlaubnis gilt für dein Konto – auf deinen anderen Geräten fragt FoodTracker nicht noch einmal. Wer sich mit einem anderen Konto anmeldet, wird selbst gefragt.",
   },
   diaryConsent: {
     title: "Tagebuch auf dem Server sichern?",

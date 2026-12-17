@@ -25,7 +25,7 @@ import type {
   Role,
   ShoppingItem,
 } from "./types";
-import { aiConsentHeaders, type AiConsent } from "./aiConsent";
+import { aiConsentHeaders } from "./aiConsent";
 import { warmUpAi } from "./aiWarmup";
 import type { ContactMessageView, contactPayload } from "./contact";
 import type { DataSyncRequest, DataSyncResponse } from "./dataSync";
@@ -113,13 +113,14 @@ export function setAuthToken(token: string | null) {
 export function setDeviceId(id: string) {
   deviceId = id;
 }
-let aiConsent: AiConsent | null = null;
+let aiConsentVersion: number | null = null;
 /**
- * Einwilligung in die KI-Funktionen (lib/aiConsent.ts). Ohne verschickt die App keine KI-Anfrage (Fehler
- * „ai_consent_required“) – auch dann nicht, wenn ein Bildschirm vergisst, vorher zu fragen.
+ * Fassung der Einwilligung in die KI-Funktionen, die für den angemeldeten Besitzer gilt (lib/aiConsent.ts,
+ * aiConsentVersion); null ohne. Ohne verschickt die App keine KI-Anfrage (Fehler „ai_consent_required“) – auch dann
+ * nicht, wenn ein Bildschirm vergisst, vorher zu fragen.
  */
-export function setAiConsent(consent: AiConsent | null) {
-  aiConsent = consent;
+export function setAiConsent(version: number | null) {
+  aiConsentVersion = version;
 }
 
 /** Arten von Einwilligungen, die der Server nachweist (server/src/consent/store.ts, CONSENT_KINDS). */
@@ -195,7 +196,7 @@ const post = <T>(path: string, body: unknown) => request<T>(path, { method: "POS
  * Klappt das Vorbereiten nicht, meldet die KI-Anfrage selbst den Grund, wie vorher.
  */
 const postAi = async <T>(path: string, body: unknown): Promise<T> => {
-  const headers = aiConsentHeaders(aiConsent);
+  const headers = aiConsentHeaders(aiConsentVersion);
   if (Object.keys(headers).length === 0) throw new ApiError("ai_consent_required");
   await warmUpAi(() => request<void>(AI_WARMUP_PATH, { method: "POST", body: "{}" }));
   return request<T>(path, { method: "POST", body: JSON.stringify(body), headers });

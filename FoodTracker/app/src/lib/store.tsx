@@ -3,8 +3,19 @@ import { getLocales } from "expo-localization";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 import { isUILanguage, regionFromCode } from "../i18n";
-import { readAiConsent, type AiConsent } from "./aiConsent";
-import { recordConsent, switchOffConsent, unknownRoute } from "./consent";
+import {
+  AI_CONSENT_VERSION,
+  DEFAULT_AI_CONSENT,
+  adoptAiConsent,
+  aiConsentStatus,
+  aiConsentToRecord,
+  aiConsentVersion,
+  answerAiConsent,
+  fromServerAiConsent,
+  readAiConsent,
+  type AiConsent,
+} from "./aiConsent";
+import { recordConsent, switchOffConsent, unknownRoute, withdrawOnServer, type ConsentStatus } from "./consent";
 import {
   ApiError,
   DEFAULT_SERVER,
@@ -145,8 +156,12 @@ interface PersistedState {
    * abgemeldet bzw. noch nicht übernommen.
    */
   claimedFor: string | null;
-  /** Einwilligung in die KI-Funktionen (lib/aiConsent.ts); null = noch nicht gefragt bzw. widerrufen. */
-  aiConsent: AiConsent | null;
+  /**
+   * Antwort auf die Frage nach den KI-Funktionen (lib/aiConsent.ts): noch nicht gefragt, „Einverstanden“ mit der Fassung
+   * der Einwilligung oder widerrufen – je Besitzer (Konto bzw. Geräte-Kennung), kein Abgleich; mit Konto gilt die
+   * Einwilligung des Kontos (GET /api/consents).
+   */
+  aiConsent: AiConsent;
   /** Zeitraum der Ernährungshistorie im Profil (lib/history.ts) – merkt sich nur dieses Gerät, kein Abgleich. */
   historyRange: HistoryRange;
   /**
@@ -224,7 +239,7 @@ function initialState(): PersistedState {
     ratings: {},
     catalogOverrides: {},
     claimedFor: null,
-    aiConsent: null,
+    aiConsent: DEFAULT_AI_CONSENT,
     historyRange: DEFAULT_HISTORY_RANGE,
     diaryBackup: DEFAULT_DIARY_BACKUP,
     syncConsent: DEFAULT_SYNC_CONSENT,
@@ -442,8 +457,19 @@ interface Store extends PersistedState {
   /** Durchschnittliche Sterne je Rezept mit mindestens einer Bewertung (für den Planer). */
   ratingAverages: () => Record<string, number>;
   setShared: (recipeId: string, communityId: string | null) => void;
-  /** Einwilligung in die KI-Funktionen erteilen bzw. mit null widerrufen; gilt sofort für die nächste Anfrage. */
-  setAiConsent: (consent: AiConsent | null) => void;
+  /** Was für den angemeldeten Besitzer (Konto bzw. Gerät) bei den KI-Funktionen gilt (lib/aiConsent.ts). */
+  aiStatus: ConsentStatus;
+  /**
+   * „Einverstanden“ vor einer KI-Funktion: weist die Einwilligung auf dem Server nach (PUT /api/consents/ai, ein älterer
+   * Server ohne Einwilligungen: nur auf dem Gerät) und gilt dann sofort für die nächste KI-Anfrage. „offline“ bzw.
+   * „failed“: nicht geklappt, die App schickt nichts an die KI.
+   */
+  giveAiConsent: () => Promise<"done" | "offline" | "failed">;
+  /**
+   * „Erlaubnis widerrufen“ (DELETE /api/consents/ai): gilt sofort, mit Konto auch auf den anderen Geräten. Klappt es
+   * nicht, bleibt die Erlaubnis (sonst brächte der nächste Blick auf den Server sie zurück).
+   */
+  switchOffAi: () => Promise<SwitchOffResult>;
   /** Server, mit dem die App spricht (lib/serverAddress.ts), und die Standard-Adresse ohne Eintrag. */
   server: ServerAddress;
   defaultServer: ServerAddress;
@@ -566,11 +592,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       writeSession.current = sessionWriter(sessionStore, storedSession);
       setDeviceId(ids.id);
       setAuthToken(loadedSession?.token ?? null);
-      setApiAiConsent(loaded.state.aiConsent);
+      // Eine Einwilligung in die KI-Funktionen von vor V0.2 Teil 4 galt für das ganze Gerät: Sie gehört jetzt dem, der
+      // angemeldet ist (bzw. dem Gerät); der Server weist sie nachträglich nach (refreshConsents, lib/aiConsent.ts).
+      const ownerAtStart = loadedSession ? `user:${loadedSession.user.id}` : `device:${ids.id}`;
+      const aiConsent = adoptAiConsent(loaded.state.aiConsent, ownerAtStart);
+      setApiAiConsent(aiConsentVersion(aiConsent, ownerAtStart));
       serverReady();
       setServerSetting(ids.setting);
       setSession(loadedSession);
-      setState({ ...loaded.state, planHistory });
+      setState({ ...loaded.state, aiConsent, planHistory });
       setReady(true);
     })().finally(() => serverReady());
   }, []);
@@ -668,6 +698,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const syncedOwner = diary.sync?.owner;
   const backupStatus = diaryBackupStatus(state.diaryBackup, owner);
   const backupOn = backupStatus === "on";
+  // Einwilligung in die KI-Funktionen für diesen Besitzer (lib/aiConsent.ts): Nach dem An- und Abmelden gilt die des
+  // neuen Besitzers – die KI-Anfragen nennen nur seine Fassung (lib/api.ts), ohne fragt die App vorher.
+  const aiStatus = aiConsentStatus(state.aiConsent, owner);
+  const aiVersion = aiConsentVersion(state.aiConsent, owner);
+  useEffect(() => {
+    if (ready) setApiAiConsent(aiVersion);
+  }, [ready, aiVersion]);
   useEffect(() => {
     if (!ready || !server.url || !backupOn) return;
     const s = sync.current;
@@ -817,14 +854,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // Den Abgleich gibt es nur mit Konto (lib/syncConsent.ts); nach einem Widerruf hat der Server alles gelöscht,
           // die Marken des letzten Abgleichs gelten dann nicht mehr.
           const syncEvent = who.startsWith("user:") ? consents?.sync : undefined;
+          // KI-Funktionen mit und ohne Konto (lib/aiConsent.ts): Nach der Anmeldung gilt die des Kontos.
+          const aiEvent = consents?.ai;
           setState((s) => {
             const diaryBackup = fromServerConsent(s.diaryBackup, who, diaryConsent);
             const syncConsent = fromServerSyncConsent(s.syncConsent, who, syncEvent);
             const dataSync = syncEvent?.action === "withdrawn" ? forgetSyncMarks(s.dataSync, who) : s.dataSync;
-            if (diaryBackup === s.diaryBackup && syncConsent === s.syncConsent && dataSync === s.dataSync) return s;
-            return { ...s, diaryBackup, syncConsent, dataSync };
+            const aiConsent = fromServerAiConsent(s.aiConsent, who, aiEvent);
+            if (diaryBackup === s.diaryBackup && syncConsent === s.syncConsent && dataSync === s.dataSync && aiConsent === s.aiConsent) return s;
+            return { ...s, diaryBackup, syncConsent, dataSync, aiConsent };
           });
           if (diaryConsent?.action === "withdrawn") setDiary((d) => forgetServerBackup(d, who));
+          // Eine Zustimmung, die der Server nicht kennt (von vor V0.2 Teil 4 bzw. von einem älteren Server), einmal
+          // nachträglich nachweisen; klappt es nicht, beim nächsten Nachfragen.
+          const toRecord = aiConsentToRecord(dataRef.current.latest.aiConsent, who, aiEvent);
+          if (toRecord !== null) api.giveConsent("ai", toRecord).catch(() => {});
         }
         setConsentsFor(who);
       },
@@ -836,10 +880,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [server.url, owner]);
 
   // Angemeldet und schon übernommen (z. B. beim Start): die Einwilligungen des Kontos holen – auf einem anderen Gerät kann
-  // es inzwischen geantwortet haben. Vorher fragt die App nicht nach dem Abgleich (showSyncQuestion).
+  // es inzwischen geantwortet haben. Vorher fragt die App nicht nach dem Abgleich (showSyncQuestion). Ohne Konto, wenn
+  // die KI-Funktionen erlaubt sind: Der Server soll die Zustimmung nachweisen (lib/aiConsent.ts, aiConsentToRecord).
   const claimed = session !== null && state.claimedFor === session.user.id;
   useEffect(() => {
-    if (!ready || !server.url || !claimed || consentsFor === owner) return;
+    if (!ready || !server.url || consentsFor === owner) return;
+    if (!claimed && !(session === null && aiStatus === "on")) return;
     refreshConsents();
     // Nur beim Start bzw. für ein anderes Konto; einen Fehlschlag holen Profil und Rückkehr in die App nach.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -991,6 +1037,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
       d.paused = false;
       return result;
+    };
+    /**
+     * „Erlaubnis widerrufen“ (lib/aiConsent.ts): sofort aus – auch für eine KI-Anfrage, die gleich losginge –, dann auf
+     * dem Server widerrufen (mit Konto für alle Geräte). Klappt das nicht, gilt der vorige Stand: Sonst brächte der
+     * nächste Blick auf den Server (GET /api/consents) die Zustimmung zurück.
+     */
+    const switchOffAiConsent = (): Promise<SwitchOffResult> => {
+      consentEpoch.current++;
+      const previous = state.aiConsent;
+      const who = owner;
+      return switchOffConsent({
+        switchOff: () => {
+          setApiAiConsent(null);
+          setState((st) => ({ ...st, aiConsent: answerAiConsent(false, who) }));
+        },
+        // KI-Anfragen laufen nicht im Hintergrund weiter wie ein Abgleich – nichts abzuwarten.
+        idle: () => Promise.resolve(),
+        remove: () => (hasServer() ? withdrawOnServer(() => api.withdrawConsent("ai")) : Promise.resolve("unsupported" as const)),
+        // Der Server speichert nichts, was auf dieser Einwilligung beruht (server/src/app.ts) – nichts zu vergessen.
+        deleted: () => {},
+        restore: () => {
+          setApiAiConsent(aiConsentVersion(previous, who));
+          setState((st) => ({ ...st, aiConsent: previous }));
+        },
+      });
     };
     return {
       ...state,
@@ -1285,11 +1356,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       ratingAverages: () =>
         Object.fromEntries(Object.entries(state.ratings).filter(([, r]) => r.count > 0).map(([id, r]) => [id, r.avg])),
-      setAiConsent: (aiConsent) => {
+      // Ohne update: Die Antwort gilt für diesen Besitzer und geht nicht in den Abgleich (lib/dataSync.ts); mit Konto kommt
+      // sie auf den anderen Geräten über GET /api/consents.
+      aiStatus,
+      giveAiConsent: async () => {
+        const who = owner;
+        consentEpoch.current++;
+        if (hasServer()) {
+          try {
+            await recordConsent(() => api.giveConsent("ai", AI_CONSENT_VERSION));
+          } catch (e) {
+            return e instanceof ApiError && e.code === "network" ? "offline" : "failed";
+          }
+        }
+        const answer = answerAiConsent(true, who);
         // Sofort, nicht erst nach dem nächsten Rendern: Gleich nach „Einverstanden“ geht die Anfrage los.
-        setApiAiConsent(aiConsent);
-        update((s) => ({ ...s, aiConsent }));
+        setApiAiConsent(answer.version);
+        setState((st) => ({ ...st, aiConsent: answer }));
+        return "done";
       },
+      switchOffAi: () => switchOffAiConsent(),
       server,
       defaultServer: DEFAULT_SERVER,
       setServer: (custom) => {
@@ -1316,7 +1402,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setDataSyncRequest((n) => n + 1);
       },
     };
-  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, owner, deviceId, backupStatus, syncStatus, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
+  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, owner, deviceId, backupStatus, syncStatus, aiStatus, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

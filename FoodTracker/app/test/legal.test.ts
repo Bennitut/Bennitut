@@ -553,6 +553,49 @@ describe("Speicherdauer in B4 (Community, Fotos, Bewertungen und Meldungen, Back
   });
 });
 
+describe("Einwilligung in die KI-Funktionen (B3, Backlog V0.2 Teil 4)", () => {
+  const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+  const b3 = (ki: Betrieb["ki"]) =>
+    datenschutz({ withServer: true }, COMPLETE, { weg: "b", ki, mail: "brevo" }).find((s) => s.title === "B3. KI-Funktionen")?.blocks ?? [];
+
+  it("sagt, dass der Server Zustimmung und Widerruf nachweist und für wen die Antwort gilt – mit und ohne Konto", () => {
+    for (const ki of ["claude", "ollama", "ollama-laptop"] as const) {
+      const text = b3(ki).join("\n");
+      for (const expected of [
+        "Deine Zustimmung und jeden Widerruf weist der Server nach, wie in B5 beschrieben (Art: KI-Funktionen)",
+        "Bist du angemeldet, gilt deine Antwort für dein Konto",
+        "auf deinen anderen Geräten fragt FoodTracker dann nicht noch einmal",
+        "wer sich mit einem anderen Konto anmeldet, wird selbst gefragt",
+        "Ohne Konto gilt sie für dieses Gerät; meldest du dich an, kommt sie wie in B2 beschrieben in dein Konto",
+        `„${de.aiConsent.revoke}“`,
+      ]) {
+        assert.ok(text.includes(expected), `${ki}: fehlt ${expected}`);
+      }
+    }
+  });
+
+  it("ohne KI: sagt, dass nichts an eine KI geht, eine Zustimmung aber trotzdem nachgewiesen wird", () => {
+    const text = b3("keine").join("\n");
+    assert.ok(text.includes("nichts an eine KI"), text);
+    assert.ok(text.includes("speichert der Server nur deine Antwort zum Nachweis, wie in B5 beschrieben (Art: KI-Funktionen)"), text);
+  });
+
+  it("nennt in B2 die Einwilligungen zu KI-Funktionen und Tagebuch, die beim Anmelden ins Konto kommen", () => {
+    const b2 = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title.startsWith("B2."))?.blocks.join("\n") ?? "";
+    assert.ok(b2.includes("Favoriten und Meldungen (B4) sowie deine Einwilligungen (B3, B5)"), b2);
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    const common = b3("claude").filter((b) => b.startsWith("Rechtsgrundlage: deine Einwilligung"));
+    assert.equal(common.length, 1);
+    const b2 = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title.startsWith("B2."))?.blocks ?? [];
+    for (const block of [...common, ...b3("keine"), ...b2.filter((b) => b.includes("(B3, B5)"))]) {
+      assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+    }
+  });
+});
+
 describe("Betrieb des Servers (Teil B: Kurz gesagt, B1 und B3)", () => {
   const sections = (betrieb: Betrieb) => datenschutz({ withServer: true }, COMPLETE, betrieb);
   const section = (betrieb: Betrieb, title: string) => {

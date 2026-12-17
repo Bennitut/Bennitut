@@ -10,7 +10,6 @@ import { SyncConsentCard, SyncConsentQuestion } from "../components/SyncConsent"
 import { Badge, Button, Card, Chip, ChipRow, Field, Muted, NutrientRow, Screen, ShowMore, SyncedInput, useAppTheme } from "../components/ui";
 import type { TKey } from "../i18n";
 import { providerName } from "../lib/account";
-import { hasAiConsent } from "../lib/aiConsent";
 import { api, hasServer } from "../lib/api";
 import { confirmAction } from "../lib/confirmDialog";
 import type { DataKind } from "../lib/dataSync";
@@ -61,7 +60,8 @@ export default function ProfileScreen() {
     isAdmin,
     deviceClaim,
     aiConsent,
-    setAiConsent,
+    aiStatus,
+    switchOffAi,
     historyRange: range,
     setHistoryRange,
   } = useStore();
@@ -81,8 +81,9 @@ export default function ProfileScreen() {
   const [switchingSyncOff, setSwitchingSyncOff] = useState(false);
   /** Bestätigung nach „Konto löschen“ (dann ist man abgemeldet). */
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
-  /** Bestätigung nach „Erlaubnis widerrufen“ (KI-Funktionen). */
-  const [aiRevoked, setAiRevoked] = useState(false);
+  /** Fehler bei „Erlaubnis widerrufen“ (KI-Funktionen); `revokingAi`, solange der Server widerruft. */
+  const [aiMessage, setAiMessage] = useState<string | null>(null);
+  const [revokingAi, setRevokingAi] = useState(false);
   // Beim Öffnen holen, was andere Geräte geändert haben (Tagebuch; mit Konto auch Plan, Vorrat und Einstellungen), und
   // die Einwilligungen – mit Konto gilt die des Kontos, auch ein Widerruf auf einem anderen Gerät.
   useFocusEffect(
@@ -238,6 +239,16 @@ export default function ProfileScreen() {
         ? { text: t(result === "deleted" ? "syncConsent.switchedOff" : "syncConsent.switchedOffLocal"), error: false }
         : { text: t(result === "offline" ? "syncConsent.switchOffOffline" : "syncConsent.switchOffFailed"), error: true },
     );
+  };
+
+  // „Erlaubnis widerrufen“ (lib/aiConsent.ts): gilt sofort; der Server weist den Widerruf nach, mit Konto gilt er für alle
+  // Geräte. Ohne Verbindung bleibt die Erlaubnis – sonst käme sie beim nächsten Blick auf den Server zurück.
+  const revokeAi = async () => {
+    setAiMessage(null);
+    setRevokingAi(true);
+    const result = await switchOffAi();
+    setRevokingAi(false);
+    if (result === "offline" || result === "failed") setAiMessage(t(result === "offline" ? "aiConsent.revokeOffline" : "aiConsent.revokeFailed"));
   };
 
   const importHistory = async () => {
@@ -475,25 +486,21 @@ export default function ProfileScreen() {
         {backupMessage ? <Text style={backupMessage.error ? styles.error : styles.text}>{backupMessage.text}</Text> : null}
       </Card>
 
-      {/* Einwilligung in die KI-Funktionen (lib/aiConsent.ts): ansehen und widerrufen. Ohne Server gibt es keine KI. */}
+      {/* Einwilligung in die KI-Funktionen (lib/aiConsent.ts) für den angemeldeten Besitzer: ansehen und widerrufen. Ohne
+          Server gibt es keine KI. */}
       {hasServer() ? (
         <Card title={t("aiConsent.profileTitle")} icon="🤖">
-          {hasAiConsent(aiConsent) ? (
+          {aiStatus === "on" && aiConsent.at ? (
             <>
               <Text style={styles.text}>{t("aiConsent.profileGranted", { date: formatDate(today(new Date(aiConsent.at)), i18n.language) })}</Text>
               <Muted>{t("aiConsent.profileGrantedHint")}</Muted>
-              <Button
-                label={t("aiConsent.revoke")}
-                variant="secondary"
-                onPress={() => {
-                  setAiConsent(null);
-                  setAiRevoked(true);
-                }}
-              />
+              {auth ? <Muted>{t("aiConsent.profileAccount")}</Muted> : null}
+              <Button label={t("aiConsent.revoke")} variant="secondary" loading={revokingAi} onPress={revokeAi} />
             </>
           ) : (
-            <Muted>{t(aiRevoked ? "aiConsent.revoked" : "aiConsent.profileNotYet")}</Muted>
+            <Muted>{t(aiStatus === "off" ? "aiConsent.revoked" : "aiConsent.profileNotYet")}</Muted>
           )}
+          {aiMessage ? <Text style={styles.error}>{aiMessage}</Text> : null}
         </Card>
       ) : null}
 

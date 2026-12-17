@@ -107,6 +107,20 @@ export async function recordConsent(give: () => Promise<void>): Promise<"recorde
 }
 
 /**
+ * Auf dem Server widerrufen (DELETE /api/consents/:kind) – was darauf beruht, löscht er dabei. Ein älterer Server ohne
+ * Einwilligungen antwortet mit 404: „unsupported“. Andere Fehler gehen weiter.
+ */
+export async function withdrawOnServer(withdraw: () => Promise<void>): Promise<"deleted" | "unsupported"> {
+  try {
+    await withdraw();
+    return "deleted";
+  } catch (e) {
+    if (unknownRoute(e)) return "unsupported";
+    throw e;
+  }
+}
+
+/**
  * „deleted“: aus und auf dem Server gelöscht; „local“: aus, aber der Server kann (noch) nicht löschen; „offline“ bzw.
  * „failed“: nicht geklappt, es gilt der vorige Stand.
  */

@@ -41,9 +41,12 @@
 //                                     # liegen danach als Dateien im Bildspeicher, die App zeigt sie vom Server
 //                                     # (Galerie, Rezeptbild, „Aus der Community“) und die geänderten Katalogrezepte;
 //                                     # danach die Einwilligung vor den KI-Funktionen: „Nicht jetzt“ schickt nichts,
-//                                     # „Einverstanden“ schickt mit Header (der Server ohne KI meldet das), danach
-//                                     # keine Frage mehr, ohne Header lehnt der Server ab, Widerruf im Profil, dann
-//                                     # fragt die App wieder; „Mindestalter“ in der Datenschutzerklärung; zuletzt
+//                                     # „Einverstanden“ weist der Server für das Gerät nach, die Anfrage geht mit
+//                                     # Header (der Server ohne KI meldet das), danach keine Frage mehr, ohne Header
+//                                     # lehnt der Server ab, Widerruf im Profil (auch auf dem Server), dann fragt die
+//                                     # App wieder; eine ältere Einwilligung nur auf dem Gerät weist der Server einmal
+//                                     # nachträglich nach, beim Registrieren kommt sie ins Konto, ein anderes Konto
+//                                     # wird gefragt; „Mindestalter“ in der Datenschutzerklärung; zuletzt
 //                                     # Profil → Server: andere Adresse (zweiter Test-Server, leere Datenbank) prüfen
 //                                     # und verwenden – abgemeldet, eigene Geräte-ID, Tagebuch dort; Umzug dieses
 //                                     # Servers auf eine leere Datenbank (die App gleicht von vorn ab); zurück
@@ -1211,9 +1214,13 @@ async function main() {
     await see("E-Mail-Adresse oder Passwort stimmt nicht.", "Anmelden nach dem Löschen");
     step("Konto löschen (falsch, dann richtig), danach keine Anmeldung und weder Tagebuch noch Plan, Vorrat, Rezepte oder Fotos des Kontos mehr; die Sicherung bleibt aus");
 
-    // Einwilligung vor den KI-Funktionen: Ohne „Einverstanden“ geht keine KI-Anfrage an den Server.
+    // Einwilligung vor den KI-Funktionen: Ohne „Einverstanden“ geht keine KI-Anfrage an den Server. Seit V0.2 Teil 4 weist
+    // der Server Zustimmung und Widerruf nach (/api/consents/ai) – ohne Konto für das Gerät, mit Konto für das Konto.
     const improveRequests = [];
     page.on("request", (r) => r.url().includes("/api/recipes/improve") && improveRequests.push(r.headers()["x-ai-consent"] ?? null));
+    const aiConsentRequests = [];
+    page.on("request", (r) => r.url().endsWith("/api/consents/ai") && aiConsentRequests.push({ method: r.method(), device: r.headers()["x-device-id"] }));
+    const aiConsentOf = async (headers) => (await (await fetch(`${API}/api/consents`, { headers })).json()).consents?.ai ?? null;
     const dialogTitle = () => page.getByText("KI-Funktionen erlauben?", { exact: true });
     const improveButton = () => button("✨ Text mit KI verbessern");
     await page.goto(`${site}/recipe/shakshuka`, { waitUntil: "networkidle" });
@@ -1226,7 +1233,8 @@ async function main() {
     await dialogTitle().waitFor({ state: "hidden", timeout: 5_000 });
     await page.waitForTimeout(300);
     if (improveRequests.length > 0) failures.push(`„Nicht jetzt“ hat trotzdem ${improveRequests.length} KI-Anfrage(n) geschickt`);
-    step("„Nicht jetzt“: Dialog zu, keine KI-Anfrage");
+    if (aiConsentRequests.length > 0) failures.push(`„Nicht jetzt“ hat trotzdem eine Einwilligung gemeldet: ${JSON.stringify(aiConsentRequests)}`);
+    step("„Nicht jetzt“: Dialog zu, keine KI-Anfrage, nichts auf dem Server");
 
     await improveButton().click();
     await see("KI-Funktionen erlauben?", "Frage nach „Nicht jetzt“ erneut");
@@ -1234,8 +1242,16 @@ async function main() {
     // Der Testserver hat keine KI: Die Anfrage kommt an (mit Einwilligung) und meldet das.
     await see("Auf diesem Server sind die KI-Funktionen nicht eingerichtet", "KI-Anfrage nach der Einwilligung");
     if (improveRequests.length !== 1 || improveRequests[0] !== String(AI_CONSENT_VERSION)) failures.push(`Nach „Einverstanden“: ${JSON.stringify(improveRequests)}`);
+    // Erst der Nachweis auf dem Server, dann die Anfrage – für dieses Gerät (ohne Konto).
+    const aiPut = aiConsentRequests.find((r) => r.method === "PUT");
+    if (!aiPut) failures.push("„Einverstanden“ ohne Nachweis auf dem Server (PUT /api/consents/ai)");
+    const aiDevice = aiPut?.device ?? "";
+    const aiGiven = await aiConsentOf({ "X-Device-Id": aiDevice });
+    if (aiGiven?.action !== "given" || aiGiven?.version !== AI_CONSENT_VERSION) failures.push(`Einwilligung nicht auf dem Server: ${JSON.stringify(aiGiven)}`);
     const consent = await page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").aiConsent);
-    if (consent?.version !== AI_CONSENT_VERSION || Number.isNaN(Date.parse(consent?.at))) failures.push(`Einwilligung nicht gespeichert: ${JSON.stringify(consent)}`);
+    if (consent?.on !== true || consent?.version !== AI_CONSENT_VERSION || consent?.owner !== `device:${aiDevice}` || Number.isNaN(Date.parse(consent?.at))) {
+      failures.push(`Einwilligung nicht für dieses Gerät gespeichert: ${JSON.stringify(consent)}`);
+    }
     await improveButton().click();
     await page.waitForTimeout(500);
     if (await dialogTitle().isVisible()) failures.push("Nach der Einwilligung wird trotzdem wieder gefragt");
@@ -1246,14 +1262,17 @@ async function main() {
       body: JSON.stringify({ text: { name: "Shakshuka" }, ingredients: [{ name: "Eier", amount: "4" }], cookMinutes: 20 }),
     });
     if (withoutHeader.status !== 403 || (await withoutHeader.json()).error !== "ai_consent_required") failures.push(`Server ohne Einwilligung: HTTP ${withoutHeader.status}`);
-    step("„Einverstanden“: Anfrage mit Einwilligung (Server ohne KI meldet das), danach keine Frage mehr; ohne Header lehnt der Server ab");
+    step("„Einverstanden“: der Server weist die Einwilligung für das Gerät nach, die Anfrage geht mit Einwilligung (Server ohne KI meldet das), danach keine Frage mehr; ohne Header lehnt der Server ab");
 
     await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
     await see("Erlaubt seit", "Einwilligung im Profil");
     await button("Erlaubnis widerrufen").click();
     await see("Widerrufen. Vor der nächsten KI-Funktion fragt FoodTracker wieder.", "Widerruf im Profil");
     await page.waitForTimeout(300);
-    if (await page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").aiConsent)) failures.push("Einwilligung nach dem Widerruf noch gespeichert");
+    const revokedAi = await page.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").aiConsent);
+    if (revokedAi?.on !== false) failures.push(`Einwilligung nach dem Widerruf noch an: ${JSON.stringify(revokedAi)}`);
+    const aiWithdrawn = await aiConsentOf({ "X-Device-Id": aiDevice });
+    if (aiWithdrawn?.action !== "withdrawn") failures.push(`Widerruf nicht auf dem Server: ${JSON.stringify(aiWithdrawn)}`);
     await page.goto(`${site}/recipe/shakshuka`, { waitUntil: "networkidle" });
     await improveButton().click();
     await see("KI-Funktionen erlauben?", "Frage nach dem Widerruf");
@@ -1261,7 +1280,92 @@ async function main() {
     await page.waitForURL(/\/legal$/);
     await see("FoodTracker hat kein Mindestalter", "Abschnitt Mindestalter (mit Server)");
     if (improveRequests.length !== 2) failures.push(`Nach dem Widerruf trotzdem gesendet: ${JSON.stringify(improveRequests)}`);
-    step("Widerruf im Profil, danach fragt die App wieder; „Mindestalter“ in der Datenschutzerklärung");
+    step("Widerruf im Profil (auf dem Server nachgewiesen), danach fragt die App wieder; „Mindestalter“ in der Datenschutzerklärung");
+
+    // Eine Einwilligung von vor V0.2 Teil 4 lag nur auf dem Gerät (und galt für alle darauf): Nach dem Update weist der
+    // Server sie einmal nachträglich nach, für das Gerät. Wer sich auf dem Gerät registriert, nimmt sie ins Konto mit
+    // (wie alles, was das Gerät ohne Konto hat); wer sich danach mit einem anderen Konto anmeldet, wird gefragt.
+    const legacyAiContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await legacyAiContext.addInitScript((at) => {
+      if (sessionStorage.getItem("e2e-legacy-ai")) return;
+      sessionStorage.setItem("e2e-legacy-ai", "1");
+      localStorage.setItem("foodtracker/state/v2", JSON.stringify({ aiConsent: { version: 3, at } }));
+    }, "2026-12-04T09:00:00.000Z");
+    const legacyAi = await legacyAiContext.newPage();
+    legacyAi.on("pageerror", (e) => failures.push(`JavaScript-Fehler (ältere Einwilligung): ${e.message}`));
+    const legacyAiRequests = [];
+    legacyAi.on("request", (r) => r.url().endsWith("/api/consents/ai") && legacyAiRequests.push({ method: r.method(), device: r.headers()["x-device-id"] }));
+    const legacyImprove = [];
+    legacyAi.on("request", (r) => r.url().includes("/api/recipes/improve") && legacyImprove.push(r.headers()["x-ai-consent"] ?? null));
+    const aiStateOf = () => legacyAi.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").aiConsent);
+    await legacyAi.goto(`${site}/recipe/shakshuka`, { waitUntil: "networkidle" });
+    for (let i = 0; i < 50 && !legacyAiRequests.some((r) => r.method === "PUT"); i++) await legacyAi.waitForTimeout(100);
+    const legacyDevice = legacyAiRequests.find((r) => r.method === "PUT")?.device ?? "";
+    if (!legacyDevice) failures.push("Ältere Einwilligung nicht nachträglich nachgewiesen");
+    const legacyGiven = await aiConsentOf({ "X-Device-Id": legacyDevice });
+    if (legacyGiven?.action !== "given" || legacyGiven?.version !== AI_CONSENT_VERSION) failures.push(`Ältere Einwilligung nicht auf dem Server: ${JSON.stringify(legacyGiven)}`);
+    const adopted = await aiStateOf();
+    if (adopted?.on !== true || adopted?.owner !== `device:${legacyDevice}` || adopted?.at !== "2026-12-04T09:00:00.000Z") failures.push(`Ältere Einwilligung nicht dem Gerät zugeordnet: ${JSON.stringify(adopted)}`);
+    await legacyAi.reload({ waitUntil: "networkidle" });
+    await legacyAi.waitForTimeout(1000);
+    if (legacyAiRequests.filter((r) => r.method === "PUT").length !== 1) failures.push(`Ältere Einwilligung mehrmals nachgewiesen: ${JSON.stringify(legacyAiRequests)}`);
+    await legacyAi.getByRole("button", { name: "✨ Text mit KI verbessern", exact: true }).click();
+    await legacyAi.getByText("Auf diesem Server sind die KI-Funktionen nicht eingerichtet", { exact: false }).first().waitFor({ timeout: 10_000 });
+    if (await legacyAi.getByText("KI-Funktionen erlauben?", { exact: true }).isVisible()) failures.push("Mit der älteren Einwilligung trotzdem gefragt");
+    if (legacyImprove.length !== 1 || legacyImprove[0] !== String(AI_CONSENT_VERSION)) failures.push(`KI-Anfrage mit der älteren Einwilligung: ${JSON.stringify(legacyImprove)}`);
+    step("Ältere Einwilligung (nur auf dem Gerät): nach dem Update einmal nachträglich auf dem Server nachgewiesen, die KI-Funktion ohne neue Frage");
+
+    const signInOn = async (target, mail, password, register) => {
+      await target.goto(`${site}/login`, { waitUntil: "networkidle" });
+      if (register) {
+        await target.getByRole("button", { name: "Registrieren", exact: true }).click();
+        await target.getByLabel("Name (optional)", { exact: true }).fill(register);
+      }
+      await target.getByLabel("E-Mail", { exact: true }).fill(mail);
+      await target.getByLabel("Passwort", { exact: true }).fill(password);
+      await target.getByRole("button", { name: register ? "Konto anlegen" : "Anmelden", exact: true }).last().click();
+      await target.getByText(`Angemeldet als ${register ?? "Anderes Konto"}`, { exact: false }).first().waitFor({ timeout: 10_000 });
+      // Gerät übernommen und Einwilligungen des Kontos geholt: Danach gehört die Antwort dem Konto (bzw. ist offen).
+      const session = await target.evaluate(() => JSON.parse(localStorage.getItem("foodtracker.session.v1") ?? "{}"));
+      for (let i = 0; i < 50; i++) {
+        const state = await target.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+        if (state.claimedFor === session.user?.id) break;
+        await target.waitForTimeout(100);
+      }
+      await target.waitForTimeout(500);
+      return session;
+    };
+    const aiAccount = await signInOn(legacyAi, "ki-geraet@example.org", "Passwort für die KI 123", "KI Gerät");
+    const accountAi = await aiConsentOf({ Authorization: `Bearer ${aiAccount.token}` });
+    if (accountAi?.action !== "given" || accountAi?.version !== AI_CONSENT_VERSION) failures.push(`Einwilligung des Geräts nicht im Konto: ${JSON.stringify(accountAi)}`);
+    const afterRegister = await aiStateOf();
+    if (afterRegister?.on !== true || afterRegister?.owner !== `user:${aiAccount.user?.id}`) failures.push(`Nach dem Registrieren gilt nicht die Einwilligung des Kontos: ${JSON.stringify(afterRegister)}`);
+    await legacyAi.goto(`${site}/recipe/shakshuka`, { waitUntil: "networkidle" });
+    await legacyAi.getByRole("button", { name: "✨ Text mit KI verbessern", exact: true }).click();
+    await legacyAi.getByText("Auf diesem Server sind die KI-Funktionen nicht eingerichtet", { exact: false }).first().waitFor({ timeout: 10_000 });
+    if (await legacyAi.getByText("KI-Funktionen erlauben?", { exact: true }).isVisible()) failures.push("Nach dem Registrieren trotzdem gefragt");
+    await legacyAi.goto(`${site}/profile`, { waitUntil: "networkidle" });
+    await legacyAi.getByText("Die Erlaubnis gilt für dein Konto", { exact: false }).first().waitFor({ timeout: 10_000 });
+    step("Registrieren auf diesem Gerät: Die Einwilligung des Geräts kommt ins Konto, keine neue Frage; das Profil sagt, dass sie fürs Konto gilt");
+
+    await fetch(`${API}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "anderes-konto@example.org", password: "Passwort vom anderen Konto", name: "Anderes Konto" }),
+    });
+    await legacyAi.getByRole("button", { name: "Abmelden", exact: true }).click();
+    await legacyAi.getByText("Nicht angemeldet", { exact: false }).first().waitFor({ timeout: 10_000 });
+    const otherAccount = await signInOn(legacyAi, "anderes-konto@example.org", "Passwort vom anderen Konto", null);
+    if ((await aiConsentOf({ Authorization: `Bearer ${otherAccount.token}` })) !== null) failures.push("Das andere Konto hat eine Einwilligung, ohne gefragt worden zu sein");
+    await legacyAi.goto(`${site}/recipe/shakshuka`, { waitUntil: "networkidle" });
+    const beforeOther = legacyImprove.length;
+    await legacyAi.getByRole("button", { name: "✨ Text mit KI verbessern", exact: true }).click();
+    await legacyAi.getByText("KI-Funktionen erlauben?", { exact: true }).waitFor({ timeout: 10_000 });
+    await legacyAi.getByRole("button", { name: "Nicht jetzt", exact: true }).click();
+    await legacyAi.waitForTimeout(300);
+    if (legacyImprove.length !== beforeOther) failures.push("Das andere Konto hat ohne Einwilligung eine KI-Anfrage geschickt");
+    step("Anmelden mit einem anderen Konto auf diesem Gerät: Es wird gefragt, die Einwilligung des vorigen Kontos gilt nicht");
+    await legacyAiContext.close();
 
     // Server-Adresse (9.2 Teil 7): Profil → Server – ein Gerät, angemeldet beim Standard-Server, wechselt zu einem
     // anderen Server mit leerer Datenbank: abgemeldet (auch beim bisherigen Server), eigene Geräte-ID dort, das

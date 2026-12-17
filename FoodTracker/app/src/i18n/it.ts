@@ -781,6 +781,9 @@ export const it: Dictionary = {
     profileNotYet: "Non ancora consentite. FoodTracker te lo chiede prima che una funzione IA invii dati per la prima volta.",
     revoke: "Revoca il permesso",
     revoked: "✓ Permesso revocato. Prima della prossima funzione IA, FoodTracker te lo chiederà di nuovo.",
+    revokeOffline: "Il server non è raggiungibile in questo momento – il permesso resta. Riprova più tardi.",
+    revokeFailed: "Non è stato possibile revocare il permesso, che resta. Riprova più tardi.",
+    profileAccount: "Il permesso vale per il tuo account – sugli altri tuoi dispositivi FoodTracker non te lo chiede di nuovo. Chi accede con un altro account riceve la domanda a sua volta.",
   },
   diaryConsent: {
     title: "Salvare il diario sul server?",
