@@ -128,7 +128,10 @@ ist **V0.2 Teil 5 fertig** (ins Nutzerverzeichnis nur mit Zustimmung – beim Re
 aus; die Suche dort findet niemanden mehr über die E-Mail-Adresse; B2). Seit 5 Uhr ist **V0.2 fertig** (Schluss: Teil
 B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer – **vor dem Mergen muss die
 Repository-Variable `FOODTRACKER_API_URL` stehen**, sonst baut der Pages-Workflow keine neue Web-Version; anlegen
-Benjamin bzw. Claude im Chat); weiter mit V0.3 (Aufgabe 19). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+Benjamin bzw. Claude im Chat); weiter mit V0.3 (Aufgabe 19). Seit 18.12.2026, 9 Uhr ist **V0.3 Teil 1a fertig** (Server:
+höchstens 50 MB Fotos je Konto – eigene Rezepte, „Nur ich“-Fotos, Galerie und geteilte Rezepte zusammen, `PHOTO_QUOTA_MB`;
+der Abgleich speichert darüber das Rezept ohne das neue Foto, Galerie und Teilen melden 413 `storage_full`), als
+Nächstes Teil 1b (die App zeigt den Platz im Profil). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -475,7 +478,39 @@ Reihenfolge:
   `web:account` prüft jetzt mit echtem Server das Impressum ohne „Entwurf“ und den Link zum Formular. Ohne Server zeigt
   die App „Entwurf“ mit dem fehlenden zweiten Kontaktweg (der Web-Rauchtest erwartet das so). Damit ist V0.2 (Aufgabe
   18) fertig.
-- [ ] **V0.3 = Aufgabe 19** (Grenzen für einen Server für andere), Teilschritte wie dort.
+- [ ] **V0.3 = Aufgabe 19** (Grenzen für einen Server für andere), in diesen Teilschritten:
+- [x] **V0.3 Teil 1a (Server): höchstens 50 MB Fotos je Konto** – erledigt 18.12.2026: Neu `storage/photoQuota.ts`. Es
+  zählen alle Dateien im Bildspeicher, die einem Besitzer gehören: Fotos eigener Rezepte und „Nur ich“-Fotos aus dem
+  Abgleich, Fotos in der Galerie (`recipe_photos`) und Fotos geteilter Rezepte; öffentliche Fotos im Abgleich zeigen auf
+  die Datei der Galerie und zählen dort einmal. Die Größe je Datei merkt sich die neue Tabelle `image_sizes` (Migration
+  10, nur Schlüssel und Bytes, ohne Besitzer) – wem ein Foto gehört, steht weiter nur bei den Daten, deshalb stimmt die
+  Zählung auch nach Übernahme ins Konto, Löschen oder Widerruf ohne eigene Buchführung; Fotos von vor dem Update liest der
+  Server beim ersten Zählen einmal aus dem Bildspeicher. Grenze `PHOTO_QUOTA_MB` (Standard 50 – Benjamins Antwort vom
+  11.12.2026; 0 = keine; Unklares lässt den Server nicht starten), im Serverfenster hinter „Fotos:“. Was darüber geht:
+  Der Abgleich speichert den Eintrag ohne das neue Foto und sagt es in der Antwort (`photoQuota: { refused, usedBytes,
+  limitBytes }`) – die App behält das Foto dann auf dem Gerät (so schon heute bei Fotos, die der Server nicht lesen
+  kann); ersetzte und gelöschte Fotos zählen im selben Abgleich gleich nicht mehr. Fotos für die Galerie und geteilte
+  Rezepte mit neuem Foto lehnt der Server mit `413 storage_full` (samt `usedBytes`, `limitBytes`) ab, ohne etwas zu
+  speichern; ein Rezept ohne Foto geht weiter. Neu `GET /api/storage` (nur mit Konto) für die Zeile im Profil (Teil
+  1b). App: Text `errors.storage_full` mit der Grenze in fünf Sprachen (beim Teilen sichtbar), `errorParams` nennt
+  `limit`. 15 neue Server-Tests in SQLite und Postgres (694) – jede Regel gegen eine absichtlich kaputte Fassung geprüft
+  (Galerie nicht gezählt, `>=` statt `>`, ersetztes Foto nicht herausgerechnet, Größe nicht gemerkt, keine Prüfung beim
+  Teilen: rot) –, 2 neue App-Tests (508); Web-Export und Web-Rauchtest grün. Vorläufige Entscheidungen: (1) Im Abgleich
+  kein `413 sync_full` für die ganze Anfrage wie in der Idee vorgeschlagen – sonst stünde wegen eines Fotos der
+  Abgleich von Favoriten, Texten, Fotos und Verlauf still, und die App meldete jede Minute „keine Verbindung“; stattdessen
+  ohne das Foto, das auf dem Gerät bleibt. (2) 50 MB = 50 × 1024 × 1024 Bytes. (3) Ohne Konto gilt die Grenze je
+  Geräte-ID (frei erfindbar, also kein Schutz) – das schließt Teil 2. (4) Zwei Anfragen desselben Kontos genau
+  gleichzeitig können die Grenze um ein paar Fotos überschreiten (Schutz vor Missbrauch, keine Abrechnung).
+- [ ] **V0.3 Teil 1b (App): Platz für Fotos zeigen.** Im Profil unter 🔐 Konto „Fotos im Konto: 12,3 von 50 MB“ (`GET
+  /api/storage`, ältere Server ohne die Schnittstelle: keine Zeile); kam im Abgleich `photoQuota`, dort und auf „Heute“
+  der Hinweis, dass neue Fotos nur auf diesem Gerät bleiben, bis Platz frei ist. Beim öffentlichen Foto für die Galerie
+  die Meldung des Servers statt „Ohne Verbindung zum Server wurde das Foto nur privat gespeichert.“ (heute bei jedem
+  Fehler, auch `photo_limit`) plus „nur privat gespeichert“. Fünf Sprachen, `web:account` mit kleinem `PHOTO_QUOTA_MB`.
+- [ ] **V0.3 Teil 2: Öffentliche Fotos und geteilte Rezepte nur mit Konto** (Moderation, Löschen und der Platz aus Teil 1
+  hängen dann an einem Konto; ohne Konto sagt die App, wofür es eins braucht). Datenschutzerklärung prüfen.
+- [ ] **V0.3 Teil 3: Fotos für die Erkennung vorher auf etwa 1600 px verkleinern** (Mahlzeit, Kassenbon).
+- [ ] **V0.3 Teil 4: Fremde Bildadressen in Admin-Änderungen ablehnen** (`PUT /api/admin/recipes/:id`).
+- [ ] **V0.3 Teil 5: „Abbrechen“ beendet auch die laufende KI-Anfrage** (AbortSignal bis zu Claude bzw. Ollama).
 - [ ] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
   statt Platzhalter; kurze Anleitung `docs/TESTER.md` in Deutsch und Englisch: Web-Version öffnen, am iPhone „Zum
   Home-Bildschirm“, Konto anlegen, erste Anfrage kann bis zu einer Minute dauern (Render schläft), KI-Funktionen sind
@@ -2084,7 +2119,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   - 18.12.2026: fertig in den Teilschritten V0.2 Teile 1 bis 5 (11. bis 18.12.2026) und dem Schluss unter „Vorrang 0“ –
     Einwilligungen vor Sicherung, Abgleich, KI-Funktionen und Nutzerverzeichnis, auf dem Server nachgewiesen und
     widerrufbar; Teil B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer.
-- [ ] **19. Grenzen für einen Server für andere:** Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026, `413 sync_full`),
+- [ ] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; Teil 1a seit 18.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
   öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung vorher auf etwa 1600 px verkleinern,
   fremde Bildadressen in Admin-Änderungen ablehnen, „Abbrechen“ beendet auch die laufende KI-Anfrage. Ideen
   „Speicherplatz je Konto begrenzen“, „Fotos ohne Konto“, „Fotos für die Erkennung verkleinern“, „Katalogfotos nur über
@@ -2118,6 +2153,9 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Platz für Fotos im Admin-Bereich:** Die Liste der Konten zeigt je Konto die Zahl der Fotos und geteilten Rezepte,
+  aber nicht, wie viel Platz es belegt. Mit `PhotoQuota.usage` (V0.3 Teil 1a) ginge „12,3 von 50 MB“ je Konto – hilft
+  Benjamin zu sehen, ob 50 MB passen, sobald Tester:innen dabei sind. Niedrige Priorität. (18.12.2026)
 - **Videos: zweiter Durchgang für die Lücken:** Seit 18.12.2026 ist jede Sprache einmal ganz durchgesehen; ohne Video
   sind noch it 75, fr 36, es 35, en 5 und de 4 Rezepte. Ein zweiter Durchgang mit anderen Suchbegriffen (Landesname,
   Hauptzutat, „ricetta“/„recette“/„receta“) fände vor allem auf Italienisch noch manches – niedrige Priorität, die App
@@ -2352,10 +2390,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   aber nicht (`Ai.generate` kennt kein AbortSignal) – das Ergebnis wird nur verworfen. Bei Claude kostet die Anfrage
   trotzdem. (04.12.2026)
 
-- **Speicherplatz je Konto begrenzen:** Ein Konto darf heute bis zu 3000 eigene Rezepte mit Foto (je bis rund 1,5 MB)
+- ✅ **Speicherplatz je Konto begrenzen:** Ein Konto darf heute bis zu 3000 eigene Rezepte mit Foto (je bis rund 1,5 MB)
   und 2000 „Nur ich“-Fotos speichern – mehrere GB; Konten sind kostenlos (10 pro Stunde und Adresse). Bei Neon gratis
   (5 GB Fotos, 1 GB Datenbank) könnte so jemand den Speicher füllen. Vor dem Start für andere eine Grenze in Bytes je
-  Konto (z. B. 200 MB Fotos) im Bildspeicher mitzählen und mit `413 sync_full` melden. (27.11.2026)
+  Konto (z. B. 200 MB Fotos) im Bildspeicher mitzählen und mit `413 sync_full` melden. (27.11.2026) Erledigt
+  18.12.2026: 50 MB je Konto im Server (V0.3 Teil 1a, `PHOTO_QUOTA_MB`) – im Abgleich ohne das neue Foto statt `413
+  sync_full`, bei Galerie und Teilen `413 storage_full`; die Anzeige in der App folgt mit Teil 1b.
 - **Fotos ohne Konto:** Fotos für die Galerie gehen auch ohne Konto (5 je Gerät und Rezept, Geräte-IDs frei erfindbar);
   seit 9.3 bremst nur noch die Grenze von 60 Uploads pro Stunde und Adresse. Für einen Server für andere überlegen,
   öffentliche Fotos und geteilte Rezepte nur mit Konto anzunehmen (Moderation und Löschen hängen dann an einem Konto).
