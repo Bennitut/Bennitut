@@ -178,8 +178,9 @@ describe("Katalog-Medien", () => {
       for (const language of languages) expect(VIDEO_LANGUAGES as readonly (string | undefined)[], r.id).toContain(language);
       expect(new Set(languages).size, r.id).toBe(languages.length);
     }
-    // Stand 24.11.2026: 193 deutsche Videos; die übrigen Sprachen kommen nach und nach dazu (siehe BACKLOG.md).
-    expect(Object.keys(RECIPE_VIDEOS.de).length).toBeGreaterThanOrEqual(190);
+    // Stand 17.12.2026, 21 Uhr: 208 deutsche Videos (Tofu-Scramble bis Enchiladas mit Süßkartoffel nachgetragen) –
+    // Untergrenze, damit beim Eintragen neuer Etappen keins verloren geht.
+    expect(Object.keys(RECIPE_VIDEOS.de).length).toBeGreaterThanOrEqual(208);
     // Stand 05.12.2026: 231 englische Videos – Untergrenze, damit beim Eintragen neuer Etappen keins verloren geht.
     expect(Object.keys(RECIPE_VIDEOS.en).length).toBeGreaterThanOrEqual(231);
     // Stand 09.12.2026, 11 Uhr: 201 spanische Videos (Katalog einmal ganz durchgesehen).
