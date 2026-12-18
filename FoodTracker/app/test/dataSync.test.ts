@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { openSqlite } from "../../server/src/storage/db";
 import { MemoryImageStore, imageKeyOf } from "../../server/src/storage/images";
 import { migrate } from "../../server/src/storage/migrations";
+import { PhotoQuota } from "../../server/src/storage/photoQuota";
 import { SyncStore } from "../../server/src/storage/sync";
 import { USER_DATA, UserDataSyncBody, syncUserData } from "../../server/src/sync/userData";
 import {
@@ -106,12 +107,14 @@ class Device {
 /**
  * Derselbe Abgleich wie im Server (POST /api/sync, Datenbank SQLite im Speicher) – mit derselben Prüfung der Anfrage.
  * `gallery`: öffentliche Fotos der Galerie (ID → Rezept und Pfad), wie sie der Server in recipe_photos findet.
+ * `photoQuotaBytes`: Platz für Fotos je Konto wie PHOTO_QUOTA_MB (server/src/storage/photoQuota.ts); ohne keine Grenze.
  */
-async function server() {
+async function server(options: { photoQuotaBytes?: number } = {}) {
   const db = openSqlite(":memory:");
   await migrate(db);
   const store = new SyncStore(db);
   const images = new MemoryImageStore();
+  const quota = options.photoQuotaBytes === undefined ? undefined : new PhotoQuota(db, images, options.photoQuotaBytes);
   const gallery = new Map<string, { recipeId: string; uri: string }>();
   const lookup = async (ids: readonly string[]) => new Map(ids.flatMap((id) => (gallery.has(id) ? [[id, gallery.get(id)!] as const] : [])));
   const requests: DataSyncRequest[] = [];
@@ -121,7 +124,7 @@ async function server() {
       requests.push(request);
       // Wie über HTTP: JSON hin und zurück, und der Server prüft die Anfrage (400 bei allem, was er nicht annimmt).
       const body = UserDataSyncBody.parse(JSON.parse(JSON.stringify(request)));
-      return JSON.parse(JSON.stringify(await syncUserData(store, owner, body, images, lookup))) as DataSyncResponse;
+      return JSON.parse(JSON.stringify(await syncUserData(store, owner, body, images, lookup, quota))) as DataSyncResponse;
     };
   const run = async (device: Device, owner = "user:1") => {
     device.state = (await syncData(device.state, owner, call(owner))).apply(device.state);
@@ -601,6 +604,49 @@ describe("Abgleich eigener Rezepte, Favoriten und Texte mit dem Konto", () => {
     assert.equal(images.keys().length, 2);
     assert.notEqual(findOwn(d, "eigen_a")?.media?.image?.server, known?.server);
     assert.equal(photoUri(findOwn(d, "eigen_a")), jpeg(1));
+  });
+
+  it("meldet Fotos, die im Konto keinen Platz mehr hatten – sie bleiben auf dem Gerät (V0.3 Teil 1b)", async () => {
+    const { call } = await server({ photoQuotaBytes: 2500 });
+    // Je rund 1500 Bytes: Das erste passt, das zweite nicht mehr.
+    const d = new Device({ settings: settings(), myRecipes: [withPhoto("eigen_a", jpeg(1, 1500)), withPhoto("eigen_b", jpeg(2, 1500))] }, true);
+    const first = await syncData(d.state, "user:1", call("user:1"));
+    d.state = first.apply(d.state);
+    assert.deepEqual(first.photoQuota, { refused: 1, usedBytes: 1505, limitBytes: 2500 });
+    assert.equal(first.imagesSent, 2);
+    // Beide Fotos bleiben auf dem Gerät; einen Pfad im Konto hat nur das, das Platz hatte.
+    assert.equal(photoUri(findOwn(d, "eigen_a")), jpeg(1, 1500));
+    assert.equal(photoUri(findOwn(d, "eigen_b")), jpeg(2, 1500));
+    assert.equal(["eigen_a", "eigen_b"].filter((id) => findOwn(d, id)?.media?.image?.server).length, 1);
+    assert.deepEqual(d.pending(), []);
+
+    // Ohne neue Fotos meldet der Abgleich nichts – auch nicht, wenn ein Rezept mit Foto im Konto geändert wird (es geht
+    // mit dem Pfad hoch, nicht mit dem Foto).
+    const stored = ["eigen_a", "eigen_b"].find((id) => findOwn(d, id)?.media?.image?.server)!;
+    d.change((s) => ({ favoriteIds: ["linsen_dal"], myRecipes: s.myRecipes.map((r) => (r.id === stored ? { ...r, name: "Umbenannt" } : r)) }));
+    const quiet = await syncData(d.state, "user:1", call("user:1"));
+    d.state = quiet.apply(d.state);
+    assert.equal(quiet.photoQuota, null);
+    assert.equal(quiet.imagesSent, 0);
+
+    // Platz geschaffen (das Rezept mit Foto im Konto gelöscht), dann ein neues „Nur ich“-Foto: Es hat Platz.
+    const photo: MyPhoto = { id: "foto-1", recipeId: "shakshuka", uri: jpeg(3, 500), public: false, remoteId: null, createdAt: "2026-12-18T01:00:00.000Z" };
+    d.change((s) => ({ myRecipes: s.myRecipes.filter((r) => r.id !== stored), myPhotos: [photo] }));
+    const freed = await syncData(d.state, "user:1", call("user:1"));
+    assert.equal(freed.photoQuota, null);
+    assert.equal(freed.imagesSent, 1);
+  });
+
+  it("zählt Fotos ohne Platz über mehrere Anfragen eines Abgleichs zusammen", async () => {
+    // Fotos mit je rund 1,4 MB: höchstens zwei je Anfrage (UPLOAD_CHARS), Platz für eines.
+    const { call, requests } = await server({ photoQuotaBytes: 1_500_000 });
+    const big = [1, 2, 3].map((n) => withPhoto(`eigen_${n}`, jpeg(n, 1_400_000)));
+    const d = new Device({ settings: settings(), myRecipes: big }, true);
+    const outcome = await syncData(d.state, "user:1", call("user:1"));
+    assert.ok(requests.length >= 2, `${requests.length} Anfragen`);
+    assert.equal(outcome.photoQuota?.refused, 2);
+    assert.equal(outcome.photoQuota?.limitBytes, 1_500_000);
+    assert.equal(outcome.imagesSent, 3);
   });
 
   it("teilt viele große Fotos auf mehrere Anfragen auf", async () => {

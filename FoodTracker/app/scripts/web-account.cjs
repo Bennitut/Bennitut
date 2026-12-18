@@ -32,7 +32,10 @@
 //                                     # Server löscht alles Abgeglichene samt Fotos, wieder einschalten gleicht von
 //                                     # vorn ab), Widerruf auf einem anderen Gerät (der nächste Abgleich bekommt
 //                                     # 403, die App schaltet ihn aus; kennt der Server keine Einwilligung, fragt
-//                                     # sie neu), Konto löschen
+//                                     # sie neu), Platz für Fotos im Konto (PHOTO_QUOTA_MB=1: Zeile im Profil,
+//                                     # älterer Server ohne; voll: öffentliches Foto nur privat mit der Meldung
+//                                     # des Servers, im Abgleich ohne Foto im Konto, Hinweis auf „Heute“ und im
+//                                     # Profil, nach dem Löschen wieder Platz), Konto löschen
 //                                     # (falsch/richtig, Fotos danach weg, die Sicherung bleibt danach aus);
 //                                     # dabei die Sicherung des Tagebuchs in der Datenbank (Umzug einer Datei aus
 //                                     # data/diary/ beim Start, Eintrag vom Gerät landet im Konto, im Export und ist
@@ -64,6 +67,8 @@ const path = require("node:path");
 
 // Fassung der Einwilligung vor den KI-Funktionen, wie die App sie speichert und im Header schickt (lib/aiConsent.ts).
 const { AI_CONSENT_VERSION } = require("tsx/cjs/api").require("../src/lib/aiConsent.ts", __filename);
+// Zahlen für „📷 Fotos im Konto: … von … MB“, wie das Profil sie zeigt (lib/photoSpace.ts).
+const { photoSpaceMb } = require("tsx/cjs/api").require("../src/lib/photoSpace.ts", __filename);
 
 const APP = path.resolve(__dirname, "..");
 const SERVER = path.resolve(APP, "../server");
@@ -214,6 +219,9 @@ async function startServer(dataDir, port = PORT) {
       ALLOW_DEV_LOGIN: "",
       ANTHROPIC_API_KEY: "",
       OLLAMA_URL: "http://127.0.0.1:9",
+      // Platz für Fotos je Konto (V0.3 Teil 1b): 1 MB statt 50 – die Fotos der übrigen Schritte haben je nur wenige KB,
+      // für den vollen Platz füllt der Schritt dazu bis auf 2 KB auf.
+      PHOTO_QUOTA_MB: "1",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -1231,6 +1239,135 @@ async function main() {
       page.off("response", onRefusal);
       refusalExpected = false;
       step("Widerruf auf einem anderen Gerät: Der nächste Abgleich bekommt 403, die App schaltet ihn hier aus und sendet nichts mehr; kennt der Server keine Einwilligung, fragt sie neu, nach dem Ja gleicht sie von vorn ab");
+    }
+
+    // Platz für Fotos im Konto (V0.3 Teil 1b, Test-Server mit PHOTO_QUOTA_MB=1): Ohne GET /api/storage (älterer Server)
+    // zeigt das Profil keine Zeile, sonst „📷 Fotos im Konto: … von 1 MB“. Bis auf 2 KB gefüllt (zwei Fotos über die
+    // Schnittstelle der Galerie) nimmt der Server ein öffentliches Foto für die Galerie nicht mehr an: Die App zeigt seine
+    // Meldung und „nur privat gespeichert“ statt „Ohne Verbindung …“. Das private Foto hat auch im Abgleich keinen Platz –
+    // im Konto steht es ohne Foto, auf dem Gerät bleibt es, und auf „Heute“ und im Profil steht der Hinweis. Der gilt für
+    // die Sitzung, deshalb hier ohne Neuladen weiter (Plan → Rezept → zurück). Ist wieder Platz, hat das nächste neue Foto
+    // Platz, und der Hinweis ist weg.
+    {
+      const asAccount = async () => ({ "Content-Type": "application/json", Authorization: `Bearer ${await currentToken()}` });
+      const storageOf = async () => (await (await fetch(`${API}/api/storage`, { headers: await asAccount() })).json()).photos ?? null;
+      const spaceLine = (usage) => {
+        if (!usage) return "(GET /api/storage ohne Antwort)";
+        const { used, limit } = photoSpaceMb(usage);
+        const de = (n) => new Intl.NumberFormat("de", { maximumFractionDigits: 1 }).format(n);
+        return `📷 Fotos im Konto: ${de(used)} von ${de(limit)} MB`;
+      };
+      const newestPhoto = () =>
+        page.evaluate(() => [...(JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").myPhotos ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null);
+      const openPlannedRecipe = async () => {
+        await page.getByText(/^\d+([,.]\d)? Portion\(en\)/).first().click();
+        await page.waitForURL(/\/recipe\//);
+        return decodeURIComponent(new URL(page.url()).pathname.split("/").pop());
+      };
+      const hint = "Dein Platz für Fotos im Konto ist voll (bis 1 MB): Neue Fotos bleiben vorerst nur auf diesem Gerät.";
+
+      await page.route(`${API}/api/storage`, (route) =>
+        route.fulfill({ status: 404, headers: { "Access-Control-Allow-Origin": site }, contentType: "application/json", body: JSON.stringify({ error: "not_found" }) }),
+      );
+      await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await see("sind auf allen deinen Geräten gleich", "Abgleich vor dem Platz für Fotos");
+      if (await page.getByText("Fotos im Konto", { exact: false }).count()) failures.push("Zeile „Fotos im Konto“ ohne GET /api/storage (älterer Server)");
+      await page.unroute(`${API}/api/storage`);
+      await page.reload({ waitUntil: "networkidle" });
+      const start = await storageOf();
+      if (start?.limitBytes !== 1024 * 1024) failures.push(`GET /api/storage mit PHOTO_QUOTA_MB=1: ${JSON.stringify(start)}`);
+      await see(spaceLine(start), "Zeile „Fotos im Konto“ im Profil");
+
+      // Bis auf 2 KB füllen, mit Fotos von höchstens 500 KB (die Galerie nimmt data-URIs bis 700 000 Zeichen). Der Server
+      // prüft nur die ersten Bytes, also genügt das kleine JPEG mit Füllbytes dahinter.
+      const head = Buffer.from(jpeg.split(",")[1], "base64");
+      const padded = (bytes) => `data:image/jpeg;base64,${Buffer.concat([head, Buffer.alloc(Math.max(0, bytes - head.length), 7)]).toString("base64")}`;
+      const fillIds = [];
+      for (let i = 0; i < 4; i++) {
+        const now = await storageOf();
+        const room = now ? now.limitBytes - now.usedBytes - 2_000 : 0;
+        if (room <= 0) break;
+        const body = JSON.stringify({ authorName: "Nachtschicht", uri: padded(Math.min(500_000, room)) });
+        const res = await fetch(`${API}/api/recipes/shakshuka/photos`, { method: "POST", headers: await asAccount(), body });
+        if (!res.ok) {
+          failures.push(`Platz füllen: HTTP ${res.status} ${await res.text()}`);
+          break;
+        }
+        fillIds.push((await res.json()).id);
+      }
+      const filled = await storageOf();
+      if (filled?.limitBytes - filled?.usedBytes !== 2_000) failures.push(`Nach dem Füllen nicht genau 2 KB frei: ${JSON.stringify(filled)}`);
+
+      // Öffentliches Foto in der App: kein Platz – die Meldung des Servers, gespeichert nur privat.
+      await page.goto(`${site}/plan`, { waitUntil: "networkidle" });
+      await page.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+      const photoRecipe = await openPlannedRecipe();
+      const [fullChooser] = await Promise.all([page.waitForEvent("filechooser"), button("🖼️ Galerie").click()]);
+      await fullChooser.setFiles(photoFile);
+      await button("🌍 Öffentlich").click();
+      await button("Speichern").last().click();
+      await see("Dein Platz für Fotos auf dem Server ist voll (bis 1 MB).", "Meldung des Servers beim öffentlichen Foto");
+      await see("Das Foto wurde nur privat gespeichert.", "„nur privat gespeichert“ beim öffentlichen Foto");
+      if (await page.getByText("Ohne Verbindung zum Server", { exact: false }).count()) failures.push("Galerie meldet „Ohne Verbindung“ statt der Meldung des Servers");
+
+      // Im Abgleich auch kein Platz: im Konto ohne Foto, auf dem Gerät mit.
+      let mine = await newestPhoto();
+      for (let i = 0; i < 40 && !(mine?.recipeId === photoRecipe && mine.public === false); i++) {
+        await page.waitForTimeout(250);
+        mine = await newestPhoto();
+      }
+      if (mine?.recipeId !== photoRecipe || mine.public !== false) failures.push(`Foto nach „nur privat gespeichert“ nicht privat auf dem Gerät: ${JSON.stringify(mine && { ...mine, uri: mine.uri?.slice(0, 30) })}`);
+      const onServer = (k) => (k.photos?.changes ?? []).find((r) => r.id === mine?.id && r.data);
+      const refused = onServer(await waitForServer((k) => onServer(k)));
+      if (!refused || refused.data.uri !== undefined) failures.push(`Foto ohne Platz im Konto: ${JSON.stringify(refused && { ...refused.data, uri: refused.data.uri?.slice(0, 30) })} statt ohne Foto`);
+      const kept = await newestPhoto();
+      if (!kept?.uri?.startsWith("data:image/") || kept.server !== undefined) failures.push(`Foto ohne Platz nicht auf dem Gerät behalten: ${JSON.stringify(kept && { uri: kept.uri?.slice(0, 30), server: kept.server })}`);
+
+      // Hinweis auf „Heute“ und im Profil (ohne Neuladen dorthin; „Heute“ und Plan haben dann je einen Link „Profil“, beide
+      // führen dorthin).
+      await page.goBack();
+      await page.waitForURL(/\/plan$/);
+      await page.getByText("Heute", { exact: true }).last().click();
+      await see(hint, "Hinweis „Platz voll“ auf „Heute“");
+      await page.getByRole("link", { name: "Profil", exact: true }).first().click();
+      await page.waitForURL(/\/profile$/);
+      // „Heute“ bleibt darunter geladen (unsichtbar) – also den sichtbaren Hinweis suchen.
+      await page
+        .getByText(hint, { exact: false })
+        .filter({ visible: true })
+        .first()
+        .waitFor({ timeout: 10_000 })
+        .catch(() => failures.push("Hinweis „Platz voll“ im Profil fehlt"));
+      await see(spaceLine(await storageOf()), "Zeile „Fotos im Konto“ bei vollem Platz");
+
+      // Platz schaffen (die Füllfotos löschen): Das nächste neue Foto hat Platz, der Hinweis ist weg.
+      for (const id of fillIds) {
+        const res = await fetch(`${API}/api/photos/${id}`, { method: "DELETE", headers: await asAccount() });
+        if (!res.ok) failures.push(`Füllfoto löschen: HTTP ${res.status}`);
+      }
+      await page.goBack();
+      await page.waitForURL((url) => new URL(url).pathname === "/");
+      await page.getByText("Plan", { exact: true }).last().click();
+      await page.waitForURL(/\/plan$/);
+      await openPlannedRecipe();
+      const [againChooser] = await Promise.all([page.waitForEvent("filechooser"), button("🖼️ Galerie").click()]);
+      await againChooser.setFiles(photoFile);
+      await button("🔒 Nur ich").click();
+      await button("Speichern").last().click();
+      let again = await newestPhoto();
+      for (let i = 0; i < 60 && !(again?.id !== mine?.id && again?.server); i++) {
+        await page.waitForTimeout(250);
+        again = await newestPhoto();
+      }
+      if (again?.id === mine?.id || !again?.server?.startsWith("/api/images/")) failures.push(`Neues Foto mit Platz nicht im Konto: ${JSON.stringify(again && { id: again.id, server: again.server })}`);
+      await page.goBack();
+      await page.waitForURL(/\/plan$/);
+      await page.getByText("Heute", { exact: true }).last().click();
+      await page.getByText("Kalorien heute", { exact: false }).first().waitFor({ timeout: 10_000 }).catch(() => {});
+      if (await page.getByText(hint, { exact: false }).count()) failures.push("Hinweis „Platz voll“ bleibt, obwohl ein neues Foto wieder Platz hatte");
+      // Weiter im Profil wie vorher.
+      await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      step("Platz für Fotos (PHOTO_QUOTA_MB=1): Zeile im Profil (älterer Server: keine), bei vollem Platz das öffentliche Foto mit der Meldung des Servers nur privat, im Abgleich ohne Foto im Konto und auf dem Gerät behalten, Hinweis auf „Heute“ und im Profil – nach dem Löschen hat ein neues Foto Platz, der Hinweis ist weg");
     }
 
     await button("🗑️ Konto löschen").click();

@@ -5,6 +5,7 @@ import { confirmAction } from "../lib/confirmDialog";
 import { useI18n } from "../lib/i18n";
 import { newId } from "../lib/pantry";
 import { CameraDeniedError, pickRecipePhoto } from "../lib/photos";
+import { publishFailure } from "../lib/photoSpace";
 import { canRemoveRating } from "../lib/ratings";
 import { useStore } from "../lib/store";
 import { FLAG_REASONS, type FlagReason, type ImprovedRecipe, type Recipe, type RecipePhoto } from "../lib/types";
@@ -170,12 +171,13 @@ export function PhotoGallery({ recipe, removable = false }: { recipe: Recipe; re
     setError(null);
     const id = newId();
     let remoteId: string | null = null;
-    // Ohne Server bleibt das Foto privat (statt nach dem Speichern „Ohne Verbindung …“ zu melden).
+    // Ohne Server bleibt das Foto privat (statt nach dem Speichern „Ohne Verbindung …“ zu melden). Nimmt der Server es
+    // nicht an (z. B. kein Platz mehr im Konto, genug Fotos zum Rezept), seine Meldung – privat gespeichert ist es trotzdem.
     if (makePublic && hasServer()) {
       try {
         remoteId = await publish(draft);
-      } catch {
-        setError(t("feedback.offline"));
+      } catch (e) {
+        setError(publishFailure(e) === "offline" ? t("feedback.offline") : `${i18n.error(e)} ${t("feedback.keptPrivate")}`);
       }
     }
     addMyPhoto({ id, recipeId: recipe.id, uri: draft, public: remoteId !== null, remoteId, createdAt: new Date().toISOString() });

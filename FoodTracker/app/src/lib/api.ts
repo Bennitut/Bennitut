@@ -33,6 +33,7 @@ import type { DeviceClaim } from "./deviceClaim";
 import type { DiarySyncRequest, DiarySyncResponse } from "./diary";
 import type { ConsentEvent } from "./diaryBackup";
 import { registrationBody } from "./directoryConsent";
+import { readPhotoUsage } from "./photoSpace";
 import { defaultServer, type ServerAddress } from "./serverAddress";
 import { resolveImageUri } from "./serverImages";
 import type { ServerHealth } from "./serverStatus";
@@ -293,6 +294,11 @@ export const api = {
 
   /** Einstellungen, Plan und Vorrat mit dem Konto abgleichen (siehe lib/dataSync.ts, syncData) – nur angemeldet. */
   dataSync: (body: DataSyncRequest) => post<DataSyncResponse>("/api/sync", body),
+  /**
+   * Belegter Platz für Fotos im Konto und die Grenze (lib/photoSpace.ts) – nur angemeldet; null, wenn die Antwort nicht
+   * passt. Ältere Server kennen die Schnittstelle nicht (404) – dann zeigt das Profil keine Zeile.
+   */
+  storage: async () => readPhotoUsage(await request<unknown>("/api/storage")),
 
   importRecipe: (body: { url?: string; caption?: string; frames: ImagePayload[]; language: string }) =>
     postAi<{ recipe: Recipe; author: string | null }>("/api/recipes/import", body),

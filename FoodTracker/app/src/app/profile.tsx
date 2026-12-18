@@ -6,6 +6,7 @@ import { ComingSoonNote } from "../components/ComingSoon";
 import { DiaryConsentQuestion } from "../components/DiaryConsent";
 import { DirectoryListing } from "../components/DirectoryListing";
 import { legalDraftState } from "../components/Legal";
+import { PhotoQuotaHint } from "../components/PhotoSpace";
 import { StorageWarning } from "../components/StorageWarning";
 import { SyncConsentCard, SyncConsentQuestion } from "../components/SyncConsent";
 import { Badge, Button, Card, Chip, ChipRow, Field, Muted, NutrientRow, Screen, ShowMore, SyncedInput, useAppTheme } from "../components/ui";
@@ -19,6 +20,7 @@ import { formatDate, formatDay } from "../lib/dates";
 import { HISTORY_RANGES, backupFileName, diaryCsv, diaryJson, historySummary, type HistoryRange } from "../lib/history";
 import { offerFile, pickBackupFile } from "../lib/historyFiles";
 import { useI18n } from "../lib/i18n";
+import { photoSpaceMb, type PhotoUsage } from "../lib/photoSpace";
 import { serverLine, type ServerHealth } from "../lib/serverStatus";
 import { today } from "../lib/pantry";
 import { useStore } from "../lib/store";
@@ -111,6 +113,25 @@ export default function ProfileScreen() {
     }, []),
   );
   const server = serverLine(health);
+  // Platz für Fotos im Konto (lib/photoSpace.ts): bei jedem Öffnen neu, angemeldet; ohne Antwort (älterer Server, keine
+  // Verbindung) keine Zeile.
+  const [photoUsage, setPhotoUsage] = useState<PhotoUsage | null>(null);
+  const signedInToken = auth?.token ?? null;
+  useFocusEffect(
+    useCallback(() => {
+      setPhotoUsage(null);
+      if (!hasServer() || !signedInToken) return;
+      let active = true;
+      api
+        .storage()
+        .then((usage) => active && setPhotoUsage(usage))
+        .catch(() => active && setPhotoUsage(null));
+      return () => {
+        active = false;
+      };
+    }, [signedInToken]),
+  );
+  const photoSpace = photoUsage ? photoSpaceMb(photoUsage) : null;
   const target = settings.kcalPerPersonPerDay;
   const list = (items: string[]) => (items.length > 0 ? items.join(", ") : t("profile.none"));
 
@@ -288,6 +309,13 @@ export default function ProfileScreen() {
             <Muted>
               {auth.user.email ?? ""} {t("account.via", { provider: providerName(auth.user.provider, t("account.providerEmail")) })}
             </Muted>
+            {photoSpace ? (
+              <Text style={styles.text}>
+                {photoSpace.limit === null
+                  ? t("account.photoSpaceUnlimited", { used: i18n.number(photoSpace.used) })
+                  : t("account.photoSpace", { used: i18n.number(photoSpace.used), limit: i18n.number(photoSpace.limit) })}
+              </Text>
+            ) : null}
             {deviceClaim ? <Text style={styles.text}>{t("account.deviceClaimed")}</Text> : null}
             {/* Ins Verzeichnis nur mit Zustimmung (lib/directoryConsent.ts); ältere Server zeigen alle Konten. */}
             <DirectoryListing offered={serverHasDirectoryConsent(health)} />
@@ -465,6 +493,8 @@ export default function ProfileScreen() {
         ) : null}
         {serverBackupMessage ? <Text style={serverBackupMessage.error ? styles.error : styles.text}>{serverBackupMessage.text}</Text> : null}
         {dataText ? <Text style={styles.text}>{dataText}</Text> : null}
+        {/* Ein Foto hatte im Konto keinen Platz mehr (lib/photoSpace.ts): Neue Fotos bleiben vorerst auf dem Gerät. */}
+        <PhotoQuotaHint />
         {/* Abgleich mit dem Konto: ohne Einwilligung erst die Frage mit dem Kern von B6 (oben, sonst hier hinter dem
             Knopf), mit Einwilligung ausschaltbar (components/SyncConsent.tsx). */}
         {auth && hasServer() ? (

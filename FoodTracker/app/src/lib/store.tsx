@@ -53,6 +53,7 @@ import {
 } from "./diaryBackup";
 import { DEFAULT_HISTORY_RANGE, importDiaryJson, readHistoryRange, type HistoryRange, type ImportResult } from "./history";
 import { addToPantry, consumeMeal, migrateStock, newId, nowTime, setPantryAmount, today, type StockItem } from "./pantry";
+import { nextPhotoQuotaNotice, type PhotoQuotaNotice } from "./photoSpace";
 import { keepPastDays, loadPlanHistory, savePlanHistory, type PlanHistory } from "./planHistory";
 import { withStoredTexts } from "./recipeText";
 import { carryEaten, mealKey } from "./replan";
@@ -399,6 +400,11 @@ interface Store extends PersistedState {
   switchOffSync: () => Promise<SwitchOffResult>;
   /** Abgleich von Einstellungen, Plan, Vorrat, eigenen Rezepten, Favoriten, Rezepttexten und eigenen Fotos mit dem Konto. */
   dataSyncStatus: DataSyncStatus;
+  /**
+   * Platz für Fotos im Konto voll (lib/photoSpace.ts): Im letzten Abgleich mit Fotos hatte eines keinen Platz, es
+   * bleibt auf dem Gerät; `limitBytes`: Grenze je Konto. null sonst, ohne Abgleich und für andere Konten.
+   */
+  photoQuota: PhotoQuotaNotice | null;
   /** Jetzt mit dem Server abgleichen – Tagebuch und alle Daten des Kontos (z. B. beim Öffnen des Profils). */
   refreshSync: () => void;
   storageIssues: StorageIssues;
@@ -510,6 +516,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
    * Öffnen des Profils, beim Zurückkehren in die App und mit einem anderen Server.
    */
   const [serverLacks, setServerLacks] = useState<DataKind[]>([]);
+  /**
+   * Hinweis „Platz für Fotos voll“ (lib/photoSpace.ts): seit einem Abgleich, in dem ein Foto im Konto keinen Platz
+   * hatte, bis ein neues Foto wieder Platz hat – für diese Sitzung und nur für das Konto, bei dem es passiert ist.
+   */
+  const [photoQuotaNotice, setPhotoQuotaNotice] = useState<PhotoQuotaNotice | null>(null);
   const [deviceClaim, setDeviceClaim] = useState<DeviceClaim | null>(null);
   /**
    * Besitzer, für den GET /api/consents in dieser Sitzung beantwortet ist (bzw. ein älterer Server keine Einwilligungen
@@ -802,12 +813,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         d.idle = new Promise<void>((resolve) => (finished = resolve));
         setDataSyncState("syncing");
         try {
-          const { apply, unknown } = await syncData(d.latest, owner, api.dataSync, { skip: serverLacks });
+          const { apply, unknown, photoQuota, imagesSent } = await syncData(d.latest, owner, api.dataSync, { skip: serverLacks });
           d.pulled = true;
           // Ohne update: Was vom Server kommt, muss nicht wieder hoch. Ersetzt es den Plan, bleiben dessen vergangene
           // Tage im Verlauf (lib/planHistory.ts) – die gehen dann auch ins Konto.
           setState((current) => withPastDaysKept(current, apply(current), today()));
           setServerLacks((lacks) => (sameKinds(lacks, unknown) ? lacks : unknown));
+          // Fotos ohne Platz im Konto bleiben auf dem Gerät – dazu der Hinweis auf „Heute“ und im Profil.
+          setPhotoQuotaNotice((notice) => nextPhotoQuotaNotice(notice, owner, { photoQuota, imagesSent }));
           setDataSyncState("idle");
           // Während des Abgleichs Geändertes gleich hinterherschicken.
           setDataSyncRequest((n) => n + 1);
@@ -1197,6 +1210,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         at: lastSynced(state.dataSync, serverLacks),
         lacking: hasServer() && session ? serverLacks : [],
       },
+      photoQuota: syncOn && photoQuotaNotice?.owner === owner ? photoQuotaNotice : null,
       refreshSync,
       storageIssues,
       addPantryItems: (items) => update((s) => ({ ...s, pantry: addToPantry(s.pantry, items) })),
@@ -1420,11 +1434,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         sync.current.pulled = false;
         dataRef.current.pulled = false;
         setServerLacks([]);
+        setPhotoQuotaNotice(null);
         setSyncRequest((n) => n + 1);
         setDataSyncRequest((n) => n + 1);
       },
     };
-  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, owner, deviceId, backupStatus, syncStatus, aiStatus, directory, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
+  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, photoQuotaNotice, syncOn, owner, deviceId, backupStatus, syncStatus, aiStatus, directory, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

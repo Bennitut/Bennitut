@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { DiaryConsentCard } from "../../components/DiaryConsent";
 import { InstallHint } from "../../components/InstallHint";
+import { PhotoQuotaHint } from "../../components/PhotoSpace";
 import { RecipeThumb } from "../../components/RecipeThumb";
 import { StorageWarning } from "../../components/StorageWarning";
 import { SyncConsentCard } from "../../components/SyncConsent";
@@ -26,6 +27,8 @@ export default function TodayScreen() {
   return (
     <Screen>
       <StorageWarning />
+      {/* Ein Foto hatte im Konto keinen Platz mehr (lib/photoSpace.ts): Neue Fotos bleiben vorerst auf dem Gerät. */}
+      <PhotoQuotaHint boxed />
       <HeroCard>
         <Text style={styles.heroMuted}>🔥 {t("today.caloriesToday")}</Text>
         <Text style={styles.heroHeading}>

@@ -24,6 +24,7 @@
 import { REGIONS, isUILanguage } from "../i18n";
 import { SyncResetError } from "./diary";
 import type { StockItem } from "./pantry";
+import { readPhotoQuota, type PhotoQuotaReport } from "./photoSpace";
 import { isPastDate, keepPastDays, readPastDay, withPastDay, type PlanHistory } from "./planHistory";
 import { SERVER_IMAGE_PATH } from "./serverImages";
 import { isThemePreference } from "./theme";
@@ -104,6 +105,11 @@ export interface DataSyncResponse {
   /** true: andere Datenbank als die geschickte – nichts übernommen, alle Arten von vorn abgleichen. */
   reset?: boolean;
   kinds: Partial<Record<DataKind, { rev: number; changes: RemoteRecord[]; more: boolean }>>;
+  /**
+   * Nur, wenn Fotos im Konto keinen Platz mehr hatten (server/src/storage/photoQuota.ts): wie viele, belegt und Grenze in
+   * Bytes. Ihre Einträge stehen ohne sie im Konto, das Gerät behält das Foto (lib/photoSpace.ts liest die Angabe).
+   */
+  photoQuota?: unknown;
 }
 
 // --------------------------------------------------------------------------------------------------------------
@@ -839,6 +845,23 @@ export interface DataSyncOutcome<S> {
    * abgleicht (Profil, zurück in der App, anderer Server).
    */
   unknown: DataKind[];
+  /**
+   * Fotos, die im Konto keinen Platz mehr hatten (über alle Anfragen dieses Abgleichs zusammengezählt, belegt und Grenze
+   * aus der letzten Angabe); null, wenn alle Platz hatten oder keine mitgingen.
+   */
+  photoQuota: PhotoQuotaReport | null;
+  /** Wie viele Einträge ein neues Foto (data-URI) mitbrachten – mit `photoQuota` null hatten sie alle Platz. */
+  imagesSent: number;
+}
+
+/** Bringt der Eintrag ein neues Foto mit (data-URI), für das der Server Platz im Konto braucht? */
+function carriesImage(kind: DataKind, record: RemoteRecord): boolean {
+  const data = isObject(record.data) ? record.data : null;
+  const recipe = kind === "recipes" && isObject(data?.recipe) ? data.recipe : null;
+  const media = isObject(recipe?.media) ? recipe.media : null;
+  const image = isObject(media?.image) ? media.image : null;
+  const uri = kind === "recipes" ? image?.uri : kind === "photos" && data?.public !== true ? data?.uri : undefined;
+  return typeof uri === "string" && DATA_IMAGE.test(uri);
 }
 
 /**
@@ -880,6 +903,10 @@ export async function syncData<S extends SyncedState>(
   };
   let serverOwner = owner;
   let reset = false;
+  /** Letzte Angabe des Servers zu Fotos ohne Platz; `refused` zählt sie über alle Anfragen zusammen. */
+  let lastQuota: PhotoQuotaReport | null = null;
+  let refused = 0;
+  let imagesSent = 0;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const active = runs.filter((r) => r.queue.length > 0 || r.more);
     if (active.length === 0) break;
@@ -918,9 +945,16 @@ export async function syncData<S extends SyncedState>(
     if (typeof response.owner === "string" && response.owner) serverOwner = response.owner;
     // Ein Server, der eine Art nicht kennt (älter als die App), antwortet zu ihr nicht.
     drop(active.filter((run) => !isObject(results[run.kind])).map((run) => run.kind));
+    // Fotos ohne Platz im Konto: über alle Anfragen zusammenzählen, belegt und Grenze wie zuletzt gemeldet.
+    const quota = readPhotoQuota(response.photoQuota);
+    if (quota) {
+      lastQuota = quota;
+      refused += quota.refused;
+    }
     for (const run of active) {
       const result = results[run.kind];
       if (!isObject(result)) continue;
+      imagesSent += chunks.get(run.kind)!.filter((record) => carriesImage(run.kind, record)).length;
       run.sent.push(...chunks.get(run.kind)!);
       if (Array.isArray(result.changes)) run.received.push(...result.changes);
       if (Number.isInteger(result.rev) && result.rev >= 0) run.since = result.rev;
@@ -947,7 +981,8 @@ export async function syncData<S extends SyncedState>(
     }
     return next;
   };
-  return { apply, unknown: DATA_KINDS.filter((kind) => unknown.has(kind)) };
+  const photoQuota = lastQuota ? { ...lastQuota, refused } : null;
+  return { apply, unknown: DATA_KINDS.filter((kind) => unknown.has(kind)), photoQuota, imagesSent };
 }
 
 /**
