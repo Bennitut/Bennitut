@@ -134,8 +134,10 @@ der Abgleich speichert darüber das Rezept ohne das neue Foto, Galerie und Teile
 **Teil 1b** (die App zeigt im Profil „📷 Fotos im Konto: 12,3 von 50 MB“, nach einem Abgleich ohne Platz auf „Heute“ und
 im Profil den Hinweis, dass neue Fotos vorerst auf dem Gerät bleiben, und bei der Galerie die Meldung des Servers), seit
 15 Uhr **Teil 2a** (App: öffentliche Fotos und Teilen nur mit Konto – ohne Konto bleibt ein neues Foto „Nur ich“ mit
-Hinweis, das eigene Rezept zeigt „Teilen geht nur mit Konto“ und „Anmelden oder registrieren“; B4 angepasst), als
-Nächstes Teil 2b (dieselbe Regel im Server). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+Hinweis, das eigene Rezept zeigt „Teilen geht nur mit Konto“ und „Anmelden oder registrieren“; B4 angepasst), seit
+17 Uhr **Teil 2b** (der Server nimmt öffentliche Fotos und geteilte Rezepte nur noch mit Konto an, sonst `401
+account_required`; eine abgelaufene Sitzung meldet sich, statt still unter der Geräte-Kennung zu speichern) – damit ist
+V0.3 Teil 2 fertig, als Nächstes Teil 3 (Fotos für die Erkennung vorher auf etwa 1600 px verkleinern). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -524,10 +526,10 @@ Reihenfolge:
   für die Sitzung – nach einem Neustart erst wieder, wenn ein neues Foto keinen Platz hat. (2) Fotos, die keinen Platz
   hatten, gehen erst wieder mit, wenn sich ihr Rezept bzw. Foto ändert (Idee „Fotos ohne Platz nachreichen“). (3) Belegt
   wird gerundet (49,96 MB zeigt „50 von 50 MB“), mit Fotos mindestens 0,1 MB.
-- [ ] **V0.3 Teil 2: Öffentliche Fotos und geteilte Rezepte nur mit Konto** (Moderation, Löschen und der Platz aus Teil 1
-  hängen dann an einem Konto; ohne Konto sagt die App, wofür es eins braucht). Datenschutzerklärung prüfen. (Teil 2a
-  fertig seit 18.12.2026.) Am 18.12.2026 geteilt wie bei V0.2 (vorläufige Entscheidung: erst die App, zuletzt die Pflicht
-  im Server – so läuft jeder Stand für sich):
+- [x] **V0.3 Teil 2: Öffentliche Fotos und geteilte Rezepte nur mit Konto** (Moderation, Löschen und der Platz aus Teil 1
+  hängen dann an einem Konto; ohne Konto sagt die App, wofür es eins braucht). Datenschutzerklärung prüfen. (Teile 2a
+  und 2b fertig seit 18.12.2026.) Am 18.12.2026 geteilt wie bei V0.2 (vorläufige Entscheidung: erst die App, zuletzt die
+  Pflicht im Server – so läuft jeder Stand für sich):
 - [x] **V0.3 Teil 2a (App): Öffentliche Fotos und Teilen nur mit Konto** – erledigt 18.12.2026: Neu `lib/sharing.ts`
   (`shareAccess`: mit Server und Konto „ok“, ohne Konto „account“, ohne Server „server“; `canMakePublic`; `sharedName`).
   Galerie: ohne Konto statt der Wahl „🌍 Öffentlich“/„🔒 Nur ich“ das Abzeichen „🔒 Nur ich“ und „Öffentliche Fotos gehen
@@ -549,12 +551,29 @@ Reihenfolge:
   auch von einem älteren Server, der noch ohne annimmt – Render und GitHub Pages kommen mit demselben Merge, Expo Go lädt
   vom Laptop. (2) Im Foto-Dialog kein Knopf zur Anmeldung (er läge über dem offenen Dialog, das Foto ginge verloren), der
   Text nennt den Weg. (3) Sterne, Favoriten und „Problem melden“ bleiben ohne Konto möglich.
-- [ ] **V0.3 Teil 2b (Server): öffentliche Fotos und geteilte Rezepte nur mit Konto** – `POST /api/recipes/:id/photos`
-  und `POST /api/community/recipes` ohne Anmeldung mit `401 account_required` ablehnen (abgelaufene Sitzung
-  `auth_invalid_token` wie beim Tagebuch), Text dazu in fünf Sprachen; Löschen und „Aus der Community entfernen“ für
-  Älteres unter der Geräte-Kennung weiter ohne Konto, beim Anmelden kommt es wie bisher ins Konto. Tests, die heute ohne
-  Konto teilen (`api`, `claim`, `communityStorage`, `objectStorage`), auf Konto bzw. Altdaten direkt über die Stores
-  umstellen; `web:account` legt Altdaten ggf. ebenso an. README und B4 prüfen.
+- [x] **V0.3 Teil 2b (Server): öffentliche Fotos und geteilte Rezepte nur mit Konto** – erledigt 18.12.2026: `POST
+  /api/recipes/:id/photos` und `POST /api/community/recipes` antworten ohne Anmeldung mit `401 account_required` (neu
+  `requireAccount` in `server/src/app.ts`), mit abgelaufener Sitzung mit `401 auth_invalid_token` wie beim Tagebuch –
+  vorher speicherte der Server dann still unter der Geräte-Kennung (gegen den alten Stand geprüft: 201, beim Foto mit
+  leerem Namen). Gespeichert wird unter dem Konto, mit dessen Namen. Löschen (`DELETE /api/photos/:id`) und „Aus der
+  Community entfernen“ gehen für Älteres weiter mit der Geräte-Kennung, beim Anmelden kommt es wie bisher ins Konto;
+  Sterne, Favoriten und „Problem melden“ weiter ohne Konto. App: Text `errors.account_required` in fünf Sprachen („Das
+  geht nur mit Konto (👤 Profil → Anmelden oder registrieren).“) – für ältere Apps, die noch ohne Konto teilen ließen,
+  bzw. falls eine Anfrage doch ohne Anmeldung hinausgeht. Neu `server/test/sharing.test.ts` (5 Tests: ohne Konto beides
+  abgelehnt und nichts gespeichert, abgelaufene Sitzung, mit Konto unter dessen Namen, Altes ohne Konto löschen; gegen
+  den alten Stand rot, die abgelaufene Sitzung auch gegen eine Fassung ohne deren Prüfung); `api`, `claim`,
+  `communityStorage` und `objectStorage` teilen jetzt mit Konto bzw. legen Altdaten direkt über die Stores an (Server
+  699). 1 App-Test (528: Text da, nennt „👤 Profil“ und „Anmelden oder registrieren“ so, wie sie heißen). `web:account`
+  prüft mit echtem Server 401 `account_required` für beide (nichts gespeichert) und löscht Foto und Rezept aus den alten
+  JSON-Dateien ohne Konto. README (Sicherheit im Internet) ergänzt; B4 stimmt schon („nur mit Konto“, früher Geteiltes
+  bleibt bis zum Löschen). Web-Export, Web-Rauchtest und Bundles für iOS und Android grün; `web:account` im zweiten
+  Lauf grün, im ersten einmal rot an einer Stelle, die diese Änderung nicht berührt (Idee „`web:account` einmal rot bei
+  „Konto löschen““; der Test nennt bei einem Fehler jetzt die letzten Navigationen). Vorläufige
+  Entscheidungen: (1) Die Prüfung kommt vor dem Lesen des Inhalts und vor der Grenze für Uploads – ohne Konto 401 auch
+  bei ungültigem Inhalt, abgelehnte Anfragen zählen nicht gegen die 60 Uploads pro Stunde. (2) `authorName` bleibt im
+  Format der Anfrage: Die App schickt ihn, ältere Server brauchen ihn, und die Idee „Anzeigename wirkt mit Konto nicht“
+  könnte ihn wieder nutzen; mit Konto nimmt der Server weiter den Namen des Kontos. (3) Ältere Apps ohne den neuen Text
+  zeigen bei `account_required` „Etwas ist schiefgelaufen“ – Render und GitHub Pages kommen mit demselben Merge.
 - [ ] **V0.3 Teil 3: Fotos für die Erkennung vorher auf etwa 1600 px verkleinern** (Mahlzeit, Kassenbon).
 - [ ] **V0.3 Teil 4: Fremde Bildadressen in Admin-Änderungen ablehnen** (`PUT /api/admin/recipes/:id`).
 - [ ] **V0.3 Teil 5: „Abbrechen“ beendet auch die laufende KI-Anfrage** (AbortSignal bis zu Claude bzw. Ollama).
@@ -2200,6 +2219,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **`web:account` einmal rot bei „Konto löschen“:** Am 18.12.2026 (V0.3 Teil 2b) lief der Test bis zum Schritt „Platz für
+  Fotos“ durch und wartete danach 30 Sekunden vergeblich auf „🗑️ Konto löschen“. Davor ruft er `page.goto(…/profile)`
+  auf, das Bildschirmfoto zeigte aber „Heute“ (0 kcal, „Als App nutzen“) – als wäre die Seite nach dem Laden wieder auf
+  „/“ gewechselt. Die App leitet nirgends von `/profile` dorthin um. Der zweite Lauf mit demselben Code war grün.
+  Seitdem nennt der Test bei einem Fehler die Seite und die letzten Navigationen; kommt es wieder, damit die Ursache
+  suchen. Niedrige Priorität, solange es selten bleibt. (18.12.2026)
 - **Anzeigename wirkt mit Konto nicht:** Mit Konto nimmt der Server beim Teilen und bei öffentlichen Fotos den Namen des
   Kontos (`user.name`), nicht den Anzeigenamen aus dem Profil – und seit V0.3 Teil 2a geht beides nur noch mit Konto. Das
   Feld „Anzeigename“ im Profil wirkt damit nirgends mehr, sein Hinweis „Wird angezeigt, wenn du Rezepte in der Community
@@ -2456,10 +2481,11 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   Konto (z. B. 200 MB Fotos) im Bildspeicher mitzählen und mit `413 sync_full` melden. (27.11.2026) Erledigt
   18.12.2026: 50 MB je Konto im Server (V0.3 Teil 1a, `PHOTO_QUOTA_MB`) – im Abgleich ohne das neue Foto statt `413
   sync_full`, bei Galerie und Teilen `413 storage_full`; die Anzeige in der App kam am selben Tag mit Teil 1b.
-- **Fotos ohne Konto:** Fotos für die Galerie gehen auch ohne Konto (5 je Gerät und Rezept, Geräte-IDs frei erfindbar);
+- ✅ **Fotos ohne Konto:** Fotos für die Galerie gehen auch ohne Konto (5 je Gerät und Rezept, Geräte-IDs frei erfindbar);
   seit 9.3 bremst nur noch die Grenze von 60 Uploads pro Stunde und Adresse. Für einen Server für andere überlegen,
   öffentliche Fotos und geteilte Rezepte nur mit Konto anzunehmen (Moderation und Löschen hängen dann an einem Konto).
-  (27.11.2026)
+  (27.11.2026) Erledigt 18.12.2026: öffentliche Fotos und geteilte Rezepte nur mit Konto, in der App (V0.3 Teil 2a)
+  und im Server (Teil 2b, sonst `401 account_required`); Älteres ohne Konto lässt sich weiter löschen.
 - **KI-Kosten für alle zusammen:** `AI_REQUESTS_PER_HOUR` bremst je Adresse und Konto. Eine Obergrenze für alle zusammen
   (z. B. pro Tag, `AI_REQUESTS_PER_DAY`) gegen eine überraschende Rechnung mit der Claude-API, dazu Kosten je Anfrage im
   Protokoll – gehört zu Punkt 9 („KI-Kosten im Server begrenzen“). (27.11.2026)
