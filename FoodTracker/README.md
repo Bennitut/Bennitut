@@ -290,6 +290,12 @@ Was der Server selbst tut, damit er gefahrlos im Internet stehen kann (Vorrang 1
   steht auf „Heute“ und im Profil, dass neue Fotos vorerst nur auf dem Gerät bleiben, bis ein neues Foto wieder Platz
   hat. Ein öffentliches Foto für die Galerie, das der Server ablehnt, speichert sie privat und zeigt seine Meldung
   (`lib/photoSpace.ts`). Fotos, die keinen Platz hatten, gehen erst wieder mit, wenn sich ihr Rezept bzw. Foto ändert.
+- **Öffentliche Fotos und geteilte Rezepte nur mit Konto** (Backlog V0.3 Teil 2): `POST /api/recipes/<id>/photos` und
+  `POST /api/community/recipes` antworten ohne Anmeldung mit `401 account_required` (die App sagt dann, dass es ein Konto
+  braucht und wo man sich anmeldet), mit abgelaufener Sitzung mit `401 auth_invalid_token` – nichts landet mehr unter
+  einer frei erfindbaren Geräte-Kennung. So hängen Löschen von jedem Gerät, Moderation (ein Admin sperrt das Konto) und
+  der Platz für Fotos an einem Konto. Was ein Gerät früher ohne Konto geteilt hat, löscht es weiter mit seiner
+  Geräte-Kennung; beim Anmelden kommt es ins Konto. Sterne, Favoriten und „Problem melden“ gehen weiter ohne Konto.
 - **Protokoll ohne Geheimnisse:** Unerwartete Fehler stehen ohne E-Mail-Adressen, Tokens, Passwörter, Schlüssel und
   Zugangsdaten in Adressen im Protokoll, nur mit dem Muster der Route (ohne Suchbegriffe). Kaputtes JSON ist ein
   `400 invalid_request` und landet gar nicht im Protokoll (die Meldung von `JSON.parse` enthält den Anfang des Textes).
