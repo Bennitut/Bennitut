@@ -68,7 +68,9 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    Urheber:in, Lizenz und Quelle unter jedem Foto; die freien Lizenzen erlauben das mit Namensnennung, und der
    Bildnachweis im Impressum sagt, dass sie verkleinert gezeigt werden). Abschnitt 4 der Datenschutzerklärung sagt
    jetzt nur noch, dass beim Anzeigen keine Anfrage an Wikimedia oder Flickr geht; die Angaben zu beiden Diensten sind
-   gestrichen. Nicht gewählt: (b) erst nach einem Tipp laden, (c) so lassen.
+   gestrichen. Seit 18.12.2026 lehnt der Server in Admin-Änderungen an Katalogrezepten Fotos von fremden Adressen ab
+   (erlaubt sind Katalogfotos und ein eigenes Foto), damit Abschnitt 4 auch nach einer solchen Änderung stimmt (Backlog
+   V0.3 Teil 4). Nicht gewählt: (b) erst nach einem Tipp laden, (c) so lassen.
 3. ✅ **Mindestalter: keins** (entschieden am 24.11.2026, nachdem du die Folgen kanntest). Die App bleibt für alle
    offen, auch Konto und KI-Funktionen; keine Altersgrenze und keine Altersprüfung. In Österreich können Kinder ab 14
    selbst in Online-Dienste einwilligen (§ 4 Abs. 4 DSG laut Bird & Bird); für sensible Daten (Gesundheit, Religion)
