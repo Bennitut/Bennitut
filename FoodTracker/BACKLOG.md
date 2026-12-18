@@ -137,7 +137,9 @@ im Profil den Hinweis, dass neue Fotos vorerst auf dem Gerät bleiben, und bei d
 Hinweis, das eigene Rezept zeigt „Teilen geht nur mit Konto“ und „Anmelden oder registrieren“; B4 angepasst), seit
 17 Uhr **Teil 2b** (der Server nimmt öffentliche Fotos und geteilte Rezepte nur noch mit Konto an, sonst `401
 account_required`; eine abgelaufene Sitzung meldet sich, statt still unter der Geräte-Kennung zu speichern) – damit ist
-V0.3 Teil 2 fertig, als Nächstes Teil 3 (Fotos für die Erkennung vorher auf etwa 1600 px verkleinern). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+V0.3 Teil 2 fertig. Seit 21 Uhr ist **Teil 3** fertig (Fotos für die Erkennung gehen verkleinert als JPEG hinaus: eine
+Mahlzeit mit höchstens 1600 Pixeln, ein Kassenbon mit höchstens 2576 – mehr liest Claude nicht; ein Foto, das sich nicht
+öffnen lässt, gar nicht), als Nächstes Teil 4 (fremde Bildadressen in Admin-Änderungen ablehnen). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -574,7 +576,25 @@ Reihenfolge:
   Format der Anfrage: Die App schickt ihn, ältere Server brauchen ihn, und die Idee „Anzeigename wirkt mit Konto nicht“
   könnte ihn wieder nutzen; mit Konto nimmt der Server weiter den Namen des Kontos. (3) Ältere Apps ohne den neuen Text
   zeigen bei `account_required` „Etwas ist schiefgelaufen“ – Render und GitHub Pages kommen mit demselben Merge.
-- [ ] **V0.3 Teil 3: Fotos für die Erkennung vorher auf etwa 1600 px verkleinern** (Mahlzeit, Kassenbon).
+- [x] **V0.3 Teil 3: Fotos für die Erkennung vorher auf etwa 1600 px verkleinern** (Mahlzeit, Kassenbon) – erledigt
+  18.12.2026: Neu `scanPhoto` in `lib/photos.ts`: Das Foto wird schon beim Laden verkleinert (`ImageManipulator.manipulate`
+  mit `maxWidth`/`maxHeight`, neu in SDK 58 und in Expo Go – das volle Foto kommt nie in den Speicher, Hochformat bleibt
+  Hochformat, auch mit EXIF-Drehung) und geht als JPEG hinaus: Mahlzeit höchstens 1600 Pixel (Qualität 0,7), Kassenbon
+  höchstens 2576 (0,8). Vorher ging es in voller Größe hinaus (bis rund 5 MB als Base64, im Browser die Originaldatei
+  ohne jede Kompression). Die Auswahl liefert kein Base64 mehr und kodiert nicht mehr in voller Größe neu. Lässt sich ein
+  Foto nicht öffnen (im Browser z. B. HEIC außerhalb von Safari), zeigt die App „Das Foto ließ sich nicht lesen …“
+  (vorhandener Text `errors.invalid_image`, fünf Sprachen) ohne leere Vorschau, und nichts geht an den Server – vorher
+  ging die Datei als „JPEG“ hinaus und scheiterte erst bei der KI. `toMediaType` in `lib/api.ts` entfällt. Web-Rauchtest
+  neu mit nachgestelltem Server (`smokeScan`): Handyfoto 4032 × 3024 kommt als 1600 × 1200, Bildschirmfoto 800 × 600
+  (PNG) als JPEG in derselben Größe, Kassenbon 3024 × 4032 über „📷 Foto aufnehmen“ als 1932 × 2576, eine unlesbare
+  Datei mit Meldung, ohne Anfrage und ohne Vorschau – gegen den alten Stand rot (4032 × 3024 an den Server), die
+  Vorschau gegen eine Fassung, die sie stehen lässt. App 528 Tests, Server 699 (nur der Kommentar zur Größengrenze),
+  Web-Export, Web-Rauchtest und Bundles für iOS und Android grün. Vorläufige Entscheidungen: (1) Kassenbon 2576 statt
+  1600 Pixel: Seit Claude 4.7 liest Claude Bilder bis 2576 Pixel (vorher 1568 – darauf beruhte „etwa 1600“), bei langen
+  Bons bleibt so die Schrift lesbar; für Mahlzeiten reichen 1600, das halbiert mit Claude die Bild-Tokens. (2) Die
+  Größengrenze für `/api/analyze/*` bleibt 12 MB, weil ältere Fassungen der App das Foto in voller Größe schicken.
+  (3) Einzelbilder aus Videos bleiben auf dem Handy, wie sie sind (Idee „Einzelbilder aus Videos auf dem Handy in voller
+  Größe“).
 - [ ] **V0.3 Teil 4: Fremde Bildadressen in Admin-Änderungen ablehnen** (`PUT /api/admin/recipes/:id`).
 - [ ] **V0.3 Teil 5: „Abbrechen“ beendet auch die laufende KI-Anfrage** (AbortSignal bis zu Claude bzw. Ollama).
 - [ ] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
@@ -2185,7 +2205,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   - 18.12.2026: fertig in den Teilschritten V0.2 Teile 1 bis 5 (11. bis 18.12.2026) und dem Schluss unter „Vorrang 0“ –
     Einwilligungen vor Sicherung, Abgleich, KI-Funktionen und Nutzerverzeichnis, auf dem Server nachgewiesen und
     widerrufbar; Teil B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer.
-- [ ] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; Teile 1a, 1b und 2a seit 18.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
+- [ ] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; Teile 1 bis 3 seit 18.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
   öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung vorher auf etwa 1600 px verkleinern,
   fremde Bildadressen in Admin-Änderungen ablehnen, „Abbrechen“ beendet auch die laufende KI-Anfrage. Ideen
   „Speicherplatz je Konto begrenzen“, „Fotos ohne Konto“, „Fotos für die Erkennung verkleinern“, „Katalogfotos nur über
@@ -2219,6 +2239,13 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Einzelbilder aus Videos auf dem Handy in voller Größe:** Beim Rezept-Import aus einem gespeicherten Video begrenzt
+  die App die Einzelbilder nur im Browser auf 1280 Pixel (`FRAME_MAX_SIDE` in `lib/videoImport.ts`); auf iPhone und
+  Android liefert expo-video-thumbnails sie in voller Größe (eine Bildschirmaufnahme vom iPhone etwa 1290 × 2796). Wie
+  bei `scanPhoto` (V0.3 Teil 3) mit `ImageManipulator.manipulate(thumb.uri, { maxWidth: 1280, maxHeight: 1280 })`
+  verkleinert, wären es weniger Daten und mit Claude rund halb so viele Bild-Tokens. Niedrige Priorität: Einzelbilder
+  gehen nur noch an Server, die keine Videos annehmen, und bei Videos, die zum Hochladen zu groß oder zu lang sind
+  (`videoPlan`, 9.4 Teil 3). (18.12.2026)
 - **`web:account` einmal rot bei „Konto löschen“:** Am 18.12.2026 (V0.3 Teil 2b) lief der Test bis zum Schritt „Platz für
   Fotos“ durch und wartete danach 30 Sekunden vergeblich auf „🗑️ Konto löschen“. Davor ruft er `page.goto(…/profile)`
   auf, das Bildschirmfoto zeigte aber „Heute“ (0 kcal, „Als App nutzen“) – als wäre die Seite nach dem Laden wieder auf
@@ -2492,10 +2519,11 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Rate-Limits nur im Speicher:** Zählt jede Instanz für sich und beginnt nach einem Neustart von vorn – bei Render
   gratis (eine Instanz, Neustart nach dem Schlafen) reicht das. Mit mehreren Instanzen die Zähler in die Datenbank
   legen. (27.11.2026)
-- **Fotos für die Erkennung verkleinern:** „Mahlzeit fotografieren“ und „Kassenbon“ schicken das Foto mit Qualität 0,5,
+- ✅ **Fotos für die Erkennung verkleinern:** „Mahlzeit fotografieren“ und „Kassenbon“ schicken das Foto mit Qualität 0,5,
   aber in voller Größe (bis rund 5 MB als Base64; Claude nimmt höchstens 5 MB je Bild und rechnet ohnehin auf etwa
   1600 px herunter). Vorher auf etwa 1600 px verkleinern (`expo-image-manipulator`, wie bei eigenen Fotos) – schneller,
-  billiger, weniger Daten. (27.11.2026)
+  billiger, weniger Daten. (27.11.2026) Erledigt 18.12.2026: V0.3 Teil 3 – schon beim Laden verkleinert und als JPEG,
+  Mahlzeit bis 1600, Kassenbon bis 2576 Pixel (so viel liest Claude seit Claude 4.7); Unlesbares geht nicht hinaus.
 
 - **Datenbank vom Laptop zu Postgres umziehen:** Die Fotos zieht `npm run photos:copy` um, die Datenbank nichts. Wer vom
   Laptop (SQLite) zu einem Server mit Neon wechselt, beginnt mit einer leeren Datenbank: Konten müssen neu registriert
