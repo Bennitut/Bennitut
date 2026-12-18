@@ -166,9 +166,9 @@ async function record(browser, base, clip, workDir) {
   const context = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, locale: "de-DE", colorScheme: "light" });
   await context.addInitScript(TAP_MARKER);
   const page = await context.newPage();
-  // Alle geladenen Fotos merken: daraus entstehen die Bildnachweise (CC BY / CC BY-SA verlangen Namensnennung).
+  // Alle geladenen Bilder merken: daraus entstehen die Bildnachweise (CC BY / CC BY-SA verlangen Namensnennung).
   const images = new Set();
-  page.on("request", (r) => r.resourceType() === "image" && r.url().startsWith("https://") && images.add(r.url()));
+  page.on("request", (r) => r.resourceType() === "image" && images.add(r.url()));
   await clip.setup(page, base);
   await page.waitForTimeout(800);
 
@@ -211,11 +211,64 @@ async function record(browser, base, clip, workDir) {
   return { list, duration, captions, frames: frames.length, images: [...images] };
 }
 
-/** Bildnachweise aus dem Rezeptkatalog (server/src/data/recipeImages.ts) für die Fotos in den Clips. */
-function writeCredits(imagesByClip) {
-  const source = fs.readFileSync(path.join(__dirname, "..", "..", "server", "src", "data", "recipeImages.ts"), "utf8");
+let catalog = null;
+/**
+ * Bildnachweise aus dem Rezeptkatalog (server/src/data/recipeImages.ts) je Adresse des Originals, dazu die eigenen,
+ * verkleinerten Fassungen (app/src/lib/recipePhotoFiles.ts): Dateiname in app/assets/recipes → Adresse des Originals.
+ */
+function photoCatalog() {
+  if (catalog) return catalog;
+  const repo = path.join(__dirname, "..", "..");
+  const images = fs.readFileSync(path.join(repo, "server", "src", "data", "recipeImages.ts"), "utf8");
   const byUri = new Map();
-  for (const m of source.matchAll(/(\w+): \{ uri: "([^"]+)", credit: "([^"]+)", source: "([^"]+)" \}/g)) byUri.set(m[2], { id: m[1], credit: m[3], source: m[4] });
+  for (const m of images.matchAll(/(\w+): \{ uri: "([^"]+)", credit: "([^"]+)", source: "([^"]+)" \}/g)) {
+    const entry = byUri.get(m[2]);
+    if (entry) entry.ids.push(m[1]);
+    else byUri.set(m[2], { ids: [m[1]], credit: m[3], source: m[4] });
+  }
+  const files = fs.readFileSync(path.join(repo, "app", "src", "lib", "recipePhotoFiles.ts"), "utf8");
+  const uriByFile = new Map();
+  for (const m of files.matchAll(/"([^"]+)": require\("\.\.\/\.\.\/assets\/recipes\/([^"/]+)"\)/g)) uriByFile.set(m[2], m[1]);
+  catalog = { byUri, uriByFile };
+  return catalog;
+}
+
+/** Rezeptfoto aus dem Web-Export: …/assets/assets/recipes/<datei>.<MD5-Hash>.jpg (den Hash hängt Expo an). */
+const LOCAL_PHOTO = /\/assets\/(?:.+\/)?recipes\/([\w-]+?)(?:\.[0-9a-f]{32})?\.(jpe?g|png|webp)$/i;
+
+/**
+ * Bildnachweise der Rezeptfotos unter den geladenen Bildern, jedes einmal, in der Reihenfolge des ersten Ladens. Seit
+ * 04.12.2026 kommen die Fotos aus dem eigenen Projekt statt von Wikimedia oder Flickr; erkannt werden beide Wege.
+ * Ein Rezeptfoto ohne Bildnachweis bricht ab: CC BY und CC BY-SA verlangen die Namensnennung.
+ */
+function creditsFor(urls) {
+  const { byUri, uriByFile } = photoCatalog();
+  const seen = new Set();
+  const credits = [];
+  for (const url of urls) {
+    let pathname;
+    try {
+      pathname = decodeURIComponent(new URL(url).pathname);
+    } catch {
+      continue;
+    }
+    let uri = byUri.has(url) ? url : null;
+    const local = LOCAL_PHOTO.exec(pathname);
+    if (local) {
+      const file = `${local[1]}.${local[2]}`;
+      uri = uriByFile.get(file);
+      if (!uri || !byUri.has(uri)) throw new Error(`Kein Bildnachweis für das Rezeptfoto ${file} – recipePhotoFiles.ts und recipeImages.ts prüfen`);
+    }
+    if (!uri || seen.has(uri)) continue;
+    seen.add(uri);
+    const { ids, credit, source } = byUri.get(uri);
+    credits.push({ id: ids.join(", "), credit, source });
+  }
+  return credits;
+}
+
+/** bildnachweise.md für die Fotos in den Clips. */
+function writeCredits(imagesByClip) {
   const lines = [
     "# Bildnachweise der Promo-Clips",
     "",
@@ -225,7 +278,7 @@ function writeCredits(imagesByClip) {
   ];
   for (const [clip, urls] of Object.entries(imagesByClip)) {
     lines.push("", `## ${clip}.mp4`, "");
-    const credits = urls.map((u) => byUri.get(u)).filter(Boolean);
+    const credits = creditsFor(urls);
     if (!credits.length) lines.push("Keine Rezeptfotos.");
     for (const c of credits) lines.push(`- ${c.id}: ${c.credit} – ${c.source}`);
   }
@@ -303,7 +356,12 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+// Nur beim Aufruf mit node, nicht beim Laden durch die Tests (make-clips.test.cjs).
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
+
+module.exports = { creditsFor };

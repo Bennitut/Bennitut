@@ -12,22 +12,30 @@ Alle Inhalte stammen aus FoodTracker selbst; Bildnachweise der Rezeptfotos stehe
 
 ## Wo Interessierte die App testen können
 
-**Link: https://bennitut.github.io/Bennitut/** – die Web-Version auf GitHub Pages. Erreichbar, sobald der
-Workflow `.github/workflows/foodtracker-pages.yml` auf `feature/food-tracker-app` gelaufen ist (nach dem Mergen,
-Einrichtung siehe Kopf der Workflow-Datei). Vor dem ersten Beitrag den Link einmal am Handy öffnen.
+**Link: https://bennitut.github.io/Bennitut/** – die Web-Version auf GitHub Pages, gebaut vom Workflow
+`.github/workflows/foodtracker-pages.yml` auf `feature/food-tracker-app`. Konto, Abgleich zwischen Geräten und das
+Kontaktformular hat sie, sobald sie mit der Server-Adresse gebaut ist (Repository-Variable `FOODTRACKER_API_URL`,
+siehe Kopf der Workflow-Datei); vor dem ersten Beitrag den Link einmal am Handy öffnen und ein Konto anlegen.
 Den Link in die Bio bzw. Profilbeschreibung setzen; die Clips enden mit „Link in der Bio“.
 
-Kurzanleitung für Tester (für Bio, angepinnten Kommentar oder Antwort auf Nachfragen):
+Ausführliche Anleitung für Tester:innen auf Deutsch und Englisch: [docs/TESTER.md](../../docs/TESTER.md) – zum
+Weitergeben den Link auf GitHub nehmen (nach dem Mergen
+https://github.com/Bennitut/Bennitut/blob/feature/food-tracker-app/FoodTracker/docs/TESTER.md).
 
-1. Link am Handy öffnen – läuft im Browser, ohne Download und ohne Konto.
-2. Unter „Plan“ die sechs Fragen beantworten und „Monatsplan erstellen“ tippen.
+Kurzfassung für Bio, angepinnten Kommentar oder Antwort auf Nachfragen:
+
+1. Link am Handy öffnen – läuft im Browser, ohne Download; ein Konto ist freiwillig.
+2. Unter „Plan“ die Fragen beantworten und „Monatsplan erstellen“ tippen.
 3. In der Einkaufsliste abhaken, mit „Abgehaktes in den Vorrat“ buchen und Gerichte als „Gegessen“ abhaken.
-4. Die Daten bleiben im Browser auf dem eigenen Gerät; es wird nichts hochgeladen.
-5. Feedback gern als Kommentar oder Nachricht: Was fehlt, was nervt, welches Gericht passt nicht?
+4. Ohne Konto bleiben die Daten im Browser auf dem eigenen Gerät. Mit Konto (👤 → „Anmelden oder registrieren“)
+   gleicht FoodTracker sie nach einer Rückfrage zwischen deinen Geräten ab.
+5. Feedback gern als Kommentar, Nachricht oder in der App unter 👤 → „✉️ Kontakt“: Was fehlt, was nervt, welches
+   Gericht passt nicht?
 
-Foto- und Kassenbon-Erkennung, Rezept-Import, Übersetzen, KI-Rezepte nach Wunsch, Bewertungen, Anmeldung und
-Community brauchen einen Server und sind in der Web-Version noch nicht verfügbar (die App zeigt dort „Bald verfügbar“
-oder blendet sie aus); Bestellen beim Lieferdienst gibt es noch gar nicht – in den Beiträgen deshalb nicht versprechen.
+Die KI-Funktionen (Foto- und Kassenbon-Erkennung, Rezept-Import, Übersetzen, Wünsche im Plan) sind in der Testphase
+aus, einen Lieferdienst gibt es nicht – in den Beiträgen deshalb nicht versprechen. Der Server läuft im kostenlosen
+Tarif und schläft nach 15 Minuten ohne Nutzung; die erste Anfrage danach, etwa beim Anmelden, kann bis zu einer
+Minute dauern.
 
 ## Beitragstexte
 
@@ -77,7 +85,10 @@ Wenn sich die Oberfläche ändert (dauert etwa drei Minuten, braucht Playwright,
 cd FoodTracker/app && npm run web:export
 cd ../marketing/clips && node make-clips.cjs        # alle Clips und bildnachweise.md
 node make-clips.cjs 02-einkaufsliste                # nur einen Clip
+node --test make-clips.test.cjs                     # Bildnachweise (ohne Browser und ffmpeg)
 ```
 
 Texteinblendungen und Abläufe stehen in `make-clips.cjs` (`CLIPS`). Aufgenommen wird auf Deutsch (Deutschland)
-mit einem frischen Browserprofil; der Plan hängt vom Aufnahmetag ab.
+mit einem frischen Browserprofil; der Plan hängt vom Aufnahmetag ab. Die Bildnachweise erkennt das Skript an den
+geladenen Rezeptfotos – seit 04.12.2026 aus dem eigenen Projekt (`app/assets/recipes`, Zuordnung über
+`app/src/lib/recipePhotoFiles.ts`); fehlt zu einem Foto der Nachweis in `server/src/data/recipeImages.ts`, bricht es ab.
