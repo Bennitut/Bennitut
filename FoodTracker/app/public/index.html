@@ -12,6 +12,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="FoodTracker" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- Dunkelmodus: Der Browser malt schon vor dem Laden der App dunkel, wenn das Gerät dunkel eingestellt ist, und färbt
+         seine Leiste passend (hell gilt das Grün aus app.json, web.themeColor). Farben wie in src/components/colors.ts. -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E1411" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */

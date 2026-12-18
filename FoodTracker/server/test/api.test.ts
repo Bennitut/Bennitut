@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Ai } from "../src/ai/provider.js";
 import { createApp, DEFAULT_WEB_APP_URL } from "../src/app.js";
+import { deliveryProvidersFromEnv } from "../src/delivery/providers.js";
 
 /** Ohne KI, egal ob auf dem Rechner ein Claude-Schlüssel gesetzt ist oder Ollama läuft (KI-Tests: ai.test.ts). */
 const noAi = new Ai({ hasAnthropicKey: false, ollama: { url: "http://ollama.test", model: "gemma4:e4b", numCtx: 1024, timeoutMs: 1000 } }, async () => {
@@ -107,8 +108,10 @@ describe("Rezept-Import", () => {
 });
 
 describe("Community", () => {
+  // Teilen nur mit Konto (Backlog V0.3 Teil 2b, Einzelheiten in sharing.test.ts); Favoriten auch ohne.
   it("teilt Rezepte, zählt Favoriten und lässt nur die Autorin löschen", async () => {
-    const created = await post("/api/community/recipes", { authorName: "Lena", recipe: ownRecipe });
+    const lena = await devLogin("Lena");
+    const created = await authed(lena.token, "POST", "/api/community/recipes", { authorName: "Lena", recipe: ownRecipe });
     expect(created.status).toBe(201);
     const shared = await created.json();
     expect(shared.recipe.source).toEqual({ kind: "community", communityId: shared.id, author: "Lena" });
@@ -118,10 +121,10 @@ describe("Community", () => {
 
     const list = await (await request("GET", "/api/community/recipes?sort=popular", undefined, DEVICE_B)).json();
     expect(list[0].id).toBe(shared.id);
-    expect(JSON.stringify(list)).not.toContain(DEVICE_A);
+    expect(JSON.stringify(list)).not.toContain(lena.user.id);
 
     expect((await request("DELETE", `/api/community/recipes/${shared.id}`, undefined, DEVICE_B)).status).toBe(404);
-    expect((await request("DELETE", `/api/community/recipes/${shared.id}`)).status).toBe(204);
+    expect((await authed(lena.token, "DELETE", `/api/community/recipes/${shared.id}`)).status).toBe(204);
   });
 
   it("verlangt eine Geräte-ID", async () => {
@@ -142,25 +145,52 @@ describe("Bewertungen, Fotos und Meldungen", () => {
     expect((await post("/api/recipes/kaiserschmarrn/rating", { stars: 6 })).status).toBe(400);
   });
 
+  // Öffentliche Fotos nur mit Konto (Backlog V0.3 Teil 2b, Einzelheiten in sharing.test.ts); Sterne auch ohne.
   it("sammelt öffentliche Fotos, sortiert nach Bewertung und lässt nur die Urheberin löschen", async () => {
-    const a = await (await post("/api/recipes/shakshuka/photos", { authorName: "Lena", uri: photo })).json();
-    const b = await (await post("/api/recipes/shakshuka/photos", { authorName: "Tom", uri: photo }, DEVICE_B)).json();
+    const lena = await devLogin("Lena");
+    const tom = await devLogin("Tom");
+    const a = await (await authed(lena.token, "POST", "/api/recipes/shakshuka/photos", { authorName: "Lena", uri: photo })).json();
+    const b = await (await authed(tom.token, "POST", "/api/recipes/shakshuka/photos", { authorName: "Tom", uri: photo })).json();
     expect(a.mine).toBe(true);
     // Eigene Fotos zählen nicht als Bewertung.
-    expect((await (await post(`/api/photos/${a.id}/rating`, { stars: 5 })).json()).count).toBe(0);
+    expect((await (await authed(lena.token, "POST", `/api/photos/${a.id}/rating`, { stars: 5 })).json()).count).toBe(0);
     await post(`/api/photos/${b.id}/rating`, { stars: 5 });
     const list = await (await request("GET", "/api/recipes/shakshuka/photos", undefined, DEVICE_B)).json();
     expect(list.map((p: { id: string }) => p.id)).toEqual([b.id, a.id]);
-    expect(JSON.stringify(list)).not.toContain(DEVICE_A);
+    expect(JSON.stringify(list)).not.toContain(lena.user.id);
     const top = await (await request("GET", "/api/recipes/top-photos")).json();
     expect(top.shakshuka.id).toBe(b.id);
 
-    expect((await request("DELETE", `/api/photos/${a.id}`, undefined, DEVICE_B)).status).toBe(404);
-    expect((await request("DELETE", `/api/photos/${a.id}`)).status).toBe(204);
+    expect((await authed(tom.token, "DELETE", `/api/photos/${a.id}`)).status).toBe(404);
+    expect((await authed(lena.token, "DELETE", `/api/photos/${a.id}`)).status).toBe(204);
+  });
+
+  it("nimmt eigene Sterne zurück – für Rezepte und Fotos (DELETE …/rating)", async () => {
+    await post("/api/recipes/shakshuka/rating", { stars: 4 });
+    await post("/api/recipes/shakshuka/rating", { stars: 2 }, DEVICE_B);
+    const back = await request("DELETE", "/api/recipes/shakshuka/rating");
+    expect(back.status).toBe(200);
+    expect(await back.json()).toEqual({ avg: 2, count: 1, mine: null });
+    expect((await (await request("GET", "/api/recipes/ratings")).json()).shakshuka).toEqual({ avg: 2, count: 1, mine: null });
+    expect((await (await request("GET", "/api/recipes/ratings", undefined, DEVICE_B)).json()).shakshuka).toEqual({ avg: 2, count: 1, mine: 2 });
+    expect((await request("DELETE", `/api/recipes/${"x".repeat(201)}/rating`)).status).toBe(400);
+
+    const tom = await devLogin("Tom");
+    const theirs = await (await authed(tom.token, "POST", "/api/recipes/linsen_dal/photos", { authorName: "Tom", uri: photo })).json();
+    await post(`/api/photos/${theirs.id}/rating`, { stars: 5 });
+    const unrated = await request("DELETE", `/api/photos/${theirs.id}/rating`);
+    expect(unrated.status).toBe(200);
+    expect(await unrated.json()).toMatchObject({ id: theirs.id, count: 0, myRating: null });
+    expect((await request("DELETE", "/api/photos/gibt-es-nicht/rating")).status).toBe(404);
+  });
+
+  it("nennt „Bewertung zurücknehmen“ in /api/health – nur dann zeigt die App den Knopf (ältere Server kennen es nicht)", async () => {
+    expect(await (await request("GET", "/api/health")).json()).toMatchObject({ ratings: { remove: true } });
   });
 
   it("nimmt nur Bilder als data-URI an", async () => {
-    expect((await post("/api/recipes/shakshuka/photos", { uri: "https://example.com/x.jpg" })).status).toBe(400);
+    const { token } = await devLogin("Lena");
+    expect((await authed(token, "POST", "/api/recipes/shakshuka/photos", { uri: "https://example.com/x.jpg" })).status).toBe(400);
   });
 
   it("sammelt Meldungen zu Rezepten", async () => {
@@ -194,6 +224,8 @@ describe("Konten, Rollen und Admin-Bereich", () => {
   it("zeigt im Nutzerverzeichnis keine E-Mail-Adressen", async () => {
     const { token } = await devLogin("Paul", "paul@example.com");
     expect((await request("GET", "/api/users")).status).toBe(401);
+    // Ins Verzeichnis kommt nur, wer zustimmt (Backlog V0.2 Teil 5; Einzelheiten in consents.test.ts).
+    expect((await authed(token, "PUT", "/api/consents/directory", { version: 1 })).status).toBe(200);
     const list = await (await authed(token, "GET", "/api/users")).json();
     expect(list.some((u: { name: string }) => u.name === "Paul")).toBe(true);
     expect(JSON.stringify(list)).not.toContain("@example.com");
@@ -238,8 +270,9 @@ describe("Konten, Rollen und Admin-Bereich", () => {
 
   it("lässt Admins fremde Fotos und Community-Rezepte entfernen", async () => {
     const admin = await devLogin("Chefin", "chefin@example.com");
-    const photo = await (await post("/api/recipes/minestrone/photos", { uri: "data:image/jpeg;base64,/9j/4AAQ" }, DEVICE_B)).json();
-    const shared = await (await post("/api/community/recipes", { authorName: "Tom", recipe: ownRecipe }, DEVICE_B)).json();
+    const tom = await devLogin("Tom", "tom@example.com");
+    const photo = await (await authed(tom.token, "POST", "/api/recipes/minestrone/photos", { uri: "data:image/jpeg;base64,/9j/4AAQ" })).json();
+    const shared = await (await authed(tom.token, "POST", "/api/community/recipes", { authorName: "Tom", recipe: ownRecipe })).json();
     expect((await post("/api/admin/photos", {})).status).toBe(404);
     expect((await authed(admin.token, "DELETE", `/api/admin/photos/${photo.id}`)).status).toBe(204);
     expect((await authed(admin.token, "DELETE", `/api/admin/community/${shared.id}`)).status).toBe(204);
@@ -247,24 +280,50 @@ describe("Konten, Rollen und Admin-Bereich", () => {
 });
 
 describe("Lieferdienst", () => {
-  it("bestellt beim Demo-Lieferdienst und bucht die Lieferung in den Vorrat", async () => {
-    const { plan } = await (await post("/api/plan", { ...basePlan, people: 1, mealTypes: ["dinner"] })).json();
+  // Benjamins Antwort 5 vom 10.12.2026 (Backlog V0.1 Teil 3): „Liefern lassen“ nur mit einem echten Anbieter. Den gibt es
+  // noch nicht; den Demo-Anbieter, der Bestellung und Lieferung nur simuliert, nennt der Server nur mit DELIVERY_DEMO=1.
+  const reis = { ingredientId: "reis", unit: "g", needed: 1, fromPantry: 0, packs: 1, packSize: 500, price: 1, leftover: 0, durable: true };
+  const demoApp = createApp({ ai: noAi, delivery: deliveryProvidersFromEnv({ DELIVERY_DEMO: "1" }) });
+  const atDemo = (method: string, path: string, body?: unknown) =>
+    demoApp.request(path, {
+      method,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { "Content-Type": "application/json", "X-Device-Id": DEVICE_A },
+    });
+
+  it("nennt ohne Einstellung keinen Lieferdienst und nimmt auch beim Demo-Anbieter nichts an", async () => {
+    const list = await request("GET", "/api/delivery/providers");
+    expect(list.status).toBe(200);
+    expect(await list.json()).toEqual([]);
+    expect((await post("/api/delivery/orders", { providerId: "demo", items: [reis] })).status).toBe(404);
+    const ordered = await (await atDemo("POST", "/api/delivery/orders", { providerId: "demo", items: [reis] })).json();
+    // Auch eine Bestellung, die ein Server mit Demo angenommen hat, kennt ein Server ohne Demo nicht.
+    expect((await request("GET", `/api/delivery/demo/orders/${ordered.id}`)).status).toBe(404);
+  });
+
+  it("nimmt den Demo-Anbieter nur mit DELIVERY_DEMO=1", () => {
+    expect(deliveryProvidersFromEnv({ DELIVERY_DEMO: "1" }).map((p) => p.id)).toEqual(["demo"]);
+    expect(deliveryProvidersFromEnv({ DELIVERY_DEMO: " 1 " }).map((p) => p.id)).toEqual(["demo"]);
+    for (const value of [undefined, "", "0", "true", "ja"]) expect(deliveryProvidersFromEnv({ DELIVERY_DEMO: value })).toEqual([]);
+  });
+
+  it("bestellt mit DELIVERY_DEMO=1 beim Demo-Lieferdienst und bucht die Lieferung in den Vorrat", async () => {
+    expect(await (await atDemo("GET", "/api/delivery/providers")).json()).toEqual([
+      { id: "demo", name: "Demo-Lieferdienst", description: "Simuliert Bestellung und Lieferung – zum Ausprobieren ohne echten Anbieter." },
+    ]);
+    const { plan } = await (await atDemo("POST", "/api/plan", { ...basePlan, people: 1, mealTypes: ["dinner"] })).json();
     const week = plan.weeks[0];
-    const orderRes = await post("/api/delivery/orders", { providerId: "demo", items: week.shoppingList });
+    const orderRes = await atDemo("POST", "/api/delivery/orders", { providerId: "demo", items: week.shoppingList });
     expect(orderRes.status).toBe(201);
     const order = await orderRes.json();
 
-    const { order: delivered, pantry } = await (await request("GET", `/api/delivery/demo/orders/${order.id}`)).json();
+    const { order: delivered, pantry } = await (await atDemo("GET", `/api/delivery/demo/orders/${order.id}`)).json();
     expect(delivered.status).toBe("geliefert");
     expect(pantry).toHaveLength(week.shoppingList.filter((i: { packs: number }) => i.packs > 0).length);
   });
 
   it("meldet unbekannte Lieferdienste", async () => {
-    const res = await post("/api/delivery/orders", {
-      providerId: "gibtsnicht",
-      items: [{ ingredientId: "reis", unit: "g", needed: 1, fromPantry: 0, packs: 1, packSize: 500, price: 1, leftover: 0, durable: true }],
-    });
-    expect(res.status).toBe(404);
+    expect((await atDemo("POST", "/api/delivery/orders", { providerId: "gibtsnicht", items: [reis] })).status).toBe(404);
   });
 });
 

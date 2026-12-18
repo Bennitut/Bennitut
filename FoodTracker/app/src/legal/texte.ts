@@ -3,14 +3,16 @@
 // Quelle sind die Entwürfe in docs/recht/ (dort mit Erklärungen, Varianten und Quellen) – Änderungen an beiden Stellen
 // nachziehen. Übernommen sind Impressum Variante B (Angaben nach § 5 E-Commerce-Gesetz und Offenlegung nach § 25
 // Mediengesetz; Benjamins Entscheidung vom 24.11.2026) und Teil A der Datenschutzerklärung (ohne Server). Teil B und
-// das Mindestalter erscheinen nur, wenn die App einen Server kennt – dort stehen die offenen Punkte noch als
-// Platzhalter, und die App zeigt „Entwurf“.
+// das Mindestalter erscheinen nur, wenn die App einen Server kennt. Für den Betrieb in angaben.ts (BETRIEB) ist Teil B
+// seit 18.12.2026 ohne Platzhalter; ein anderer Weg, eine andere KI oder ein fehlender Mail-Dienst bringen die
+// passenden Platzhalter zurück, und die App zeigt wieder „Entwurf“.
 // Rezeptfotos: Benjamin hat am 24.11.2026 „selbst ausliefern“ gewählt (Variante a). Seit 04.12.2026 kommen alle
 // Katalogfotos verkleinert aus dem eigenen Projekt (app/assets/recipes, lib/recipePhotos.ts) – Abschnitt 4 sagt das.
 // Deine Angaben kommen aus angaben.ts; fehlt eine, steht dort ein Platzhalter [[ANGABE: …]]. Wie der Server läuft
-// (Weg a oder b aus docs/SERVER-HOSTING.md, welche KI), steht dort unter BETRIEB – danach richten sich „Kurz gesagt“
-// mit Server, B1 und B3. Angaben zu Cloudflare, Render, Neon und Anthropic: Stand laut deren Seiten, abgerufen am
-// 27.11.2026 (Quellen in docs/recht/README.md).
+// (Weg a oder b aus docs/SERVER-HOSTING.md, welche KI, welcher Mail-Dienst), steht dort unter BETRIEB – danach richten
+// sich „Kurz gesagt“ mit Server, B1, B3 und der Mail-Dienst in B2 und B7. Angaben zu Cloudflare, Render und Anthropic:
+// Stand laut deren Seiten, abgerufen am 27.11.2026; zu Neon (Verträge), dem Protokoll bei Render und Brevo am
+// 11.12.2026 nach Benjamins Antworten vom 10.12.2026 (Quellen in docs/recht/README.md).
 import { contactLine, missingIn, orPlaceholder, type LegalSection, type Placeholder } from "../lib/legal";
 import { ANGABEN, BETRIEB, type Angaben, type Betrieb } from "./angaben";
 
@@ -32,6 +34,12 @@ export interface LegalOptions {
 export const KONTAKTFORMULAR = "Kontaktformular";
 
 const isContactForm = (value: string) => value.trim().toLowerCase() === KONTAKTFORMULAR.toLowerCase();
+
+/**
+ * Ob im Impressum das Kontaktformular als zweiter Kontaktweg steht – dann braucht die Web-Version eine Server-Adresse
+ * (`npm run web:pages` nennt ohne sie die Variable FOODTRACKER_API_URL).
+ */
+export const contactFormNeedsServer = (a: Angaben = ANGABEN) => isContactForm(a.zweiterKontakt);
 
 /** Zweite Kontaktzeile im Impressum: Telefonnummer bzw. was eingetragen ist – oder das Formular, wenn es jemanden erreicht. */
 function secondContact(a: Angaben, contactForm: boolean): string {
@@ -128,13 +136,17 @@ function hostingBlocks(b: Betrieb): string[] {
         "Ergänzung der Nutzungsbedingungen. Laut diesem Vertrag verarbeitet Render Daten hauptsächlich in den USA; Übermittlungen " +
         "dorthin stützt Render auf das EU-U.S. Data Privacy Framework (Render ist seit 6. Jänner 2025 zertifiziert), " +
         "andernfalls auf die Standardvertragsklauseln der EU-Kommission.",
-      "[[PRÜFEN: Vertrag zur Auftragsverarbeitung, Unterauftragsverarbeiter und Grundlage der Übermittlung in die USA bei " +
-        "Neon – laut den Produktbedingungen von Neon vom 14. Oktober 2026 gelten die Verträge der Databricks, Inc.; deren " +
-        "Auftragsverarbeitungsvertrag und Liste der Unterauftragsverarbeiter waren aus der Cloud nicht lesbar.]]",
+      "Vertragspartner für Neon ist die Databricks, Inc.: Laut den " +
+        "[Produktbedingungen von Neon](https://neon.com/platform-terms) (Stand 14. Oktober 2026) gilt deren Master Cloud " +
+        "Services Agreement und damit der [Auftragsverarbeitungsvertrag von Databricks](https://www.databricks.com/legal/dpa). " +
+        "Für Übermittlungen in Länder außerhalb des EWR sieht dieser Vertrag die Standardvertragsklauseln der " +
+        "EU-Kommission vor. Neon setzt die " +
+        "[Unterauftragsverarbeiter von Databricks](https://www.databricks.com/legal/databricks-subprocessors) ein und " +
+        "zusätzlich Grafana Labs (USA) für die Infrastruktur.",
       ...(aiViaTunnel(b) ? cloudflareBlocks("Für die KI-Funktionen (B3) erreicht der Server meinen Rechner", false) : []),
-      `${noAccessLog} Diese Meldungen landen im Protokoll bei Render. [[PRÜFEN: Wie lange Render das Protokoll ` +
-        "aufbewahrt und ob Render selbst Zugriffe mit IP-Adressen protokolliert – im Render-Konto bzw. in der Doku " +
-        "nachsehen.]]",
+      `${noAccessLog} Diese Meldungen landen im Protokoll bei Render, das Render im Tarif Hobby 7 Tage aufbewahrt – ` +
+        "in diesem Tarif läuft der Server. Ein Zugriffsprotokoll mit jeder Anfrage aus dem Internet samt IP-Adresse " +
+        "(HTTP-Request-Logs) erstellt Render erst ab dem Tarif Pro, für diesen Server also nicht.",
     ];
   }
   return [
@@ -171,15 +183,97 @@ function summaryWithServer(b: Betrieb): string[] {
   return [
     "- FoodTracker funktioniert ohne Konto und ohne Anmeldung.",
     "- Was du eingibst, bleibt auf deinem Gerät – bis auf das, was die Funktionen mit Server brauchen (Teil B): Dein " +
-      "Ernährungstagebuch sichert FoodTracker automatisch auf dem Server (B6), geteilte Rezepte, öffentliche Fotos, " +
-      "Bewertungen und Meldungen liegen dort (B4).",
+      "Ernährungstagebuch sichert FoodTracker nur mit deiner Einwilligung auf dem Server (B5), geteilte Rezepte und " +
+      "öffentliche Fotos (nur mit Konto), Bewertungen und Meldungen liegen dort (B4).",
     "- Mit einem Konto gleicht FoodTracker deine Daten über den Server zwischen deinen Geräten ab, auch Gesundheitsangaben " +
-      "wie Unverträglichkeiten (B2, B7). Im Profil kannst du sie exportieren und mit dem Konto löschen.",
+      "wie Unverträglichkeiten – nur mit deiner Einwilligung (B2, B6). Im Profil kannst du den Abgleich ausschalten, deine " +
+      "Daten exportieren und mit dem Konto löschen.",
+    GOOGLE_SUMMARY,
     ai,
     `- Den Server betreibe ich ${hosting} (B1).`,
     "- Keine Werbung, keine Analyse- oder Tracking-Werkzeuge, keine Cookies.",
     PHOTO_IP_SUMMARY,
   ];
+}
+
+/**
+ * „Mit Google anmelden“ (Backlog V3.3): nur in der Web-Version, über Google Identity Services. Das Skript von Google
+ * lädt die App erst nach dem Tippen auf den eigenen Knopf (lib/googleSignIn.ts), der Server speichert aus dem ID-Token
+ * nur Kennung, Name und die von Google bestätigte Adresse (verifyGoogleToken in server/src/auth/users.ts). Angaben zu
+ * Google laut deren Seiten, abgerufen am 09.12.2026 (Quellen in docs/recht/README.md).
+ */
+const GOOGLE_SUMMARY =
+  "- Für „Mit Google anmelden“ in der Web-Version lädt FoodTracker das Anmeldefenster von Google erst, wenn du darauf " +
+  "tippst (B2).";
+
+const GOOGLE_BLOCKS = [
+  "**Mit Google anmelden** gibt es nur in der Web-Version und nur, wenn der Server dafür eingerichtet ist. Erst wenn du " +
+    "auf „Mit Google anmelden“ tippst, lädt FoodTracker das Anmeldefenster von Google (Google Identity Services von " +
+    "accounts.google.com) – vorher geht keine Anfrage an Google. Dabei erfährt Google technisch bedingt deine IP-Adresse, " +
+    "übliche Angaben wie Browser und Betriebssystem und die Adresse der Seite. Die Anmeldung selbst läuft in einem " +
+    "Fenster von Google; was Google dabei verarbeitet, regelt die " +
+    "[Datenschutzerklärung von Google](https://policies.google.com/privacy) (gültig ab 30. November 2026). Verantwortlich " +
+    "ist dafür bei Nutzer:innen im Europäischen Wirtschaftsraum die Google Ireland Limited, Gordon House, Barrow Street, " +
+    "Dublin 4, Irland. Google verarbeitet Daten auch in den USA; die Google LLC ist nach dem EU-U.S. Data Privacy " +
+    "Framework zertifiziert.",
+  "Meldest du dich dort an und stimmst zu, schickt Google FoodTracker ein signiertes Token mit deiner Kennung bei Google, " +
+    "deinem Namen, deiner E-Mail-Adresse samt der Angabe, ob Google sie bestätigt hat, und deinem Profilbild – laut " +
+    "Google nicht dein Passwort. FoodTracker gibt das Token an den Server weiter. Er prüft es mit den öffentlichen " +
+    "Schlüsseln von Google, die er ohne Angaben zu dir bei Google abruft, und speichert deine Kennung bei Google, deinen " +
+    "Namen und deine E-Mail-Adresse, wenn Google sie bestätigt hat – das Profilbild nicht. Gibt es zu dieser Adresse " +
+    "schon ein Konto mit Passwort, legt der Server kein zweites an: Dann fragt FoodTracker einmal nach dem Passwort und " +
+    "verknüpft deine Kennung bei Google mit diesem Konto – oder legt auf deinen ausdrücklichen Wunsch ein eigenes an. Die " +
+    "Verknüpfung steht in „Meine Daten exportieren“ und endet mit dem Konto. Google führt FoodTracker danach in deinem " +
+    "Google-Konto unter den verknüpften Apps; trennst du die Verknüpfung dort, bleibt dein Konto bei FoodTracker bestehen.",
+  // Benjamins Antwort 6 vom 10.12.2026: fürs Laden Einwilligung durch das Tippen (lit. a) mit Hinweis auf die gemeinsame
+  // Verantwortung (Art. 26). Was beim Tippen passiert, steht unter dem Knopf (account.googleHint, components/GoogleSignIn.tsx).
+  "Rechtsgrundlage für das Laden des Anmeldefensters ist deine Einwilligung, die du mit dem Tippen auf „Mit Google " +
+    "anmelden“ gibst – was dabei passiert, steht direkt unter dem Knopf (Art. 6 Abs. 1 lit. a DSGVO). Für dieses Laden " +
+    "sind Google und ich gemeinsam verantwortlich (Art. 26 DSGVO, vgl. EuGH C-40/17 „Fashion ID“): Ich entscheide, dass " +
+    "FoodTracker das Fenster lädt; was Google mit den Daten weiter macht, verantwortet Google allein. Deine Rechte kannst " +
+    "du bei mir (Abschnitt 1) und bei Google geltend machen. Für die Anmeldung selbst und für das, was der Server danach " +
+    "speichert, ist die Rechtsgrundlage die Bereitstellung der von dir gewählten Anmeldung (Art. 6 Abs. 1 lit. b DSGVO).",
+];
+
+// ── Mail-Dienst (BETRIEB.mail in angaben.ts) für B2 und B7 ──────────────────────────────────────────────────────────
+
+const MAIL_OFFEN = "[[ANGABE: Mail-Dienst, über den der Server sendet, z. B. Gmail]]";
+
+/**
+ * Brevo (Benjamins Antwort 4 vom 10.12.2026: bei Render eingerichtet und geprüft). Angaben laut den Nutzungsbedingungen
+ * von Brevo, Fassung vom 1. Oktober 2025, Anhang 3 (Auftragsverarbeitungsvertrag, Anhang 2 mit den Serverstandorten),
+ * abgerufen am 11.12.2026. Vertragspartner ist dort „Brevo“, eine SAS mit Sitz in Paris (früher Sendinblue).
+ */
+const BREVO_TEXT =
+  "E-Mails – die weitergeleiteten Nachrichten und die Codes für „Passwort vergessen?“ (B2) – verschickt der Server über " +
+  "den Mail-Dienst der Brevo SAS (früher Sendinblue), Paris, Frankreich. Brevo erhält dafür die Empfängeradresse und " +
+  "den Inhalt der E-Mail (bei einer Nachricht alles aus dem ersten Absatz) und verarbeitet beides in meinem Auftrag nach " +
+  "seinem [Auftragsverarbeitungsvertrag](https://www.brevo.com/legal/termsofuse/#appendix-3-data-processing-agreement-dpa) " +
+  "(Anhang 3 seiner Nutzungsbedingungen, Fassung vom 1. Oktober 2025). Laut diesem Vertrag liegen die Daten auf Servern " +
+  "in Frankreich und Belgien; verarbeiten Brevo oder seine Unterauftragsverarbeiter sie außerhalb des EWR, gelten die " +
+  "Standardvertragsklauseln der EU-Kommission, für die USA kann sich Brevo auch auf das EU-U.S. Data Privacy Framework " +
+  "stützen.";
+
+/** Wie der Code für „Passwort vergessen?“ zu dir kommt (B2), in einem Satzteil. */
+const resetCodeVia = (b: Betrieb) => (b.mail === "brevo" ? "– über den Mail-Dienst Brevo (B7) –" : MAIL_OFFEN);
+
+/** B7: Weiterleitung per E-Mail und was sonst mit der Nachricht passiert. */
+function contactForwardText(b: Betrieb): string {
+  const withAccount =
+    "Mit Konto gehört die Nachricht zu deinem Konto: „Meine Daten exportieren“ enthält sie, „Konto löschen“ löscht sie " +
+    "mit (B2).";
+  if (b.mail === "brevo") {
+    return (
+      "Der Server leitet die Nachricht per E-Mail an mich weiter und löscht sie danach auf dem Server. Klappt die " +
+      "Weiterleitung nicht, liegt sie dort, bis ich sie im Admin-Bereich gelesen und erledigt habe, höchstens 180 Tage. " +
+      withAccount
+    );
+  }
+  return (
+    `Ist auf dem Server ein Mail-Dienst eingerichtet, leitet er die Nachricht per E-Mail an mich weiter ${MAIL_OFFEN} und ` +
+    "löscht sie danach auf dem Server. Sonst liegt sie dort, bis ich sie im Admin-Bereich gelesen und erledigt habe, " +
+    `höchstens 180 Tage. ${withAccount}`
+  );
 }
 
 /**
@@ -431,15 +525,14 @@ export function datenschutz({ withServer }: LegalOptions, a: Angaben = ANGABEN, 
   return sections;
 }
 
-/** Teil B: Funktionen mit Server – noch mit Platzhaltern, bis ein Server für andere läuft. */
+/**
+ * Teil B: Funktionen mit Server, je nach Betrieb (angaben.ts). Seit dem Schluss von V0.2 (18.12.2026) ohne den Hinweis
+ * oben, dass Teil B erst zum Testen taugt – offen ist nur noch, was ein anderer Betrieb (Weg, KI, Mail-Dienst) verlangt.
+ */
 function partB(b: Betrieb): LegalSection[] {
   const ai = aiRecipient(b);
   return [
-    {
-      title: "Teil B – Funktionen mit Server",
-      level: 2,
-      blocks: ["[[ENTSCHEIDUNG: Teil B vervollständigen, bevor ein Server für andere läuft – bis dahin nur zum Testen.]]"],
-    },
+    { title: "Teil B – Funktionen mit Server", level: 2, blocks: [] },
     {
       title: "B1. Server",
       level: 3,
@@ -474,23 +567,30 @@ function partB(b: Betrieb): LegalSection[] {
           "Weiterleitungsadresse), bei Apple und Google deine Kennung beim Anbieter, deinen Namen, deine Rolle, ob das " +
           "Konto gesperrt ist, sowie Zeitpunkt der Registrierung und der letzten Anmeldung. Dein Passwort speichert er " +
           "nicht, nur einen Prüfwert (scrypt), mit dem er es bei der Anmeldung prüft. Für „Passwort vergessen?“ schickt " +
-          "er einen Code an deine E-Mail-Adresse [[ANGABE: Mail-Dienst, über den der Server sendet, z. B. Gmail]] und " +
+          `er einen Code an deine E-Mail-Adresse ${resetCodeVia(b)} und ` +
           "speichert davon höchstens 30 Minuten lang nur einen Prüfwert. Von Sitzungen speichert er nur einen Prüfwert " +
           "des Sitzungsschlüssels; eine Sitzung gilt 30 Tage. Auf deinem Gerät liegt die Anmeldung im Schlüsselbund bzw. " +
           "Keystore, im Browser in localStorage.",
         "Meldest du dich an, gehört dem Konto danach auch, was dieses Gerät vorher ohne Konto auf dem Server gespeichert " +
-          "hat: Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und die Sicherung deines Tagebuchs (B4, B6). Die " +
-          "Sicherung unter der Geräte-Kennung wird dabei gelöscht.",
-        "Im Nutzerverzeichnis sehen andere angemeldete Nutzer:innen deinen Namen, deine Rolle, seit wann du dabei bist " +
-          "und wie viele Fotos und Rezepte du geteilt hast – nicht deine E-Mail-Adresse. Admins sehen im Admin-Bereich " +
-          "zusätzlich E-Mail-Adresse und letzte Anmeldung.",
+          "hat: Fotos, Sterne, geteilte Rezepte, Favoriten und Meldungen (B4) sowie deine Einwilligungen (B3, B5), die " +
+          "Sicherung deines Tagebuchs aber nur, wenn danach dort deine Einwilligung gilt (B5). Die Sicherung unter der " +
+          "Geräte-Kennung wird dabei gelöscht.",
+        // Backlog V0.2 Teil 5: Einwilligung `directory` (app/src/lib/directoryConsent.ts, server/src/consent/store.ts).
+        "Ins Nutzerverzeichnis kommst du nur, wenn du zustimmst: beim Registrieren mit E-Mail und Passwort über „Im " +
+          "Nutzerverzeichnis zeigen“ oder später im Profil; voreingestellt ist es aus. Dann sehen andere angemeldete " +
+          "Nutzer:innen dort deinen Namen, deine Rolle, seit wann du dabei bist und wie viele Fotos und Rezepte du geteilt " +
+          "hast – nicht deine E-Mail-Adresse; gesucht wird nur nach Namen. Im Profil oder im Verzeichnis nimmst du dich " +
+          "jederzeit wieder heraus, das gilt sofort. Deine Zustimmung weist der Server nach, wie in B5 beschrieben (Art: " +
+          "Nutzerverzeichnis). Admins sehen im Admin-Bereich alle Konten mit E-Mail-Adresse und letzter Anmeldung, auch " +
+          "wer nicht im Verzeichnis steht – zum Verwalten (Rollen vergeben, Konten sperren).",
         "Im Profil unter „Konto verwalten“ kannst du dein Passwort ändern, alles, was der Server zu deinem Konto " +
           "speichert, als Datei herunterladen („Meine Daten exportieren“) und dein Konto löschen – mit allem, was der " +
           "Server dazu speichert (Sicherung des Tagebuchs, Plan, Einkaufsliste, Vorrat und Essgewohnheiten, geteilte " +
-          "Rezepte, Favoriten, Fotos, Sterne, Meldungen und Nachrichten aus dem Kontaktformular, B8). Auf deinem Gerät " +
+          "Rezepte, Favoriten, Fotos, Sterne, Meldungen und Nachrichten aus dem Kontaktformular, B7). Auf deinem Gerät " +
           "bleibt dabei alles erhalten.",
-        "Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO). Speicherdauer: bis du dein " +
-          "Konto löschst.",
+        "Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO), für den Eintrag im " +
+          "Nutzerverzeichnis deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Speicherdauer: bis du dein Konto löschst.",
+        ...GOOGLE_BLOCKS,
       ],
     },
     {
@@ -502,6 +602,10 @@ function partB(b: Betrieb): LegalSection[] {
               "Dieser Server bietet keine KI-Funktionen an: Mahlzeit und Kassenbon erkennen, Rezepte importieren, " +
                 "übersetzen, „Text mit KI verbessern“ und Wünsche im Plan melden dann, dass keine KI eingerichtet ist, und " +
                 "FoodTracker schickt dafür nichts an eine KI.",
+              // Die App weiß vorher nicht, ob der Server eine KI hat (lib/aiConsent.ts) – sie fragt trotzdem.
+              "Vor der ersten Nutzung einer dieser Funktionen fragt FoodTracker trotzdem nach deiner Einwilligung in die " +
+                "KI-Funktionen; stimmst du zu, speichert der Server nur deine Antwort zum Nachweis, wie in B5 beschrieben " +
+                "(Art: KI-Funktionen).",
             ]
           : [
               ai.intro,
@@ -518,9 +622,14 @@ function partB(b: Betrieb): LegalSection[] {
               "Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Schreibst du Gesundheitsangaben in ein " +
                 "Wunschfeld oder zeigt ein Foto solche, gilt zusätzlich Art. 9 Abs. 2 lit. a DSGVO (ausdrückliche " +
                 "Einwilligung). FoodTracker fragt vor der ersten Nutzung einer KI-Funktion danach und schickt ohne deine " +
-                "Zustimmung nichts an die KI; ändert sich, was an wen geht, fragt FoodTracker erneut. Im Profil unter " +
-                "„KI-Funktionen“ kannst du die Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen; vor der " +
-                "nächsten KI-Funktion fragt FoodTracker dann wieder. Zum Alter siehe Abschnitt „Mindestalter“.",
+                "Zustimmung nichts an die KI; ändert sich, was an wen geht, fragt FoodTracker erneut. Bist du angemeldet, " +
+                "gilt deine Antwort für dein Konto – auf deinen anderen Geräten fragt FoodTracker dann nicht noch einmal, " +
+                "und wer sich mit einem anderen Konto anmeldet, wird selbst gefragt. Ohne Konto gilt sie für dieses Gerät; " +
+                "meldest du dich an, kommt sie wie in B2 beschrieben in dein Konto. Im Profil unter „KI-Funktionen“ kannst " +
+                "du die Einwilligung mit „Erlaubnis widerrufen“ jederzeit mit Wirkung für die Zukunft widerrufen, mit Konto " +
+                "für alle deine Geräte; vor der nächsten KI-Funktion fragt FoodTracker dann wieder. Deine Zustimmung und " +
+                "jeden Widerruf weist der Server nach, wie in B5 beschrieben (Art: KI-Funktionen). Zum Alter siehe " +
+                "Abschnitt „Mindestalter“.",
               "Für den Rezept-Import ruft der Server mit dem Link, den du eingibst, öffentliche Angaben zum Beitrag (Titel, " +
                 "Beschreibung, Vorschaubild) bei der jeweiligen Plattform ab: bei TikTok (tiktok.com), bei Instagram " +
                 "(instagram.com bzw. über die Schnittstelle von Meta, graph.facebook.com) oder bei YouTube von Google " +
@@ -533,87 +642,115 @@ function partB(b: Betrieb): LegalSection[] {
       title: "B4. Community, Fotos, Bewertungen und Meldungen",
       level: 3,
       blocks: [
-        "- **Rezepte teilen:** Geteilte Rezepte sind für alle sichtbar, mit deinem Anzeigenamen. Favoriten anderer zählen " +
-          "als „Likes“ (gespeichert wird die Geräte-Kennung bzw. das Konto).",
-        "- **Fotos:** Öffentliche Fotos (verkleinert) erscheinen mit deinem Anzeigenamen in der Galerie des Rezepts und " +
-          "können bewertet werden; das bestbewertete Foto sehen alle als Rezeptbild. Der Server speichert sie als " +
+        "- **Rezepte teilen:** Geteilte Rezepte sind für alle sichtbar, mit dem Namen deines Kontos. Favoriten anderer " +
+          "zählen als „Likes“ (gespeichert wird die Geräte-Kennung bzw. das Konto).",
+        "- **Fotos:** Öffentliche Fotos (verkleinert) erscheinen mit dem Namen deines Kontos in der Galerie des Rezepts " +
+          "und können bewertet werden; das bestbewertete Foto sehen alle als Rezeptbild. Der Server speichert sie als " +
           "Bilddateien, ebenso das Foto eines geteilten Rezepts. Fotos mit „Nur ich“ bleiben auf deinem Gerät.",
         "- **Sterne für Rezepte** werden je Gerät bzw. Konto gespeichert und nur als Durchschnitt angezeigt.",
         "- **„Problem melden“:** gespeichert werden Rezept, Grund, deine Notiz und die Geräte-Kennung bzw. das Konto.",
         "- Admins können Fotos, geteilte Rezepte und Meldungen sehen und löschen sowie Konten sperren.",
+        // Backlog V0.3 Teil 2 (app/src/lib/sharing.ts): Löschen, Moderation und Platz für Fotos hängen am Konto.
+        "Rezepte teilen und öffentliche Fotos gehen nur mit Konto (B2): So kannst du sie von jedem deiner Geräte aus wieder " +
+          "löschen, und bei Missbrauch kann ein Admin das Konto sperren. Was ein Gerät früher ohne Konto geteilt hat, " +
+          "bleibt, bis du es löschst, und gehört deinem Konto, sobald du dich auf diesem Gerät anmeldest (B2).",
         "Du kannst eigene Fotos und geteilte Rezepte selbst löschen; der Server löscht dabei auch die Bilddateien. " +
-          "Rechtsgrundlage: Bereitstellung der gewünschten Funktion (Art. 6 Abs. 1 lit. b DSGVO), bei Meldungen und " +
+          "Deine Sterne für ein Rezept oder ein Foto nimmst du mit „Bewertung zurücknehmen“ zurück, einen Favoriten mit " +
+          "einem weiteren Tipp auf „♥ Favorit“. Ohne Konto geht das nur auf dem Gerät bzw. im Browser, von dem sie " +
+          "stammen (Geräte-Kennung, B1).",
+        "Rechtsgrundlage: Bereitstellung der gewünschten Funktion (Art. 6 Abs. 1 lit. b DSGVO), bei Meldungen und " +
           "Moderation mein berechtigtes Interesse an richtigen Rezepten und an einer Community ohne Missbrauch (Art. 6 " +
-          "Abs. 1 lit. f DSGVO). [[ANGABE: Speicherdauer]]",
+          "Abs. 1 lit. f DSGVO). Speicherdauer: Fotos, geteilte Rezepte, Favoriten und Sterne, bis du sie oder dein Konto " +
+          "löschst (B2); Meldungen höchstens 12 Monate – dann löscht der Server sie von selbst, ein Admin kann sie vorher " +
+          "als erledigt löschen.",
       ],
     },
     {
-      title: "B5. Lieferdienst",
+      title: "B5. Sicherung der Ernährungshistorie",
       level: 3,
       blocks: [
-        "[[ANGABE: Anbieter und was übermittelt wird (Einkaufsliste, Lieferadresse …). Heute gibt es nur einen " +
-          "Demo-Lieferdienst ohne echte Lieferung.]]",
-      ],
-    },
-    {
-      title: "B6. Sicherung der Ernährungshistorie",
-      level: 3,
-      blocks: [
-        "Sobald FoodTracker einen Server erreicht, sichert es dein Tagebuch dort automatisch: Tag und Uhrzeit, Name des " +
+        "Wenn du zustimmst, sichert FoodTracker dein Tagebuch automatisch auf dem Server: Tag und Uhrzeit, Name des " +
           "Gerichts, Kalorien, Eiweiß, Kohlenhydrate und Fett, woher der Eintrag stammt (Foto, Plan, von Hand) und wann er " +
-          "zuletzt geändert wurde. Bist du angemeldet, gehört die Sicherung zu deinem Konto – so kommt deine Historie auf " +
-          "einem neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur zufälligen Geräte-Kennung aus " +
-          "Abschnitt 2. Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto (B2). Löschst du einen " +
-          "Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des Eintrags und " +
-          "Zeitpunkt, ohne Inhalt), damit er von deinen anderen Geräten nicht zurückkommt.",
-        "Rechtsgrundlage: [[ENTSCHEIDUNG: Bereitstellung der gewünschten Sicherung (Art. 6 Abs. 1 lit. b DSGVO) oder – " +
-          "wenn die Einträge als Gesundheitsdaten gelten – deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und " +
-          "Art. 9 Abs. 2 lit. a DSGVO).]] Speicherdauer: [[ANGABE: z. B. bis du dein Konto löschst]]",
+          "zuletzt geändert wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“; im Profil unter " +
+          "💾 Sicherung kannst du sie auch selbst einschalten. Erst nach „Ja, sichern“ geht dein Tagebuch auf den Server. " +
+          "Ohne deine Zustimmung bleibt dein Tagebuch auf deinem Gerät. Bist du angemeldet, gehört die Sicherung zu deinem " +
+          "Konto – so kommt deine Historie auf einem neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur " +
+          "zufälligen Geräte-Kennung aus Abschnitt 2. Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein " +
+          "Konto, wenn danach dort deine Einwilligung gilt (es zählt deine letzte Antwort, auf dem Gerät oder im Konto); " +
+          "sonst löscht der Server sie; auf deinem Gerät bleibt dein Tagebuch (B2). Löschst du einen Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine " +
+          "Löschmarke (Kennung des Eintrags und Zeitpunkt, ohne Inhalt), damit er von deinen anderen Geräten nicht " +
+          "zurückkommt.",
+        "Im Profil unter 💾 Sicherung schaltest du die Sicherung mit „Sicherung ausschalten“ jederzeit aus und widerrufst " +
+          "damit deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte, auch was ein anderes " +
+          "Gerät gerade noch hochlädt. Mit Konto behält er nur eine Zahl ohne Inhalt – den Zählerstand des Abgleichs –, " +
+          "damit deine anderen Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2). Auf dem Gerät bleibt dein " +
+          "Tagebuch dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie wieder einschaltest.",
+        "Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn " +
+          "was du isst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin " +
+          "geschah, bleibt rechtmäßig (Art. 7 Abs. 3 DSGVO). Damit ich deine Einwilligung nachweisen kann (Art. 7 Abs. 1 " +
+          "DSGVO), speichert der Server zu jeder Zustimmung und jedem Widerruf die Art (hier: Sicherung des Tagebuchs), " +
+          "die Fassung des Texts, dem du zugestimmt hast, und den Zeitpunkt – zu deinem Konto bzw. zur Geräte-Kennung, " +
+          "ohne Inhalte und ohne IP-Adresse, je Art höchstens die letzten 50. Er löscht sie mit dem Konto (B2), ohne Konto " +
+          "wie die Sicherung nach 12 Monaten ohne Anfrage von diesem Gerät; „Meine Daten exportieren“ enthält sie.",
+        "Speicherdauer: bis du die Sicherung ausschaltest – mit Konto spätestens, bis du dein Konto löschst (B2); ohne " +
+          "Konto auch, wenn 12 Monate lang keine Anfrage von diesem Gerät kam: Dann löscht der Server sie samt Löschmarken " +
+          "von selbst. Dafür speichert er zu jeder Geräte-Kennung mit Sicherung oder Einwilligung den Tag der letzten " +
+          "Anfrage (ohne Uhrzeit) und löscht ihn zusammen mit ihr.",
         "Unabhängig vom Server kannst du deine Historie im Profil jederzeit als Datei speichern und wieder importieren " +
           "(Abschnitt 2).",
       ],
     },
     {
-      title: "B7. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)",
+      title: "B6. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)",
       level: 3,
       blocks: [
-        "Bist du angemeldet, gleicht FoodTracker diese Daten zwischen deinen Geräten ab, damit du überall denselben Stand " +
+        "Bist du angemeldet und stimmst du zu, gleicht FoodTracker diese Daten zwischen deinen Geräten ab, damit du überall denselben Stand " +
           "hast: deine Antworten aus dem Fragebogen (Abschnitt 2, auch Unverträglichkeiten und Körperdaten), Sprache, " +
           "Region und Anzeigename, den Monatsplan mit den Rezepten, die nur darin vorkommen, was du darin als gegessen, " +
           "eingekauft und in den Vorrat gebucht abgehakt hast, deinen Vorrat (Zutat, Einkaufstag, Menge), deine eigenen " +
           "und importierten Rezepte samt Foto (und ob du sie in der Community geteilt hast), deine Favoriten (bei " +
           "Community-Rezepten mit der gespeicherten Kopie), die Rezepttexte, die die KI für dich übersetzt oder " +
-          "verbessert hat, und deine eigenen Fotos aus der Galerie eines Rezepts (zu welchem Rezept, wann aufgenommen, " +
-          "ob öffentlich). Der Server speichert sie zu deinem Konto, je Eintrag mit dem Zeitpunkt der letzten Änderung; " +
-          "Gelöschtes bleibt als Löschmarke ohne Inhalt, damit es von anderen Geräten nicht zurückkommt. Häkchen eines " +
-          "abgelösten Plans löscht er. Ohne Konto bleiben diese Daten auf deinem Gerät.",
+          "verbessert hat, deine eigenen Fotos aus der Galerie eines Rezepts (zu welchem Rezept, wann aufgenommen, " +
+          "ob öffentlich) und den Verlauf vergangener Plan-Tage (je Tag und Mahlzeit Rezept, Portionen, Kalorien und ob " +
+          "du es gegessen hast). Der Server speichert sie zu deinem Konto, je Eintrag mit dem Zeitpunkt der letzten " +
+          "Änderung; Gelöschtes bleibt als Löschmarke ohne Inhalt, damit es von anderen Geräten nicht zurückkommt. " +
+          "Häkchen eines abgelösten Plans löscht er; was an dessen vergangenen Tagen geplant und gegessen war, bleibt im " +
+          "Verlauf. Ohne Konto bleiben diese Daten auf deinem Gerät.",
         "Fotos eigener Rezepte und Fotos aus der Galerie, die du mit „Nur ich“ gespeichert hast, legt der Server als " +
           "Bilddatei zu deinem Konto ab, nicht in der Datenbank. Abrufbar sind sie über eine zufällige, nicht erratbare " +
           "Adresse, die nur deine Geräte bekommen; löschst du das Rezept bzw. das Foto oder ersetzt es, löscht der Server " +
           "die Datei. Auf dem Gerät, auf dem du das Foto aufgenommen hast, bleibt es zusätzlich gespeichert. Von " +
           "öffentlichen Fotos merkt sich der Server nur, welches Foto der Galerie (B4) deines ist; das Foto selbst liegt " +
           "dort einmal.",
-        "[[PRÜFEN: Unverträglichkeiten und Körperdaten sind Gesundheitsdaten (Art. 9 DSGVO). Sicherer Weg wie bei B6: den " +
-          "Abgleich erst nach einer ausdrücklichen Einwilligung starten und im Profil abschaltbar machen. Heute beginnt " +
-          "er mit der Anmeldung – vor einem Server für andere klären.]]",
-        "Rechtsgrundlage: [[ENTSCHEIDUNG: Bereitstellung des gewünschten Abgleichs (Art. 6 Abs. 1 lit. b DSGVO), für die " +
-          "Gesundheitsdaten deine ausdrückliche Einwilligung (Art. 9 Abs. 2 lit. a DSGVO), siehe oben.]] Speicherdauer: " +
-          "bis du dein Konto löschst; „Meine Daten exportieren“ enthält diese Daten (B2).",
+        "Den Abgleich beginnt FoodTracker erst, wenn du zustimmst: Nach der Anmeldung fragt FoodTracker dich danach, im " +
+          "Profil unter 💾 Sicherung kannst du ihn auch selbst einschalten. Erst nach „Ja, abgleichen“ gehen diese Daten " +
+          "auf den Server; ohne deine Zustimmung bleiben sie auf deinem Gerät. Deine Antwort gilt für dein Konto – auf " +
+          "deinen anderen Geräten fragt FoodTracker dann nicht noch einmal.",
+        "Im Profil unter 💾 Sicherung schaltest du den Abgleich mit „Abgleich ausschalten“ jederzeit aus und widerrufst " +
+          "damit deine Einwilligung; der Server löscht dann alles, was er davon zu deinem Konto gespeichert hat, samt der " +
+          "Bilddateien – für alle deine Geräte, auch was ein anderes Gerät gerade noch hochlädt; danach nimmt er von " +
+          "keinem deiner Geräte mehr etwas an, bis du wieder zustimmst. Er behält je Art nur eine Zahl ohne Inhalt – den Zählerstand des " +
+          "Abgleichs –, damit deine anderen Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto " +
+          "(B2). Auf deinen Geräten bleibt alles erhalten.",
+        "Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn " +
+          "Unverträglichkeiten und Körperdaten sind Gesundheitsdaten. Der Widerruf gilt für die Zukunft; was bis dahin " +
+          "geschah, bleibt rechtmäßig (Art. 7 Abs. 3 DSGVO). Deine Zustimmung und jeden Widerruf weist der Server nach, " +
+          "wie in B5 beschrieben (Art: Abgleich mit dem Konto); er löscht diese Angaben mit dem Konto. Speicherdauer: bis " +
+          "du den Abgleich ausschaltest, spätestens bis du dein Konto löschst; „Meine Daten exportieren“ enthält diese " +
+          "Daten (B2).",
       ],
     },
     {
-      title: "B8. Kontaktformular",
+      title: "B7. Kontaktformular",
       level: 3,
       blocks: [
         "Mit Server schickt „✉️ Kontakt“ deine Nachricht an den Server: das Thema, die Nachricht, freiwillig deinen Namen " +
           "und eine E-Mail-Adresse für die Antwort, dazu die Sprache der App und ob du FoodTracker auf iOS, Android oder im " +
           "Browser nutzt; bist du angemeldet, auch dein Konto. Deine Geräte-Kennung und deine IP-Adresse speichert der " +
           "Server dazu nicht – gegen massenhafte Nachrichten zählt er sie nur kurz im Arbeitsspeicher (B1).",
-        "Ist auf dem Server ein Mail-Dienst eingerichtet, leitet er die Nachricht per E-Mail an mich weiter [[ANGABE: " +
-          "Mail-Dienst, über den der Server sendet, z. B. Gmail]] und löscht sie danach auf dem Server. Sonst liegt sie " +
-          "dort, bis ich sie im Admin-Bereich gelesen und erledigt habe, höchstens 180 Tage. Mit Konto gehört die " +
-          "Nachricht zu deinem Konto: „Meine Daten exportieren“ enthält sie, „Konto löschen“ löscht sie mit (B2).",
+        contactForwardText(b),
         "Rechtsgrundlage: wie bei E-Mails (Abschnitt 1).",
+        ...(b.mail === "brevo" ? [BREVO_TEXT] : []),
       ],
     },
   ];

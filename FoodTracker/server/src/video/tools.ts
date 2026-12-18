@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { FetchedImage } from "../social/fetchPost.js";
@@ -13,9 +14,9 @@ import type { FetchedImage } from "../social/fetchPost.js";
 // legt der Server selbst fest.
 
 export interface VideoTools {
-  /** Programm ffmpeg (FFMPEG_PATH, Standard: aus dem PATH). */
+  /** Programm ffmpeg (FFMPEG_PATH, sonst aus dem PATH oder einem Ordner von winget – findVideoTools). */
   ffmpeg: string;
-  /** Programm ffprobe (FFPROBE_PATH, Standard: neben FFMPEG_PATH bzw. aus dem PATH). */
+  /** Programm ffprobe (FFPROBE_PATH, sonst neben FFMPEG_PATH bzw. im selben Ordner wie ffmpeg). */
   ffprobe: string;
 }
 
@@ -62,10 +63,77 @@ export function videoToolsFromEnv(env: NodeJS.ProcessEnv = process.env): VideoTo
   return { ffmpeg, ffprobe: ffmpeg.slice(0, slash + 1) + probeName };
 }
 
-/** Führt ein Programm ohne Shell aus; ohne sichtbares Fenster unter Windows. */
-function run(command: string, args: string[], timeoutMs: number, signal?: AbortSignal): Promise<{ stdout: string; stderr: string }> {
+/** Woher ffmpeg kommt: FFMPEG_PATH (bzw. FFPROBE_PATH), der PATH oder ein Ordner, in den winget installiert hat. */
+export type VideoToolSource = "FFMPEG_PATH" | "PATH" | "winget";
+
+/** Ein Ort, an dem der Server ffmpeg und ffprobe sucht. */
+export interface VideoToolCandidate extends VideoTools {
+  source: VideoToolSource;
+}
+
+/** Ordner lesen – in den Tests nachgebaut. */
+export interface DirReader {
+  /** Namen der Einträge eines Ordners; leer, wenn es ihn nicht gibt. */
+  list(dir: string): string[];
+  exists(file: string): boolean;
+}
+
+const realDirs: DirReader = {
+  list(dir) {
+    try {
+      return readdirSync(dir);
+    } catch {
+      return [];
+    }
+  },
+  exists: (file) => existsSync(file),
+};
+
+/** Ordner von winget: für den Benutzer (Standard bei Gyan.FFmpeg) und für alle (--scope machine). Nur unter Windows gesetzt. */
+function wingetRoots(env: NodeJS.ProcessEnv): string[] {
+  const roots: string[] = [];
+  const local = env.LOCALAPPDATA?.trim();
+  const programFiles = (env.ProgramFiles ?? env.PROGRAMFILES)?.trim();
+  if (local) roots.push(join(local, "Microsoft", "WinGet"));
+  if (programFiles) roots.push(join(programFiles, "WinGet"));
+  return roots;
+}
+
+/** Neueste Fassung zuerst: „ffmpeg-10.0“ vor „ffmpeg-8.0.1“ vor „ffmpeg-7.1“. */
+const newestFirst = (names: string[]) => [...names].sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
+
+/**
+ * Wo der Server ffmpeg und ffprobe sucht, in dieser Reihenfolge (Vorrang V3.2): Mit FFMPEG_PATH bzw. FFPROBE_PATH nur
+ * dort – wer sie einträgt, will genau dieses ffmpeg. Sonst im PATH und danach in den Ordnern, in die winget installiert
+ * (zuerst für den Benutzer, dann für alle): die Verknüpfungen in „Links“, dann die Pakete mit „ffmpeg“ im Namen (z. B.
+ * Gyan.FFmpeg), darin die neueste Fassung zuerst. Der PATH dorthin gilt erst in neuen Fenstern und zeigt bei
+ * Gyan.FFmpeg manchmal auf den falschen Ordner (winget-pkgs, Issue 120360) – so findet der Server ffmpeg trotzdem gleich
+ * nach „winget install“, wie es start-test.cmd macht. ffprobe muss im selben Ordner liegen.
+ */
+export function videoToolCandidates(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform, dirs: DirReader = realDirs): VideoToolCandidate[] {
+  if (env.FFMPEG_PATH?.trim() || env.FFPROBE_PATH?.trim()) return [{ ...videoToolsFromEnv(env), source: "FFMPEG_PATH" }];
+  const exe = platform === "win32" ? ".exe" : "";
+  const candidates: VideoToolCandidate[] = [{ ffmpeg: "ffmpeg", ffprobe: "ffprobe", source: "PATH" }];
+  const inDir = (dir: string) => {
+    const ffmpeg = join(dir, `ffmpeg${exe}`);
+    const ffprobe = join(dir, `ffprobe${exe}`);
+    if (dirs.exists(ffmpeg) && dirs.exists(ffprobe)) candidates.push({ ffmpeg, ffprobe, source: "winget" });
+  };
+  for (const root of wingetRoots(env)) {
+    inDir(join(root, "Links"));
+    const packages = join(root, "Packages");
+    for (const pkg of newestFirst(dirs.list(packages).filter((name) => /ffmpeg/i.test(name)))) {
+      inDir(join(packages, pkg, "bin"));
+      for (const build of newestFirst(dirs.list(join(packages, pkg)))) inDir(join(packages, pkg, build, "bin"));
+    }
+  }
+  return candidates;
+}
+
+/** Führt ein Programm ohne Shell aus; ohne sichtbares Fenster unter Windows. `env` bestimmt auch, wo im PATH gesucht wird. */
+function run(command: string, args: string[], timeoutMs: number, signal?: AbortSignal, env?: NodeJS.ProcessEnv): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    execFile(command, args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, windowsHide: true, signal }, (error, stdout, stderr) => {
+    execFile(command, args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, windowsHide: true, signal, env }, (error, stdout, stderr) => {
       if (error) reject(error);
       else resolve({ stdout: String(stdout), stderr: String(stderr) });
     });
@@ -75,21 +143,45 @@ function run(command: string, args: string[], timeoutMs: number, signal?: AbortS
 const where = (tool: "ffmpeg" | "ffprobe", path: string) =>
   path === tool ? `${tool} nicht gefunden (nicht im PATH)` : `${tool} nicht gefunden unter ${tool === "ffmpeg" ? "FFMPEG_PATH" : "FFPROBE_PATH"}=${path}`;
 
+/** Fassung aus „ffmpeg -version“, nur die Nummer (8.0.1-full_build-www.gyan.dev → 8.0.1); Entwicklungsstände, wie sie sind. */
+export function versionOf(output: string): string {
+  const raw = output.match(/ffmpeg version (\S+)/)?.[1];
+  if (!raw) return "?";
+  return raw.match(/^n?(\d+(?:\.\d+)*)/)?.[1] ?? raw;
+}
+
 /** Ob ffmpeg und ffprobe laufen – beim Start des Servers; sonst gibt es keinen Video-Import. */
-export async function checkVideoTools(tools: VideoTools): Promise<{ ok: true; version: string } | { ok: false; problem: string }> {
+export async function checkVideoTools(tools: VideoTools, env?: NodeJS.ProcessEnv): Promise<{ ok: true; version: string } | { ok: false; problem: string }> {
   let version: string;
   try {
-    const { stdout } = await run(tools.ffmpeg, ["-version"], VERSION_TIMEOUT_MS);
-    version = (stdout.match(/ffmpeg version (\S+)/)?.[1] ?? "?").replace(/^n(?=\d)/, "");
+    const { stdout } = await run(tools.ffmpeg, ["-version"], VERSION_TIMEOUT_MS, undefined, env);
+    version = versionOf(stdout);
   } catch {
     return { ok: false, problem: where("ffmpeg", tools.ffmpeg) };
   }
   try {
-    await run(tools.ffprobe, ["-version"], VERSION_TIMEOUT_MS);
+    await run(tools.ffprobe, ["-version"], VERSION_TIMEOUT_MS, undefined, env);
   } catch {
     return { ok: false, problem: where("ffprobe", tools.ffprobe) };
   }
   return { ok: true, version };
+}
+
+/** Ergebnis der Suche: das erste Paar, das läuft – oder was fehlt; `explicit`: FFMPEG_PATH bzw. FFPROBE_PATH stimmt nicht. */
+export type FoundVideoTools = { ok: true; tools: VideoTools; version: string; source: VideoToolSource } | { ok: false; problem: string; explicit: boolean };
+
+/** Sucht ffmpeg und ffprobe an den Orten aus videoToolCandidates und nimmt den ersten, an dem beide laufen. */
+export async function findVideoTools(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform, dirs: DirReader = realDirs): Promise<FoundVideoTools> {
+  const candidates = videoToolCandidates(env, platform, dirs);
+  let problem = "";
+  for (const candidate of candidates) {
+    const check = await checkVideoTools(candidate, env);
+    if (check.ok) return { ok: true, tools: { ffmpeg: candidate.ffmpeg, ffprobe: candidate.ffprobe }, version: check.version, source: candidate.source };
+    problem ||= check.problem;
+  }
+  const explicit = candidates[0]!.source === "FFMPEG_PATH";
+  if (!explicit && wingetRoots(env).length > 0) problem = problem.replace("(nicht im PATH)", "(weder im PATH noch im Ordner von winget)");
+  return { ok: false, problem, explicit };
 }
 
 /** Oberste Einträge einer QuickTime- bzw. MP4-Datei, die am Anfang stehen können. */

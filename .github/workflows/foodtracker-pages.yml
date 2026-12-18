@@ -11,7 +11,8 @@
 #    github-pages due to environment protection rules“.
 #
 # Bricht ab, solange in FoodTracker/app/src/legal/angaben.ts Angaben für Impressum und Datenschutzerklärung fehlen
-# (die Liste steht im Protokoll des Schritts „Web-Version bauen“) – ohne Offenlegung geht keine Web-Version online.
+# oder die Variable FOODTRACKER_API_URL (unten) fehlt (die Liste steht im Protokoll des Schritts „Web-Version bauen“) –
+# ohne Offenlegung geht keine Web-Version online, die bisherige bleibt dann stehen.
 #
 # Lokal nachbauen und prüfen: cd FoodTracker/app && npm run web:pages && npm run web:smoke -- dist-pages
 name: FoodTracker Web-Version
@@ -61,14 +62,16 @@ jobs:
       # Web-Export mit Unterpfad, angepasstem Manifest und 404.html für Direktlinks (scripts/web-pages.cjs).
       # Server-Adresse: Repository-Variable FOODTRACKER_API_URL (Settings → Secrets and variables → Actions →
       # Variables), z. B. https://foodtracker.onrender.com – der Server braucht https und
-      # CORS_ORIGINS=https://bennitut.github.io. Ohne Variable läuft die Web-Version ohne Server.
+      # CORS_ORIGINS=https://bennitut.github.io. Seit 18.12.2026 Pflicht: Im Impressum steht das Kontaktformular, das
+      # einen Server braucht – ohne Variable bricht dieser Schritt ab und nennt sie.
       - name: Web-Version bauen
         run: npm run web:pages
         env:
           WEB_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           EXPO_PUBLIC_API_URL: ${{ vars.FOODTRACKER_API_URL }}
           # OAuth-Client „Webanwendung“ für „Mit Google anmelden“ (Google Cloud Console). Nicht geheim – die
-          # Client-ID steht ohnehin im ausgelieferten JavaScript. Der Server braucht sie in GOOGLE_CLIENT_IDS.
+          # Client-ID steht ohnehin im ausgelieferten JavaScript. Der Server braucht sie in GOOGLE_WEB_CLIENT_ID
+          # (server/.env, steht schon in .env.example); die App nimmt die Client-ID des Servers, sonst diese.
           EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 815653511563-q61vdifncvlmib0i40g9q9tcdbppcv0f.apps.googleusercontent.com
 
       - uses: actions/upload-pages-artifact@v4

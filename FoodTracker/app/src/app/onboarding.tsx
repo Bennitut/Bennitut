@@ -1,8 +1,8 @@
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { IngredientPicker } from "../components/IngredientPicker";
-import { Button, Card, Chip, ChipRow, Field, Muted, Screen, colors, styles } from "../components/ui";
+import { Button, Card, Chip, ChipRow, Field, Input, Muted, Screen, useAppTheme } from "../components/ui";
 import { useI18n } from "../lib/i18n";
 import { dailyKcal } from "../lib/profile";
 import { useStore } from "../lib/store";
@@ -34,8 +34,7 @@ function NumberInput({ label, value, onChange }: { label: string; value: number;
   return (
     <View style={{ flex: 1 }}>
       <Field label={label}>
-        <TextInput
-          style={styles.input}
+        <Input
           keyboardType="number-pad"
           defaultValue={String(value)}
           accessibilityLabel={label}
@@ -50,6 +49,7 @@ function NumberInput({ label, value, onChange }: { label: string; value: number;
 }
 
 export default function OnboardingScreen() {
+  const { colors, styles } = useAppTheme();
   const { settings, updateSettings, setPendingPlan } = useStore();
   const i18n = useI18n();
   const { t } = i18n;

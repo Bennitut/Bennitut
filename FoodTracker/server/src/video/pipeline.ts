@@ -102,9 +102,11 @@ export async function recipeFromVideo(
     else {
       report("transcribe", 0.3);
       try {
-        transcript = await transcribe(settings.whisper, new Uint8Array(await readFile(wav)), settings.whisperFetch);
+        transcript = await transcribe(settings.whisper, new Uint8Array(await readFile(wav)), settings.whisperFetch, signal);
         state = transcript ? "ok" : "empty";
       } catch (err) {
+        // „Abbrechen“: nicht ohne Ton weitermachen, sondern aufhören.
+        if (signal.aborted) throw err;
         // Ohne das Gesprochene weiter – Bilder und Beschreibung reichen oft (Texteinblendungen mit Zutaten).
         console.warn(`Video-Import: Spracherkennung fehlgeschlagen – weiter ohne Ton (${err instanceof Error ? err.message : String(err)})`);
         state = "failed";
@@ -127,7 +129,8 @@ export async function recipeFromVideo(
   }
 
   report("recipe", 0.6);
-  const recipe = await importRecipe(deps.ai, { post, caption: input.caption, frames, language: input.language, transcript });
+  // Mit dem Signal: „Abbrechen“ trennt auch die Verbindung zur KI (V0.3 Teil 5).
+  const recipe = await importRecipe(deps.ai, { post, caption: input.caption, frames, language: input.language, transcript, signal });
   return { recipe, author: post?.author ?? null, transcript: state, frames: frames.length };
 }
 

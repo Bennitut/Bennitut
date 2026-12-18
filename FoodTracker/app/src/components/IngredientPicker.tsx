@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { FlatList, Modal, Pressable, Text, TextInput, View } from "react-native";
+import { FlatList, Modal, Pressable, Text, View } from "react-native";
 import { useI18n } from "../lib/i18n";
 import { useStore } from "../lib/store";
-import { Button, Muted, styles } from "./ui";
+import { Button, Input, Muted, useAppTheme } from "./ui";
 
 /** Auswahl einer Zutat aus dem Katalog, durchsuchbar in der eigenen Sprache und auf Deutsch/Englisch. */
 export function IngredientPicker({
@@ -18,6 +18,7 @@ export function IngredientPicker({
   onSelect: (ingredientId: string) => void;
   onClose: () => void;
 }) {
+  const { styles } = useAppTheme();
   const { catalog } = useStore();
   const i18n = useI18n();
   const [query, setQuery] = useState("");
@@ -38,7 +39,7 @@ export function IngredientPicker({
           <Text style={[styles.cardTitle, { flex: 1 }]}>{title}</Text>
           <Button label={i18n.t("common.close")} variant="secondary" onPress={onClose} />
         </View>
-        <TextInput style={styles.input} placeholder={i18n.t("editor.searchIngredient")} value={query} onChangeText={setQuery} autoFocus />
+        <Input placeholder={i18n.t("editor.searchIngredient")} value={query} onChangeText={setQuery} autoFocus />
         <FlatList
           data={items}
           keyExtractor={(i) => i.id}

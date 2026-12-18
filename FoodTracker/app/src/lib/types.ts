@@ -1,6 +1,7 @@
 // Domain-Typen des Backends; reine Typ-Importe, im Bundle entfällt der Import.
 import type { Allergen, Cuisine, Diet, FoodRule, MealType, Nutrients, Recipe } from "../../../server/src/types";
 import type { Region, UILanguage } from "../i18n";
+import type { ThemePreference } from "./theme";
 
 export type {
   Allergen,
@@ -221,4 +222,6 @@ export interface Settings {
   cuisines: Cuisine[];
   budget: Budget;
   variety: Variety;
+  /** Darstellung unter 👤 Profil: hell, dunkel oder wie das Gerät (lib/theme.ts). */
+  theme: ThemePreference;
 }

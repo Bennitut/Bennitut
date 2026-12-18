@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Image, Linking, Text, TextInput, View } from "react-native";
-import { Badge, Button, Card, Chip, ChipRow, ErrorText, Muted, Screen, colors, styles } from "../components/ui";
+import { Image, Linking, Text, View } from "react-native";
+import { Badge, Button, Card, Chip, ChipRow, ErrorText, Input, Muted, Screen, useAppTheme } from "../components/ui";
 import { providerName } from "../lib/account";
 import { api } from "../lib/api";
 import { confirmAction } from "../lib/confirmDialog";
@@ -24,6 +24,7 @@ const REASON_KEYS: Record<FlagReason, "feedback.reasonText" | "feedback.reasonAm
 };
 
 export default function AdminScreen() {
+  const { colors, styles } = useAppTheme();
   const { auth, isAdmin, recipes, catalogOverrides, refreshOverrides } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -96,7 +97,7 @@ export default function AdminScreen() {
 
       {tab === "users" ? (
         <>
-          <TextInput style={styles.input} value={query} onChangeText={setQuery} placeholder={t("account.search")} accessibilityLabel={t("account.search")} />
+          <Input value={query} onChangeText={setQuery} placeholder={t("account.search")} accessibilityLabel={t("account.search")} />
           {users.map((user) => (
             <Card key={user.id}>
               <View style={styles.row}>
@@ -114,7 +115,7 @@ export default function AdminScreen() {
                 {t("account.joined", { date: date(user.createdAt) })} · {t("admin.lastLogin", { date: date(user.lastLoginAt) })}
               </Muted>
               <Muted>{t("account.stats", { photos: user.photos, recipes: user.recipes })}</Muted>
-              {user.blocked ? <Badge label={t("admin.blocked")} color={colors.danger} tint="#FBE3E6" /> : null}
+              {user.blocked ? <Badge label={t("admin.blocked")} color={colors.danger} tint={colors.dangerTint} /> : null}
               {user.id !== auth.user.id ? (
                 <ChipRow>
                   <Chip

@@ -1,19 +1,23 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { PASSWORD_MIN_LENGTH, looksLikeEmail, passwordProblem } from "../lib/account";
 import { api, type AuthConfig } from "../lib/api";
+import { serverHasDirectoryConsent } from "../lib/directoryConsent";
 import { useI18n } from "../lib/i18n";
 import type { Session } from "../lib/session";
-import { Button, Chip, ChipRow, ErrorText, Field, Muted, colors, styles } from "./ui";
+import { useServerHealth } from "../lib/useServerHealth";
+import { Button, Chip, ChipRow, ErrorText, Field, Input, Muted, useAppTheme } from "./ui";
 
-type Mode = "signIn" | "register" | "forgot" | "reset";
+export type PasswordMode = "signIn" | "register" | "forgot" | "reset";
+type Mode = PasswordMode;
 
 /**
  * Hinweis bei der Registrierung und vor der ersten Nutzung der KI-Funktionen (`text`): kein Mindestalter, aber die
  * Zustimmung eines Elternteils (Benjamins Entscheidung vom 24.11.2026).
  */
 export function ParentalNotice({ text }: { text?: string }) {
+  const { colors } = useAppTheme();
   const { t } = useI18n();
   return (
     <View style={{ backgroundColor: colors.selected, borderRadius: 12, padding: 12 }}>
@@ -39,8 +43,7 @@ export function PasswordInput({
   onSubmit?: () => void;
 }) {
   return (
-    <TextInput
-      style={styles.input}
+    <Input
       value={value}
       onChangeText={onChange}
       secureTextEntry={!show}
@@ -60,19 +63,34 @@ export function PasswordInput({
  * Anmelden und Registrieren mit E-Mail und Passwort, dazu „Passwort vergessen?“ mit einem Code per E-Mail (nur, wenn
  * der Server einen Mail-Dienst hat). Prüft Adresse und Passwortlänge schon vor dem Absenden wie der Server.
  */
-export function PasswordSignIn({ config, onDone }: { config: AuthConfig; onDone: (login: Session) => void }) {
+export function PasswordSignIn({
+  config,
+  onDone,
+  initialMode = "signIn",
+  initialEmail = "",
+}: {
+  config: AuthConfig;
+  onDone: (login: Session) => void;
+  /** z. B. "forgot" aus der Frage nach dem Passwort beim Verknüpfen mit Google (components/GoogleSignIn.tsx). */
+  initialMode?: Mode;
+  initialEmail?: string;
+}) {
+  const { styles } = useAppTheme();
   const i18n = useI18n();
   const { t } = i18n;
   const min = config.passwordMinLength ?? PASSWORD_MIN_LENGTH;
-  const [mode, setMode] = useState<Mode>("signIn");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // „Im Nutzerverzeichnis zeigen“, voreingestellt aus (lib/directoryConsent.ts) – nur, wenn der Server die Zustimmung kennt.
+  const directoryOffered = serverHasDirectoryConsent(useServerHealth());
+  const [listInDirectory, setListInDirectory] = useState(false);
 
   const switchTo = (next: Mode) => {
     setMode(next);
@@ -116,7 +134,7 @@ export function PasswordSignIn({ config, onDone }: { config: AuthConfig; onDone:
         setError(problem);
         return;
       }
-      void run(async () => onDone(await api.register(address, password, name.trim() || undefined)));
+      void run(async () => onDone(await api.register(address, password, name.trim() || undefined, directoryOffered && listInDirectory)));
     } else if (mode === "forgot") {
       void run(async () => {
         await api.forgotPassword(address, i18n.language);
@@ -136,8 +154,7 @@ export function PasswordSignIn({ config, onDone }: { config: AuthConfig; onDone:
   const isNew = mode !== "signIn";
   const emailField = (
     <Field label={t("account.emailLabel")}>
-      <TextInput
-        style={styles.input}
+      <Input
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
@@ -185,8 +202,7 @@ export function PasswordSignIn({ config, onDone }: { config: AuthConfig; onDone:
 
       {mode === "register" ? (
         <Field label={t("account.nameOptional")} hint={t("account.nameHint")}>
-          <TextInput
-            style={styles.input}
+          <Input
             value={name}
             onChangeText={setName}
             maxLength={40}
@@ -203,8 +219,7 @@ export function PasswordSignIn({ config, onDone }: { config: AuthConfig; onDone:
 
       {mode === "reset" ? (
         <Field label={t("account.code")}>
-          <TextInput
-            style={styles.input}
+          <Input
             value={code}
             onChangeText={setCode}
             keyboardType="number-pad"
@@ -219,6 +234,14 @@ export function PasswordSignIn({ config, onDone }: { config: AuthConfig; onDone:
 
       {mode === "register" ? (
         <>
+          {directoryOffered ? (
+            <>
+              <ChipRow>
+                <Chip label={t("account.directoryShow")} selected={listInDirectory} onPress={() => setListInDirectory((on) => !on)} />
+              </ChipRow>
+              <Muted>{t("account.directoryShowHint")}</Muted>
+            </>
+          ) : null}
           <ParentalNotice />
           <Muted>{t("account.privacyText")}</Muted>
           <Button label={`§ ${t("account.privacyLink")}`} variant="secondary" onPress={() => router.push("/legal")} />

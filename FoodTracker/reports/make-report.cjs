@@ -5,7 +5,8 @@
 // Quellen: Commits auf origin/claude/nightly an diesem Tag, Notizen in FoodTracker/BACKLOG.md und der offene
 // Nachtschicht-PR (Entscheidungen, Status der Checks). Braucht git, gh und Playwright mit Chromium. Ohne gh:
 // REPORT_PR_JSON=<Datei> mit dem PR als JSON (mindestens number, html_url und body, wie in der GitHub-API).
-// Ergebnis: FoodTracker/reports/<Datum>.pdf
+// Ergebnis: FoodTracker/reports/<Datum>.pdf – mit den Bildern aus reports/screens/<Datum>/ (falls vorhanden) am Ende,
+// z. B. von `WEB_SMOKE_SCREENS=… npm run web:smoke` (app/scripts/web-smoke.cjs).
 //
 // Was aus BACKLOG.md im Bericht landet (Format prüft `node --test FoodTracker/reports/`):
 //   - Aufgaben „- [x] **6. Titel**“ mit Notiz „  - TT.MM.JJJJ: …“ (oder „  - TT.MM.JJJJ, Teil 1: …“)
@@ -215,7 +216,27 @@ function hourChart(commits) {
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Commits pro Stunde">${bars}<line x1="0" y1="${h - 18}" x2="${w}" y2="${h - 18}" class="base"/></svg>`;
 }
 
-function html(day, commits, bl, pr) {
+const IMAGE_TYPES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
+
+/**
+ * Screenshots des Tages (`reports/screens/<Tag>/`, z. B. `1-heute-hell.jpg`) als data-URI mit Beschriftung
+ * „Heute · hell“, sortiert nach Dateiname. Ohne Ordner keine.
+ */
+function screensOf(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((file) => IMAGE_TYPES[path.extname(file).toLowerCase()])
+    .sort((a, b) => a.localeCompare(b, "de", { numeric: true }))
+    .map((file) => {
+      const [first = "", ...rest] = path.basename(file, path.extname(file)).replace(/^\d+-/, "").split("-");
+      const label = [first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(" · ");
+      const src = `data:${IMAGE_TYPES[path.extname(file).toLowerCase()]};base64,${fs.readFileSync(path.join(dir, file)).toString("base64")}`;
+      return { label, src };
+    });
+}
+
+function html(day, commits, bl, pr, screens = []) {
   const lines = commits.reduce((s, c) => s + c.lines, 0);
   const doneTotal = bl.tasks.filter((t) => t.done).length;
   const doneToday = bl.today.filter((t) => t.done && t.notes.some((n) => n.date === bl.german && !n.part)).length;
@@ -254,6 +275,9 @@ function html(day, commits, bl, pr) {
   const commitList = commits
     .map((c) => `<tr><td class="time">${tokyoTime(c.date)}</td><td>${esc(c.subject)}</td></tr>`)
     .join("");
+  const screenList = screens.length
+    ? `<h2>Screenshots</h2><div class="screens">${screens.map((s) => `<figure><img src="${esc(s.src)}" alt="${esc(s.label)}"><figcaption>${esc(s.label)}</figcaption></figure>`).join("")}</div>`
+    : "";
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>
     @page { size: A4; margin: 14mm 14mm 12mm; }
     :root { --green:#1E9E5A; --ink:#17201B; --muted:#6B746E; --line:#E4E9E2; --tint:#DFF3E7; --warn:#D9822B; }
@@ -279,6 +303,8 @@ function html(day, commits, bl, pr) {
     .chip.bad { background: #FBE3E1; color: #A12A21; } .chip.skip { background: #F1F1F1; color: var(--muted); }
     table { width: 100%; border-collapse: collapse; font-size: 8.5pt; } td { border-bottom: 1px solid var(--line); padding: 3px 4px; vertical-align: top; } td.time { color: var(--muted); width: 42px; }
     .decisions li { margin: 3px 0; }
+    .screens { display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .screens figure { margin: 0; break-inside: avoid; }
+    .screens img { width: 100%; border: 1px solid var(--line); border-radius: 8px; } .screens figcaption { font-size: 8.5pt; color: var(--muted); text-align: center; }
   </style></head><body>
     <header><div class="logo">🥣</div><div><h1>FoodTracker · Tagesbericht ${esc(bl.german)}</h1>
       <div class="sub">Automatisch erstellt von der Nachtschicht · Zeiten in Japan-Zeit${pr ? ` · Details und Testanleitung: <a href="${esc(pr.url)}">PR #${pr.number}</a>` : ""}</div></div></header>
@@ -291,6 +317,7 @@ function html(day, commits, bl, pr) {
     <h2>Status der Checks</h2><div class="chips">${checks || "<span class='chip skip'>keine Angaben im PR</span>"}</div>
     <section class="keep"><h2>Brauche deine Entscheidung</h2><ul class="decisions">${decisions}</ul></section>
     <h2>Alle Commits</h2><table>${commitList || "<tr><td>Keine Commits.</td></tr>"}</table>
+    ${screenList}
   </body></html>`;
 }
 
@@ -303,11 +330,12 @@ async function main() {
   const { chromium } = require("playwright");
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.setContent(html(day, commits, bl, pr), { waitUntil: "load" });
+  const screens = screensOf(path.join(__dirname, "screens", day));
+  await page.setContent(html(day, commits, bl, pr, screens), { waitUntil: "load" });
   const out = path.join(__dirname, `${day}.pdf`);
   await page.pdf({ path: out, format: "A4", printBackground: true });
   await browser.close();
-  console.log(`${path.relative(REPO_ROOT, out)}: ${commits.length} Commits, ${bl.today.length} Aufgaben mit Notiz, ${bl.done.length} weitere erledigt, ${bl.added.length} neu notiert`);
+  console.log(`${path.relative(REPO_ROOT, out)}: ${commits.length} Commits, ${bl.today.length} Aufgaben mit Notiz, ${bl.done.length} weitere erledigt, ${bl.added.length} neu notiert, ${screens.length} Screenshots`);
 }
 
 if (require.main === module) {
@@ -317,4 +345,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { backlog, backlogProblems, html };
+module.exports = { backlog, backlogProblems, html, screensOf };

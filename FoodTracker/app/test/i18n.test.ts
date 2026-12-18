@@ -14,6 +14,7 @@ import {
   translate,
   type TKey,
 } from "../src/i18n";
+import { errorParams } from "../src/lib/account";
 
 type Tree = { [key: string]: string | Tree };
 
@@ -94,23 +95,46 @@ describe("Übersetzungen", () => {
     }
   });
 
-  it("nennt im Hinweis unter „Liefern lassen“ den Knopf „Abgehaktes in den Vorrat“ so, wie er heißt", () => {
-    // Ohne Server zeigt „Liefern lassen“ „Bald verfügbar“ und verweist auf den Knopf unter der Einkaufsliste.
-    for (const language of UI_LANGUAGES) {
-      const label = translate(language, "shopping.bookChecked", { n: 0 })
-        .replace(/^\p{Extended_Pictographic}\s*/u, "")
-        .replace(/\s*\(0\)$/, "");
-      assert.ok(label.length > 5, `${language}: Knopf ohne Text`);
-      assert.ok(translate(language, "shopping.deliverSoon").includes(label), `${language}: „${label}“ fehlt im Hinweis`);
-    }
-  });
-
   it("nennt beim aufgebrauchten KI-Budget den Tag – und ohne Konto den Knopf zum Anmelden so, wie er heißt", () => {
     const keys: TKey[] = ["errors.ai_budget_exceeded", "errors.ai_budget_exceeded_account", "errors.ai_budget_exceeded_anonymous"];
     for (const language of UI_LANGUAGES) {
       for (const key of keys) assert.ok(translate(language, key).includes("{date}"), `${language} ${key}: Tag fehlt`);
       const button = translate(language, "account.signInOrRegister");
       assert.ok(translate(language, "errors.ai_budget_exceeded_anonymous").includes(button), `${language}: „${button}“ fehlt`);
+    }
+  });
+
+  it("sagt beim vollen Platz für Fotos, wie viel geht und was hilft", () => {
+    // 413 storage_full beim Foto für die Galerie bzw. beim Teilen eines Rezepts (Server: storage/photoQuota.ts).
+    const params = errorParams({ error: "storage_full", usedBytes: 52_000_000, limitBytes: 50 * 1024 * 1024 });
+    for (const language of UI_LANGUAGES) {
+      const text = translate(language, "errors.storage_full" as TKey, params);
+      assert.notEqual(text, "errors.storage_full", `${language}: Text fehlt`);
+      assert.match(text, /\b50\b/, `${language}: Grenze fehlt`);
+      assert.doesNotMatch(text, /\{/, `${language}: Platzhalter übrig`);
+    }
+  });
+
+  it("sagt bei account_required, dass es ein Konto braucht, und nennt den Weg dorthin so, wie er heißt", () => {
+    // 401 account_required: öffentliche Fotos und geteilte Rezepte nimmt der Server nur mit Konto an (Backlog V0.3
+    // Teil 2b) – etwa von einer Fassung der App, die noch ohne Konto teilen ließ.
+    for (const language of UI_LANGUAGES) {
+      const text = translate(language, "errors.account_required" as TKey);
+      assert.notEqual(text, "errors.account_required", `${language}: Text fehlt`);
+      const profile = `${translate(language, "profile.open")} ${translate(language, "profile.title")}`;
+      assert.ok(text.includes(profile), `${language}: „${profile}“ fehlt`);
+      const button = translate(language, "account.signInOrRegister");
+      assert.ok(text.includes(button), `${language}: „${button}“ fehlt`);
+    }
+  });
+
+  it("nennt bei foreign_image den Knopf „Foto entfernen“ im Editor so, wie er heißt", () => {
+    // 400 foreign_image: Ein Katalogrezept zeigt nur Fotos aus dem eigenen Projekt oder ein eigenes (Server:
+    // admin/recipeImage.ts, Backlog V0.3 Teil 4) – sieht ein Admin, der ein Rezept mit einem älteren Foto speichert.
+    for (const language of UI_LANGUAGES) {
+      const text = translate(language, "errors.foreign_image" as TKey);
+      const button = translate(language, "editor.removePhoto");
+      assert.ok(text.includes(button), `${language}: „${button}“ fehlt in „${text}“`);
     }
   });
 
@@ -121,6 +145,26 @@ describe("Übersetzungen", () => {
       assert.ok(label.length > 3, `${language}: Knopf ohne Text`);
       assert.ok(translate(language, "feedback.soon").includes(label), `${language}: „${label}“ fehlt im Hinweis`);
     }
+  });
+
+  it("richtet Fehlermeldungen an alle, die die App nutzen – nicht an den Betrieb des Servers", () => {
+    // Über einen Server im Internet (Weg a mit Tunnel) sehen auch Tester:innen diese Meldungen; was auf dem Server
+    // fehlt (Ollama, Modell, ffmpeg), steht im Serverfenster und im Profil unter „Server“.
+    const operatorOnly =
+      /README|ollama|ffmpeg|gemma|Server-Rechner|server computer|ordinateur du serveur|computer del server|ordenador del servidor|lokale KI|lokalen KI|local AI|IA locale|IA local\b/i;
+    for (const language of UI_LANGUAGES) {
+      for (const [key, text] of flatten(DICTIONARIES[language] as unknown as Tree)) {
+        if (key.startsWith("errors.")) assert.doesNotMatch(text, operatorOnly, `${language}: ${key}`);
+      }
+    }
+  });
+
+  it("schreibt Englisch einheitlich amerikanisch wie die Store-Texte", () => {
+    // Store-Eintrag „English (U.S.)“; vorher standen „favourite“ und „favorite“, „catalogue“ und „catalog“ nebeneinander.
+    const british =
+      /\b\w*(favour|colour|flavour|behaviour|honour|labour|neighbour|catalogue|analys(e|ed|es|ing)\b|recognis|organis|realis|personalis|optimis|minimis|summaris|categoris|customis|prioritis|apologis|finalis|authoris|centre|metre|litre|fibre|theatre|cancell|travell|licence|defence|practis|yoghurt|programme|whilst|amongst|jewell|mould|aluminium|cheque|tyre|storey|manoeuv)/i;
+    const found = [...flatten(DICTIONARIES.en as unknown as Tree)].filter(([, text]) => british.test(text)).map(([key, text]) => `${key}: ${text.match(british)?.[0]}`);
+    assert.deepEqual(found, []);
   });
 });
 

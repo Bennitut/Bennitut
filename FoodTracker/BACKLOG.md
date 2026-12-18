@@ -13,6 +13,11 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 (Einzelheiten im Kopf von `reports/make-report.cjs`).
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
+PR #2 (Nachtschicht KW 48) ist am 08.12.2026 gemergt; seitdem ist #3 der offene Nachtschicht-PR
+(`claude/nightly` → `feature/food-tracker-app`). Die Web-Version läuft unter https://bennitut.github.io/Bennitut/.
+Antwort zur Telefonnummer im Impressum (08.12.2026): Variante 1 – sie bleibt bis Weg (b), dann aufs Kontaktformular umstellen
+(umgestellt am 18.12.2026 mit dem Schluss von V0.2; seitdem braucht der Pages-Workflow die Variable `FOODTRACKER_API_URL`).
+Die Nachtschicht läuft alle 2 Stunden (Benjamins Entscheidung vom 03.12.2026).
 
 **Stand 05.12.2026, 5 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
@@ -70,10 +75,86 @@ Store-Texte Deutsch und Englisch in `docs/store/` mit Test der Grenzen; Kosten, 
 `docs/store/README.md`; nichts gebaut oder eingereicht) – damit sind alle zehn Aufgaben erledigt. Seit 05.12., 5 Uhr
 sind die **Ideen priorisiert** (Aufgaben 11–21 unten: zuerst Fehler und Bedienbarkeit, dann Datenschutz und Grenzen,
 bevor andere den Server nutzen, dann die Store-Vorbereitung); seit 6 Uhr fragt **„Löschen“ auch im Browser nach**
-(Aufgabe 11, vorher tat es dort nichts). **Jetzt:** Aufgabe 12 (kleine Fehler in der Oberfläche), dann der Reihe nach;
-die Videos laufen wie in 8.3 vorgesehen danach mit, etwa 40 je Lauf (Englisch seit 05.12., 3 Uhr fertig:
-231 von 236, die übrigen fünf ohne passendes Video; Spanisch 35 von 236, weiter in Katalogreihenfolge ab
-`gnocchi_spinat`).
+(Aufgabe 11, vorher tat es dort nichts). Seit 08.12., 11 Uhr sind die **kleinen Fehler in der Oberfläche** behoben
+(Aufgabe 12: Tab-Leiste bei 360 px in fünf Sprachen, Orange mit genug Kontrast, Chips mit Zustand im Browser,
+Anzeigename nur mit Server, KI-Fehlermeldungen ohne Hinweise für den Betrieb, Englisch amerikanisch, französische
+Mail mit „vous“). Seit 08.12., 17 Uhr ist **V3.1 fertig** (KI-Zeitüberschreitung beim Import: Der Server lädt das
+Modell vorher eigens und meldet, ob es auf der Grafikkarte rechnet; die App zeigt „Die KI wird gestartet …“). Seit
+08.12., 19 Uhr ist **V3.2 fertig** (ffmpeg für den Video-Upload: `start-test.cmd` installiert es bei Bedarf mit
+winget, der Server findet es im Ordner von winget auch ohne PATH). Seit 08.12., 23 Uhr ist **V3.3 Teil 1 fertig**
+(Server: Die Google-Anmeldung legt neben einem Konto mit Passwort zur selben Adresse kein zweites an, sondern verknüpft
+nach dem Passwort; geprüft: in Expo Go geht Google nicht, im Browser kommt der Knopf mit Teil 2). Seit 09.12., 1 Uhr
+ist **V3.3 Teil 2 fertig** (App: im Browser nach dem eigenen Knopf der von Google, Frage nach dem Passwort zum
+Verknüpfen oder eigenes Konto, in Expo Go ein Satz statt des Knopfs; `npm run web:google`). Seit 09.12., 3 Uhr ist
+**V3.3 fertig** (Teil 3: Anleitung `docs/GOOGLE-ANMELDUNG.md`, Datenschutzerklärung B2, Zeile „Google-Anmeldung“ im
+Serverfenster); die Client-ID hat Benjamin am 09.12. angelegt (steht in `.env.example` und im Pages-Workflow). Seit 09.12., 5 Uhr ist **V3.4 Teil 1
+fertig** (Farbschema hell und dunkel für alle Bildschirme, die App folgt dem Gerät; Kontrast nach WCAG AA in beiden
+Schemata, hell dafür ein dunkleres Grün). Seit 09.12., 7 Uhr ist **V3.4 fertig** (Teil 2: Auswahl „Darstellung“ im
+Profil – Automatisch, Hell, Dunkel –, mit Konto abgeglichen, am Handy auch für Tastatur und Systemdialoge, im Browser
+für die Browserleiste; Screenshots beider Modi für den Tagesbericht) – **damit ist Vorrang 3 fertig**.
+Seit 09.12., 11 Uhr ist **Aufgabe 13 fertig** (Wünsche im Plan und Anzeigename zeigen nach einem Abgleich den neuen
+Text, Weitertippen baut darauf auf), seit 13 Uhr **Aufgabe 14** (Tauschen und „Neu planen“ lassen Vergangenes und
+Gegessenes, wie es war, ohne 🔒; der Haken „Gegessen“ wandert mit dem Gericht). Danach hat Benjamin am 09.12. im Chat
+neue Wünsche geschickt: **Vorrang 4** (Historie für immer, Tage einzeln ändern, Gäste pro Tag) und **Vorrang 5**
+(Kochmodus bis Haushalt teilen) gehen deshalb Aufgabe 15 vor. Seit 09.12., 17 Uhr ist **V4.1 Teil 1 fertig** (geprüft,
+was die Historie begrenzt; die Ansicht öffnet mit „Alles“ und merkt sich die Wahl; „Wird für immer gespeichert“), seit
+19 Uhr **Teil 2** (vergangene Plan-Tage bleiben nach einem neuen Plan unter „🕘 Verlauf“ im Plan, vorerst nur auf dem
+Gerät). Seit 10.12., 21 Uhr ist **V4.1 fertig** (Teil 3: der Verlauf gleicht sich mit dem Konto ab – je Tag ein
+Eintrag, ohne Löschmarken, im Export, mit dem Konto gelöscht). Seit 11.12.2026, 3 Uhr ist **V0.1 Teil 1 fertig** (Rechtstexte auf Weg b ohne KI: Brevo, Neon, Protokoll bei
+Render, Google mit Einwilligung durch das Tippen), seit 5 Uhr **V0.1 Teil 2a** (der Server löscht die Sicherung ohne
+Konto nach 12 Monaten ohne Anfrage und Meldungen nach 12 Monaten), seit 9 Uhr **Teil 2b, Schritt 1** („Sicherung auf
+dem Server löschen“ im Profil ohne Konto, danach bleibt die Sicherung auf dem Gerät aus, bis man sie einschaltet;
+Speicherdauer in B6), seit 11 Uhr **Schritt 2** („Bewertung zurücknehmen“ für Rezepte und Fotos, Speicherdauer in B4)
+– damit ist V0.1 Teil 2 fertig. Seit 15 Uhr ist **V0.1 fertig** (Teil 3: „Liefern lassen“ nur, wenn der Server einen
+Anbieter nennt, den Demo-Lieferdienst nur mit `DELIVERY_DEMO=1`; der Abschnitt zum Lieferdienst in Teil B ist entfallen,
+**seitdem heißen B6–B8 jetzt B5–B7** – ältere Einträge hier nennen die alten Nummern). Seit 17 Uhr ist **V0.2 Teil 1
+fertig** (Server: Einwilligungen je Konto bzw. Gerät mit Fassung, Zeitpunkt und Widerruf nachweisbar, `/api/consents`;
+ein Widerruf löscht die Sicherung bzw. das Abgeglichene). Seit 21 Uhr ist **V0.2 Teil 2a fertig** (App: das Tagebuch geht
+erst nach „Ja, sichern“ auf den Server – Frage auf „Heute“ und im Profil, „Sicherung ausschalten“ widerruft und löscht,
+mit Konto gilt die Einwilligung des Kontos; B5 ohne Platzhalter). Seit 23 Uhr ist **V0.2 Teil 2b fertig** (Server: das
+Tagebuch nur mit Einwilligung, sonst 403 `consent_required` – die App fragt dann neu bzw. bleibt nach einem Widerruf aus,
+auch wenn der mitten in einen Abgleich fällt; beim Anmelden kommt die Sicherung des Geräts nur mit Einwilligung ins
+Konto, sonst löscht der Server sie). Seit 12.12.2026, 3 Uhr ist **V0.2 Teil 3a fertig** (Server: Nach einem Widerruf mit
+Konto gleichen die anderen Geräte des Kontos von vorn ab – der Zähler bleibt als Grenze, Migration 9), seit 5 Uhr **Teil
+3b** (App: Abgleich mit dem Konto erst nach „Ja, abgleichen“ – Frage nach der Anmeldung auf „Heute“, im Plan und oben im
+Profil, „Abgleich ausschalten“ widerruft und löscht; B6 ohne Platzhalter). Seit 17.12.2026, 21 Uhr ist **V0.2 Teil 3
+fertig** (Teil 3c: der Server nimmt den Abgleich mit dem Konto nur mit dessen Einwilligung an, sonst 403 – nach einem
+Widerruf auf einem anderen Gerät bleibt die App auch hier aus, kennt der Server keine Einwilligung, fragt sie neu),
+seit 21 Uhr auch **Aufgabe 21** (npm audit in `app/`: `cross-spawn` 7.1.2 und `minimatch` für ESLint; was noch auf
+Expo bzw. zwei Wochen alte Fassungen wartet, ist Aufgabe 22, frühestens 30.12.2026). Seit 23 Uhr ist **V0.2 Teil 4
+fertig** (die Einwilligung in die KI-Funktionen weist der Server nach; mit Konto gilt die des Kontos – wer sich mit einem
+anderen Konto anmeldet, wird gefragt –, eine ältere Zustimmung trägt die App einmal nach; B3). Seit 18.12.2026, 3 Uhr
+ist **V0.2 Teil 5 fertig** (ins Nutzerverzeichnis nur mit Zustimmung – beim Registrieren oder im Profil, voreingestellt
+aus; die Suche dort findet niemanden mehr über die E-Mail-Adresse; B2). Seit 5 Uhr ist **V0.2 fertig** (Schluss: Teil
+B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer – **vor dem Mergen muss die
+Repository-Variable `FOODTRACKER_API_URL` stehen**, sonst baut der Pages-Workflow keine neue Web-Version; anlegen
+Benjamin bzw. Claude im Chat); weiter mit V0.3 (Aufgabe 19). Seit 18.12.2026, 9 Uhr ist **V0.3 Teil 1a fertig** (Server:
+höchstens 50 MB Fotos je Konto – eigene Rezepte, „Nur ich“-Fotos, Galerie und geteilte Rezepte zusammen, `PHOTO_QUOTA_MB`;
+der Abgleich speichert darüber das Rezept ohne das neue Foto, Galerie und Teilen melden 413 `storage_full`), seit 11 Uhr
+**Teil 1b** (die App zeigt im Profil „📷 Fotos im Konto: 12,3 von 50 MB“, nach einem Abgleich ohne Platz auf „Heute“ und
+im Profil den Hinweis, dass neue Fotos vorerst auf dem Gerät bleiben, und bei der Galerie die Meldung des Servers), seit
+15 Uhr **Teil 2a** (App: öffentliche Fotos und Teilen nur mit Konto – ohne Konto bleibt ein neues Foto „Nur ich“ mit
+Hinweis, das eigene Rezept zeigt „Teilen geht nur mit Konto“ und „Anmelden oder registrieren“; B4 angepasst), seit
+17 Uhr **Teil 2b** (der Server nimmt öffentliche Fotos und geteilte Rezepte nur noch mit Konto an, sonst `401
+account_required`; eine abgelaufene Sitzung meldet sich, statt still unter der Geräte-Kennung zu speichern) – damit ist
+V0.3 Teil 2 fertig. Seit 21 Uhr ist **Teil 3** fertig (Fotos für die Erkennung gehen verkleinert als JPEG hinaus: eine
+Mahlzeit mit höchstens 1600 Pixeln, ein Kassenbon mit höchstens 2576 – mehr liest Claude nicht; ein Foto, das sich nicht
+öffnen lässt, gar nicht), seit 23 Uhr **Teil 4** (Admin-Änderungen an Katalogrezepten nehmen als Foto nur ein
+Katalogfoto mit dessen Bildnachweis oder ein eigenes als data-URI, sonst `400 foreign_image`). Seit 19.12.2026, 1 Uhr
+ist **V0.3 fertig** (Teil 5: „Abbrechen“ beim Video-Import trennt auch die Verbindung zu Claude, Ollama und Whisper;
+eine abgebrochene Anfrage an Claude zählt geschätzt zum Monatsdeckel). Seit 3 Uhr ist **V0.4 fertig** (Anleitung
+`docs/TESTER.md` auf Deutsch und Englisch, Promo-Clips neu aufgenommen) – **damit ist „Vorrang 0: Testversion für das
+Testteam“ fertig**. Seit 5 Uhr ist **V4.2 Teil 1 fertig** (Logik `lib/dayEdit.ts`: ein Gericht eines Tages ersetzen,
+entfernen oder hinzufügen, ohne dass sich andere Tage ändern; die Einkaufsliste rechnet nur die betroffenen Zutaten nach,
+auch in den Folgewochen). Seit 7 Uhr ist **V4.2 Teil 2 fertig** (Tagesdialog im Plan: Kopfzeile „✏️ Ändern“ für heute und
+später, je Gericht „Ersetzen“ aus allen Rezepten mit Suche und Hinweis bei unpassenden, „Entfernen“ mit Rückfrage und
+„… entfällt“ im Plan, „Hinzufügen“, Kalorien des Tages neben dem Ziel). **Jetzt** weiter mit **V4.2 Teil 3** („Neu
+planen“ behält Tagesänderungen, „Rest der Woche neu berechnen“), dann der Reihe nach Vorrang 4, 5 und 6, danach
+Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
+die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
+von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
+bis neue Katalogrezepte dazukommen (Idee „Videos: zweiter Durchgang für die Lücken“).
 Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
@@ -86,10 +167,979 @@ auch Konto und KI-Funktionen; keine Altersgrenze und keine Altersprüfung, aber 
 Elternteils. (4) „Löschen geht in der Web-Version nicht“: nicht dringend, nicht vorziehen. (5) `start-test.cmd` holt
 den neuesten Stand selbst (erledigt). (6) **Kontaktformular** (fertig seit 04.12.). Einzelheiten: Vorrang 2.
 
+## Vorrang 0: Testversion für das Testteam (Benjamins Antworten vom 10.12.2026, gegen 21 Uhr, im Chat per Auswahlmenü)
+
+Benjamin will eine erste Testversion für ein Testteam. Seine Antworten: (1) **Aufgaben 18 und 19 vor Vorrang 4 und 5**;
+(2) **Server mit fester Adresse jetzt** – Claude hat ihn im Chat eingerichtet: Render-Dienst `foodtracker` (Frankfurt,
+Gratis-Tarif, Docker aus `FoodTracker/server`, Branch `feature/food-tracker-app`, Auto-Deploy) unter
+**https://foodtracker-wxkk.onrender.com**, Datenbank bei Neon (Projekt `foodtracker`, Frankfurt) mit Bucket
+`foodtracker-fotos`; Zugangsdaten nur bei Render, nie ins Repository; (3) **vorerst ohne KI** (kein `ANTHROPIC_API_KEY`,
+keine Weiterleitung). Damit gilt Weg (b) mit KI „keine“. Pro Lauf ein abgeschlossener, grüner Teilschritt, in dieser
+Reihenfolge:
+
+- [x] **V0.1 Rechtstexte auf Weg (b) ohne KI:** (Teile 1 bis 3 fertig seit 11.12.2026; `zweiterKontakt` stellt der Schluss
+  von V0.2 um, siehe die vorläufige Entscheidung unten.) `BETRIEB` in `app/src/legal/angaben.ts` auf `weg: "b"`, `ki: "keine"`;
+  `zweiterKontakt` auf „Kontaktformular“ (Benjamins Antwort vom 08.12.: Nummer raus, sobald der Server eine feste
+  Adresse hat). Alle `[[PRÜFEN]]`/Platzhalter in Teil B auflisten, die nur Benjamin klären kann (z. B. Verträge zur
+  Auftragsverarbeitung mit Render und Neon), und per Auswahlmenü fragen. Die Repository-Variable
+  `FOODTRACKER_API_URL` für den Pages-Workflow legt Benjamin bzw. Claude im Chat an – nicht die Nachtschicht.
+  - **Benjamins Antworten zu Teil B (10.12.2026, gegen 21:40 Uhr, im Chat per Auswahlmenü):** (1) Tagebuch-Sicherung
+    (B6) und Abgleich von Fragebogen-Daten mit Unverträglichkeiten und Körperdaten (B7): **ausdrückliche Einwilligung**
+    (Art. 6 Abs. 1 lit. a, Art. 9 Abs. 2 lit. a DSGVO), Abgleich erst nach dem Ja, im Profil abschaltbar – das baut
+    V0.2/Aufgabe 18. (2) Speicherdauer B6: **bis das Konto gelöscht wird**; ohne Konto bis die Sicherung im Profil
+    gelöscht wird oder 12 Monate keine Anfrage dieses Geräts kam (automatisch löschen, mit Test). (3) B4: **bis
+    gelöscht** – Fotos, geteilte Rezepte und Sterne bis du sie oder dein Konto löschst; erledigte Meldungen nach 12
+    Monaten löschen (automatisch, mit Test). (4) **Mail-Dienst Brevo** (SMTP Port 2525): am 10.12.2026 gegen 22 Uhr
+    im Chat bei Render eingetragen und geprüft (Testnachricht des Kontaktformulars kam an; Absender erscheint als
+    `…@…brevosend.com`, weil Gmail-Adressen DMARC haben – später ggf. eigene Domain); Text in B2 und B8: „über Brevo (Sendinblue SAS,
+    Paris)“ mit Verweis auf deren Auftragsverarbeitungsvertrag. (5) **Demo-Lieferdienst ausblenden**, solange es keinen
+    echten Anbieter gibt; B5 entfällt dann. (6) **„Mit Google anmelden“: Fenster erst nach dem Tippen laden**, davor ein
+    Satz zu Google; Grundlage im Text Einwilligung durch das Tippen (lit. a) mit Hinweis auf die gemeinsame
+    Verantwortung für das Laden (Art. 26 DSGVO). (7) Von Claude recherchiert, keine Frage nötig: Render hält
+    Protokolle im Gratis-/Hobby-Tarif **7 Tage** (render.com/docs/logging), HTTP-Zugriffsprotokolle mit IP gibt es erst
+    ab Pro – also keine; Neon: es gelten der Auftragsverarbeitungsvertrag von Databricks (databricks.com/dpa, mit
+    Standardvertragsklauseln) und die Unterauftragsverarbeiter unter databricks.com/legal/databricks-subprocessors plus
+    Grafana Labs (USA) laut neon.com/msa – vor dem Eintragen beide Seiten selbst prüfen.
+  - **Vorläufige Entscheidung der Nachtschicht (11.12.2026):** `zweiterKontakt` erst umstellen, wenn Teil B keinen
+    Platzhalter mehr hat (Schluss von V0.2). Vorher baute `npm run web:pages` – und damit der Pages-Workflow nach einem
+    Merge – weder ohne Server-Adresse (das Formular erreicht dann niemanden) noch mit `FOODTRACKER_API_URL` (Teil B
+    unfertig). So bleibt die Web-Version ohne Server baubar, bis Teil B fertig ist.
+- [x] **V0.1 Teil 1: Rechtstexte für Weg b ohne KI – Brevo, Neon, Protokoll bei Render, Google** – erledigt
+  11.12.2026: `BETRIEB` auf `weg: "b"`, `ki: "keine"` und neu `mail: "brevo"` (Mail-Dienst für B2 und B8, ohne Angabe
+  ein Platzhalter), `stand` 11. Dezember 2026. Nachgeprüft vor dem Eintragen (Antwort 7): Neon-FAQ vom 07.12.2026 und
+  Produktbedingungen vom 14.10.2026 – Vertrag mit der Databricks, Inc., deren Auftragsverarbeitungsvertrag über das
+  Master Cloud Services Agreement, Standardvertragsklauseln, Unterauftragsverarbeiter von Databricks plus Grafana Labs
+  (USA); render.com/docs/logging – Hobby 7 Tage, HTTP-Request-Logs erst ab Pro. Brevo (Antwort 4) laut Nutzungsbedingungen
+  vom 01.10.2025: Vertragspartner heißt jetzt „Brevo“ (SAS, Paris; früher Sendinblue), Auftragsverarbeitungsvertrag in
+  Anhang 3, Server in Frankreich und Belgien, Standardvertragsklauseln bzw. Data Privacy Framework – in B8 ein Absatz,
+  B2 verweist darauf. Google (Antwort 6): fürs Laden Einwilligung durch das Tippen (lit. a) und gemeinsame Verantwortung
+  (Art. 26), für die Anmeldung weiter lit. b; der Satz unter dem Knopf sagt jetzt in fünf Sprachen, dass Google dabei
+  die IP-Adresse erfährt, mit Link zur Datenschutzerklärung. Die übrigen Platzhalter (B4, B5, B6, B7) nennen Benjamins
+  Entscheidung und warten auf Teil 2, Teil 3 bzw. V0.2. `docs/recht/` nachgezogen (Quellen vom 11.12.2026). 3 neue und
+  5 angepasste App-Tests (407); Web-Rauchtest, `web:google`, `web:account`, `web:pages` ohne Server-Adresse und Bundles
+  für iOS und Android grün; mit `https://foodtracker-wxkk.onrender.com` bricht `web:pages` wie erwartet mit genau den
+  7 offenen Punkten ab.
+- [x] **V0.1 Teil 2a (Server): Speicherfristen mit automatischem Löschen (Antworten 2 und 3)** – erledigt
+  11.12.2026: Neu `server/src/storage/retention.ts`: Der Server löscht die Tagebuch-Sicherung eines Geräts ohne Konto
+  (Einträge, Löschmarken und Revision), wenn 12 Monate keine Anfrage dieses Geräts kam, und Meldungen, die älter als 12
+  Monate sind – beim Start und einmal am Tag wie beim Monatsdeckel, die Startmeldung nennt die Zahl. Dafür Tabelle
+  `device_activity` (Migration 7) mit dem Tag (UTC, ohne Uhrzeit) der letzten Anfrage, nur für Geräte mit Sicherung:
+  Jede Anfrage mit `X-Device-Id` setzt ihn, je Gerät höchstens ein Schreiben am Tag; neue Sicherungen zählen ab dem Tag,
+  an dem der Server sie zum ersten Mal sieht (lieber später als zu früh löschen), gelöschte vergisst er. Neu `DELETE
+  /api/diary/device` für „Sicherung auf dem Server löschen“ (nur, was unter der Geräte-Kennung liegt, nie die Sicherung
+  eines Kontos). Gleicht ein Gerät danach mit einer Revision ab, die der Server nicht mehr hat, antwortet er mit
+  `reset`, und die App lädt alles wieder hoch (nur für Apps, die die Kennung der Datenbank schicken – ältere kennen
+  `reset` nicht). Vorläufige Entscheidung: kein „erledigt am“ je Meldung – erledigte Meldungen löscht der Server schon
+  seit 27.11. sofort beim Erledigen (`resolveFlags`); die 12 Monate gelten jetzt für alle Meldungen, damit auch nie
+  erledigte nicht ewig bleiben. 22 neue Server-Tests (590) in SQLite und Postgres; Start mit gefüllter Datenbank
+  geprüft (löscht Sicherung und Meldung, merkt sich das aktive Gerät); `web:account` grün.
+- [x] **V0.1 Teil 2b, Schritt 1 (App): „Sicherung auf dem Server löschen“ und Speicherdauer in B6 (Antwort 2)** – erledigt
+  11.12.2026: Im Profil unter 💾 Sicherung ohne Konto „🗑️ Sicherung auf dem Server löschen“ mit Rückfrage (auch im
+  Browser), nur wenn der Server es in `/api/health` nennt (neu `diary.deleteDevice`) – ein älterer Server, etwa Render
+  vor dem Mergen, zeigt keinen Knopf statt eines Fehlers. Neu `lib/diaryBackup.ts`: Schalter `diaryBackup` (an oder aus
+  mit Zeitpunkt, nur dieses Gerät, kein Abgleich; ohne Angabe an wie bisher, Unlesbares aus). Ablauf: erst aus, dann auf
+  einen laufenden Abgleich warten, dann `DELETE /api/diary/device` – sonst legte ein Abgleich, der gerade unterwegs ist,
+  die Sicherung gleich wieder an; klappt das Löschen nicht, gilt wieder der vorige Stand mit Meldung (ohne Verbindung
+  bzw. sonst). Danach vergisst die App die Marke des letzten Abgleichs; „☁️ Automatische Sicherung einschalten“ gleicht
+  von vorn ab (alles hoch, alles zurück). Aus gilt auch nach einer Anmeldung (kein Abgleich des Tagebuchs, bis man
+  einschaltet). Für V0.2 bleibt: Einwilligung vor dem Einschalten bzw. der ersten Sicherung, Ausschalten auch mit Konto,
+  nach „Konto löschen“ aus. B6 in App und `docs/recht/`: wie man ohne Konto löscht, Speicherdauer statt Platzhalter (mit
+  Konto bis zum Löschen des Kontos, ohne bis zum Löschen im Profil oder 12 Monate ohne Anfrage, dafür der Tag der
+  letzten Anfrage ohne Uhrzeit); mit `FOODTRACKER_API_URL` bricht `web:pages` jetzt mit 6 statt 7 offenen Punkten ab.
+  Texte in fünf Sprachen. 1 Server-Test (591), 12 App-Tests (419); `web:account` spielt es mit echtem Server durch
+  (Abbrechen, älterer Server ohne Knopf, gelöscht, nach dem Neuladen kein Abgleich, wieder einschalten) – ohne die
+  Sperre im Store rot (Sicherung wieder auf dem Server, ein Abgleich nach dem Neuladen); Web-Rauchtest, `web:pages`
+  mit Rauchtest und Bundles für iOS und Android grün.
+- [x] **V0.1 Teil 2b, Schritt 2: „Bewertung zurücknehmen“ und Speicherdauer in B4 (Antwort 3)** – erledigt
+  11.12.2026: Server: `DELETE /api/recipes/:id/rating` und `DELETE /api/photos/:id/rating` löschen nur die eigenen
+  Sterne (ohne eigene ändert sich nichts) und liefern den neuen Schnitt; `/api/health` nennt es unter `ratings.remove`.
+  App: „Bewertung zurücknehmen“ unter den eigenen Sternen beim Rezept und bei fremden Fotos der Galerie, nur wenn der
+  Server es nennt (neu `lib/ratings.ts` und `lib/useServerHealth.ts`, eine Abfrage je Rezeptseite) – ein älterer
+  Server, etwa Render vor dem Mergen, zeigt keinen Knopf. Texte in fünf Sprachen. B4 in App und `docs/recht/`: wie man
+  Sterne und Favoriten zurücknimmt (ohne Konto nur auf dem Gerät bzw. im Browser, von dem sie stammen), Speicherdauer
+  statt Platzhalter (Fotos, geteilte Rezepte, Favoriten und Sterne, bis man sie oder das Konto löscht; Meldungen
+  höchstens 12 Monate, ein Admin kann sie vorher erledigen); mit `FOODTRACKER_API_URL` bricht `web:pages` jetzt mit 5
+  statt 6 offenen Punkten ab. 6 Server-Tests (597) in SQLite und Postgres, 6 App-Tests (425); `web:account` spielt es
+  mit echtem Server durch (Rezept und Foto bewerten, älterer Server ohne Knopf, zurücknehmen, fremde Sterne bleiben);
+  Web-Rauchtest, `web:pages` mit Rauchtest und Bundles für iOS und Android grün. Damit ist V0.1 Teil 2 fertig.
+- [x] **V0.1 Teil 3: Demo-Lieferdienst ausblenden (Antwort 5)** – erledigt 11.12.2026: Server: `createApp` bekommt die
+  Lieferdienste als `delivery` (ohne Angabe keiner), `index.ts` nimmt den Demo-Anbieter nur mit `DELIVERY_DEMO=1` (neu in
+  `.env.example`, „nur zum Testen“). Ohne Anbieter antwortet `GET /api/delivery/providers` mit `[]`, Bestellung und
+  Status beim Demo-Anbieter mit 404; das Serverfenster hat eine Zeile „Lieferdienst“ (keiner, „Liefern lassen“
+  ausgeblendet – bzw. Demo, nur zum Testen). App: „Liefern lassen“ erscheint nur, wenn der Server einen Anbieter nennt –
+  ohne Server, ohne Antwort oder bei leerer Liste keine Karte (vorher ohne Server „Bald verfügbar“, bei nicht
+  erreichbarem Server „Keine Verbindung zum Server.“). „Status prüfen“ bei älteren Bestellungen nur, solange der Server
+  deren Anbieter nennt (neu `canCheckOrder` in `lib/shopping.ts`); Fehler dabei stehen unter „Bestellungen“ statt in der
+  ausgeblendeten Karte. Texte (fünf Sprachen): der Hinweis „Bald verfügbar“ zum Lieferdienst und ein ungenutzter Text
+  entfallen, der leere Vorrat sagt nicht mehr „lass dir eine Bestellung liefern“, die Warnung zu Verderblichem im Plan
+  „zweiten Einkauf einplanen“ statt „zweite Lieferung“. Datenschutzerklärung: B5 entfällt, **B6–B8 heißen jetzt B5–B7**
+  (Sicherung der Ernährungshistorie, Abgleich mit Konto, Kontaktformular) – Querverweise, `docs/recht/`, Kommentare im
+  Server und die offenen Punkte hier angepasst. Mit `FOODTRACKER_API_URL` bricht `web:pages` jetzt mit 4 statt 5 offenen
+  Punkten ab (nur noch V0.2). README und `marketing/clips/clips.md` nachgezogen. Vorläufige Entscheidung: B6–B8
+  umnummeriert statt eine Lücke zu lassen (Teil B soll sich ohne Vorgeschichte lesen); kommt ein echter Anbieter, bekommt
+  er wieder einen eigenen Abschnitt. 3 Server-Tests (600), App-Tests 427 (2 neu für `canCheckOrder`, 1 neu für Teil B
+  ohne Lieferdienst und ohne Lücke in der Nummerierung, 1 entfallen mit dem Hinweis); der Web-Rauchtest prüft den Einkauf
+  ohne Server ohne „Liefern lassen“ (mit dem alten Stand rot), `web:account` mit echtem Server ohne Anbieter keine Karte
+  und mit nachgestelltem Anbieter die Karte samt „Einkauf bestellen“. Damit ist V0.1 fertig.
+- [x] **V0.2 = Aufgabe 18** (Teile 1 bis 5 und der Schluss fertig seit 18.12.2026.) (Datenschutz, bevor andere den Server nutzen), am 11.12.2026 in die Teilschritte unten
+  zerlegt. Es gilt Benjamins Antwort (1) zu Teil B: ausdrückliche Einwilligung vor der Sicherung des Tagebuchs (B5) und
+  vor dem Abgleich mit dem Konto (B6), erst nach dem Ja, im Profil abschaltbar. **Zum Schluss**, sobald Teil B keinen
+  Platzhalter mehr hat: den Hinweis oben in Teil B entfernen und `zweiterKontakt` auf „Kontaktformular“ stellen
+  (Benjamins Antwort vom 08.12.2026: Nummer raus) – ab dann braucht der Pages-Workflow `FOODTRACKER_API_URL`.
+  - **Vorläufige Entscheidungen der Nachtschicht (11.12.2026):** Die Einwilligungen liegen zum Nachweis auf dem Server
+    (Art. 7 Abs. 1 DSGVO – Aufgabe 18 b gleich für alle Arten), je Konto, ohne Konto je Gerät. Mit Konto gilt die des
+    Kontos, damit ein Widerruf auf einem Gerät auch die anderen anhält. Ein Widerruf löscht auf dem Server, was darauf
+    beruht (Art. 17 Abs. 1 lit. b), auf den Geräten bleibt alles. Die Einwilligungen eines Geräts löscht der Server wie
+    dessen Sicherung nach 12 Monaten ohne Anfrage, die eines Kontos mit dem Konto – keine längere Aufbewahrung als Beleg.
+- [x] **V0.2 Teil 1 (Server): Einwilligungen nachweisen und widerrufen** – erledigt 11.12.2026: Neu
+  `server/src/consent/store.ts` mit Tabelle `consent_events` (Migration 8): je Besitzer (Konto bzw. Gerät) und Art –
+  `diary` (Sicherung des Tagebuchs, B5), `sync` (Abgleich mit dem Konto, B6, nur mit Konto), `ai` (KI-Funktionen, B3) –
+  jedes Zustimmen und jeden Widerruf mit Fassung und Zeitpunkt, ohne Inhalte; es gilt das neueste Ereignis je Art, je Art
+  höchstens 50 (gegen endloses Ein- und Ausschalten), jedes mindestens 1 ms nach dem vorigen (Reihenfolge auch bei
+  gleicher Uhrzeit). `GET /api/consents`, `PUT /api/consents/:kind` mit `{ version }` (dieselbe oder ältere Fassung
+  noch einmal schreibt nichts), `DELETE /api/consents/:kind`; abgelaufene Sitzung 401 statt still beim Gerät. Ein
+  Widerruf löscht gleich mit: beim Tagebuch die Sicherung (auch ohne gespeicherte Einwilligung – Sicherungen von vor V0.2
+  haben keine), beim Abgleich alles Abgeglichene samt Fotos (neu `removeSyncedData`; Tagebuch und Konto bleiben).
+  `DELETE /api/diary/device` zählt jetzt auch als Widerruf. Beim Anmelden kommen die Einwilligungen des Geräts ins Konto
+  (je Art gilt das neueste Ereignis aus beiden, ein späterer Widerruf im Konto also auch gegen eine frühere Zustimmung
+  auf dem Gerät); mit dem Konto gelöscht, im Export; die eines Geräts löscht die Speicherfrist nach 12 Monaten ohne
+  Anfrage, auch ohne Sicherung (`device_activity` gilt jetzt für Geräte mit Sicherung oder Einwilligung, Startmeldung
+  angepasst). `/api/health` nennt die Arten unter `consents`. Noch prüft der Server keine Einwilligung vor Sicherung
+  und Abgleich – das kommt mit der App (Teile 2 und 3), sonst bräche die heutige App. Die Datenschutzerklärung beschreibt
+  den Nachweis ab Teil 2, sobald die App ihn nutzt. 32 Server-Tests (632) in SQLite und Postgres; Server kurz mit
+  frischer Datei gestartet und die Schnittstelle von Hand durchgespielt; `web:account` grün.
+- [x] **V0.2 Teil 2a (App): Einwilligung vor der Sicherung des Tagebuchs (B5, Benjamins Antwort 1)** – erledigt
+  11.12.2026: Ohne „Ja, sichern“ geht kein Tagebuch mehr auf den Server. `lib/diaryBackup.ts` neu: Antwort je Besitzer
+  (Konto bzw. Geräte-Kennung des Servers – ein anderes Konto oder ein anderer Server fragt neu) mit der Fassung der
+  Einwilligung (`DIARY_CONSENT_VERSION` 1), Voreinstellung „noch nicht gefragt“ – auch für alle, die bisher automatisch
+  sicherten (`{ on, at }` von vor V0.2 gilt als nicht gefragt, nur „aus nach dem Löschen“ bleibt aus). Neu
+  `components/DiaryConsent.tsx`: die Frage mit dem Kern von B5 (was gesichert wird, Gesundheitsdaten nach Art. 9,
+  Widerruf jederzeit, Eltern-Hinweis bis 18, Link zur Datenschutzerklärung) als Karte auf „Heute“ nach dem ersten Eintrag,
+  sobald ein Server eingestellt ist (mit Konto erst nach der Übernahme des Geräts, damit sie nicht kurz aufblitzt), und im
+  Profil unter 💾 Sicherung hinter „☁️ Automatische Sicherung einschalten“ (dort mit „Abbrechen“ statt „Nein“). „Ja,
+  sichern“ → `PUT /api/consents/diary`, erst danach beginnt der Abgleich; ein älterer Server ohne `/api/consents` (404,
+  `ApiError` hat jetzt den HTTP-Status) → Einwilligung nur auf dem Gerät. „Nein“ merkt sich die Antwort (die Karte kommt
+  nicht wieder); gibt es schon eine Sicherung (mit Konto bzw. nach einem Abgleich von vor V0.2), widerruft es auch auf
+  dem Server und löscht sie. „Sicherung ausschalten“ mit Rückfrage, mit und ohne Konto → `DELETE /api/consents/diary`
+  (ersetzt „Sicherung auf dem Server löschen“; ein älterer Server löscht ohne Konto über `DELETE /api/diary/device`,
+  sonst „ausgeschaltet, kann noch nicht löschen“). Mit Konto gilt die Einwilligung des Kontos: `GET /api/consents` nach
+  der Übernahme beim Anmelden und beim Öffnen des Profils – eine Zustimmung auf einem anderen Gerät schaltet hier ein, ein
+  Widerruf hält die Sicherung hier an. Nach „Konto löschen“ bleibt sie aus. Texte in fünf Sprachen (`diaryConsent.*`, die
+  Texte zu „Sicherung auf dem Server löschen“ entfallen). B5 in App und `docs/recht/`: Rechtsgrundlage ausdrückliche
+  Einwilligung statt Platzhalter, Absatz zum Nachweis (Art, Fassung, Zeitpunkt, ohne Inhalte und IP-Adresse, wie lange),
+  „Tag der letzten Anfrage“ auch bei Einwilligung, „Sicherung ausschalten“ und „Konto löschen“; „Kurz gesagt“ und B2
+  angepasst – mit `FOODTRACKER_API_URL` bricht `web:pages` jetzt mit 3 statt 4 offenen Punkten ab. App-Tests 449 (22 mehr:
+  Antwort je Besitzer, ältere Werte, Einwilligung des Kontos, Frage auf „Heute“, Nachweis, Ausschalten, B5). `web:account`
+  spielt es mit echtem Server durch (ohne Antwort nichts auf dem Server, Frage auf „Heute“,
+  „Abbrechen“, „Ja, sichern“ mit Nachweis, eine Sicherung von vor V0.2 bleibt bis „Nein“ und wird dann gelöscht,
+  ausschalten mit Rückfrage, bleibt nach dem Neuladen aus, älterer Server ohne Einwilligungen; Registrieren erst nach dem
+  Ja mit Tagebuch im Konto; nach „Konto löschen“ keine Sicherung unter der Geräte-Kennung; Server-Wechsel fragt neu),
+  `web:e2e` antwortet auf „Heute“ mit „Ja, sichern“ und bekommt das Tagebuch nach dem Löschen der Browserdaten zurück.
+  Vorläufige Entscheidung: Teil 2 geteilt – die Pflicht im Server kommt mit Teil 2b, damit jeder Stand für sich läuft.
+- [x] **V0.2 Teil 2b (Server): Sicherung nur mit Einwilligung** – erledigt 11.12.2026: `/api/diary/sync` nimmt das
+  Tagebuch nur noch mit geltender Einwilligung an (mit Konto die des Kontos, sonst die des Geräts), sonst 403
+  `consent_required` mit `kind` und dem letzten Ereignis (null, wenn es keins gibt). Neu `ConsentStore.whileConsented`:
+  prüft vor und nach dem Schreiben – fällt ein Widerruf mitten in einen Abgleich (etwa am Laptop, während das Handy
+  abgleicht), löscht der Server, was der Abgleich danach noch geschrieben hat, und antwortet ebenfalls mit 403 (Teil 3
+  nimmt dasselbe für `/api/sync`). Die Übernahme beim Anmelden (`claim-device`) nimmt die Sicherung des Geräts nur mit,
+  wenn danach im Konto eine Einwilligung gilt (neu `ConsentStore.merged`: je Art das neueste Ereignis aus Gerät und
+  Konto), sonst löscht sie sie samt Tag der letzten Anfrage; die Einwilligungen kommen wie bisher ins Konto. App: Auf
+  `consent_required` fragt sie neu (der Server kennt keine Einwilligung, z. B. nach dem Umzug auf eine leere Datenbank
+  oder weil ein älterer Server sie nicht speichern konnte) bzw. bleibt nach einem Widerruf aus und vergisst die Marke
+  des Abgleichs (`consentRequired` und `afterConsentRequired` in `lib/diaryBackup.ts`); ohne Ja kein neuer Versuch. B2
+  und B5 in App und `docs/recht/`: beim Anmelden nur mit Einwilligung ins Konto, sonst gelöscht; ein Widerruf gilt auch
+  für das, was ein anderes Gerät gerade noch hochlädt. 20 neue Server-Tests (652) in SQLite und Postgres (13 ältere
+  stimmen jetzt vor dem Abgleich zu), 5 neue App-Tests (458); `web:account` spielt den Umzug auf eine leere Datenbank
+  durch (die App fragt neu, nach dem Ja ist das Tagebuch wieder da), direkte Abgleiche im Skript stimmen vorher zu.
+  Vorläufige Entscheidungen: Jede Fassung der Einwilligung genügt dem Server (welche sie braucht, prüft die App selbst);
+  Apps von vor Teil 2a sichern nicht mehr, bis sie aktualisiert sind – Render und GitHub Pages kommen mit demselben
+  Merge, Expo Go lädt vom Laptop.
+- [x] **V0.2 Teil 3 (App und Server): Einwilligung vor dem Abgleich mit dem Konto (B6, Antwort 1).** (Teile 3a bis 3c
+  fertig seit 17.12.2026.) Abgleich von
+  Fragebogen (mit Unverträglichkeiten und Körperdaten), Plan, Vorrat, Rezepten und Fotos erst nach dem Ja: Frage nach
+  der Anmeldung bzw. vor dem ersten Abgleich mit dem Kern von B6, `PUT /api/consents/sync`; ohne Ja bleibt alles auf dem
+  Gerät (Profil: „Nur auf diesem Gerät“). Im Profil abschaltbar mit Rückfrage → `DELETE /api/consents/sync` (löscht das
+  Abgeglichene auf dem Server). Server: `/api/sync` nur mit geltender Einwilligung (403 `consent_required`). B6: beide
+  Platzhalter ersetzen. Idee „Sicherung der Historie startet ohne Nachfrage“ (Teil Abgleich). Am 12.12.2026 in die
+  Teilschritte 3a bis 3c zerlegt (vorläufige Entscheidung wie bei Teil 2: erst was der Server danach braucht, dann die
+  App, zuletzt die Pflicht im Server – so läuft jeder Stand für sich).
+- [x] **V0.2 Teil 3a (Server): Nach dem Löschen von vorn abgleichen** – erledigt 12.12.2026: Ein Widerruf mit Konto
+  (`DELETE /api/consents/sync`, beim Tagebuch auch `DELETE /api/consents/diary`) löscht weiter alles Abgeglichene, behält
+  aber den Zähler: Neu `SyncStore.clear` – die Revision springt um eins weiter und gilt als Grenze (Spalte `cleared_rev`
+  in `sync_revisions`, Migration 9). Neu `SyncStore.stale`: Kennt eine App bei einer Art eine Revision vor dieser Grenze
+  oder über der des Servers, antworten `/api/sync` und `/api/diary/sync` mit `reset`, ohne etwas zu übernehmen, und die App
+  gleicht von vorn ab (alles hoch, alles zurück; das kann sie schon). Warum nicht wie im Plan nur „`since` über der
+  Revision“: Hätte ein Gerät nach dem erneuten Ja schon mehr hochgeladen, als ein anderes kannte, bekäme das andere nur
+  einen Teil davon, und was es selbst hochgeladen hatte, ginge nie wieder hoch – das betraf auch schon „Sicherung
+  ausschalten“ mit Konto (seit Teil 2a), jetzt behoben. Durch den Sprung um eins gleicht ein Konto ohne neue Daten nach dem
+  Löschen nur einmal von vorn ab, nicht bei jedem Abgleich. Ohne Konto bleibt es beim Löschen samt Zähler (nur ein Gerät,
+  das seinen Stand selbst vergisst). B5 in App und `docs/recht/`: „Mit Konto behält er nur eine Zahl ohne Inhalt – den
+  Zählerstand des Abgleichs –“, geht mit dem Konto. 13 neue Server-Tests (665) in SQLite und Postgres – gegen den alten
+  Stand rot (kein `reset`), ein Gegentest mit Grenze ohne Sprung rot (`reset` bei jedem Abgleich) –, darunter der Umbau
+  einer bestehenden Datenbank auf Migration 9 (Zähler bleiben, Grenze 0); 1 App-Test (455). Server mit frischer Datei
+  gestartet (Migration 9), Web-Export, Web-Rauchtest und `web:account` grün.
+- [x] **V0.2 Teil 3b (App): Einwilligung vor dem Abgleich mit dem Konto (B6)** – erledigt 12.12.2026: Ohne „Ja,
+  abgleichen“ geht nichts mehr an `/api/sync`. Neu `lib/syncConsent.ts`: Antwort je Konto mit der Fassung
+  (`SYNC_CONSENT_VERSION` 1), Voreinstellung „noch nicht gefragt“ – auch für alle, die bisher ohne Frage abglichen (ihre
+  Daten bleiben auf dem Server bis zum „Nein“). Neu `components/SyncConsent.tsx`: die Frage mit dem Kern von B6 (was
+  abgeglichen wird, Unverträglichkeiten und Körperdaten als Gesundheitsdaten nach Art. 9, Widerruf jederzeit,
+  Eltern-Hinweis bis 18, Link zur Datenschutzerklärung) als Karte auf „Heute“, im Plan vor dem Fragebogen (neues Gerät)
+  und oben im Profil – erst, wenn das Gerät übernommen ist und die App die Einwilligung des Kontos kennt (`GET
+  /api/consents` jetzt auch beim Start und beim Zurückkehren in die App; ein älterer Server ohne Einwilligungen zählt als
+  bekannt); im Profil unter 💾 Sicherung hinter „🔄 Abgleich mit dem Konto einschalten“ (mit „Abbrechen“). „Ja,
+  abgleichen“ → `PUT /api/consents/sync`, erst danach `POST /api/sync` (404 eines älteren Servers: Einwilligung nur auf
+  dem Gerät). „Nein, nicht abgleichen“ und „Abgleich ausschalten“ (mit Rückfrage): erst aus, auf einen laufenden
+  Abgleich warten, dann `DELETE /api/consents/sync` – der Server löscht alles Abgeglichene samt Fotos, die App vergisst
+  ihre Marken und gleicht nach dem nächsten Ja von vorn ab; klappt es nicht, gilt der vorige Stand mit Meldung. Im
+  Profil „… liegen nur auf diesem Gerät … erst ab, wenn du zustimmst“ bzw. „… ist ausgeschaltet“. Gemeinsames mit dem
+  Tagebuch steht in neu `lib/consent.ts` (`diaryBackup.ts` nutzt es, Teil 4 kann es für die KI nehmen). Eine Antwort von
+  `GET /api/consents`, die vor einer Antwort auf dem Gerät losging (etwa während Render aufwacht), überschreibt diese
+  nicht mehr – für Tagebuch und Abgleich. Texte in fünf Sprachen (`syncConsent.*`). B6 in App und `docs/recht/`: beide
+  Platzhalter ersetzt – erst nach dem Ja, die Antwort gilt fürs Konto, „Abgleich ausschalten“ widerruft und löscht (nur
+  der Zählerstand bleibt, Teil 3a), Rechtsgrundlage ausdrückliche Einwilligung (Antwort 1), Nachweis wie in B5,
+  Speicherdauer bis zum Ausschalten, spätestens bis zum Löschen des Kontos; „Kurz gesagt“ angepasst. Mit
+  `FOODTRACKER_API_URL` bricht `web:pages` jetzt mit 1 statt 3 offenen Punkten ab (nur der Hinweis oben in Teil B,
+  Schluss von V0.2). App-Tests 473 (18 neu: 14 für `syncConsent.ts`, 4 für B6). `web:account` spielt es mit echtem
+  Server durch (vor dem Ja kein `/api/sync`, Frage oben im Profil, Einwilligung beim Konto, frische Browser ohne neue
+  Frage, „Abgleich ausschalten“ – „Abbrechen“ in der Rückfrage löscht nichts, „Ausschalten“ löscht alles samt Fotos,
+  danach geht nichts mehr hoch, auch nach dem Neuladen –, „Abbrechen“ beim Einschalten, wieder eingeschaltet von vorn);
+  `web:e2e` beantwortet die Frage nach dem Registrieren und bekommt nach dem Löschen der Browserdaten alles ohne neue
+  Frage zurück. Vorläufige Entscheidungen: ein Schalter und eine Rechtsgrundlage (Einwilligung) für den ganzen Abgleich,
+  nicht nur für die Gesundheitsdaten – der Fragebogen steckt in denselben Einstellungen wie Sprache und Anzeigename, und
+  Antwort 1 nennt die Einwilligung; „Nein“ widerruft auch auf dem Server (die anderen Geräte des Kontos fragen dann
+  nicht wieder, und was vor 3b ohne Frage abgeglichen wurde, ist gelöscht); die Frage an drei Stellen, damit ein neues
+  Gerät nicht den Fragebogen neu ausfüllt, statt Plan und Essgewohnheiten vom Konto zu holen.
+- [x] **V0.2 Teil 3c (Server): Abgleich nur mit Einwilligung** – erledigt 17.12.2026: `POST /api/sync` nimmt den Abgleich
+  nur noch mit geltender Einwilligung des Kontos an, sonst 403 `consent_required` mit `kind: "sync"` und dem letzten
+  Ereignis (null, wenn es keins gibt) – wie `/api/diary/sync` über `whileConsented`, Rückgängig mit `removeSyncedData`:
+  Fällt ein Widerruf mitten in einen Abgleich (etwa am Laptop, während das Handy hochlädt), löscht der Server, was danach
+  noch ankam, samt Fotos. Bisher nahm der Server von einem Gerät, das vom Widerruf noch nichts wusste, alles wieder an
+  (nach `reset` sogar alles von vorn) – das ist damit zu. Neu in `whileConsented`: Scheitert der Abgleich, nachdem
+  währenddessen widerrufen wurde, macht der Server trotzdem rückgängig und antwortet mit 403 – der Abgleich speichert Art
+  für Art, ist das Konto bei einer späteren Art voll (`sync_full`), lagen die früheren schon da. App: Auf
+  `consent_required` vom Abgleich bleibt er nach einem Widerruf auch auf diesem Gerät aus (Profil „ausgeschaltet“, die
+  Marken gelten nicht mehr) statt „keine Verbindung“ mit einem neuen Versuch jede Minute; kennt der Server keine
+  Einwilligung (etwa weil ein älterer Server das Ja nicht speichern konnte – so bei Render bis zum Mergen), fragt die App
+  neu. Neu `afterSyncConsentRequired` in `lib/syncConsent.ts`, die Regel steht jetzt einmal in `lib/consent.ts`
+  (`afterConsentRefused`) und gilt auch fürs Tagebuch. B6 in App und `docs/recht/`: „auch was ein anderes Gerät gerade
+  noch hochlädt; danach nimmt er von keinem deiner Geräte mehr etwas an, bis du wieder zustimmst“. 5 neue Server-Tests
+  (670) in SQLite und Postgres – gegen den alten Stand rot (200 statt 403 bzw. der Fehler ging ohne Rückgängig weiter),
+  mit einem Rückgängig ohne Wirkung rot (Einstellungen und Rezept blieben); die übrigen Abgleich-Tests stimmen vorher
+  zu. 3 neue App-Tests (476), 2 Prüfungen mehr für B6. `web:account` spielt es mit echtem Server durch (Widerruf auf einem
+  anderen Gerät, die nächste Änderung bekommt 403, die App schaltet aus und sendet nichts mehr; nachgestellt ohne
+  Einwilligung fragt sie neu, nach dem Ja ist der Plan wieder im Konto) – mit der App von vor diesem Teil rot;
+  Web-Rauchtest, `web:e2e`, `web:pages` und Bundles für iOS und Android grün. Damit ist V0.2 Teil 3 fertig.
+- [x] **V0.2 Teil 4 (App): Einwilligung in die KI-Funktionen auf dem Server und mit dem Konto (B3)** – erledigt
+  17.12.2026: Die Antwort gilt jetzt je Besitzer wie bei Tagebuch und Abgleich (`lib/aiConsent.ts` auf `lib/consent.ts`):
+  mit Konto fürs Konto, ohne Konto fürs Gerät. „Einverstanden“ weist die Einwilligung zuerst auf dem Server nach (`PUT
+  /api/consents/ai`, Fassung 3; ein älterer Server ohne Einwilligungen, etwa Render bis zum Mergen, antwortet mit 404 –
+  dann nur auf dem Gerät), erst danach geht die KI-Anfrage los; klappt es nicht, bleibt der Dialog mit „Der Server ist
+  gerade nicht erreichbar …“ offen. „Erlaubnis widerrufen“ im Profil: sofort aus, dann `DELETE /api/consents/ai`; ohne
+  Verbindung bleibt die Erlaubnis mit Meldung (sonst brächte `GET /api/consents` sie zurück). Nach der Anmeldung gilt die
+  Einwilligung des Kontos (`GET /api/consents` nach der Übernahme des Geräts): Wer sich mit einem anderen Konto anmeldet,
+  wird gefragt; wer sich auf dem eigenen Gerät registriert, behält die des Geräts (der Server übernimmt sie beim Anmelden
+  wie seit Teil 1). Eine Zustimmung von vor Teil 4 (galt für das ganze Gerät) gehört dem, der beim ersten Start
+  angemeldet ist; kennt der Server für ihn keine, weist die App sie einmal nachträglich nach (`aiConsentToRecord` – ohne
+  Konto gleich beim Start, mit Konto nach dem Holen der Einwilligungen); kennt er eine Zustimmung oder einen Widerruf,
+  gilt seins. Im Profil mit Konto „Die Erlaubnis gilt für dein Konto …“. Texte in fünf Sprachen
+  (`aiConsent.profileAccount`, `revokeOffline`, `revokeFailed`). B3 in App und `docs/recht/`: für wen die Antwort gilt,
+  „Erlaubnis widerrufen“ mit Konto für alle Geräte, Nachweis wie in B5 (Art: KI-Funktionen); ohne KI auf dem Server ein
+  Satz, dass FoodTracker trotzdem fragt und der Server dann nur die Antwort speichert; B2: die Einwilligungen (B3, B5)
+  kommen beim Anmelden ins Konto. App-Tests 493 (17 neu: 13 für `aiConsent.ts`, 4 für B2 und B3), Server unverändert
+  (670). `web:account` spielt es mit echtem Server durch (Nachweis nach „Einverstanden“ für das Gerät, Widerruf auch auf
+  dem Server, eine ältere Zustimmung genau einmal nachgetragen und ohne neue Frage, Registrieren nimmt sie ins Konto mit,
+  ein anderes Konto auf demselben Gerät wird gefragt); Web-Rauchtest, `web:e2e`, `web:pages` und Bundles für iOS und
+  Android grün. Vorläufige Entscheidungen: (1) Vor KI-Anfragen prüft der Server weiter nur den Header, nicht den
+  gespeicherten Nachweis – zur KI speichert er nichts, was ein Widerruf löschen müsste, und eine Prüfung je Anfrage
+  bräuchte eine Abfrage mehr. (2) Die Einwilligung eines Geräts ohne Konto kommt beim Anmelden ins Konto (wie seit Teil 1
+  für alle Arten, wie Tagebuch und Sterne): „Wer sich auf einem fremden Gerät anmeldet, wird gefragt“ gilt damit für
+  Geräte, auf denen jemand mit seinem Konto zugestimmt hat; was ein Gerät ohne Konto hat, gehört dem, der sich darauf
+  anmeldet (siehe „Geteilte Geräte“). (3) „Einverstanden“ wartet auf den Server, statt erst lokal zuzustimmen und später
+  nachzutragen – sonst könnte eine Antwort auf dem Gerät einen neueren Widerruf auf einem anderen Gerät überschreiben.
+  Ideen „Einwilligung nachweisen“, „Einwilligung gilt pro Gerät“.
+- [x] **V0.2 Teil 5 (Server und App): Nutzerverzeichnis nur mit Zustimmung (B2)** – erledigt 18.12.2026: Neue Art
+  `directory` in `consent/store.ts`, nur mit Konto (sonst 401, neu `ACCOUNT_ONLY_CONSENTS` wie bei `sync`).
+  `/api/users` zeigt nur Konten, deren letzte Antwort ein Ja ist (neu `ConsentStore.consenting`), gesperrte weiter
+  nicht; „Im Nutzerverzeichnis zeigen“ gilt mit `PUT /api/consents/directory` sofort, `DELETE` nimmt das Konto sofort
+  heraus – außer dem Nachweis speichert der Server dazu nichts. Beim Registrieren mit E-Mail und Passwort nimmt
+  `/api/auth/register` die Fassung unter `directory` mit (eine ungültige: 400, ohne Konto anzulegen). Dabei gefunden und
+  behoben: Die Suche im Verzeichnis fand Konten auch über ihre E-Mail-Adresse – so ließ sich prüfen, wem eine Adresse
+  gehört; jetzt nur noch im Namen (`UserStore.list` mit `byEmail`, der Admin-Bereich sucht weiter auch nach Adressen).
+  App: neu `lib/directoryConsent.ts` (Fassung 1, Stand nur im Speicher aus `GET /api/consents` bzw. der Antwort auf
+  `PUT`/`DELETE`) und `components/DirectoryListing.tsx` – Chip „👥 Im Nutzerverzeichnis zeigen“ mit dem, was andere
+  dort sehen, beim Registrieren (voreingestellt aus), im Profil unter 🔐 Konto und oben im Verzeichnis; nur, wenn
+  `/api/health` die Art nennt (ältere Server zeigen alle Konten, dort kein Chip). Ein leeres Verzeichnis sagt „Niemand
+  gefunden – hier stehen nur Konten, die zugestimmt haben.“; der Hinweis beim Namen passt dazu. Texte in fünf Sprachen.
+  B2 in App und `docs/recht/` (README ergänzt): nur mit Zustimmung, voreingestellt aus, Suche nur nach Namen, jederzeit
+  wieder heraus, Nachweis wie in B5, Rechtsgrundlage Einwilligung (lit. a); Admins sehen zum Verwalten alle Konten.
+  8 neue Server-Tests (678) in SQLite und Postgres – gegen den alten Stand rot (alle Konten im Verzeichnis, Suche über
+  die Adresse) –, 11 neue App-Tests (504). `web:account` spielt es mit echtem Server durch (Haken beim Registrieren
+  voreingestellt aus und angehakt – gleich im Verzeichnis mit Nachweis –, im Profil heraus, oben im Verzeichnis wieder
+  hinein); Web-Rauchtest, `web:e2e`, `web:pages` (mit Render-Adresse wie bisher nur der Hinweis oben in Teil B offen)
+  und Bundles für iOS und Android grün. Vorläufige Entscheidungen: (1) Das Verzeichnis sehen alle Angemeldeten, auch wer
+  selbst nicht drinsteht – das zeigt von ihnen nichts. (2) Bestehende Konten stehen nach dem Update nicht mehr drin, bis
+  sie zustimmen (voreingestellt aus, wie geplant). (3) Bei Google und Apple entsteht das Konto ohne Formular – dort
+  nach der Anmeldung im Profil. Idee „Nutzerverzeichnis nur mit Zustimmung“.
+- [x] **V0.2 Schluss: Teil B ohne Platzhalter, Kontaktformular im Impressum** – erledigt 18.12.2026: Der Hinweis oben in
+  Teil B („… bis dahin nur zum Testen“) ist entfallen – Teil B hat für den Betrieb in `angaben.ts` (Weg b ohne KI,
+  Brevo) keinen Platzhalter mehr. `zweiterKontakt` ist jetzt „Kontaktformular“ (Benjamins Antwort vom 08.12.2026: Nummer
+  raus, sobald der Server eine feste Adresse hat – Render seit 10.12.2026), `stand` 18. Dezember 2026. Damit baut `npm
+  run web:pages` mit `FOODTRACKER_API_URL` (geprüft mit der Render-Adresse) ohne offenen Punkt; ohne Server-Adresse
+  bricht es ab und nennt jetzt die Variable statt „in angaben.ts eintragen“ (neu `contactFormNeedsServer` in
+  `texte.ts`). **Vor dem Mergen muss die Repository-Variable `FOODTRACKER_API_URL` stehen** (legen Benjamin bzw. Claude
+  im Chat an, nicht die Nachtschicht), sonst baut der Pages-Workflow keine neue Web-Version – die bisherige bleibt
+  online. `docs/recht/` (Hinweise für Benjamin, Entscheidungen, „Wichtig vor dem Mergen“), README,
+  `docs/SERVER-HOSTING.md` und die Kommentare im Pages-Workflow nachgezogen. App-Tests 506 (2 neu: echtes Impressum mit
+  Kontaktformular und was `web:pages` mit und ohne Server-Adresse findet, `contactFormNeedsServer`; „nur der Hinweis
+  oben offen“ jetzt „kein Platzhalter mehr“), Server 678 unverändert. Die Pages-Version mit Render-Adresse im Browser
+  geprüft (kein „Entwurf“, keine Telefonnummer, Teil B ohne Platzhalter, der Link führt zu `/Bennitut/contact`);
+  `web:account` prüft jetzt mit echtem Server das Impressum ohne „Entwurf“ und den Link zum Formular. Ohne Server zeigt
+  die App „Entwurf“ mit dem fehlenden zweiten Kontaktweg (der Web-Rauchtest erwartet das so). Damit ist V0.2 (Aufgabe
+  18) fertig.
+- [x] **V0.3 = Aufgabe 19** (Teile 1 bis 5 fertig seit 19.12.2026.) (Grenzen für einen Server für andere), in diesen Teilschritten:
+- [x] **V0.3 Teil 1a (Server): höchstens 50 MB Fotos je Konto** – erledigt 18.12.2026: Neu `storage/photoQuota.ts`. Es
+  zählen alle Dateien im Bildspeicher, die einem Besitzer gehören: Fotos eigener Rezepte und „Nur ich“-Fotos aus dem
+  Abgleich, Fotos in der Galerie (`recipe_photos`) und Fotos geteilter Rezepte; öffentliche Fotos im Abgleich zeigen auf
+  die Datei der Galerie und zählen dort einmal. Die Größe je Datei merkt sich die neue Tabelle `image_sizes` (Migration
+  10, nur Schlüssel und Bytes, ohne Besitzer) – wem ein Foto gehört, steht weiter nur bei den Daten, deshalb stimmt die
+  Zählung auch nach Übernahme ins Konto, Löschen oder Widerruf ohne eigene Buchführung; Fotos von vor dem Update liest der
+  Server beim ersten Zählen einmal aus dem Bildspeicher. Grenze `PHOTO_QUOTA_MB` (Standard 50 – Benjamins Antwort vom
+  11.12.2026; 0 = keine; Unklares lässt den Server nicht starten), im Serverfenster hinter „Fotos:“. Was darüber geht:
+  Der Abgleich speichert den Eintrag ohne das neue Foto und sagt es in der Antwort (`photoQuota: { refused, usedBytes,
+  limitBytes }`) – die App behält das Foto dann auf dem Gerät (so schon heute bei Fotos, die der Server nicht lesen
+  kann); ersetzte und gelöschte Fotos zählen im selben Abgleich gleich nicht mehr. Fotos für die Galerie und geteilte
+  Rezepte mit neuem Foto lehnt der Server mit `413 storage_full` (samt `usedBytes`, `limitBytes`) ab, ohne etwas zu
+  speichern; ein Rezept ohne Foto geht weiter. Neu `GET /api/storage` (nur mit Konto) für die Zeile im Profil (Teil
+  1b). App: Text `errors.storage_full` mit der Grenze in fünf Sprachen (beim Teilen sichtbar), `errorParams` nennt
+  `limit`. 15 neue Server-Tests in SQLite und Postgres (694) – jede Regel gegen eine absichtlich kaputte Fassung geprüft
+  (Galerie nicht gezählt, `>=` statt `>`, ersetztes Foto nicht herausgerechnet, Größe nicht gemerkt, keine Prüfung beim
+  Teilen: rot) –, 2 neue App-Tests (508); Web-Export und Web-Rauchtest grün. Vorläufige Entscheidungen: (1) Im Abgleich
+  kein `413 sync_full` für die ganze Anfrage wie in der Idee vorgeschlagen – sonst stünde wegen eines Fotos der
+  Abgleich von Favoriten, Texten, Fotos und Verlauf still, und die App meldete jede Minute „keine Verbindung“; stattdessen
+  ohne das Foto, das auf dem Gerät bleibt. (2) 50 MB = 50 × 1024 × 1024 Bytes. (3) Ohne Konto gilt die Grenze je
+  Geräte-ID (frei erfindbar, also kein Schutz) – das schließt Teil 2. (4) Zwei Anfragen desselben Kontos genau
+  gleichzeitig können die Grenze um ein paar Fotos überschreiten (Schutz vor Missbrauch, keine Abrechnung).
+- [x] **V0.3 Teil 1b (App): Platz für Fotos zeigen** – erledigt 18.12.2026: Neu `lib/photoSpace.ts` und
+  `components/PhotoSpace.tsx`. Im Profil unter 🔐 Konto „📷 Fotos im Konto: 12,3 von 50 MB“ (bei jedem Öffnen `GET
+  /api/storage`; MB mit einer Nachkommastelle, mit Fotos mindestens 0,1; ohne Grenze „… 12,3 MB“; ältere Server ohne die
+  Schnittstelle bzw. ohne Antwort: keine Zeile). `syncData` zählt Fotos ohne Platz über alle Anfragen eines Abgleichs
+  zusammen (`photoQuota`) und dazu neue Fotos (`imagesSent`: data-URIs eigener Rezepte und privater Fotos). Hatte im
+  Abgleich ein Foto keinen Platz, steht auf „Heute“ (Kasten) und im Profil unter 💾 Sicherung „Dein Platz für Fotos im
+  Konto ist voll (bis 50 MB): Neue Fotos bleiben vorerst nur auf diesem Gerät. …“ – bis ein neues Foto wieder Platz hat,
+  nur für das Konto, bei dem es passiert ist, und nur in dieser Sitzung. Galerie: Lehnt der Server ein öffentliches Foto
+  ab, zeigt die App seine Meldung (z. B. Platz voll, genug Fotos zum Rezept) und „Das Foto wurde nur privat
+  gespeichert.“; „Ohne Verbindung …“ nur noch ohne Verbindung. Texte in fünf Sprachen. 12 neue App-Tests (520), jede
+  Regel gegen eine absichtlich kaputte Fassung geprüft (nicht zusammengezählt, Pfade als neue Fotos gezählt, private
+  Fotos nicht gezählt, ohne Mindestwert 0,1, Hinweis bleibt trotz Platz, Grenze 0 als Angabe, Hinweis für andere Konten:
+  rot). `web:account` läuft jetzt mit `PHOTO_QUOTA_MB=1` und spielt es mit echtem Server durch (älterer Server ohne Zeile,
+  Zeile mit den Zahlen, bis auf 2 KB gefüllt, öffentliches Foto nur privat mit der Meldung, im Konto ohne Foto und auf dem
+  Gerät mit, Hinweis auf „Heute“ und im Profil, nach dem Löschen hat ein neues Foto Platz und der Hinweis ist weg). Server
+  694, Web-Export, Web-Rauchtest und Bundles für iOS und Android grün. Vorläufige Entscheidungen: (1) Der Hinweis gilt
+  für die Sitzung – nach einem Neustart erst wieder, wenn ein neues Foto keinen Platz hat. (2) Fotos, die keinen Platz
+  hatten, gehen erst wieder mit, wenn sich ihr Rezept bzw. Foto ändert (Idee „Fotos ohne Platz nachreichen“). (3) Belegt
+  wird gerundet (49,96 MB zeigt „50 von 50 MB“), mit Fotos mindestens 0,1 MB.
+- [x] **V0.3 Teil 2: Öffentliche Fotos und geteilte Rezepte nur mit Konto** (Moderation, Löschen und der Platz aus Teil 1
+  hängen dann an einem Konto; ohne Konto sagt die App, wofür es eins braucht). Datenschutzerklärung prüfen. (Teile 2a
+  und 2b fertig seit 18.12.2026.) Am 18.12.2026 geteilt wie bei V0.2 (vorläufige Entscheidung: erst die App, zuletzt die
+  Pflicht im Server – so läuft jeder Stand für sich):
+- [x] **V0.3 Teil 2a (App): Öffentliche Fotos und Teilen nur mit Konto** – erledigt 18.12.2026: Neu `lib/sharing.ts`
+  (`shareAccess`: mit Server und Konto „ok“, ohne Konto „account“, ohne Server „server“; `canMakePublic`; `sharedName`).
+  Galerie: ohne Konto statt der Wahl „🌍 Öffentlich“/„🔒 Nur ich“ das Abzeichen „🔒 Nur ich“ und „Öffentliche Fotos gehen
+  nur mit Konto (👤 Profil → Anmelden oder registrieren) – dann kannst du sie von jedem Gerät aus wieder löschen. Ohne
+  Konto bleibt dein Foto auf diesem Gerät.“; das Foto bleibt privat, „Öffentlich machen“ gibt es nur mit Konto. Eigenes
+  Rezept: ohne Konto statt „In der Community teilen“ „Teilen geht nur mit Konto – …“ und „Anmelden oder registrieren“
+  (führt zur Anmeldung); „Aus der Community entfernen“ geht weiter ohne Konto – für Rezepte, die ein Gerät früher ohne
+  Konto geteilt hat. Der Hinweis „Lege in den Einstellungen einen Anzeigenamen fest …“ entfällt: Mit Konto nimmt der
+  Server ohnehin dessen Namen, die App schickt den Anzeigenamen, sonst den Namen des Kontos. Texte in fünf Sprachen
+  (`recipes.shareNeedsAccount`, `feedback.publicNeedsAccount`; `recipes.needName` entfällt). B4 in App und
+  `docs/recht/`: „Rezepte teilen und öffentliche Fotos gehen nur mit Konto (B2)“, warum, was mit früher ohne Konto
+  Geteiltem geschieht, „mit dem Namen deines Kontos“ statt „mit deinem Anzeigenamen“; „Kurz gesagt“ „(nur mit Konto)“.
+  README nachgezogen. 7 neue App-Tests (527) – jede Regel gegen eine absichtlich kaputte Fassung geprüft (ohne Konto
+  „ok“, ohne Server nicht „server“, „Öffentlich machen“ ohne Konto bzw. für Pfade, Anzeigename ohne Trimmen: rot).
+  `web:account` spielt es mit echtem Server durch (ohne Konto: Hinweis im Foto-Dialog, kein „🌍 Öffentlich“, Foto „Nur
+  ich“, kein „Öffentlich machen“, eigenes Rezept mit Hinweis und Weg zur Anmeldung, keine Anfrage an Galerie oder
+  Community; mit Konto „In der Community teilen“ und „🌍 Öffentlich“ ohne Hinweis); Web-Export, Web-Rauchtest und Bundles
+  für iOS und Android grün, Server unverändert (694). Vorläufige Entscheidungen: (1) Die App verlangt das Konto immer,
+  auch von einem älteren Server, der noch ohne annimmt – Render und GitHub Pages kommen mit demselben Merge, Expo Go lädt
+  vom Laptop. (2) Im Foto-Dialog kein Knopf zur Anmeldung (er läge über dem offenen Dialog, das Foto ginge verloren), der
+  Text nennt den Weg. (3) Sterne, Favoriten und „Problem melden“ bleiben ohne Konto möglich.
+- [x] **V0.3 Teil 2b (Server): öffentliche Fotos und geteilte Rezepte nur mit Konto** – erledigt 18.12.2026: `POST
+  /api/recipes/:id/photos` und `POST /api/community/recipes` antworten ohne Anmeldung mit `401 account_required` (neu
+  `requireAccount` in `server/src/app.ts`), mit abgelaufener Sitzung mit `401 auth_invalid_token` wie beim Tagebuch –
+  vorher speicherte der Server dann still unter der Geräte-Kennung (gegen den alten Stand geprüft: 201, beim Foto mit
+  leerem Namen). Gespeichert wird unter dem Konto, mit dessen Namen. Löschen (`DELETE /api/photos/:id`) und „Aus der
+  Community entfernen“ gehen für Älteres weiter mit der Geräte-Kennung, beim Anmelden kommt es wie bisher ins Konto;
+  Sterne, Favoriten und „Problem melden“ weiter ohne Konto. App: Text `errors.account_required` in fünf Sprachen („Das
+  geht nur mit Konto (👤 Profil → Anmelden oder registrieren).“) – für ältere Apps, die noch ohne Konto teilen ließen,
+  bzw. falls eine Anfrage doch ohne Anmeldung hinausgeht. Neu `server/test/sharing.test.ts` (5 Tests: ohne Konto beides
+  abgelehnt und nichts gespeichert, abgelaufene Sitzung, mit Konto unter dessen Namen, Altes ohne Konto löschen; gegen
+  den alten Stand rot, die abgelaufene Sitzung auch gegen eine Fassung ohne deren Prüfung); `api`, `claim`,
+  `communityStorage` und `objectStorage` teilen jetzt mit Konto bzw. legen Altdaten direkt über die Stores an (Server
+  699). 1 App-Test (528: Text da, nennt „👤 Profil“ und „Anmelden oder registrieren“ so, wie sie heißen). `web:account`
+  prüft mit echtem Server 401 `account_required` für beide (nichts gespeichert) und löscht Foto und Rezept aus den alten
+  JSON-Dateien ohne Konto. README (Sicherheit im Internet) ergänzt; B4 stimmt schon („nur mit Konto“, früher Geteiltes
+  bleibt bis zum Löschen). Web-Export, Web-Rauchtest und Bundles für iOS und Android grün; `web:account` im zweiten
+  Lauf grün, im ersten einmal rot an einer Stelle, die diese Änderung nicht berührt (Idee „`web:account` einmal rot bei
+  „Konto löschen““; der Test nennt bei einem Fehler jetzt die letzten Navigationen). Vorläufige
+  Entscheidungen: (1) Die Prüfung kommt vor dem Lesen des Inhalts und vor der Grenze für Uploads – ohne Konto 401 auch
+  bei ungültigem Inhalt, abgelehnte Anfragen zählen nicht gegen die 60 Uploads pro Stunde. (2) `authorName` bleibt im
+  Format der Anfrage: Die App schickt ihn, ältere Server brauchen ihn, und die Idee „Anzeigename wirkt mit Konto nicht“
+  könnte ihn wieder nutzen; mit Konto nimmt der Server weiter den Namen des Kontos. (3) Ältere Apps ohne den neuen Text
+  zeigen bei `account_required` „Etwas ist schiefgelaufen“ – Render und GitHub Pages kommen mit demselben Merge.
+- [x] **V0.3 Teil 3: Fotos für die Erkennung vorher auf etwa 1600 px verkleinern** (Mahlzeit, Kassenbon) – erledigt
+  18.12.2026: Neu `scanPhoto` in `lib/photos.ts`: Das Foto wird schon beim Laden verkleinert (`ImageManipulator.manipulate`
+  mit `maxWidth`/`maxHeight`, neu in SDK 58 und in Expo Go – das volle Foto kommt nie in den Speicher, Hochformat bleibt
+  Hochformat, auch mit EXIF-Drehung) und geht als JPEG hinaus: Mahlzeit höchstens 1600 Pixel (Qualität 0,7), Kassenbon
+  höchstens 2576 (0,8). Vorher ging es in voller Größe hinaus (bis rund 5 MB als Base64, im Browser die Originaldatei
+  ohne jede Kompression). Die Auswahl liefert kein Base64 mehr und kodiert nicht mehr in voller Größe neu. Lässt sich ein
+  Foto nicht öffnen (im Browser z. B. HEIC außerhalb von Safari), zeigt die App „Das Foto ließ sich nicht lesen …“
+  (vorhandener Text `errors.invalid_image`, fünf Sprachen) ohne leere Vorschau, und nichts geht an den Server – vorher
+  ging die Datei als „JPEG“ hinaus und scheiterte erst bei der KI. `toMediaType` in `lib/api.ts` entfällt. Web-Rauchtest
+  neu mit nachgestelltem Server (`smokeScan`): Handyfoto 4032 × 3024 kommt als 1600 × 1200, Bildschirmfoto 800 × 600
+  (PNG) als JPEG in derselben Größe, Kassenbon 3024 × 4032 über „📷 Foto aufnehmen“ als 1932 × 2576, eine unlesbare
+  Datei mit Meldung, ohne Anfrage und ohne Vorschau – gegen den alten Stand rot (4032 × 3024 an den Server), die
+  Vorschau gegen eine Fassung, die sie stehen lässt. App 528 Tests, Server 699 (nur der Kommentar zur Größengrenze),
+  Web-Export, Web-Rauchtest und Bundles für iOS und Android grün. Vorläufige Entscheidungen: (1) Kassenbon 2576 statt
+  1600 Pixel: Seit Claude 4.7 liest Claude Bilder bis 2576 Pixel (vorher 1568 – darauf beruhte „etwa 1600“), bei langen
+  Bons bleibt so die Schrift lesbar; für Mahlzeiten reichen 1600, das halbiert mit Claude die Bild-Tokens. (2) Die
+  Größengrenze für `/api/analyze/*` bleibt 12 MB, weil ältere Fassungen der App das Foto in voller Größe schicken.
+  (3) Einzelbilder aus Videos bleiben auf dem Handy, wie sie sind (Idee „Einzelbilder aus Videos auf dem Handy in voller
+  Größe“).
+- [x] **V0.3 Teil 4: Fremde Bildadressen in Admin-Änderungen ablehnen** (`PUT /api/admin/recipes/:id`) – erledigt
+  18.12.2026: Neu `server/src/admin/recipeImage.ts`. Ändert ein Admin ein Katalogrezept, nimmt der Server als Foto nur
+  ein Katalogfoto (Adresse aus `recipeImages.ts`, auch das eines anderen Rezepts – Bildnachweis und Quelle setzt er aus
+  `recipeImages.ts`, damit die Lizenz erfüllt bleibt) oder ein eigenes Foto als data-URI mit einem echten JPEG, PNG oder
+  WebP darin (`decodeDataUri`), so wie es der Editor schickt. Alles andere – fremde Adressen, `//…`, Adressen im
+  eigenen Netz, Pfade im Bildspeicher, `javascript:`, `file:`, dasselbe Flickr-Foto in anderer Größe – lehnt er mit
+  `400 foreign_image` ab, eine data-URI ohne Bild mit `400 invalid_image`; von der Änderung wird dann nichts
+  gespeichert. App: Text `errors.foreign_image` in fünf Sprachen („Dieses Foto kommt von einer fremden Adresse. …
+  Tippe auf „Foto entfernen“ oder wähle ein eigenes.“), 1 App-Test (529: nennt den Knopf so, wie er heißt; gegen einen
+  falschen Knopfnamen rot). Neu `server/test/adminRecipes.test.ts` (6 Tests, Server 705): gegen den alten Stand 4 rot,
+  jede Regel gegen eine absichtlich kaputte Fassung geprüft (Bildnachweis wie geschickt, jede Adresse auf den Hosts der
+  Katalogfotos, data-URI ohne Prüfung der Bytes, Pfade im Bildspeicher erlaubt: jeweils rot); mit echtem Server per
+  curl nachgespielt. README (Sicherheit im Internet, Tests) und `docs/recht/README.md` (Entscheidung 2) ergänzt;
+  Abschnitt 4 der Datenschutzerklärung stimmt so weiter. Web-Export, Web-Rauchtest und Bundles für iOS und Android grün.
+  Vorläufige Entscheidungen: (1) Ein eigenes Foto des Admins bleibt erlaubt – es geht an niemanden sonst, und der
+  Editor bietet „📷 Foto aufnehmen“ und „🖼️ Aus Galerie“ auch für Katalogrezepte an (die Idee nahm an, die Admin-Ansicht
+  biete das nicht an). (2) Schon gespeicherte Änderungen bleiben, wie sie sind: Die App konnte nie eine fremde Adresse
+  schicken, nur ein Aufruf der Schnittstelle von Hand; speichert ein Admin so ein Rezept, kommt der neue Hinweis.
+  (3) Pfade im Bildspeicher gelten als fremd, solange der Server Admin-Fotos nicht selbst dort ablegt (Idee
+  „Admin-Fotos in den Bildspeicher“).
+- [x] **V0.3 Teil 5: „Abbrechen“ beendet auch die laufende KI-Anfrage** (AbortSignal bis zu Claude bzw. Ollama) – erledigt
+  19.12.2026: `AiRequest` hat jetzt `signal`. „Abbrechen“ beim Video-Import (`DELETE /api/recipes/import/video/<id>`)
+  trennt damit auch die Verbindung zu Claude (Option `signal` des SDK), zu Ollama (zusammen mit dem Zeitlimit – Ollama
+  hört dann auf zu rechnen) und zu Whisper; vorher beendete es nur ffmpeg, Spracherkennung und KI-Anfrage liefen bis zum
+  Ende weiter (die Idee nahm an, Whisper sei schon dabei). Lädt Ollama gerade das Modell, wartet eine abgebrochene Anfrage
+  nicht weiter, das Laden läuft für die nächste weiter; schon vorher Abgebrochenes geht gar nicht hinaus. Gleiche
+  Anfragen, die gemeinsam auf eine Antwort warten (Zwischenspeicher), bricht der Server erst ab, wenn keine mehr wartet –
+  „Abbrechen“ auf einem Gerät nimmt einem anderen die Antwort nicht. Im Serverfenster „…: abgebrochen nach 3.2 s“.
+  Abgebrochene Anfragen an Claude zählen zum Monatsdeckel geschätzt wie eine vollständige Antwort (`abortedUsage` in
+  `ai/models.ts`: ein Token je 3 Zeichen, 2600 je Bild, 2000 Tokens Antwort) – was Anthropic davon berechnet, verrät die
+  API nicht. Neu `server/test/aiAbort.test.ts` (9 Tests; Claude über das echte SDK gegen eine nachgebaute API, die
+  Verbindung wird getrennt) und 2 Tests in `videoImport.test.ts` (mit ffmpeg: „Abbrechen“ während KI bzw. Spracherkennung
+  trennt die Verbindung binnen einer Sekunde, danach geht nichts mehr an die KI); alle gegen den alten Stand rot, die
+  Zählung der Wartenden auch gegen eine Fassung ohne sie (Server 716). App unverändert (529); kein Web-Export nötig (nur
+  Server). README ergänzt. Vorläufige Entscheidungen: (1) Abgebrochene Anfragen an Claude lieber zu hoch zählen als gar
+  nicht – ohne Zählung ließe sich der Monatsdeckel mit „Abbrechen“ umgehen (Idee „Kosten abgebrochener Claude-Anfragen
+  genauer“). (2) Import aus einem Link, Foto und Kassenbon haben kein „Abbrechen“ – dafür die Idee „Abbrechen auch ohne
+  Video“.
+- [x] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
+  statt Platzhalter; kurze Anleitung `docs/TESTER.md` in Deutsch und Englisch: Web-Version öffnen, am iPhone „Zum
+  Home-Bildschirm“, Konto anlegen, erste Anfrage kann bis zu einer Minute dauern (Render schläft), KI-Funktionen sind
+  vorerst aus, Fehler über 👤 Profil → ✉️ Kontakt melden. Dabei die Promo-Clips neu aufnehmen (`npm run web:export`,
+  dann in `marketing/clips/` `node make-clips.cjs`): Clip 02 zeigt nach „Abgehaktes in den Vorrat“ noch kurz „Liefern lassen – Bald
+  verfügbar“, das es seit V0.1 Teil 3 nicht mehr gibt. Danach weiter mit V4.2. – erledigt 19.12.2026: Neu
+  `docs/TESTER.md`, Deutsch und Englisch in je sechs kurzen Abschnitten: Web-Version öffnen, auf den Home-Bildschirm
+  (iPhone seit iOS 26 über die drei Punkte neben der Adresse → „Teilen“ → „Zum Home-Bildschirm“, Android „App
+  installieren“), Plan, Einkauf und „Gegessen“ ausprobieren, Konto freiwillig samt den Rückfragen zu Abgleich und
+  Sicherung, Render schläft (erste Anfrage bis zu einer Minute; bei „Keine Verbindung zum Server.“ noch einmal tippen),
+  KI-Funktionen in der Testphase aus (mit der Meldung der App), Fehler über 👤 → „✉️ Kontakt“ → „Fehler“. Neu
+  `app/test/testerGuide.test.ts` (3 Tests, App 532): beide Teile mit dem Link, 23 Knöpfe und Meldungen in beiden Sprachen
+  so, wie sie in der App heißen, und nichts in Anführungszeichen, was es weder in der App noch bei iOS bzw. Android gibt –
+  gegen kaputte Fassungen rot (Link fehlt, Knopf umbenannt, erfundener Knopf, deutscher Knopf im englischen Teil).
+  `marketing/clips/clips.md`: Der Link stand schon drin; neu der Verweis auf `docs/TESTER.md` und eine Kurzfassung mit
+  Konto statt „es wird nichts hochgeladen“, KI aus, Render schläft. Clips neu aufgenommen (20, 23 und 18 s; 0,76, 1,31
+  und 0,78 MB): Clip 02 zeigt nach dem Buchen „✓ 3 Lebensmittel in den Vorrat gebucht.“, kein „Liefern lassen“ mehr.
+  Dabei behoben: `make-clips.cjs` erkannte Rezeptfotos nur an Anfragen an Wikimedia und Flickr – seit 04.12. kommen sie
+  aus dem eigenen Projekt, die Neuaufnahme hätte in `bildnachweise.md` „Keine Rezeptfotos.“ geschrieben und die
+  Namensnennung (CC BY, CC BY-SA) verloren. Jetzt erkennt `creditsFor` sie am Dateinamen (über `recipePhotoFiles.ts`)
+  und bricht bei einem Foto ohne Nachweis ab; `main()` läuft nur noch beim Aufruf mit node. Neu
+  `marketing/clips/make-clips.test.cjs` (6 Tests, jede Regel gegen eine kaputte Fassung geprüft). README ergänzt.
+  Vorläufige Entscheidung: Die Anleitung beschreibt den Stand nach dem Merge von PR #3 mit `FOODTRACKER_API_URL` (Konto
+  und Kontakt über Render); die Web-Version von heute hat noch keinen Server. Damit ist Vorrang 0 fertig.
+
+## Vorrang 3: Benjamins Wünsche vom 08.12.2026 (nach dem gemeinsamen Test mit Claude im Chat)
+
+Am 08.12.2026 gegen 11 Uhr hat Claude im Chat mit Benjamin auf seinem Windows-Laptop getestet (Stand nach dem Merge von
+PR #2): Konto, Abgleich, Reel-Import per Link, Kontaktformular und Expo Go am iPhone laufen. Drei Wünsche, in dieser
+Reihenfolge, pro Lauf ein abgeschlossener, grüner Teilschritt:
+
+- [x] **V3.1 Import: „The AI took too long“ beheben.** Beobachtet: Der erste Import (YouTube-Link, Ollama mit
+  `gemma4:e4b`) brach nach gut 4 Minuten mit `ai_timeout` ab; der zweite Versuch direkt danach war in rund einer Minute
+  fertig. Vermutlich lädt Ollama beim ersten Aufruf das Modell. Auffällig: `GET /api/ps` meldete für `gemma4:e4b`
+  nur `size_vram` 406700686 (rund 0,4 GB) – das Modell läuft womöglich größtenteils auf der CPU statt auf der RTX 4070.
+  Ursache klären und beheben, z. B.: Modell beim Serverstart im Hintergrund vorladen (`keep_alive`) und im
+  Serverfenster melden, wann es bereit ist; beim ersten Aufruf ein längeres Zeitlimit oder automatisch ein zweiter
+  Versuch; in der App während des Wartens „Die KI wird gestartet …“ statt eines Fehlers. Im Serverfenster und in
+  `/api/health` anzeigen, ob Ollama das Modell auf der Grafikkarte oder der CPU rechnet (`size_vram` gegenüber
+  `size`), mit einem Hinweis, was Benjamin tun kann (z. B. Ollama aktualisieren, Treiber, `OLLAMA_*`-Einstellungen –
+  vorher in der Ollama-Doku prüfen). Mit Tests (nachgebautes Ollama, auch der langsame erste Aufruf). – erledigt
+  08.12.2026: Ursache: Das Laden des Modells zählte zum Zeitlimit der Antwort (240 s), und das Modell lag fast ganz im
+  Arbeitsspeicher – auf dem Prozessor brauchen Laden, rund 7.700 Zeichen Anweisungen mit Zutatenkatalog und Schema, das
+  Vorschaubild und die Antwort zusammen Minuten; der zweite Versuch war schnell, weil Ollama den schon gelesenen Anfang
+  der Anfrage behält. Jetzt prüft der Server vor jeder Anfrage mit `GET /api/ps`, ob das Modell mit derselben
+  Kontextlänge geladen ist, und lädt es sonst eigens (`POST /api/generate` nur mit Modell, wie „Load model“ in der
+  Ollama-Doku) mit eigenen 5 Minuten; `OLLAMA_TIMEOUT_SECONDS` gilt nur noch für die Antwort (höchstens 300 wie
+  dokumentiert). Beim Start lädt er es im Hintergrund vor; das Fenster meldet, wann es bereit ist und ob es auf der
+  Grafikkarte oder größtenteils auf dem Prozessor rechnet (unter 50 % im Grafikspeicher), dann mit Hinweisen nach der
+  Ollama-Doku (`ollama ps`, Treiber ab 551.61, `server.log`, README „KI ist langsam“). `/api/health` meldet `ai.memory`,
+  das Profil „rechnet größtenteils auf dem Prozessor“. Die App ruft vor jeder KI-Funktion `POST /api/ai/warmup` auf und
+  zeigt nach 1,5 s „⏳ Die KI wird gestartet …“ (fünf Sprachen). `OLLAMA_KEEP_ALIVE` wie bei Ollama (Standard 30m); die
+  Weiterleitung lässt `GET /api/ps` und Laden ohne Prompt durch. Kein automatischer zweiter Versuch (verdoppelte die
+  Wartezeit). 21 Server-Tests (535), 5 App-Tests (326), `web:e2e` prüft Vorladen, Laden vor dem Import mit Hinweis und
+  die Zeile im Serverfenster. Ob Benjamins Modell auf der Grafikkarte rechnet, zeigt erst sein Laptop (Rückmeldung im PR).
+- [x] **V3.2 ffmpeg, damit der Video-Upload funktioniert.** Beobachtet: Das Serverfenster meldet „Video-Import: aus –
+  ffmpeg nicht gefunden (nicht im PATH)“. Ziel: Benjamin muss nichts von Hand installieren. Wege prüfen und den
+  passenden wählen, im PR begründen: (a) `start-test.cmd` prüft ffmpeg und installiert es bei Bedarf mit
+  `winget install --id Gyan.FFmpeg -e` (danach wirkt der PATH erst in einem neuen Fenster – also den neuen Pfad im
+  Skript selbst ergänzen oder den Server mit vollem Pfad starten); (b) ein npm-Paket mit fertigem ffmpeg (z. B.
+  `ffmpeg-static`, `@ffmpeg-installer/ffmpeg`) nur im Server – Lizenz, Größe und Windows-Unterstützung prüfen; der
+  Server sucht dann zuerst `FFMPEG_PATH`, dann PATH, dann das Paket. Danach im PR „In 5 Minuten testen“ den
+  Video-Upload als Schritt aufnehmen. Den Upload selbst mit einem echten, kurzen Testvideo über `npm run web:e2e`
+  prüfen. – erledigt 08.12.2026: Weg (a). Die npm-Pakete holen ffmpeg per Installationsskript (`ffmpeg-static` mit
+  Fassung 6.1.1 von Ende 2023, dazu `@derhuerst/ffprobe-static`) – npm 12 führt solche Skripte seit Juli 2026 nur
+  noch nach Freigabe aus – oder bringen alte Fassungen mit (`@ffmpeg-installer`: 4.1 von 2018); der Server liest
+  aber Videos von anderen, sobald er über den Tunnel erreichbar ist. Gyan.FFmpeg über winget ist aktuell, lässt sich mit
+  `winget upgrade` aktualisieren und bringt ffprobe mit. Das bekannte PATH-Problem dieses Pakets (gilt erst in neuen
+  Fenstern, zeigt manchmal auf den falschen Ordner, winget-pkgs Issue 120360) umgeht der Server: Mit `FFMPEG_PATH` sucht
+  er nur dort, sonst im PATH und danach selbst in den Ordnern von winget (`Links`, dann Pakete mit „ffmpeg“ im Namen,
+  neueste Fassung zuerst, Benutzer vor allen; `src/video/tools.ts`). `start-test.cmd` prüft vor dem Serverstart mit
+  `npm run ffmpeg:check` (dieselbe Suche; Exit-Code 0 gefunden, 1 fehlt, 2 falscher `FFMPEG_PATH`) und installiert nur
+  bei 1 mit `winget install --id Gyan.FFmpeg -e --source winget` samt Zustimmungen; klappt das nicht, startet alles ohne
+  Video-Import. Startmeldung „an (ffmpeg 8.0.1 aus dem Ordner von winget)“, Fassung ohne Zusätze der Builds; bei falschem
+  `FFMPEG_PATH` der Hinweis auf `server/.env`. 13 neue Server-Tests (548); `web:e2e` startet den Server ohne ffmpeg im
+  PATH, nur mit einem nachgebauten Ordner von winget, und wertet das Testvideo aus. `start-test.cmd` selbst ist ungeprüft
+  (kein Windows in der Nachtschicht) – Rückmeldung im PR.
+- [x] **V3.3 Anmeldung mit Google.** (Alle drei Teile fertig seit 09.12.2026; Benjamins Client-ID ist seit 09.12.2026
+  eingetragen, siehe „Offene Fragen“.) Server (`verifyGoogleToken`) und App (`expo-auth-session`, Knopf nur mit
+  `EXPO_PUBLIC_GOOGLE_*_CLIENT_ID`) haben Teile davon schon. Ziel: Google-Anmeldung in der Web-Version, im Browser auf
+  dem Laptop und – soweit möglich – in Expo Go am iPhone. Vorher in der Doku von Expo und Google prüfen, was in Expo Go
+  geht (native Google-Anmeldung braucht oft einen eigenen Build; dann in Expo Go über den Web-Ablauf oder ehrlich
+  „im eigenen Build“). Benjamin muss die OAuth-Client-IDs in der Google Cloud Console selbst anlegen (kostenlos):
+  dafür `docs/GOOGLE-ANMELDUNG.md` Schritt für Schritt auf Deutsch (Projekt, Zustimmungsbildschirm, Client-IDs für
+  Web, iOS und Android, erlaubte Adressen wie `http://localhost:8081` und `https://bennitut.github.io`, wo die IDs in
+  `server/.env` und `app/.env` hinkommen). Konto verknüpfen: Meldet sich jemand mit Google an, dessen bestätigte
+  Adresse schon ein Konto mit Passwort hat, nicht still ein zweites Konto anlegen – sicheren Weg wählen (z. B. nach
+  dem Passwort fragen) und begründen. Datenschutzerklärung (Google als Anmeldedienst) ergänzen. Mit Tests. Fehlen
+  Benjamins Client-IDs, ihn wie in Abschnitt 5a fragen, ob er sie anlegen will; bis dahin bleibt der Knopf aus.
+  **Geprüft am 08.12.2026 (Expo-Doku für SDK 58, Google-Doku):** In **Expo Go geht es nicht** – Expo: „Expo Go cannot
+  be used for local development and testing of OAuth or OpenID Connect-enabled apps“; die Google-Einstellungen von
+  `expo-auth-session` sind als veraltet markiert, empfohlen sind native Bibliotheken (`react-native-nitro-google-signin`
+  oder `@react-native-google-signin/google-signin`), die einen eigenen Build brauchen. Google lässt außerdem nur
+  https-Adressen oder `localhost` als Rückkehradresse zu, das iPhone im WLAN erreicht den Laptop aber über
+  `192.168.…`. Ein Umweg über eine eigene Weiterleitungsseite (wie früher `auth.expo.io`) gäbe das Google-Token an
+  beliebige `exp://`-Adressen weiter – deshalb nicht. Für den **Browser** empfiehlt Google statt eines selbst gebauten
+  Ablaufs „Google Identity Services“ (`accounts.google.com/gsi/client`, Knopf von Google, ID-Token direkt an die Seite,
+  nur „Autorisierte JavaScript-Quellen“ nötig: `http://localhost`, `http://localhost:8081`,
+  `https://bennitut.github.io`). Plan in drei Teilen:
+- [x] **V3.3 Teil 1: Server legt kein zweites Konto an, sondern verknüpft mit dem Passwort.** – erledigt 08.12.2026:
+  Hat die von Google bestätigte Adresse schon ein Konto mit Passwort, antwortet `POST /api/auth/google` mit 409
+  `auth_link_required` (samt der Adresse aus dem eigenen Token). Mit `password` verknüpft der Server die Google-Kennung
+  mit diesem Konto (Tabelle `user_logins`, Migration 6) und bestätigt die Adresse (ab dann wirkt `ADMIN_EMAILS`), danach
+  meldet Google ohne Passwort an; mit `separate: true` entsteht bewusst ein eigenes Konto (Ausweg, wenn jemand das
+  Konto mit fremder Adresse angelegt hat und es kein „Passwort vergessen?“ gibt). Warum nicht automatisch verknüpfen:
+  Konten mit Passwort entstehen ohne Bestätigungs-Mail – wer sich vorher mit fremder Adresse registriert, behielte sonst
+  über das Passwort Zugang zum Konto der echten Inhaber:in. Fehlversuche zählen wie bei der Anmeldung mit Passwort für die
+  Adresse. Neu `GOOGLE_WEB_CLIENT_ID` (zählt zu den Client-IDs, die App bekommt sie über `/api/auth/config`); die
+  Verknüpfung steht in „Meine Daten exportieren“ (`linkedLogins`) und geht mit dem Konto. 11 Server-Tests (559) mit
+  eigenem Schlüssel statt der Schlüssel von Google.
+- [x] **V3.3 Teil 2: App – Knopf in der Web-Version, Passwort zum Verknüpfen, Hinweis in Expo Go.** Im Browser
+  „Google Identity Services“ mit zwei Schritten: erst der eigene Knopf „Mit Google anmelden“, danach lädt die App das
+  Skript von Google und zeigt dessen Knopf (vorher keine Anfrage an Google, wie bei den selbst ausgelieferten Fotos).
+  Client-ID aus `/api/auth/config` (sonst `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`). Bei `auth_link_required` die Frage nach
+  dem Passwort des vorhandenen Kontos, dazu „Passwort vergessen?“ (wenn es das gibt) und „Eigenes Konto nur für Google
+  anlegen“. In Expo Go statt des Knopfs ein Satz, warum es dort nicht geht (Anmeldung mit E-Mail und Passwort oder im
+  Browser am Laptop – danach dasselbe Konto). Den veralteten Google-Teil von `expo-auth-session` ablösen. Fünf
+  Sprachen, Logik in `app/src/lib` mit Tests, Web-Rauchtest bzw. `web:e2e` mit nachgebautem Google-Skript und
+  Testschlüssel. – erledigt 09.12.2026: `components/GoogleSignIn.tsx`, Logik in `lib/googleSignIn.ts`. Im Browser
+  erst der eigene Knopf mit dem Satz „Erst wenn du tippst, lädt die App das Anmeldefenster von Google.“; nach dem
+  Tippen lädt die App `accounts.google.com/gsi/client` (einmal je Seite, 20 s Zeitlimit; lädt es nicht, etwa wegen
+  eines Werbeblockers, eine Meldung und beim nächsten Tippen ein neuer Versuch) und zeigt den Knopf von Google in der
+  Sprache der App: Popup, keine automatische Anmeldung, `initialize` nur einmal je Seite (so verlangt es Google), die
+  Antwort geht an die gerade offene Anmeldeseite. Bei `auth_link_required` die Frage nach dem Passwort mit der Adresse,
+  dazu „Passwort vergessen?“ (nur mit Mail-Dienst; öffnet das Zurücksetzen mit der Adresse) und „Eigenes Konto nur für
+  Google anlegen“ mit Hinweis; ein abgelaufenes Token (Google: eine Stunde) schließt die Frage. In Expo Go ein Satz statt
+  des Knopfs (E-Mail und Passwort, danach im Browser verknüpfen), ebenso im Browser über `http://192.168.…` (Google
+  nimmt als JavaScript-Quelle nur https oder localhost). `expo-auth-session` entfernt (nur noch für den veralteten
+  Google-Teil genutzt; expo-doctor 20/20), README angepasst. 19 App-Tests (345); neu `npm run web:google`: nachgebautes
+  Skript von Google, ID-Tokens mit eigenem Schlüssel, der Server prüft sie wie im Betrieb (die Schlüssel kommen über ein
+  Vorlademodul vom Test) – vor dem Tippen keine Anfrage nach draußen, gesperrtes Skript, neues Konto, Verknüpfen
+  (falsches und richtiges Passwort, danach ohne Frage), eigenes Konto; `web:account`, Web-Rauchtest und die Bundles für
+  iOS und Android grün.
+- [x] **V3.3 Teil 3: Anleitung, Datenschutz, Frage an Benjamin.** `docs/GOOGLE-ANMELDUNG.md` Schritt für Schritt
+  (Projekt, Branding, Client-ID „Webanwendung“ mit den JavaScript-Quellen, Eintrag in `server/.env`), Teil B der
+  Datenschutzerklärung (Google als Anmeldedienst, Laden des Google-Skripts erst nach dem Tippen) in App und
+  `docs/recht/`, README, Startmeldung des Servers, PR „In 5 Minuten testen“; danach Benjamin wie in 5a fragen, ob er
+  die Client-ID anlegen will. – erledigt 09.12.2026: `docs/GOOGLE-ANMELDUNG.md` nach der Google-Doku vom 09.12.2026
+  (Setup-Seite Stand 18.11.2026, Hilfe zu Clients, Zielgruppe und Branding): Projekt, Branding ohne Logo (mit Logo erst
+  eine Markenüberprüfung; ohne zeigt das Fenster von Google die Domain statt „FoodTracker“), Zielgruppe „Extern“ im
+  Status „Testen“ – laut Google braucht eine App, die nur Name, E-Mail und Profil abfragt, weder Testnutzerliste noch
+  Veröffentlichen –, Client-ID „Webanwendung“ mit den JavaScript-Quellen `http://localhost`, `http://localhost:8081`
+  und `https://bennitut.github.io` ohne Weiterleitungs-URIs, Eintrag in `server/.env`, Ausprobieren, Hilfe bei Fehlern.
+  Datenschutzerklärung B2 (App und `docs/recht/`): Anmeldefenster erst nach dem Tippen, was Google dabei erfährt
+  (Google Ireland Limited, deren Datenschutzerklärung gültig ab 30.11.2026, Data Privacy Framework), was der Server aus
+  dem Token speichert (Kennung, Name, bestätigte Adresse, kein Profilbild), Verknüpfen mit dem Passwort,
+  Rechtsgrundlage mit Prüfpunkt zur gemeinsamen Verantwortung (Art. 26 DSGVO, „Fashion ID“); „Kurz gesagt“ mit Server
+  nennt es, Quellen in `docs/recht/README.md`. Serverfenster: Zeile „Google-Anmeldung“ (an, nur für eigene Builds oder
+  aus mit Verweis auf die Anleitung); den Clientschlüssel (`GOCSPX-…`) nimmt der Server nicht als Client-ID an, weil
+  die App diese über `/api/auth/config` bekommt (`auth/googleClients.ts`). README und `.env.example` verweisen auf die
+  Anleitung. 4 Server-Tests (563), 5 App-Tests (350); Web-Rauchtest und `web:google` grün. Frage an Benjamin unter
+  „Offene Fragen“.
+- [x] **V3.4 Dunkelmodus (Benjamins Wunsch vom 08.12.2026, 11:29 Uhr).** (Beide Teile fertig seit 09.12.2026.) Die App folgt standardmäßig der Einstellung
+  des Geräts (iPhone, Android, Browser über `prefers-color-scheme`) und wechselt mit, wenn sie sich ändert. Dazu unter
+  👤 Profil (z. B. bei „Sprache & Region“ oder als eigene Zeile „Darstellung“) die Auswahl **Automatisch (wie das
+  Gerät)** · **Hell** · **Dunkel**, gespeichert auf dem Gerät und mit Konto mit abgeglichen; Standard „Automatisch“.
+  Heute steht in `app/app.json` `"userInterfaceStyle": "light"` – auf `"automatic"` stellen, sonst meldet iOS dem
+  Gerät immer hell. Farben zentral als helles und dunkles Farbschema (Hintergründe, Karten, Text, Ränder, Grün der
+  Kalorienkarte, Tab-Leiste, Statusleiste, Eingabefelder, Dialoge, Web-Manifest `theme_color`), keine fest
+  eingetragenen Farben mehr in den Bildschirmen; Kontrast in beiden Modi mindestens WCAG AA (wie bei Aufgabe 12).
+  Rezeptfotos und Emojis bleiben, wie sie sind. Texte für die Auswahl in allen fünf Sprachen. Prüfen: Tests für die
+  Wahl des Schemas, Web-Rauchtest in hell und dunkel, Screenshots beider Modi in den Tagesbericht. Expo-Skills und die
+  Doku zur passenden SDK-Version nutzen (`useColorScheme`, `Appearance`); nur Pakete, die Expo Go enthält. In zwei
+  Teilen:
+- [x] **V3.4 Teil 1: Farbschema hell und dunkel, alle Bildschirme umgestellt, die App folgt dem Gerät.** – erledigt
+  09.12.2026: Beide Schemata zentral in `components/colors.ts` (Seite, Karten, Text, Ränder, Hauptkarte, Tab-Leiste,
+  Eingabefelder, Dialoge, Sterne, Farben der Kategorien in Einkauf und Vorrat); Bildschirme holen Farben und Stile über
+  `useAppTheme()` (`components/theme.tsx`: Stile je Schema einmal angelegt, Farben der Navigation, Statusleiste,
+  Hintergrund hinter der App über `expo-system-ui`, im Browser `color-scheme`). Außerhalb von `colors.ts` stehen keine
+  Farbwerte mehr (ein Test sucht sie), Eingabefelder sind jetzt `Input` mit Platzhalter in `muted`. `app.json`:
+  `userInterfaceStyle: "automatic"` und das Plugin `expo-system-ui` (laut Expo-Doku nötig, damit Android in eigenen
+  Builds dem Gerät folgt; Expo Go bringt es mit, expo-doctor 20/20). Kontrast nach WCAG AA in beiden Schemata, ein Test
+  rechnet jede Kombination von Schrift und Hintergrund nach: hell dafür ein dunkleres Grün (#167A4A statt #1E9E5A, das
+  auf Weiß und mit weißer Schrift auf Knöpfen nur 3,4 : 1 hatte), `muted` #5F6862, vier Kategorie-Farben, Sterne
+  #C98500, die Kacheln der Hauptkarte dunkel statt hell überlagert; dunkel: helles Grün mit dunkler Schrift auf
+  Knöpfen, Hauptkarte dunkelgrün. Web: `<meta name="color-scheme">`, die Browserleiste im Dunkeln dunkel, Manifest und
+  `web.themeColor` im neuen Grün. Der Web-Rauchtest öffnet jetzt alle 18 Seiten mit Plan in hell und dunkel (wie der
+  Browser eingestellt ist) und misst den Kontrast jedes sichtbaren Texts – beim alten Stand fand dieselbe Messung
+  109 Texte unter 4,5 : 1, jetzt keinen. 11 App-Tests (361), Web-Rauchtest (auch für GitHub Pages), Bundles für iOS und
+  Android grün. Bis Teil 2 folgt die App immer dem Gerät.
+- [x] **V3.4 Teil 2: Auswahl im Profil.** Unter 👤 Profil die Zeile „Darstellung“ mit **Automatisch (wie das Gerät)** ·
+  **Hell** · **Dunkel** (fünf Sprachen), gespeichert in den Einstellungen und damit mit Konto abgeglichen
+  (`lib/theme.ts` hat `resolveScheme` schon mit Tests). Auf dem Handy dazu `Appearance.setColorScheme` (Doku zu
+  React Native 0.88 prüfen), damit Tastatur und Systemdialoge mitwechseln; im Browser die Farbe der Browserleiste, wenn
+  die Wahl vom Gerät abweicht. Web-Rauchtest: umschalten, Neuladen behält die Wahl. Screenshots beider Modi in den
+  Tagesbericht (ohne die Seite „Impressum“). – erledigt 09.12.2026: Karte „🌓 Darstellung“ im Profil vor „Sprache &
+  Region“ mit den drei Chips, bei „Automatisch“ der Satz „Dein Gerät ist gerade hell (dunkel) eingestellt.“ (fünf
+  Sprachen). Die Wahl steht in den Einstellungen (`settings.theme`, Standard „auto“) und geht wie alle Einstellungen nach
+  dem Fragebogen mit dem Konto auf die anderen Geräte; `readSettings` nimmt nur die drei Werte an, eine unbekannte
+  Einstellung gilt überall als „Automatisch“. Handy: `Appearance.setColorScheme` mit „auto“, „light“ oder „dark“ (Doku
+  zu React Native 0.88: „auto“ hebt die Wahl wieder auf, „unspecified“ ist veraltet; im Quelltext von 0.88.1 setzt iOS
+  `overrideUserInterfaceStyle` aller Fenster, Android `AppCompatDelegate.setDefaultNightMode`, beide kennen „auto“).
+  Browser: `react-native-web` kennt `setColorScheme` nicht; die App setzt die beiden `<meta name="theme-color">` aus
+  `index.html` auf die Farbe der Wahl und mit „Automatisch“ zurück. Web-Rauchtest: „Dunkel“ bei hellem Gerät, Neuladen
+  und eine andere Seite behalten die Wahl, „Hell“ bei dunklem Gerät, „Automatisch“ folgt dem Gerät und wechselt mit, wenn
+  es umstellt; jeweils Browserleiste und Kontrast des Profils (ohne die neue Leistenfarbe schlägt er fehl, geprüft).
+  Screenshots von Heute, Plan und Profil in hell und dunkel in `reports/screens/2026-12-09/` (219 KB), `make-report.cjs`
+  nimmt sie in den Tagesbericht auf (`WEB_SMOKE_SCREENS=… npm run web:smoke`). 4 App-Tests (365), 2 Tests für den
+  Tagesbericht (10); Web-Rauchtest, `web:pages` mit Rauchtest, Bundles für iOS und Android und expo-doctor (20/20) grün.
+  Am Gerät ungeprüft (kein iPhone in der Nachtschicht) – Rückmeldung im PR.
+
+Nebenbei beim Test aufgefallen: drei Punkte, seit 08.12.2026 unter „Ideen und Erkenntnisse“ (Originallink importierter
+Videos, Plan unter dem Kalorienziel, integrierter Browser der Claude-App).
+
+## Vorrang 4: Benjamins Wünsche vom 09.12.2026, 12:59 Uhr (im Chat)
+
+Kommt direkt nach Vorrang 3 und geht den Daueraufgaben (Videos je Sprache) vor. Pro Lauf ein abgeschlossener, grüner
+Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, Web-Rauchtest; Screenshots in den Tagesbericht.
+
+- [x] **V4.1 Historie standardmäßig für immer.** Benjamins Wunsch: Die Standard-Einstellung, wie lange die Historie der
+  Speisen gespeichert wird, soll „für immer“ sein. Erst prüfen, wo die App oder der Server heute etwas begrenzt oder
+  wegwirft: Tagebuch (`lib/diary.ts`, Sicherung auf dem Server), vergangene Tage und Monate im Plan (gehen sie beim
+  Neuplanen oder bei einem neuen Monat verloren? `lib/replan.ts`, Store), Abgleich, Löschmarken. Gibt es eine
+  Aufbewahrungsdauer oder Bereinigung, wird der Standard „Für immer“; gibt es keine Einstellung, im Profil bei der
+  Ernährungshistorie den Satz „Wird für immer gespeichert“ ergänzen. Die Ansicht der Ernährungshistorie öffnet standardmäßig
+  mit „Alles“ statt „7 Tage“ (`app/profile.tsx`, `useState<HistoryRange>(7)`), die Wahl merkt sich das Gerät. Vergangene
+  Plan-Tage bleiben als Verlauf sichtbar (was geplant und gegessen war). Im PR knapp schreiben, was vorher begrenzt war.
+  In drei Teilen (aufgeteilt am 09.12.2026, unten) – erledigt 10.12.2026: Alle drei Teile fertig – Tagebuch und Verlauf
+  der Plan-Tage werden für immer gespeichert, die Ansicht öffnet mit „Alles“, mit Konto auf allen Geräten.
+- [x] **V4.1 Teil 1: Prüfen, Ansicht „Alles“, Satz „Wird für immer gespeichert“.** – erledigt 09.12.2026: Geprüft, was
+  die Historie bisher begrenzte. (1) Die Ansicht öffnete mit „7 Tage“ und vergaß die Wahl: Jetzt öffnet sie mit „Alles“,
+  die Wahl merkt sich das Gerät (`historyRange` im gespeicherten Zustand, ohne Abgleich; `readHistoryRange` nimmt
+  Unbekanntes als „Alles“). (2) Tagebuch: keine Aufbewahrungsdauer und keine Bereinigung – in der App entfernt nur
+  „Löschen“ unter „Heute“ einen Eintrag (Löschmarken bleiben), der Server löscht die Sicherung nur mit dem Konto; dort
+  gilt eine Grenze von 200.000 Einträgen samt Löschmarken je Konto bzw. Gerät (bei 10 Einträgen am Tag über 50 Jahre).
+  Weil es keine Einstellung gibt, steht im Profil „♾️ Wird für immer gespeichert – die App löscht keinen Eintrag von
+  selbst.“ (fünf Sprachen). (3) Plan: Er umfasst 30 Tage; „Neu planen“ und jeder neue Monat ersetzen ihn, die vergangenen
+  Tage des alten Plans verschwinden. Gegessenes steht im Tagebuch, was geplant und nicht gegessen war, ist weg, und der
+  Server löscht die Häkchen eines abgelösten Plans (`pruneMarks`) – das lösen Teil 2 und 3. (4) Grenzen des Geräts: Im
+  Browser teilt sich das Tagebuch den Speicher der Website (meist etwa 5 MB) mit Plan und Fotos, ein Eintrag braucht rund
+  110 Zeichen; scheitert das Speichern, erscheint ein Hinweis (Aufgabe 16 nimmt die Fotos heraus). Safari löscht Daten
+  einer Website nach sieben Tagen Safari-Nutzung ohne Besuch (neu unter „Ideen und Erkenntnisse“). Die Speicherdauer in
+  Teil B6 der Datenschutzerklärung bleibt ein Platzhalter (Aufgabe 18). 3 App-Tests (389); Web-Rauchtest: öffnet mit
+  „Alles“ und dem Satz, „7 Tage“ bleibt nach dem Neuladen, nach gelöschten Browserdaten wieder „Alles“ – gegen den alten
+  Stand rot, jetzt grün. Bundles für iOS und Android grün.
+- [x] **V4.1 Teil 2: Vergangene Plan-Tage als Verlauf (auf dem Gerät).** Ersetzt ein neuer Plan den alten (auf diesem
+  Gerät oder über den Abgleich), kommen dessen vergangene Tage in einen Verlauf: je Tag Datum, Mahlzeit, Rezept (ID und
+  Name), Portionen, kcal pro Portion und ob es gegessen wurde. Nichts daraus wird automatisch gelöscht, ein Tag kommt nur
+  einmal vor. Im Plan neben den Wochen ein Chip „🕘 Verlauf“: alle vergangenen Tage, neueste zuerst, in Seiten zu 30, nur
+  zum Ansehen (Rezept öffnen geht). Logik in `app/src/lib/planHistory.ts` mit Tests, eigener Speicherschlüssel wie beim
+  Tagebuch, falls der übrige Zustand voll ist; Web-Rauchtest mit Playwrights Uhr (Plan, ein Gericht gegessen, später neu
+  planen → Verlauf zeigt beide Tage). – erledigt 09.12.2026: Ändern sich Plan oder Gegessenes (neuer Plan, „Neu planen“,
+  Tauschen, Abgleich, ein Haken), kommen die vergangenen Tage des bisherigen Stands in den Verlauf (`keepPastDays` in
+  `update` und beim Abgleich im Store) – gerechnet ab dem Tag der Änderung, so sind auch Tage dabei, die seit der letzten
+  Änderung vergangen sind. Je Tag und Mahlzeit gilt die neuere Fassung, was sie nicht hat (z. B. ein abgewähltes
+  Frühstück), bleibt; gelöscht wird nichts. „🕘 Verlauf“ im Plan zeigt den Verlauf und die vergangenen Tage des aktuellen
+  Plans, neueste zuerst, in Seiten zu 30 Tagen: Mahlzeit, Rezept (öffnet sich, solange es das Rezept gibt, sonst der Name
+  vom Planen), Portionen, kcal p. P. und „✓ Gegessen“ – ohne Fotos, damit 30 Tage nicht 90 Bilder laden. Gespeichert unter
+  `foodtracker/planHistory/v1` (Übersicht) und einem Teil pro Jahr (rund 80 KB je Jahr bei drei Mahlzeiten), nicht im
+  übrigen Zustand; ist er unlesbar oder scheitert das Speichern, kommt ein Hinweis unter „Heute“ und im Profil (fünf
+  Sprachen). 10 App-Tests (399); Web-Rauchtest: zwei Tage später „Neu planen“ → „🕘 Verlauf“ zeigt beide Tage, neueste
+  zuerst, mit 1× „✓ Gegessen“, auch nach dem Neuladen, unter eigenen Schlüsseln, Kontrast hell und dunkel – gegen den alten
+  Stand rot, jetzt grün; Screenshots 9 und 10 für den Tagesbericht. Bundles für iOS und Android grün.
+- [x] **V4.1 Teil 3: Verlauf mit dem Konto abgleichen.** Neue Art „history“ in `POST /api/sync` (ein Eintrag je Tag,
+  ID = Datum) und in `lib/dataSync.ts`, im Export „Meine Daten exportieren“ und bei „Konto löschen“; ältere Server
+  übergehen die Art (wie seit 9.3 Teil 6). Server- und App-Tests, `web:account` mit zwei Browsern. Danach ist V4.1 fertig.
+  – erledigt 10.12.2026: Je vergangenem Tag ein Eintrag (ID = Datum, `{ meals }` mit Rezept, Portionen, kcal, gegessen),
+  im Server bis 40.000 Tage (rund 109 Jahre); der Server prüft nur die Form, Mahlzeiten und Felder einer neueren App
+  bleiben. Über den Abgleich verschwindet nichts: Die App schickt keine Löschmarken und übernimmt keine, ein Tag, der auf
+  dem Gerät fehlt (z. B. Speicher unlesbar), bleibt im Konto. Kommt eine neuere Fassung eines Tages, behält die App die
+  Mahlzeiten, die nur sie an dem Tag kennt, und schickt den Tag zusammen wieder hoch. Ersetzt ein Abgleich den Plan,
+  kommen dessen vergangene Tage in den Verlauf und jetzt auch ins Konto (`withPastDaysKept` in `store.tsx`). Export
+  `planHistory` nach Datum, „Konto löschen“ löscht ihn. Im Profil sagen die Zeilen zum Abgleich „Plan mit Verlauf …“, ein
+  älterer Server nennt „Verlauf der Plan-Tage“ als wartend; „🕘 Verlauf“ im Plan: „Mit Konto hast du sie auf allen deinen
+  Geräten.“ (fünf Sprachen); Datenschutzerklärung B7 und README ergänzt. 4 Server-Tests (567), 5 App-Tests (404);
+  `web:account`: zwei Tage später „Neu planen“ in einer Kopie des Browsers → beide Tage im Konto, im frischen Browser
+  unter „🕘 Verlauf“ und im Export – gegen den alten Stand rot (0 statt 2 Tage), jetzt grün. Web-Rauchtest und Bundles
+  für iOS und Android grün.
+- [ ] **V4.2 Gerichte einzelner Tage ändern.** Benjamin will für einen bestimmten Tag die Speisen ändern können. Heute
+  gibt es „Tauschen“ (`plan.swapHint`: fixiert das Gericht und rechnet ab dieser Woche neu). Ziel: Im Plan einen Tag
+  antippen und dort jedes Gericht dieses Tages direkt ersetzen (aus allen Rezepten mit Suche, Favoriten, eigenen und
+  importierten Rezepten), eine Mahlzeit entfernen oder hinzufügen – ohne dass sich andere Tage ändern, außer man wählt
+  ausdrücklich „Rest der Woche neu berechnen“. Einkaufsliste und Kalorien des Tages passen sich an; bereits Gegessenes
+  bleibt. Mit Konto abgeglichen. In drei Teilen (aufgeteilt am 19.12.2026, unten).
+- [x] **V4.2 Teil 1: Logik in `lib/dayEdit.ts`.** `replaceMeal`, `removeMeal`, `addMeal` für einen Platz (Tag,
+  Mahlzeit); andere Tage bleiben, die Einkaufsliste rechnet nur nach, was die Änderung betrifft – auch in den Folgewochen,
+  deren Vorrat sich dadurch ändert. Entfernte Mahlzeiten merkt sich der Plan (`skipped`), der Abgleich prüft sie. –
+  erledigt 19.12.2026: Vorläufige Entscheidungen (im PR): Das neue Gericht bekommt so viele Portionen, dass es etwa die
+  Kalorien des alten liefert (wie im Planer 0,7 bis 1,5 je Person) – so bleibt der Tag beim Ziel, ohne die anderen
+  Gerichte des Tages anzufassen; ein hinzugefügtes bekommt die Portion der übrigen Gerichte des Tages. Geänderte Gerichte
+  sind fixiert (🔒), damit ein späteres Neuplanen sie behält. Vergangene Tage und Gegessenes lassen sich nicht ändern
+  (Gründe `past`, `eaten`, dazu `outside`, `missing`, `occupied`). Die Einkaufsliste: Zeilen, die die Änderung nicht
+  betrifft, bleiben genau, wie sie waren (auch abgehakte); betroffene rechnen wie der Planer (Rezeptmengen × Portionen
+  plus Resteverwertung der übrigen Gerichte, zuerst aus dem Vorrat, Rest in ganzen Packungen), den Vorrat zu Beginn der
+  ersten Woche aus der alten Liste; ändert sich, was nach der Woche übrig bleibt, rechnen die folgenden Wochen dieselben
+  Zutaten nach. Gelöschte Rezepte im Plan: deren Anteil bleibt aus der alten Liste. Kalorien des Tages neu, Preis und
+  Verschwendung der Woche neu. `MonthPlan.skipped` („Tag:Mahlzeit“) im Server-Typ; `readPlanRecord` nimmt vom Server nur
+  Plätze innerhalb des Plans. 15 App-Tests in `test/dayEdit.test.ts` (eine unabhängige Nachrechnung jeder Woche, die auch
+  den Plan des Planers prüft; Einkaufen und Kochen nach den Listen; 40 zufällige Änderungen hintereinander; Vorrat zu
+  Beginn; gelöschtes Rezept; Ablehnungen), 2 im Abgleich (Prüfen, Weg über den Server-Code zum zweiten Gerät) – zusammen
+  549; gegengeprüft mit vier absichtlich eingebauten Fehlern (ohne Folgewochen, ohne Startvorrat, ohne gelöschte Rezepte,
+  ohne Resteverwertung), die alle auffallen. Web-Rauchtest und Bundles für iOS und Android grün; in der App noch nicht
+  sichtbar (Teil 2).
+- [x] **V4.2 Teil 2: Tagesdialog im Plan.** Kopfzeile eines Tages antippen (heute und später; vergangene Tage und
+  Gegessenes nur ansehen): Dialog mit den Mahlzeiten des Tages – je Gericht „Ersetzen“ (Auswahl aus allen Rezepten mit
+  Suche, Favoriten zuerst, eigene und importierte dabei; Hinweis, wenn ein Rezept nicht zu Ernährungsweise, Allergien oder
+  Abneigungen passt) und „Entfernen“ (mit Rückfrage), für leere bzw. entfernte Mahlzeiten „+ Hinzufügen“; Kalorien des
+  Tages neben dem Ziel. Im Plan bei entfernten Mahlzeiten „… entfällt“. Store-Aktion über `update` (Abgleich mit Konto,
+  Verlauf). Fünf Sprachen, Web-Rauchtest, hell und dunkel, README, Screenshots für den Tagesbericht. – erledigt
+  19.12.2026: Kopfzeile mit „✏️ Ändern“ für heute und später; vergangene Tage öffnen nichts (ihre Gerichte stehen im Plan),
+  bleibt der Dialog über Mitternacht offen, zeigt er den Tag nur noch zum Ansehen. Der Dialog (`components/DayDialog.tsx`)
+  zeigt immer Frühstück, Mittag- und Abendessen – nicht geplante als „… – nicht geplant“ mit „＋ Hinzufügen“, entfernte
+  als „… entfällt“ –, Gegessenes mit „✓ Gegessen“ ohne Knöpfe und „🔥 1075 von 2000 kcal p. P.“. Vorläufige
+  Entscheidungen (im PR): Die Auswahl umfasst alle Rezepte (Katalog, eigene, gespeicherte und KI-Rezepte des Plans) ohne
+  das Gericht, das dort steht: Favoriten zuerst, dann die für diese Mahlzeit, die zu den Angaben passen, dann unpassende,
+  zuletzt Rezepte anderer Mahlzeiten; die Suche achtet nicht auf Groß- und Kleinschreibung, Akzente und die Reihenfolge
+  der Wörter und findet auch den Originalnamen. Der Hinweis nennt die Begriffe aus dem Fragebogen („⚠️ Passt nicht zu
+  deinen Angaben: Vegetarisch · Gluten · Champignons · Halal“) und kommt genau dann, wenn der Planer das Rezept nicht
+  nähme (ohne Kochzeit, die steht bei jedem Rezept). Logik in `lib/dayDialog.ts` (`dayOverview`, `preferenceConflicts`,
+  `recipeChoices`), Store-Aktion `editPlanDay` über `update` (Abgleich mit Konto, Verlauf). Bis Teil 3 füllen „Neu
+  planen“ und Tauschen entfernte Mahlzeiten wieder auf und verwerfen hinzugefügte, die der Fragebogen nicht plant (im
+  README). 17 App-Tests (566; gegengeprüft mit vier absichtlich eingebauten Fehlern); Web-Rauchtest einen Tag später:
+  vergangener Tag ohne „✏️ Ändern“, Ersetzen mit Suche (22 Hähnchengerichte mit Hinweis „Vegetarisch“), Entfernen mit
+  Rückfrage, „Mittagessen entfällt“, Hinzufügen, die übrigen 88 Gerichte unverändert, Kontrast hell und dunkel – gegen
+  den alten Stand rot, jetzt grün; Screenshots 11–13 für den Tagesbericht. Bundles für iOS und Android grün.
+- [ ] **V4.2 Teil 3: Neuplanen behält Tagesänderungen, „Rest der Woche neu berechnen“.** Der Planer kennt entfernte
+  Plätze (`PlanRequest.skipped`) und plant zusätzliche Mahlzeiten einzelner Tage mit (Plätze je Tag: Mahlzeiten des
+  Fragebogens plus fixierte, minus entfernte – ohne Unterschied für Pläne ohne Änderungen); `prepareReplan` überträgt
+  `skipped` und hinzugefügte Gerichte, auch wenn deren Mahlzeit nicht im Fragebogen steht. Im Tagesdialog „Rest der Woche
+  neu berechnen“ (plant wie Tauschen ab dieser Woche um den Tag herum neu). Server- und App-Tests, `web:account` mit
+  zwei Browsern. Danach ist V4.2 fertig.
+- [ ] **V4.3 Einzelne Tage für mehr Personen planen (Gäste einladen).** Lädt Benjamin Leute ein, soll er für einen Tag
+  (oder eine einzelne Mahlzeit) eine andere Personenzahl angeben können als in den Einstellungen (`settings.people`),
+  z. B. „Samstag Abend: 6 Personen“. Daraus folgen Portionen bzw. Mengen im Rezept dieses Tages und die Einkaufsliste;
+  die Kalorien im Tagebuch zählen weiter nur Benjamins Portion. Im Plan sichtbar markieren (z. B. „👥 6“), leicht
+  zurückzusetzen. Optional beim Ändern fragen, ob für Gäste ein anderes Gericht passt (Allergien der Gäste sind nicht
+  bekannt – nur ein Hinweis, keine Abfrage). Mit Konto abgeglichen; mit V4.2 zusammen im selben Tagesdialog.
+
+## Vorrang 5: Benjamins Auswahl vom 09.12.2026, 13:58 Uhr (im Chat per Auswahlmenü)
+
+Kommt nach Vorrang 4 und geht den Daueraufgaben vor. Pro Lauf ein abgeschlossener, grüner Teilschritt, in dieser
+Reihenfolge (kleine, rein lokale Funktionen zuerst, das Teilen mit dem Server zuletzt). Wie immer: fünf Sprachen, Abgleich
+mit Konto, Logik in `app/src/lib` mit Tests, Web-Rauchtest, dunkler Modus und Kontrast, Screenshots in den Tagesbericht,
+nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte selbst in Teile aufteilen.
+
+- [ ] **V5.1 Kochmodus.** Im Rezept „👩‍🍳 Kochen“: ein Schritt pro Bildschirm in großer Schrift, Wischen bzw. Knöpfe vor
+  und zurück, Zutaten des Schritts mit Mengen für die geplante Personenzahl (V4.3), Timer bei Zeitangaben im Text
+  („10 Minuten köcheln“ → Knopf „⏱ 10:00“, mehrere Timer gleichzeitig, Ton bzw. Vibration am Ende), der Bildschirm
+  bleibt an (`expo-keep-awake`). Am Ende „Als gegessen abhaken“.
+- [ ] **V5.2 Reste verwerten.** Unter Vorrat bzw. Rezepte „Was kann ich damit kochen?“: Rezepte nach Anteil der Zutaten,
+  die schon im Vorrat sind, bald Ablaufendes zuerst (der Vorrat kennt „hält noch ca. X Tage“); Essgewohnheiten,
+  Allergien und Ernährungsweise gelten weiter. Fehlende Zutaten mit einem Tipp auf die Einkaufsliste, Rezept mit einem
+  Tipp für einen Tag einplanen (V4.2). Ohne KI, damit es offline und kostenlos geht.
+- [ ] **V5.3 Vorkochen und Reste einplanen.** Beim Einplanen bzw. im Tagesdialog „Doppelt kochen“: Menge für zwei
+  Mahlzeiten einkaufen und kochen, die zweite Portion als „Reste von …“ auf einen späteren Tag (Standard: Mittagessen am
+  nächsten Tag) – dort ohne eigene Einkäufe. Der Planer kann das auf Wunsch selbst vorschlagen (Einstellung „Reste
+  einplanen“, Standard aus). Hinweis zur Haltbarkeit im Kühlschrank (allgemein, z. B. 2–3 Tage).
+- [ ] **V5.4 Einkaufsliste nach Laden sortieren.** Die Reihenfolge der Kategorien lässt sich per Ziehen bzw. Pfeilen
+  ändern und wird gespeichert (mit Konto abgeglichen); optional mehrere Läden mit eigener Reihenfolge. Abgehaktes
+  rutscht nach unten.
+- [ ] **V5.5 Wasser trinken.** Auf „Heute“ eine kleine Karte: Glas per Tipp dazu (Größe einstellbar, Standard 250 ml),
+  Rückgängig, Tagesziel (Standard 2 l, im Profil änderbar), im Tagebuch und in der Historie mit gespeichert
+  (für immer, V4.1) und mit Konto gesichert.
+- [ ] **V5.6 Gewicht und Fortschritt.** Gewicht eintragen (Datum, kg; lb je nach Region), Verlauf als Kurve in der
+  Ernährungshistorie neben den Kalorien, mit Export in CSV/JSON. Sind Körperdaten eingetragen (`settings.body`),
+  schlägt die App bei deutlicher Änderung vor, das Kalorienziel neu zu berechnen – nur als Vorschlag, nie automatisch.
+  Gesundheitsdaten: Datenschutzerklärung (Teil B5 bzw. Abschnitt zur Historie) ergänzen, nur mit Konto auf dem Server.
+  Keine Diät-Versprechen, keine extremen Ziele (Mindestkalorien wie bisher).
+- [ ] **V5.7 Erinnerungen.** Lokale Benachrichtigungen (`expo-notifications`; vorher in der Expo-Doku prüfen, was in
+  Expo Go auf iPhone und Android geht – lokale Benachrichtigungen ja, Push von außen nicht –, und im Browser ehrlich
+  „nur in der App“): Mahlzeiten abhaken (Uhrzeiten je Mahlzeit), Einkaufen (Wochentag und Uhrzeit), Vorrat läuft
+  morgen ab, Wasser (optional). Alles standardmäßig aus, im Profil einzeln einschaltbar, Erlaubnis erst beim Einschalten
+  erfragen.
+- [ ] **V5.8 Haushalt teilen.** Mehrere Konten teilen Plan, Einkaufsliste und Vorrat (Tagebuch, Gewicht und
+  Essgewohnheiten bleiben persönlich). Einladen per Link oder Code (Ablauf nach z. B. 7 Tagen, einmal verwendbar),
+  Mitglieder sehen und entfernen, Haushalt verlassen; beim Beitreten fragen, ob die eigenen Planungsdaten übernommen oder
+  ersetzt werden. Gleichzeitige Änderungen sauber zusammenführen (abgehakte Einträge auf der Einkaufsliste dürfen nicht
+  verloren gehen). Server: Tabellen und Migration, Rechte je Mitglied, Grenzen aus Aufgabe 19 je Haushalt, Datenexport und
+  Kontolöschung berücksichtigen, Datenschutzerklärung ergänzen. Mit Tests und `web:e2e` mit zwei Konten. Passt zu V4.3:
+  Gäste zählen nur für einen Tag, ein Haushalt dauerhaft (`settings.people` kann dann aus der Mitgliederzahl kommen).
+
+## Vorrang 6: Genauere Nährwerte für Fitness und Ernährung (Benjamins Wunsch vom 11.12.2026, 11:36 Uhr, im Chat)
+
+Benjamins Wortlaut: „genauere Fitness-Werte der Speisen einbauen, also Eiweiß, Fett und was sonst noch so wichtig ist für
+jemanden, der großen Wert auf Fitness und Ernährung legt“. Kommt nach Vorrang 5 und geht den Daueraufgaben vor. Pro Lauf
+ein grüner Teilschritt, in dieser Reihenfolge. Wie immer: fünf Sprachen, Abgleich mit Konto, Logik in `app/src/lib` bzw.
+`server/src` mit Tests, Web-Rauchtest, dunkler Modus und Kontrast, Screenshots in den Tagesbericht.
+
+Heute kennt die App je Zutat nur `[kcal, Eiweiß, Kohlenhydrate, Fett]` (`Nutrients` in `server/src/types.ts`, 125 Zutaten
+in `server/src/data/ingredients.ts`, ohne Quellenangabe).
+
+**Benjamins Antworten vorab (11.12.2026, gegen 12 Uhr, im Chat per Auswahlmenü – vor den Fragen, die sonst später kämen):**
+(1) Reihenfolge bleibt: Vorrang 6 erst nach Vorrang 4 und 5. (2) Quelle der Nährwerte (V6.2): **BLS zuerst, Lücken aus
+USDA FoodData Central** (Lizenz beider prüfen und nennen). (3) Findet sich für V6.9 kein Bildmodell mit Lizenz für
+kommerzielle Nutzung: **selbst trainieren** – kleines Modell aus frei lizenzierten Fotos, Training per Doppelklick-Skript
+auf Benjamins Laptop (RTX 4070, einmalig etwa 1–3 Stunden; Anleitung und Skript vorbereiten, dann Benjamin per Bericht
+Bescheid geben). (4) Eiweißziel bei „Muskelaufbau“ (V6.4): Standard **1,8 g je kg** Körpergewicht, im Profil änderbar.
+(5) Mikronährstoffe (V6.6): **ja, standardmäßig zugeklappt**, Hinweise zu B12 und Eisen bei vegetarischen und veganen
+Plänen. Außerdem für Aufgabe 19: **50 MB Fotos je Konto** (statt der Beispielzahl 200 MB).
+
+- [ ] **V6.1 Nährwerte erweitern (Datenmodell).** `Nutrients` um die Angaben der EU-Nährwerttabelle ergänzen:
+  **Ballaststoffe, Zucker, gesättigte Fettsäuren, Salz** (g). Alle neuen Felder optional, damit alte Tagebuch-,
+  Verlaufs- und Server-Einträge gültig bleiben (Migration bzw. Standard „unbekannt“, nicht 0). `recipeNutrients`,
+  Planer (`server/src/planner/nutrition.ts`), Tagebuch, Historie, Export/Import und Abgleich mitziehen. Die
+  Foto-Analyse (`server/src/ai/tasks.ts`, `NutrientsSchema`) fragt die neuen Felder mit ab, optional.
+- [ ] **V6.2 Werte aus einer offenen Quelle statt geschätzt.** Für alle 125 Zutaten die Werte (auch die bestehenden
+  vier prüfen) aus einer frei nutzbaren Nährwertdatenbank übernehmen, z. B. USDA FoodData Central (gemeinfrei) oder
+  Bundeslebensmittelschlüssel (BLS, frei verfügbar); Lizenz vorher prüfen. Je Zutat die Quelle mit Eintrag-ID im Code
+  vermerken, in der App unter „Nährwerte: Quelle“ nennen. **Keine Werte erfinden:** Kommt die Nachtschicht aus der
+  Cloud nicht an die Datenbank, zuerst einen GitHub-Actions-Workflow versuchen (wie bei den Rezeptfotos), sonst Frage
+  per Auswahlmenü. Abweichungen über 15 % bei den alten Werten im Tagesbericht auflisten.
+- [ ] **V6.3 Anzeige im Rezept, im Plan und auf „Heute“.** Rezept: Nährwerttabelle je Portion und je 100 g (kcal,
+  Eiweiß, Kohlenhydrate davon Zucker, Fett davon gesättigte, Ballaststoffe, Salz) sowie **Eiweiß pro 100 kcal**
+  (Eiweißdichte) und Makro-Verteilung in % der Kalorien als kleiner Balken. Plan: je Tag Summe gegen die Tagesziele
+  (Fortschrittsbalken für kcal, Eiweiß, Kohlenhydrate, Fett, Ballaststoffe). „Heute“: dieselben Balken für das
+  Gegessene. Mengen folgen der geplanten Personenzahl bzw. Portion (V4.3).
+- [ ] **V6.4 Tagesziele für Makros.** Im Profil Ziele für Eiweiß, Kohlenhydrate und Fett, wahlweise in g oder %.
+  Vorschlag aus den Körperdaten (`settings.body`) und dem Ziel: Eiweiß in g je kg Körpergewicht (Standard etwa 0,8–1,0;
+  bei „Muskelaufbau“ etwa 1,6–2,0, Spannen vorher an einer anerkannten Quelle prüfen und nennen), Ballaststoffe
+  mindestens 30 g, Salz höchstens 6 g, Zucker-Hinweis nach DGE/WHO. Nur Vorschläge, alles änderbar; keine extremen
+  Werte (Grenzen wie beim Kalorienziel), kein Diät-Versprechen. Gesundheitsdaten: nur mit Einwilligung, Datenschutz
+  ergänzen (wie V5.6).
+- [ ] **V6.5 Fitness-Funktionen im Planer und in der Suche.** Rezepte sortieren und filtern nach „viel Eiweiß“
+  (z. B. ≥ 25 g je Portion bzw. hohe Eiweißdichte), „wenig Zucker“, „viele Ballaststoffe“; Abzeichen am Rezept. Der
+  Planer berücksichtigt bei `proteinFocus` das Eiweißziel je Tag, nicht nur die Kalorien, und schlägt bei Lücken einen
+  Snack vor (z. B. Skyr, Hüttenkäse, Edamame – passend zu Ernährungsweise und Allergien). Optional Trainingstag vs.
+  Ruhetag (Einstellung „Trainingstage“, Standard aus): an Trainingstagen etwas mehr Kalorien und Kohlenhydrate.
+- [ ] **V6.6 Mikronährstoffe (danach, nur wenn V6.2 eine vollständige Quelle hat).** Eisen, Calcium, Magnesium,
+  Kalium, Zink, Vitamin B12, Vitamin D, Folat und Omega-3 je Rezept und Tag in % des Referenzwerts (D-A-CH). Wichtig
+  besonders für vegetarische und vegane Pläne (B12, Eisen, Zink, Omega-3): dann ein sachlicher Hinweis, keine
+  Heilversprechen, kein Ersatz für ärztlichen Rat. Fehlt ein Wert für eine Zutat, „unvollständig“ zeigen statt zu
+  rechnen.
+
+- [ ] **V6.7 Snacks und Süßigkeiten tracken** (Benjamins Ergänzung vom 11.12.2026, 11:41 Uhr). Neben Frühstück,
+  Mittag- und Abendessen eine Mahlzeit „🍫 Snacks“ (`MealType` um `snack` erweitern, alte Daten bleiben gültig), beliebig
+  viele Einträge pro Tag, mit Uhrzeit. Schnell eintragen ohne KI: (a) **Produktsuche bzw. Strichcode** über Open Food
+  Facts (offene Datenbank mit Nährwerten verpackter Produkte, Lizenz ODbL prüfen und nennen; Strichcode mit der Kamera,
+  sofern Expo Go das kann, sonst Nummer eintippen), Menge in g oder Stück; (b) **zuletzt und häufig gegessen** als Liste
+  zum Antippen; (c) **eigene Snacks** mit Nährwerten speichern (z. B. „Proteinriegel XY“). Zählt in Tagessummen,
+  Zielbalken (V6.3), Historie und Export.
+- [ ] **V6.8 Auswärts essen und Bestelltes – zuerst ohne KI, KI nur für Besonderes** (Benjamins Ergänzungen vom
+  11.12.2026, 11:41 und 11:44 Uhr: „Der Ausweg ohne KI soll gut ausgebaut sein, dass es meistens ohne KI funktioniert;
+  nur bei sehr besonderen Speisen soll die KI verwendet werden“). Auf „Heute“ bzw. im Tagebuch „🍽️ Auswärts / bestellt“.
+  In mehreren Teilschritten:
+  - **a) Gerichte-Katalog ohne KI (Kern).** Eigene Datei, z. B. `server/src/data/dishes.ts`, mit mindestens 300
+    typischen Auswärts- und Liefergerichten samt Getränken und Beilagen: Pizza nach Sorten, Döner, Dürüm, Falafel,
+    Burger, Pommes, Schnitzel, Würstel, Kebab-Teller, Sushi und Maki je Stück, Ramen, Curry, Pad Thai, Bowls, Salate,
+    Pasta, Wraps, Bäckerei (Croissant, Leberkässemmel …), Kaffee-Getränke, Softdrinks, Bier und Wein, Desserts und Eis;
+    auch österreichische und japanische Küche. Je Gericht alle Werte aus V6.1 für klein, mittel und groß
+    (Portionsgewicht in g), Namen und Suchwörter in allen fünf Sprachen, Allergene und Ernährungsweise. Werte aus der
+    Quelle von V6.2 bzw. Open Food Facts, je Gericht mit Quelle; keine erfundenen Zahlen (siehe V6.2).
+  - **b) Suche, die Tippfehler und Umgangssprache versteht.** Lokal und offline: unscharfe Suche (Tippfehler,
+    Umlaute, Mehrzahl), Synonyme („Kebap“, „Döner“, „Dürüm“; „Pommes“, „Fritten“), Treffer nach Häufigkeit und zuletzt
+    Gegessenem sortiert.
+  - **c) Kurze Beschreibung ohne KI auswerten.** Ein einfacher Zerleger für Sätze wie „halbe große Pizza Margherita
+    und eine Cola“ oder „2 Stück Sushi Lachs, Miso-Suppe“: Zahlen und Mengenwörter (halb, ein Viertel, 2 Stück, groß,
+    klein, eine Dose) und Trennwörter („und“, Komma) erkennen, jedes Teil im Katalog suchen und die Treffer als
+    Vorschlag zum Bestätigen zeigen. Mit vielen Tests je Sprache.
+  - **d) Zusammenbauen statt finden.** Für Bowls, Salate, Teller und Ähnliches: Grundlage + Eiweiß + Beilage + Soße aus
+    Bausteinen wählen; Extras wie „extra Käse“, „mit Soße“, „Mayo“ als Aufschläge.
+  - **e) Merken.** Einmal eingetragene oder angepasste Gerichte als „eigenes Gericht“ speichern („Pizza vom Luigi“),
+    zuletzt und häufig Gegessenes oben; mit Konto abgeglichen.
+  - **f) Foto ohne KI.** Ohne KI wird das Foto nicht ausgewertet: Es wird als Erinnerung beim Eintrag gespeichert
+    (nur auf dem Gerät, außer die Person will es), daneben öffnet sich die Katalogsuche.
+  - **g) KI nur als letzter Schritt.** Findet die Suche nichts Passendes oder ist das Gericht sehr besonders, zeigt die
+    App „🤖 Mit KI schätzen“ (Foto und/oder Beschreibung, aufbauend auf der vorhandenen Foto-Analyse in `scan.tsx` und
+    der Aufgabe `photo` in `server/src/ai/tasks.ts`, neu mit Text). Nie automatisch, immer erst nach Tippen. Die
+    Schätzung ist änderbar und als „geschätzt“ markiert; daraus wird auf Wunsch ein eigenes Gericht (e), damit
+    dasselbe Gericht beim nächsten Mal ohne KI geht. Ohne KI auf dem Server ehrlich sagen, dass die Schätzung die KI
+    braucht (Laptop mit Ollama, später Premium). KI-Aufrufe zählen gegen die Grenzen je Nutzer (Aufgabe 19). Fotos nur
+    für die Analyse senden, Datenschutzerklärung prüfen.
+  - **Messen:** Im Tagesbericht festhalten, wie viele Testbeschreibungen (eine Liste mit mindestens 100 typischen
+    Sätzen in den Tests) ohne KI einen passenden Treffer bekommen; Ziel mindestens 90 %.
+
+- [ ] **V6.9 Kleine Fotoerkennung direkt auf dem Gerät, ohne KI-Server** (Benjamins Auswahl vom 11.12.2026, 11:49 Uhr,
+  im Chat per Auswahlmenü: „kleine Fotoerkennung“; abgelehnt bzw. nicht gewählt: Apple Intelligence/Gemini Nano und ein
+  Sprachmodell im Browser). Ziel: Der Laptop muss für Fotos von auswärts nicht laufen. Nach V6.8 a–f.
+  - Ein kleines Bildklassifizierungsmodell (Richtwert 10–30 MB, z. B. MobileNet/EfficientNet-Lite, auf Essen trainiert)
+    läuft auf dem Gerät und liefert die 3–5 wahrscheinlichsten Gerichte; diese werden auf Einträge im Gerichte-Katalog
+    (V6.8 a) abgebildet und als Vorschläge zum Antippen gezeigt, Menge wählt die Person (klein/mittel/groß). Mengen und
+    Nährwerte kommen nie vom Modell, nur aus dem Katalog.
+  - **Lizenz zuerst prüfen** (Modell und Trainingsdaten müssen kommerzielle Nutzung erlauben, sonst ein anderes Modell
+    suchen oder per Auswahlmenü fragen); Herkunft und Lizenz in der App nennen.
+  - **Zuerst in der Web-Version** (z. B. ONNX Runtime Web oder transformers.js mit WebAssembly/WebGPU). In Expo Go
+    nur Pakete, die Expo Go enthält: dort über `react-native-webview` mit derselben Web-Laufzeit versuchen; geht das
+    nicht flüssig, ehrlich „Fotoerkennung erst in der Web-Version bzw. mit eigenem Build“ zeigen. Vorher Expo-Doku zu
+    SDK 58 prüfen.
+  - Modell erst beim ersten Gebrauch laden (Hinweis mit Größe, nur im WLAN als Standard), danach offline im Cache.
+    Foto verlässt das Gerät nicht.
+  - Ist kein Vorschlag sicher genug (Schwelle festlegen und testen), gleich die Katalogsuche öffnen; „🤖 Mit KI schätzen“
+    (V6.8 g) bleibt der letzte Schritt.
+  - Testen mit einer kleinen Sammlung frei lizenzierter Essensfotos (Wikimedia, wie bei den Rezeptfotos); Trefferquote
+    (richtiges Gericht unter den Top 3) im Tagesbericht nennen; Ladezeit und Dauer auf einem älteren Gerät messen
+    (Benjamins iPhone 12 mini als Maßstab, sonst Browser mit gedrosselter CPU).
+
 ## Offene Fragen
 
-Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gilt. Kommt eine Antwort, hier
-„beantwortet TT.MM.JJJJ HH:MM: …“ ergänzen und die Reihenfolge anpassen.
+Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gilt. Seit 11.12.2026 (Benjamins
+Entscheidung gegen 12 Uhr, im Chat per Auswahlmenü) fragt die Nachtschicht nicht mehr selbst: Der „FoodTracker
+4-Stunden-Bericht“ liest die offenen Fragen hier und stellt sie Benjamin gesammelt per Auswahlmenü; seine Antworten
+kommen als Lauf mit „Benjamins Antworten aus dem Bericht“ (oder von Claude aus dem Chat). Deshalb jede Frage für sich
+verständlich und in einfacher Sprache (worum es geht, warum es wichtig ist – der Bericht übernimmt sie fast wörtlich),
+mit 2 bis 4 Antworten und je einem Satz, was daraus folgt – die empfohlene zuerst und mit „(Empfohlen)“ am Ende –,
+dazu „**Bis zur Antwort:** …“ und „gefragt TT.MM.JJJJ HH:MM“. Vorher nachsehen, ob Benjamin es schon beantwortet hat
+(auch Antworten vorab, etwa vom 11.12.2026 zu Vorrang 6 und Aufgabe 19). Kommt eine Antwort, hier „beantwortet
+TT.MM.JJJJ HH:MM: …“ ergänzen (Freitext wörtlich) und die Reihenfolge anpassen. Persönliche Angaben aus Antworten nur in
+`app/src/legal/angaben.ts`, nie hier.
 
 - **Hosting-Weg für den Server im Internet (9.5)** – gefragt 04.12.2026 06:51: Welchen Weg aus `docs/SERVER-HOSTING.md`
   nimmst du? (1) **Erst Laptop mit Cloudflare Tunnel (a), später Render mit Neon (b)** – empfohlen: kein Konto nötig,
@@ -114,7 +1164,23 @@ Fragen an Benjamin mit den Antwortmöglichkeiten und dem, was bis zur Antwort gi
   `zweiterKontakt: "Kontaktformular"` – in der App mit Server steht dann der Link zum Formular; die Web-Version auf GitHub
   Pages geht erst mit fester Server-Adresse online. (3) **Nein, die Nummer bleibt.** **Bis zur Antwort:** Die Nummer
   bleibt. Das weicht von der Vorgabe „ja“ aus Antwort 6 ab, weil bei Weg (a) sonst die Web-Version nicht mehr gebaut
-  würde; die Umstellung ist eine Zeile in `angaben.ts`.
+  würde; die Umstellung ist eine Zeile in `angaben.ts`. – beantwortet 08.12.2026 (im Chat, eingetragen 10:58): „1“ –
+  die Nummer bleibt, bis der Server eine feste Adresse hat (Weg b, Render mit Neon); beim Umzug stellt die Nachtschicht
+  `zweiterKontakt` in `app/src/legal/angaben.ts` auf „Kontaktformular“. Bis dahin nichts zu tun; Reihenfolge unverändert.
+- **Client-ID für „Mit Google anmelden“ (V3.3)** – gefragt 09.12.2026 02:44: Die Anmeldung mit Google ist fertig, es
+  fehlt nur eine kostenlose Client-ID, die nur du mit deinem Google-Konto anlegen kannst (`docs/GOOGLE-ANMELDUNG.md`,
+  etwa 10 Minuten, danach eine Zeile in `server/.env`). (1) **Ja, ich lege sie an** – empfohlen: Danach geht „Mit Google
+  anmelden“ im Browser am Laptop (`http://localhost:8081`) und in der Web-Version; in Expo Go weiter nicht. Rückmeldung
+  im PR, ob es klappt. (2) **Später** – der Knopf bleibt aus, sonst ändert sich nichts. (3) **Nein, E-Mail und Passwort
+  reichen** – der Knopf bleibt dauerhaft aus; der Absatz zu Google in der Datenschutzerklärung gilt nur mit Client-ID
+  und kann bleiben. **Bis zur Antwort:** Ohne Client-ID zeigt die App den Knopf nicht; die Nachtschicht macht mit V3.4
+  (Dunkelmodus) weiter. – beantwortet 09.12.2026 07:05 (im Chat, Commit 8536696 auf `feature/food-tracker-app`): „1“ –
+  Benjamin hat die Client-ID „Webanwendung“ angelegt; Claude im Chat hat sie im Pages-Workflow
+  (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`) und in `server/.env.example` eingetragen. Beim Merge in `claude/nightly`
+  (09.12.2026, 10:30) steht sie in `.env.example` unter `GOOGLE_WEB_CLIENT_ID`, damit die App sie vom Server bekommt;
+  steht sie in einer `server/.env` noch unter `GOOGLE_CLIENT_IDS`, sagt das Serverfenster, dass der Name genügt
+  (Anleitung und Tabelle in `docs/GOOGLE-ANMELDUNG.md` ergänzt). Rückmeldung im PR, ob die Anmeldung klappt.
+  Reihenfolge unverändert: weiter mit Aufgabe 13.
 
 ## Vorrang 1: Server im Internet mit Konten, dauerhafter Speicherung und Reel-Import (9, Benjamins Wunsch vom 24.11.2026, 23:22 Uhr)
 
@@ -584,7 +1650,8 @@ und veganen Rezepten kein Fleisch und kein Fisch im Titel (Server-Test in fünf 
 erkennbar in einer anderen Sprache sprechen, nicht nehmen. Eintragen in `server/src/data/videos/<sprache>.ts`, sortiert
 wie der Katalog. Lieber kein Video als ein ungeprüftes.
 
-Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 35** · **fr: 0** · **it: 1**
+Fortschritt (Rezepte mit Video, von 236): **de: 232** · **en: 231** · **es: 201** · **fr: 200** · **it: 161** – erster
+Durchgang in allen fünf Sprachen fertig seit 18.12.2026.
 
 - 24.11.2026: en +41 (Porridge mit Beeren bis Kürbis-Kokos-Suppe, Katalogreihenfolge). Ohne passendes Video: Quark mit
   Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke (Treffer zeigen Paneer-Sandwiches). Weiter mit
@@ -636,6 +1703,312 @@ Fortschritt (Rezepte mit Video, von 236): **de: 193** · **en: 231** · **es: 35
   Bircher-Müsli in veganer Fassung, Bratkartoffeln als „patatas a lo pobre“ mit Eiern, Lachs mit Rahmspinat (ohne
   Reis), Quinoa-Buddha-Bowl mit Kichererbsen (Süßkartoffel nicht im Titel), Pesto-Pasta mit Kirschtomaten (Mozzarella
   nicht im Titel). Neue Untergrenze im Server-Test: 35 spanische Videos. Weiter mit `gnocchi_spinat`.
+- 08.12.2026: es +19 (Gnocchi in Spinat-Rahm bis Pfannkuchen mit Konfitüre), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort (spanische Originaltitel). Ohne passendes Video: Ofenkartoffeln mit Kräuterquark
+  (Treffer zeigen Kartoffeln mit geschmolzener Käsesoße), Käsespätzle (nur englische und deutsche Treffer), Zürcher
+  Geschnetzeltes (der einzige spanische Titel sagt „Audio en inglés“). Übergangen: zwei Videos, die oEmbed mit 401
+  ablehnt (Pute mit Champignons, Kaiserschmarrn), und bei der veganen Linsensuppe ein Video ohne Angabe „vegan“ zugunsten
+  einer ausdrücklich veganen „Sopa de lentejas“. Nahe Varianten: Spinat-Gnocchi „a la crema“ statt Gnocchi in
+  Spinatsoße, Schweinefilet mit Ofenkartoffeln und Gemüse (Bohnen nicht im Titel), Rindergulasch ohne Kartoffeln im
+  Titel, Wiener Schnitzel ohne Kartoffelsalat, Rösti ohne Spiegelei, Rote-Bete-Salat mit Feta ohne Walnüsse im Titel,
+  Pfannkuchen als argentinische „panqueques“ mit drei Marmeladen. Neue Untergrenze im Server-Test: 54. Weiter mit
+  `linsen_spaetzle`.
+- 08.12.2026 (17 Uhr): es +15 (Frikadellen mit Rotkohl bis Spinat-Ricotta-Lasagne), alle per oEmbed geprüft, Titel und
+  Kanal unverändert aus der oEmbed-Antwort (spanische Originaltitel). Ohne passendes Video: Linsen mit Spätzle (nur
+  englische und deutsche Treffer), Semmelknödel mit Pilzrahm (einziger Treffer mit Untertiteln auf Englisch und
+  Spanisch, Sprache unklar, ohne Pilze), Bergkäsebrot mit Apfel (Treffer zeigen Toasts mit Brie oder Apfelkuchen).
+  Übergangen: zwei Videos, die oEmbed ablehnt (gefüllte Paprika von Bruno Oteiza in der Fassung von Cocina Abierta,
+  Panzanella aus der Toskana mit 403), eine Panzanella eines Kanals mit unklarer Sprache (MaharajaXpress Menu) und bei
+  vegetarischen Rezepten Gratins mit Thunfisch oder Hackfleisch. Nahe Varianten: Frikadellen ohne Rotkohl im Titel,
+  Krautfleckerl als „pasta y repollo“, Arme Ritter als „torrijas con frutas“, Brotsalat als Panzanella, Bohneneintopf
+  als „guiso de alubias“, Milchreis ohne Apfelmus. Im Server-Test zählt „repollo“ (Kohl) nicht mehr als „pollo“. Neue
+  Untergrenze im Server-Test: 69. Weiter mit `pilzrisotto`.
+- 08.12.2026 (23 Uhr): es +20 (Pilzrisotto bis Spaghetti mit Garnelen), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort. Übergangen: fünf Videos, die oEmbed ablehnt (Kürbisrisotto von Joseba Arguiñano
+  und Cocinatis, Pizza Margherita von Cocina Abierta und Cocinatis, eine Tortilla mit Spinat), eine Ratatouille eines
+  Kanals mit italienischem Namen („Cucinare“, Sprache unklar), eine Minestrone mit „poca carne“ im Titel und bei
+  vegetarischen Rezepten Treffer mit Speck oder Thunfisch. Nahe Varianten: Pad Thai vegan (statt mit Tofu im Titel),
+  Wraps mit Hackfleisch und Bohnen als „burritos de carne picada y frijoles“, Quesadillas mit Bohnen ohne Mais im
+  Titel, Kichererbsen-Bratlinge ohne Joghurtsauce, Kartoffel-Spinat-Frittata als „tortilla de patatas y espinacas“,
+  Thai-Kokossuppe als Tom kha kai. Neue Untergrenze im Server-Test: 89. Weiter mit `porridge_apfel`.
+- 09.12.2026: es +16 (Apfel-Zimt-Porridge bis Polenta mit Auberginen-Tomaten-Ragout), alle per oEmbed geprüft, Titel und
+  Kanal unverändert aus der oEmbed-Antwort. Ohne passendes Video: Frühstücks-Burrito mit Tofu (nur englische Treffer),
+  veganes englisches Frühstück (spanische Treffer zeigen das Frühstück mit Fleisch), Reis-Congee mit Tofu (spanische
+  Treffer mit Schweinefleisch oder Huhn, sonst ein Video, das Congee als Mittel gegen Durchfall anpreist),
+  Kartoffelgulasch (nur italienische und englische Treffer), Krautwickel mit Linsen (Füllung der spanischen Treffer
+  unklar). Übergangen: ein Erbsenrisotto, das oEmbed mit 403 ablehnt, eine Granola mit Honig-Emoji (vegan, aber
+  missverständlich) und eine „Polenta Dulce“ eines Kanals mit unklarer Sprache. Nahe Varianten: veganes Bananenbrot
+  ohne Walnüsse im Titel, Gemüse-Hafer-Pfanne statt Masala-Haferflocken, Polenta „dulce o salada“ ohne Beeren,
+  Tofu mit Champignonsoße ohne Rösti, panierter Tofu mit Salat statt Rotkohl und Kartoffeln, Risi e bisi ohne
+  Zitrone, Polenta mit Tomatensoße ohne Auberginen im Titel. Neue Untergrenze im Server-Test: 105. Weiter mit
+  `v_gefuellte_auberginen`.
+- 09.12.2026 (3 Uhr): es +17 (Gefüllte Auberginen bis Eiermuffins), alle per oEmbed geprüft, Titel und Kanal unverändert
+  aus der oEmbed-Antwort. Ohne passendes Video: Palak Tofu, Bún chay und Menemen (nur englische Treffer; spanische
+  „huevos turcos“ sind meist Çılbır), Nasi Goreng mit Tempeh (spanische Treffer ohne Angabe „vegetarisch“, einer mit
+  Huhn und Garnelen); nicht gesucht, weil es schon auf Englisch keins gab: Topfenpalatschinken. Übergangen: bei der
+  Harira die üblichen Fassungen mit Fleisch zugunsten einer vegetarischen. Kanäle mit gemischten Sprachen nur, wenn
+  ihre anderen Titel überwiegend spanisch sind (Shiny Veggies: spanisch und deutsch, die Tajine mit spanischem Titel).
+  Nahe Varianten: vegane gefüllte Auberginen ohne Bulgur und Kichererbsen im Titel, Rajma ohne Reis, Biryani eines
+  veganen Kanals ohne „Gemüse“ im Titel, Tofu-Curry mit Kokosmilch ohne Kürbis, Enchiladas mit schwarzen Bohnen ohne
+  Süßkartoffel, Bohnenburger ohne Ofenkartoffeln, Quarkkeulchen als „tortitas de requesón y papas“ ohne Apfelmus,
+  Eiermuffins mit Tomate, Spinat und Käse (Feta nicht im Titel). Neue Untergrenze im Server-Test: 122. Weiter mit
+  `vg_ricotta_toast`.
+- 09.12.2026 (6 Uhr): es +37 (Ricotta-Toast bis Nudeln mit Lachs-Sahne-Soße), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort. Ohne passendes Video (nur deutsche, englische oder italienische Treffer):
+  Masala-Omelett, Spinatknödel, Kaspressknödel, Schupfnudeln mit Sauerkraut, Eiernockerl, Senfeier, Calzone mit Spinat
+  und Ricotta (spanische Treffer sind Cannelloni), Halloumi auf Bulgur. Übergangen: ein „pastel de cebolla“ von DW, weil
+  der deutsche Zwiebelkuchen meist mit Speck gebacken wird, Zucchini-„Carbonaras“ ohne Angabe „vegetarisch“, Krautwickel
+  von Lidl mit unklarer Füllung, gefüllte Zucchini mit Feta, die oEmbed mit 403 ablehnt, und Enchiladas, deren Video
+  schon `v_enchiladas_suesskartoffel` hat. Nahe Varianten: Ricotta-Toast mit Honig und Nüssen ohne Birne, Waffeln mit
+  Beeren ohne Joghurt, Spätzle mit Käse und Röstzwiebeln (DW) für Kasnocken, Krautwickel mit Sojagranulat (vegan) statt
+  Reis und Pilzen, Rahmspinat mit Ei ohne Kartoffeln, argentinische Zwiebeltarte statt Blechkuchen, Aubergine mit
+  Kichererbsen ohne Joghurt, Palak Paneer statt Halloumi, Bohnen-Enchiladas für die Fastenzeit (ohne Fleisch), Backhendl
+  als panierte Hähnchenfilets, Labskaus und Szegediner Gulasch aus Reportagen von DW Español mit Zubereitung,
+  Putenmedaillons mit Bohnen und Ofenkartoffeln, andalusischer Rindfleischeintopf für den Pichelsteiner, Hackbraten als
+  „pastel de carne con papas y zanahorias“. Neue Untergrenze im Server-Test: 159. Weiter mit `m_spaghetti_thunfisch`.
+- 09.12.2026 (8 Uhr): es +29 (Spaghetti mit Thunfisch-Tomatensoße bis Japanisches Rindfleisch-Curry), alle per oEmbed
+  geprüft, Titel und Kanal unverändert aus der oEmbed-Antwort. Ohne passendes Video: Ćevapčići und Keema Matar (Treffer
+  nur auf Englisch oder Deutsch), Strammer Max (der einzige spanische Treffer ist ein Schulvideo),
+  Thunfisch-Quark-Brötchen (Treffer zeigen Dips ohne Brötchen), Rinder-Madras (spanische Treffer mit Hähnchen oder
+  Lamm), Kerala-Fischcurry (der spanische Treffer nennt Kerala nicht, Kanal unklar). Übergangen: zwei Videos, die oEmbed
+  mit „Unauthorized“ ablehnt (Tostadas mit Rührei und Lachs, ein Shawarma). Nahe Varianten: Garnelen-Risotto ohne
+  Zitrone im Titel, Lachs-Rührei ohne Brot, „patatas revueltas con huevo y jamón“ für das Bauernfrühstück, Kofta in
+  Tahinisauce ohne Bulgur, Hähnchen-Shawarma ohne Teller. Neue Untergrenze im Server-Test: 188. Weiter mit `w_tonkatsu`.
+- 09.12.2026 (11 Uhr): es +13 (Tonkatsu bis Jerk Chicken), alle per oEmbed geprüft, Titel und Kanal unverändert aus
+  der oEmbed-Antwort – damit ist der Katalog auf Spanisch einmal ganz durchgesehen (201 von 236; für die übrigen 35
+  gab es kein passendes spanisches Video, Gründe in den Einträgen oben). Übergangen: ein Bulgogi, das oEmbed mit
+  „Unauthorized“ ablehnt, ein Satay-Video, das es nicht mehr gibt (404), ein Picadillo von „Cooked by Julie“ (spricht
+  Englisch) und ein Pad Kra Pao eines Kanals mit englischem Namen und Titeln in mehreren Sprachen. Nahe Varianten:
+  Bibimbap und Pad Kra Pao ohne Spiegelei im Titel, Satay-Spieße ohne Gurkensalat, Fischtacos ohne Krautsalat und
+  Limettencreme im Titel, kubanisches Picadillo ohne Kartoffeln im Titel, Jerk Chicken mit Kokosreis und Bohnen. Neue
+  Untergrenze im Server-Test: 201.
+- 09.12.2026 (11 Uhr): fr +22 (Porridge mit Beeren bis Thunfisch-Bohnen-Salat), erster Lauf auf Französisch, alle per
+  oEmbed geprüft, Titel und Kanal unverändert aus der oEmbed-Antwort (beim Tofu-Scramble steht das „é“ wie bei YouTube
+  als „e“ mit Akzentzeichen, daher `\u0301` in der Datei). Ohne passendes Video: Joghurt-Bowl mit Apfel (nur Haferflocken
+  mit Apfel ohne Joghurt), Quark mit Beeren und Walnüssen (Treffer sind Mousse und Kuchen); nicht gesucht, weil es schon
+  auf Englisch und Spanisch keins gab: Brötchen mit Hüttenkäse und Gurke, Süßkartoffel-Hash. Übergangen: zwei Videos,
+  die oEmbed mit 403 ablehnt (Hähnchen mit Paprika, Lachs-Spinat-Reis-Auflauf), ein Dal eines Kanals mit Namen in drei
+  Sprachen, Pasta „à la sauce“ ohne Tomate im Titel. Nahe Varianten: Erdnuss-Porridge ohne Banane im Titel, Overnight
+  Oats mit Heidelbeeren und weißer Schokolade, Rührei mit Spinat ohne Brot, Bratkartoffeln mit Ei, Zwiebeln und Paprika
+  statt Spiegelei, Kichererbsen-Curry mit Spinat, Nudeln mit Zucchini und Tomaten und Hähnchen mit Reis und Brokkoli
+  aus dem Cookeo, Schmortopf statt Pfanne mit Hähnchen, Paprika und Kartoffeln, Lachs mit Kartoffeln ohne Karotten im
+  Titel, Lachs-Spinat-Risotto, Kabeljau mit Ofenkartoffeln ohne Tomaten im Titel. Untergrenze im Server-Test neu: 22.
+  Weiter mit `thai_curry_garnelen`.
+- 09.12.2026 (13 Uhr): fr +36 (Rotes Thai-Curry mit Garnelen bis Erbsensuppe), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort (zwei Titel mit Akzentzeichen als `\u0301`). Ohne passendes Video: Burrito-Bowl
+  (französische Treffer zeigen Burritos oder Bowls ohne Reis), Linsen mit Spätzle (nur „saucisses aux lentilles“ ohne
+  Spätzle), Frikadellen mit Rotkohl und Krautfleckerl (keine französischen Treffer zum Gericht). Übergangen: elf Videos,
+  die oEmbed mit 403 ablehnt (u. a. zweimal Putengeschnetzeltes, Kürbis-Kokos-Suppe, Couscous-Salat, Wiener Schnitzel),
+  ein Kaiserschmarrn, den es nicht mehr gibt (404), die Käsespätzle des Kanals „Tirol“ (mehrsprachig, Sprache unklar),
+  eine Polenta mit Lardons und bei der veganen Linsensuppe eine ohne Angabe „vegan“ zugunsten einer ausdrücklich
+  veganen. Nahe Varianten: Taboulé mit Tomaten und Feta für den Couscous-Salat (in Frankreich aus Couscous-Grieß),
+  Couscous mit Halloumi und Paprika aus dem Ofen statt aus der Pfanne, Pesto-Nudeln als Nudelsalat, Gnocchi mit Spinat
+  ohne Rahm im Titel, Putengeschnetzeltes mit Waldpilzen, Schweinefilet mit Kartoffeln ohne Bohnen im Titel, Aloo Gobi,
+  Ofenkartoffel mit Fromage-blanc-Soße für den Kräuterquark, Tempeh-Bällchen in Erdnusssoße statt Bowl, Schnitzel ohne
+  Kartoffelsalat, Zürcher Geschnetzeltes und Rösti jeweils ohne Beilage im Titel, Bratwurst mit Sauerkraut aus dem
+  Cookeo ohne Püree, Kartoffelpuffer ohne Apfelmus, Crêpes statt Pfannkuchen, Erbsensuppe als marokkanische Bissara aus
+  Spalterbsen. Neue Untergrenze im Server-Test: 58. Weiter mit `aelplermagronen`.
+- 09.12.2026 (17 Uhr): fr +37 (Älplermagronen bis Knusper-Granola), alle per oEmbed geprüft, Titel und Kanal
+  unverändert aus der oEmbed-Antwort (drei Titel mit Zeichen, die YouTube zerlegt bzw. unsichtbar schreibt: `\u0308`,
+  `\u0301`, `\u200b`). Ohne passendes Video: Semmelknödel mit Pilzrahm (der einzige französische Treffer nennt
+  „viandes“ im Titel), Veganes englisches Frühstück und Reis-Congee mit Tofu (keine französischen Treffer); nicht
+  gesucht, weil es schon auf Englisch und Spanisch keins gab: Bergkäsebrot mit Apfel. Übergangen: sieben Videos, die
+  oEmbed mit 403 bzw. 404 ablehnt (u. a. Kichererbsen-Galetten, Riz au lait, Curry de poulet au yaourt, Frittata aux
+  épinards, Porridge pomme-cannelle), zwei Kanäle mit unklarer Sprache zugunsten eindeutig französischer (Gratin,
+  Spaghetti mit Garnelen), eine Pizza mit Sardellen und Gnocchi mit Hackfleisch. Nahe Varianten: Gratin aus Kabeljau
+  und Spinat ohne Kartoffeln, weiße Bohnensuppe „façon paysanne“, Milchreis auf Äpfeln statt mit Apfelmus,
+  Kichererbsen-Galetten ohne Joghurtsauce (ein Short), Wraps mit Hackfleisch ohne Bohnen im Titel, vegane
+  Bohnen-Quesadillas ohne Mais, Houmous ohne Gemüsesticks und Brot, Kartoffel-Frittata ohne Spinat im Titel,
+  Gnocchi-Gratin statt Pfanne, bunter Nudelsalat aus dem Cookeo (Schinken nicht im Titel), Teriyaki-Lachs ohne Reis
+  im Titel, Tofu-Rührei für den Frühstücks-Burrito (ohne Bohnen im Titel), vegane Pancakes ohne Blaubeeren, Banana
+  Bread ohne Walnüsse im Titel. Neue Untergrenze im Server-Test: 95. Weiter mit `v_masala_oats`.
+- 09.12.2026 (19 Uhr): fr +27 (Herzhafte Masala-Haferflocken bis Schwarze-Bohnen-Burger, der Block der veganen
+  Rezepte), alle per oEmbed geprüft, Titel und Kanal unverändert aus der oEmbed-Antwort (ein Titel mit Akzentzeichen als
+  `́`). Ohne passendes Video: Brötchen mit Räuchertofu und Avocado (nur englische Treffer), Enchiladas mit
+  Süßkartoffel und schwarzen Bohnen (französische Treffer zeigen Quesadillas oder Enchiladas mit Rindfleisch bzw. ohne
+  Angabe der Füllung). Übergangen: sechs Videos, die oEmbed mit 403 bzw. 404 ablehnt (Linsen-Lasagne, Erbsenrisotto aus
+  dem Thermomix, Rajma, Bò bún, Bohnenburger, veganer Hachis Parmentier), herzhafte Haferflocken eines Kanals mit
+  türkischem Namen (Sprache unklar) und Harira ohne Angabe „végétarienne“ zugunsten einer ausdrücklich vegetarischen.
+  Nahe Varianten: herzhafter Porridge ohne Masala im Titel, Polenta mit Erdbeer-Rhabarber-Kompott statt Beeren,
+  Quinoa-Porridge ohne Apfel und Zimt im Titel, Blanquette de tofu für das Tofu-Geschnetzelte, veganes Kartoffel-Ragout
+  für das Kartoffelgulasch, Tofu im Panko-Mantel ohne Rotkohl, Orecchiette mit Brokkoli, Knoblauch und Olivenöl (ohne
+  Mandeln), Lasagne mit Linsen-Bolognese (vegan nicht im Titel), Erbsenrisotto ohne Zitrone (vom veganen Kanal L214),
+  Polenta mit Gemüse-Ragout (Auberginen nicht im Titel), Tajine mit Zucchini und Kichererbsen (Couscous nicht im Titel),
+  Palak Paneer mit Tofu, rotes Kürbis-Curry ohne Tofu im Titel, Bò bún végétarien für die Reisnudel-Bowl, Nasi goreng
+  végétarien (Tempeh nicht im Titel), vegane Fajitas ohne Tofu im Titel. Kleinere Etappe als sonst, damit der Lauf im
+  Nutzungslimit bleibt. Neue Untergrenze im Server-Test: 122. Weiter mit `vg_menemen` (Topfenpalatschinken nicht
+  suchen, es gab schon auf Englisch und Spanisch keins).
+- 10.12.2026 (21 Uhr): fr +10 (Menemen bis Pasta alla Norma, vegetarische Rezepte), alle per oEmbed geprüft, Titel und
+  Kanal unverändert aus der oEmbed-Antwort (Abruf über die Shell; WebFetch fragt bei der oEmbed-Adresse nach einer
+  Erlaubnis, die im unbeaufsichtigten Lauf niemand gibt). Ohne passendes Video: Quarkkeulchen (der einzige Treffer
+  „Galettes au fromage blanc“ lehnt oEmbed ab), Eiermuffins (nur herzhafte Mehl-Muffins mit Spinat und Feta), Ricotta-
+  Toast (nur Tartes), Masala-Omelett (nur Englisch und Hindi), Spinatknödel, Kaspressknödel und Eiernockerl (nur
+  Deutsch, Englisch, Italienisch), Schupfnudeln mit Sauerkraut (nur Choucroute garnie mit Fleisch), Senfeier (keine
+  Treffer), Zwiebelkuchen (die französischen Tartes à l'oignon nennen keinen Kanal ohne Speck – Lardons sind dort üblich,
+  deshalb lieber keins). Übergangen: drei Videos, die oEmbed mit 403 ablehnt (zwei Huevos rancheros, Pasta alla Norma).
+  Nahe Varianten: Gaufres au yaourt (Beeren nicht im Titel), Burrito mit Rührei (Kartoffeln nicht im Titel), Spätzle au
+  fromage aus Tirol für die Pinzgauer Kasnocken (wie auf Spanisch), vegetarische Kohlrouladen (Füllung nicht im Titel),
+  Rahmspinat mit Eiern ohne Kartoffeln. Kleinere Etappe als sonst, damit der Lauf im Nutzungslimit bleibt (vor diesem
+  Lauf lief die Nachtschicht rund 25 Stunden nicht). Neue Untergrenze im Server-Test: 132. Weiter mit
+  `vg_risotto_primavera`.
+- 11.12.2026 (3 Uhr): fr +11 (Risotto Primavera bis Gemüse-Fajitas, vegetarische Rezepte), alle per oEmbed geprüft,
+  Titel und Kanal unverändert aus der oEmbed-Antwort. Ohne passendes Video: Zucchini-Carbonara (Spaghetti mit Zucchini –
+  die französischen Treffer sind Zucchini-„Spaghetti“ ohne Nudeln oder nennen nicht, dass sie ohne Lardons auskommen;
+  die einzige „carbonara végétarienne“ lehnt oEmbed ab), Halloumi auf Tomaten-Bulgur (nur Englisch oder mit Reis).
+  Nahe Varianten: Calzone aux légumes für die Calzone mit Spinat und Ricotta, Ottolenghis geröstete Aubergine mit
+  Joghurt-Curry-Soße (ohne Kichererbsen im Titel), Palak Paneer statt Palak mit Halloumi, sri-lankisches Eier-Curry für
+  das Anda Curry (Kanal spricht Französisch). Kleinere Etappe als sonst, damit der Lauf im Nutzungslimit bleibt. Neue
+  Untergrenze im Server-Test: 143. Weiter mit `m_koenigsberger_klopse` (ab hier Fleisch und Fisch).
+- 11.12.2026 (5 Uhr): fr +14 (Backhendl bis Paella, Fleisch und Fisch), alle per oEmbed geprüft, Titel und Kanal aus der
+  oEmbed-Antwort (bei den Thunfisch-Nudeln ohne das unsichtbare Platzhalterzeichen am Ende). Ohne passendes Video:
+  Königsberger Klopse, Tafelspitz, Labskaus und Szegediner Gulasch (Treffer nur in anderen Sprachen; „goulash“ auf
+  Französisch immer ohne Sauerkraut), Pichelsteiner Eintopf (kein französisches; der einzige
+  „ragoût de bœuf aux légumes“ kommt von einem Kanal mit zweisprachigen Titeln), Putenschnitzel natur (nur paniert,
+  gefüllt, mariniert oder mit Soße). Paprikahendl nicht mit „recette de poulet hongrois“ (Klickköder-Titel eines
+  Kanals, der dieselben Videos in vielen Sprachen zeigt), sondern mit „Poulet au Paprika“ in Sahnesoße. Nahe Varianten:
+  „poulet pané“ für das Backhendl, Kohlrouladen mit Quinoa statt Reis in Tomatensoße, Hähnchen-Saltimbocca mit Gnocchi,
+  Garnelen-Risotto ohne Zitrone im Titel, Paella mit Hähnchen und Meeresfrüchten. Neue Untergrenze im Server-Test: 157.
+  Weiter mit `m_cevapcici`.
+- 11.12.2026 (9 Uhr): fr +15 (Ćevapčići bis Japanisches Frühstück, Fleisch und Fisch), alle per oEmbed geprüft, Titel und
+  Kanal unverändert aus der oEmbed-Antwort. Ohne passendes Video: Strammer Max (Treffer nur auf Deutsch und Englisch).
+  Übergangen: zwei Videos, die oEmbed mit 403 ablehnt (Cevapcici mit Paprika, Hachis Parmentier der Carnets de Julie),
+  ein Cevapcici-Video mit falsch geschriebenem Namen und ein Congee-Video mit zweisprachigem Titel. Nahe Varianten:
+  Cevapcici als Short von Bon Ap’, Soupe de poisson mit Rouille für den Fischtopf (so heißt das Rezept auf Französisch),
+  Ofenlachs mit Gemüse (Couscous nicht im Titel), Rührei mit Lachs (Brot nicht im Titel), Tartines mit Thunfisch und
+  Frischkäse statt Brötchen, Tortilla mit Kartoffeln und Schinken für das Bauernfrühstück, ein japanisches Frühstück
+  mit Natto und Misosuppe (Lachs und Tamagoyaki nicht im Titel). Neue Untergrenze im Server-Test: 172. Weiter mit
+  `w_butter_chicken`.
+- 11.12.2026 (11 Uhr): fr +28 (Butter Chicken bis Jerk Chicken, Fleisch und Fisch), alle per oEmbed geprüft, Titel und
+  Kanal unverändert aus der oEmbed-Antwort – damit ist der Katalog auf Französisch einmal ganz durchgesehen (200 von
+  236; für die übrigen 36 gab es kein passendes französisches Video, Gründe in den Einträgen oben). Ohne passendes
+  Video: Camarones a la diabla (französische Treffer zeigen Garnelen in scharfer Soße nach asiatischer Art, das Gericht
+  selbst nur auf Englisch und Spanisch), Picadillo (nur Englisch; die französischen Treffer sind Hackfleisch mit
+  Kartoffeln ohne Bezug zum Gericht). Übergangen: sechs Videos, die oEmbed mit 403 ablehnt (u. a. Fischcurry, Tajine,
+  Char Siu, Kung Pao), ein Fischtaco-Video, dessen Titel laut oEmbed anders lautet als in der Websuche, und ein
+  Madras-Curry mit englischem Titel vor dem französischen. Nahe Varianten: indisches Rindfleisch-Curry ohne „Madras“ im
+  Titel, Fischcurry mit Kokosmilch ohne „Kerala“ im Titel, Kefta aus dem Ofen ohne Bulgur und Tahinisauce, Fisch-Tajine
+  mit Chermoula und Gemüse für den Kabeljau mit Chermoula und Ofenkartoffeln, Bibimbap mit Fleisch (Hack und Spiegelei
+  nicht im Titel), Pad Kra Pao ohne Spiegelei im Titel, Hähnchen-Enchiladas ohne Bohnen im Titel, Fischtacos „style
+  Ensenada“ (Krautsalat und Limettencreme nicht im Titel), Arroz con pollo aus der Rezeptreihe von Picard, Jerk Chicken
+  ohne Reis und Bohnen im Titel. Neue Untergrenze im Server-Test: 200. Als Nächstes Italienisch (it: 1 von 236) ab
+  `porridge_beeren`.
+- 11.12.2026 (15 Uhr): it +38 (Porridge mit Beeren bis Rote-Bete-Salat), erster Lauf auf Italienisch, alle per oEmbed
+  geprüft, Titel und Kanal unverändert aus der oEmbed-Antwort (zweimal geprüft). Ohne passendes Video: Joghurt-Bowl mit
+  Apfel (Treffer nur Kuchen und Plumcake), Bircher-Müsli (nur Englisch und Französisch), Süßkartoffel-Hash und
+  Ofenhähnchen mit Süßkartoffeln (italienische Treffer nur mit Kartoffeln), Lachs mit Spinat-Reis (Lachs mit Spinat ohne
+  Reis), Burrito-Bowl, Quinoa-Süßkartoffel-Bowl und Halloumi-Pfanne (nur Englisch, Französisch bzw. Niederländisch),
+  Ofengemüse mit Feta (Treffer zeigen Feta al forno mit Tomaten), Ofenkartoffeln mit Kräuterquark (nichts zum Gericht),
+  Tempeh-Erdnuss-Bowl (Tempeh mit Erdnusssoße nur auf Französisch); nicht gesucht, weil es schon auf Englisch und
+  Französisch keins gab: Quark mit Beeren und Walnüssen, Brötchen mit Hüttenkäse und Gurke. Übergangen: elf Videos, die
+  oEmbed mit 401, 403 oder 404 ablehnt (u. a. zweimal Rührei mit Spinat, Gemüse-Omelett, Bratkartoffeln mit Spiegelei,
+  Hähnchen-Paprika-Pfanne, Shakshuka), ein Shakshuka-Video eines Kanals mit italienisch-rumänischem Namen und die
+  „Gnocchetti al formaggio“ des mehrsprachigen Kanals „Tirol“ (Sprache unklar, wie schon auf Französisch), eine
+  Spaghetti Bolognese, deren Titel laut oEmbed anders lautet als in der Websuche, ein Avocado-Toast mit Lachs und ein
+  Thunfisch-Bohnen-Salat eines Kanals ohne erkennbare Sprache. Nahe Varianten: Proteinporridge mit Beeren,
+  Overnight-Porridge mit Heidelbeeren, Pancakes aus Eiweiß, Hafer und Banane, Spinat mit Ei (ohne „Rührei“ im Titel),
+  Omelett mit Gemüse und Ricotta salata, Chia-Pudding ohne Kokos im Titel, Eier mit Kartoffeln aus der Pfanne,
+  Hähnchen-Curry mit Basmati und Brokkoli, Garnelencurry mit Kokosmilch (ohne „rot“ und „Thai“ im Titel), Couscous-Salat
+  ohne Feta im Titel, Gnocchetti mit Spinatcreme, Polenta mit Pilzen ohne Rahm im Titel, Putenragout mit Sahne und
+  Pilzen, Schweinefilet mit Ofenkartoffeln (Bohnen nicht im Titel), Linsensuppe mit Pancetta und Kartoffeln, rote
+  Linsensuppe (Karotten nicht im Titel), Rote-Bete-Carpaccio mit Feta und Walnüssen. Neue Untergrenze im Server-Test:
+  39. Weiter mit `kaiserschmarrn`.
+- 11.12.2026 (17 Uhr): it +40 (Kaiserschmarrn bis Smoothie-Bowl), alle per oEmbed geprüft, Titel und Kanal unverändert
+  aus der oEmbed-Antwort (per Skript übernommen). Ohne passendes Video: Zürcher Geschnetzeltes (nur „sminuzzato alla
+  zurighese 1“, der erste Teil einer Reihe), Linsen mit Spätzle, Frikadellen mit Rotkohl, Älplermagronen und Flammkuchen
+  (Treffer nur auf Deutsch, Englisch, Französisch bzw. Spanisch), Kabeljau auf Rahmspinat (italienische Treffer ohne
+  Spinat), Bergkäsebrot mit Apfel (nicht gesucht, wie auf Englisch und Französisch ein belegtes Brot), Thai-Kokossuppe
+  mit Hähnchen (nur „Zuppa di pollo thailandese“ – ob mit Kokosmilch, sagt der Titel nicht). Übergangen: vier Videos,
+  die oEmbed mit 401, 403 oder 404 ablehnt (Spiegeleier auf Kartoffeln, Gratin, zweimal Kichererbsen-Bratlinge), Rösti
+  mit Speck (Rezept vegetarisch), eine Thai-Suppe eines spanischen Kanals, Lachs teriyaki von einem Kanal, der Folgen
+  einer Kochsendung hochlädt, ein Thermomix-Video für die Pfannkuchen. Nahe Varianten: Rösti ohne Spiegelei (wie auf
+  Französisch), Crêpes für die Pfannkuchen (ohne Konfitüre im Titel, wie auf Französisch), Pasta mit cremigem Weißkohl
+  für die Krautfleckerl, Canederli mit Pilzen und Gorgonzola für die Semmelknödel mit Pilzrahm, French Toast mit
+  Waldbeeren für die Armen Ritter, Bohnensuppe mit Kartoffeln und Pancetta (ohne grüne Bohnen im Titel),
+  Kichererbsen-Burger (ohne Joghurtsoße im Titel), Gnocchi mit Kirschtomaten (ohne Mozzarella im Titel), kalter
+  Nudelsalat mit Kochschinken, Erbsen und Käse; „Kartoffelpuffer – Frittelle di patate tedesche IT & EN“ eines
+  italienischen Kanals mit englischen Untertiteln. Neue Untergrenze im Server-Test: 79. Weiter mit `v_bananenbrot`.
+- 11.12.2026 (21 Uhr): it +25 (Veganes Bananenbrot bis Çılbır, vegane und vegetarische Rezepte), alle per oEmbed geprüft,
+  Titel und Kanal aus der oEmbed-Antwort (per Skript gegengeprüft, ohne Fleisch und Fisch im Titel). Ohne passendes Video:
+  Frühstücks-Burrito mit Tofu, veganes englisches Frühstück (italienischer Treffer mit Eiern), Masala-Haferflocken,
+  Räuchertofu-Brötchen, Frühstückspolenta mit Beeren, Tofu-Geschnetzeltes (einziger cremiger Treffer mit „pollo“),
+  Polenta mit Auberginen-Ragout (Treffer mit Fleischragù), Fasolada, Bún chay (italienische Treffer mit Rind), Nasi
+  Goreng mit Tempeh, Süßkartoffel-Enchiladas (italienischer Treffer mit Hähnchen), Tofu-Fajitas, Topfenpalatschinken
+  und Quarkkeulchen (Treffer nur auf Englisch, Deutsch, Spanisch bzw. Polnisch). Übergangen: „Riso biryani“ ohne Angabe,
+  ob mit Fleisch – Biryani ist oft mit Huhn oder Lamm, ansehen lässt es sich aus der Cloud nicht. Nahe Varianten: vegane
+  Vollkorn-Pancakes ohne Blaubeeren, Congee mit Ingwer ohne Tofu, Quinoa-Porridge, Kartoffelgulasch ohne Räuchertofu,
+  Wirsingrouladen mit Reis und Kichererbsen (vegan, statt Linsen), Tofu-Cotoletta mit Süßkartoffeln, Spaghetti aglio,
+  olio e peperoncino mit Brokkoli ohne Mandeln, Erbsenrisotto ohne Zitrone, gefüllte Auberginen mit Seitan, Tajine mit
+  Basmatireis statt Couscous, Mapo Tofu mit pflanzlichem Hack, Burger aus Quinoa und schwarzen Bohnen. Neue Untergrenze
+  im Server-Test: 104. Weiter mit `vg_eiermuffins`.
+- 11.12.2026 (23 Uhr): it +13 (Eiermuffins bis Gemüse-Fajitas, vegetarische Rezepte), alle per oEmbed geprüft, Titel und
+  Kanal per Skript aus der oEmbed-Antwort, ohne Fleisch und Fisch im Titel; kleinere Etappe nach V0.2 Teil 2b, damit der
+  Lauf im Nutzungslimit bleibt. Ohne passendes Video: Eiermuffins mit Spinat und Feta (den einzigen italienischen
+  Treffer lehnt oEmbed mit 404 ab), Ricotta-Toast mit Birne (nur Ricotta mit Honig und Nüssen bzw. Kuchen), Waffeln mit
+  Beeren (nur „Ricetta Waffle Fit“ eines Kanals mit englischem Namen, ohne Beeren im Titel), Masala-Omelett, Eier-Curry
+  und Enchiladas (nur Englisch), Frühstücks-Burrito (italienisch nur mit Hackfleisch), Gemüse-Fajitas (nur Englisch,
+  Französisch und Spanisch), Rahmspinat mit Spiegeleiern (nichts zum Gericht), Kasnocken (nur die „Gnocchetti al
+  formaggio“ des mehrsprachigen Kanals „Tirol“, wie bisher übergangen), Eiernockerl (Titel dreisprachig); nicht
+  gesucht, weil es schon auf Spanisch und Französisch keins gab: Schupfnudeln mit Sauerkraut, Senfeier, Halloumi auf
+  Tomaten-Bulgur. Übergangen: Zwiebelkuchen – die Treffer („Torta di Cipolle“, „Crostata rustica tedesca
+  Zwiebelkuchen“) sagen nicht, ob Speck drin ist, und der klassische hat welchen. Nahe Varianten: Canederli al formaggio
+  (rund statt gepresst) für die Kaspressknödel, Wirsingrouladen mit Reis ohne Pilze im Titel für die Krautwickel,
+  Zucchine ripiene con riso ohne Feta im Titel, Aubergine mit gewürztem Joghurt ohne Kichererbsen, Palak/Saag Paneer
+  für Palak mit Halloumi. Neue Untergrenze im Server-Test: 117. Weiter mit `m_koenigsberger_klopse`.
+- 12.12.2026 (3 Uhr): it +34 (Tafelspitz bis Oyakodon, Rezepte mit Fleisch und Fisch), alle per oEmbed geprüft, Titel und
+  Kanal per Skript aus der oEmbed-Antwort (Tippfehler der Originaltitel wie „Chiken  Biryani“ bleiben). Ohne passendes
+  Video: Königsberger Klopse (nur „Polpette in bianco“ ohne Kapern), Labskaus, Szegediner Gulasch, Hachis Parmentier,
+  Rinder-Madras-Curry, Keema Matar, Kerala-Fischcurry, Rinder-Kofta, Kabsa und Char Siu (nur in anderen Sprachen bzw.
+  „Char Siu Bao“, ein anderes Gericht), Lachs-Kartoffel-Gratin (nur Lachs mit Spinat-Kartoffel-Püree), Hähnchen-Souvlaki
+  (den einzigen italienischen Treffer lehnt oEmbed mit 403 ab), Coq au Vin (Kanal mit englischem Titel), Strammer Max
+  (nur Toast mit Spiegelei ohne Schinken bzw. ein deutscher Kanal), Bauernfrühstück (Frittata mit Käse gefüllt bzw. ohne
+  Eier), Japanisches Frühstück (nur Tamagoyaki), Kabeljau mit Chermoula (nur Kabeljau mit Kartoffeln ohne Chermoula).
+  Übergangen: „Pollo alla paprika super croccante“ (paniert statt Paprikasoße), ein spanischer Kanal für Kung Pao. Nahe
+  Varianten: Il lesso di manzo für den Tafelspitz, knusprig frittiertes Hähnchen für das Backhendl, Wirsingrouladen mit
+  Fleisch ohne Tomatensoße im Titel, Putensteaks aus der Pfanne ohne Beilagen, Rindereintopf mit Kartoffeln für den
+  Pichelsteiner, Lachs-Spinat-Nudeln ohne Sahne im Titel, Lachs mit Ofengemüse ohne Couscous, Rührei mit Räucherlachs
+  ohne Brot, Thunfischcreme für Tartine, Congee ohne Hähnchen im Titel. Neue Untergrenze im Server-Test: 151. Weiter
+  mit `w_japanisches_curry_rind`.
+- 12.12.2026 (5 Uhr): it +10 (Japanisches Rindfleisch-Curry bis Fischtacos, Rezepte mit Fleisch und Fisch), alle per
+  oEmbed geprüft, Titel und Kanal per Skript aus der oEmbed-Antwort; kleinere Etappe nach V0.2 Teil 3b, damit der Lauf
+  im Nutzungslimit bleibt. Ohne passendes Video: Pad Kra Pao, Camarones a la diabla und Arroz con pollo (Treffer nur
+  auf Englisch, Spanisch bzw. Französisch; „Gamberi piccanti“ ohne Bezug zu Mexiko), Picadillo (italienische Treffer
+  nur allgemein „carne macinata e patate“), Jerk Chicken (nur „Cucina con Ramsay“, ein Kanal, der Folgen einer
+  Kochsendung hochlädt). Übergangen: ein Curry-Video mit „チキンカレー“
+  (Hähnchen) im Titel, ein nicht mehr verfügbares Satay-Video (oEmbed 404). Nahe Varianten: japanisches Curry ohne Rind
+  im Titel, Pho mit „Brodo di Carne“ statt ausdrücklich Rind, Fischtacos als Short von GialloZafferano (wie die
+  Overnight Oats). Neue Untergrenze im Server-Test: 161. **Damit ist Italienisch fertig: 161 von 236.** Als Nächstes
+  Deutsch, wo es fehlt (193 von 236, 43 ohne Video), in Katalogreihenfolge ab `tofu_scramble`.
+- 17.12.2026 (21 Uhr): de +15 (Tofu-Scramble bis Enchiladas mit Süßkartoffel, vegane und vegetarische Rezepte), alle
+  per oEmbed geprüft, Titel und Kanal aus der oEmbed-Antwort; bei veganen Rezepten Kanäle bzw. Titel, die ausdrücklich
+  vegan sind (Burrito-Bowl als Short von „VeganeWunder“ statt einer „Mexikanischen Burrito Bowl“ unbekannten Inhalts,
+  Mapo Tofu als Short „Der beste Vegan Mapo Tofu“, Nasi Goreng als „Veganes Nasi Goreng“). Ohne passendes Video:
+  Tofu-Fajitas (nur englische und spanische Treffer). Übergangen: „Ein einfaches und köstliches Abendessen! Pasta mit
+  Zucchini und Tomaten.“ (KAZAN, Titel erkennbar übersetzt, Kanal nicht deutschsprachig), zwei nicht mehr verfügbare
+  Videos (oEmbed 401 bzw. 403). Nahe Varianten: Pasta mit Gemüse in Tomaten-Sahnesauce (statt Tomaten-Zucchini-Sauce),
+  Polenta mit Kokosmilch zum Frühstück, Kohlrouladen statt Krautwickel (dasselbe Gericht), Erbsen-Risotto ohne Zitrone
+  im Titel (Short der Kleinen Zeitung), vegane Enchiladas mit Gemüsefüllung, Spinat-Tofu-Curry für Palak Tofu. Neue
+  Untergrenze im Server-Test: 208. Weiter mit `vg_huevos_rancheros` (28 ohne Video, Tofu-Fajitas eingerechnet).
+- 18.12.2026 (3 Uhr): de +15 (Huevos Rancheros bis Coq au Vin, Katalogreihenfolge), alle per oEmbed geprüft (über die
+  Shell – `WebFetch` verlangt für die oEmbed-Adresse eine Freigabe, die im Lauf niemand gibt), Titel und Kanal aus der
+  oEmbed-Antwort. Ohne passendes Video: Frühstücks-Burrito mit Kartoffeln und Ei (deutsche Treffer nur mit
+  Süßkartoffel und Bohnen bzw. ohne Ei). Übergangen: zwei nicht mehr verfügbare Videos (oEmbed 404), ein Masala-Omelett
+  ohne Einbettung (403), ein Cacciatore-Video „Auf deutsch übersetzt“ (italienischer Koch), ein erneut hochgeladener
+  Tafelspitz (Original von krone.tv genommen). Nahe Varianten: Omelett-Muffins für Eiermuffins, indisches Omelett mit
+  Gemüse für Masala-Omelett, gebratene Auberginen mit Joghurt ohne Kichererbsen, Zucchini-Carbonara aus dem
+  Thermomix, Hähnchen Cacciatore aus dem Multikocher (ohne Polenta im Titel), Ćevapčići mit Djuvec-Reis (=
+  Paprikareis), Bouillabaisse für den provenzalischen Fischtopf. Neue Untergrenze im Server-Test: 223. Weiter mit
+  `w_congee_haehnchen` (13 ohne Video, Tofu-Fajitas und Frühstücks-Burrito eingerechnet).
+- 18.12.2026 (5 Uhr): de +9 (Congee bis Picadillo, die letzten elf Rezepte in Katalogreihenfolge, Fleisch und Fisch),
+  alle per oEmbed geprüft (über die Shell), Titel und Kanal per Skript aus der oEmbed-Antwort; Kanäle mit weiteren
+  deutschen Titeln (yamyamfoods: „REZEPT: …“). Ohne passendes Video: Camarones a la diabla (nur englische und spanische
+  Treffer) und Arroz con pollo (übergangen: „Wie kann diese REISPFANNE so BEKANNT sein in Südamerika?“ von einem
+  deutschen Kanal – der Titel nennt das Gericht nicht, die Beschreibung ließ sich aus der Cloud nicht lesen). Nahe
+  Varianten: Fisch Molee aus Kerala für das Kerala-Fischcurry (Kanal „Malabar Küche“), Kafta bil Tahini ohne Bulgur im
+  Titel, Hähnchen-Tajine mit Salzzitronen ohne Couscous, Fisch-Tajine mit Chermoula statt Kabeljau mit Ofenkartoffeln,
+  Fisch-Tacos mit Limettensauce (Krautsalat nicht im Titel, FOOBY aus der Schweiz), Picadillo karibisch/lateinamerikanisch
+  in einer Paleo-Fassung (Urgeschmack). Neue Untergrenze im Server-Test: 232. **Damit ist Deutsch fertig: 232 von 236**
+  (ohne Video: Tofu-Fajitas, Frühstücks-Burrito, Camarones a la diabla, Arroz con pollo) – und der erste Durchgang in
+  allen fünf Sprachen. Die Daueraufgabe ruht, bis neue Katalogrezepte dazukommen.
 
 ## ✅ Vorrang: Rezeptfotos selbst ausliefern (10.2, Benjamins Entscheidung vom 24.11.2026, Variante a) – erledigt 04.12.2026
 
@@ -902,7 +2275,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   `Alert.alert`, an allen vier Stellen; im Web-Rauchtest ein eigenes Rezept anlegen und löschen. Idee „Löschen geht in
   der Web-Version nicht“ (Benjamin am 24.11.: nicht vor Punkt 8 – der ist fertig).
   - 05.12.2026: `lib/confirm.ts` (`askToConfirm`, ohne react-native) und `lib/confirmDialog.ts` (`confirmAction`): im Browser `window.confirm` mit Titel, Leerzeile und Name, in der App `Alert.alert` wie bisher („Abbrechen“ zuerst, roter Knopf, Wegtippen unter Android heißt Nein; blockiert ein Browser Rückfragen, wird nichts gelöscht). Umgestellt an allen vier Stellen: Foto löschen, eigenes Rezept löschen, „Ausblenden“ eines Katalogrezepts und die Rückfragen im Admin-Bereich (Sperren, Foto löschen, Zurücksetzen). 5 App-Tests (317), einer davon schlägt an, sobald jemand wieder `Alert.alert` direkt nimmt. Der Web-Rauchtest speichert ein Katalogrezept als eigenes und löscht es: „Abbrechen“ behält es, „OK“ löscht es auch nach dem Neuladen – gegen den alten Stand rot („zeigt im Browser keine Rückfrage“), jetzt grün. Bundles für iOS und Android bauen.
-- [ ] **12. Kleine Fehler in der Oberfläche:** Tab-Leiste auf Französisch, Italienisch und Spanisch nicht abschneiden;
+- [x] **12. Kleine Fehler in der Oberfläche:** Tab-Leiste auf Französisch, Italienisch und Spanisch nicht abschneiden;
   `colors.warning` für Text abdunkeln (Kontrast ab 4,5 : 1); Chips melden ihren Zustand im Browser (`aria-selected`,
   `aria-disabled`); Anzeigename im Profil ohne Server ausblenden; KI-Fehlertexte ohne „Server-Rechner“ und „README“
   (Tester:innen sehen sie über den Tunnel); englische Texte einheitlich amerikanisch; die Mail mit dem Code siezt auf
@@ -910,13 +2283,16 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   „Kontrast von Orange auf Hellorange“, „Chips melden ihren Zustand im Browser nicht“, „Anzeigename im Profil ohne
   Server ohne Wirkung“, „KI-Fehlertexte nennen den Laptop“, „Englische App-Texte mischen Schreibweisen“, „Mail mit dem
   Code duzt auf Französisch“.
-- [ ] **13. Textfelder nach einem Abgleich:** Wünsche im Plan und Anzeigename zeigen nach einem Abgleich von einem
+  - 08.12.2026: Tab-Leiste bei 360 px in allen fünf Sprachen ohne Abschneiden (vorher „Aujourd'hui“, „Provisions“, „Despensa“ und knapp „Shopping“): Die Beschriftung nutzt 58 statt 50 px (negativer Rand gegen den festen Innenabstand von React Navigation, im Browser zusätzlich ohne die 100-%-Grenze von react-native-web), und eine Sprache mit einer Beschriftung über zehn Zeichen (Französisch) bekommt 10 statt 11 px – die Standardgröße von React Navigation. `colors.warning` ist jetzt #A0561A (5,5 : 1 auf Weiß, 4,9 : 1 auf Hellorange und Hintergrund, vorher 2,9 bzw. 2,6 : 1), `warningText` entfällt; die Farben liegen in `components/colors.ts` ohne react-native, damit ein Test den Kontrast nach WCAG rechnen kann. Chips melden ihren Zustand im Browser mit `aria-pressed` (für Schaltflächen gibt es `aria-selected` dort nicht), in der App mit `aria-selected`/`aria-disabled`. Anzeigename im Profil nur mit Server. KI-Fehlermeldungen in fünf Sprachen allgemein, ohne Ollama, Modell, ffmpeg, „Server-Rechner“ und README; was fehlt, schreibt der Server bei jeder abgelehnten KI-Anfrage ins Serverfenster („KI-Anfrage abgelehnt: gemma4:e4b fehlt – „ollama pull gemma4:e4b““). Englische App-Texte amerikanisch (favorite, catalog, analyze, recognize, canceled), ein Test findet britische Schreibweisen. Die Mail mit dem Code siezt auf Französisch. 4 App-Tests (321), 2 Server-Tests (513); Web-Rauchtest mit Tab-Leiste bei 360 px in fünf Sprachen, Chips im Fragebogen und „Gegessen“ sowie ohne Anzeigename – gegen den alten Stand rot, jetzt grün; Ende-zu-Ende- und Konto-Test grün (der Konto-Test erwartet den neuen Text).
+- [x] **13. Textfelder nach einem Abgleich:** Wünsche im Plan und Anzeigename zeigen nach einem Abgleich von einem
   anderen Gerät den alten Text, Weitertippen schreibt ihn zurück. Kontrolliert machen bzw. mit `key` neu aufbauen, mit
   Test. Idee „Textfelder zeigen nach einem Abgleich den alten Text“.
-- [ ] **14. Plan: Tauschen und Neu planen behalten, was war:** Tauschen in der laufenden Woche plant die schon
+  - 09.12.2026: `SyncedInput` in `components/ui.tsx`, Logik in `lib/syncedText.ts`: ein kontrolliertes Feld, das zeigt, was getippt wurde (beim Anzeigenamen auch ein Leerzeichen am Ende, das nicht gespeichert wird), und einen neuen Wert aus dem Zustand übernimmt, sobald er nicht von dieser Eingabe stammt – dann kam er vom Abgleich. Kontrolliert statt `key`, weil ein neu aufgebautes Feld den Fokus verlöre; ohne `useEffect` und ohne `setState` beim Rendern (der angezeigte Text wird aus Eingabe und Zustand abgeleitet). Wünsche im Plan und Anzeigename nutzen es; ein Test schlägt an, sobald ein Bildschirm wieder `defaultValue={settings.…}` nimmt. 5 App-Tests (370). `web:account` öffnet im ersten Browser Profil bzw. Plan, ändert im zweiten Anzeigename und Wünsche und gleicht im ersten wie beim Zurückkehren in den Tab ab – gegen den alten Stand rot („Offenes Feld „Anzeigename“ zeigt nach dem Abgleich „Nachtschicht““, Weitertippen schrieb „Nachtschicht 2“ bzw. „Mehr Gemüse und Tofu“ ins Konto), jetzt grün. Dabei gesehen: Im Browser folgte ein Feld, in das noch nie getippt wurde, auch vorher dem neuen Wert; betroffen war, wer schon getippt hatte. Web-Rauchtest und Bundles für iOS und Android grün.
+- [x] **14. Plan: Tauschen und Neu planen behalten, was war:** Tauschen in der laufenden Woche plant die schon
   vergangenen Tage mit (dort steht danach ein anderes Gericht, auch bei Gegessenem), „Neu planen“ an einem späteren Tag
   setzt das Gegessene von heute zurück. Vergangenes und Gegessenes wie fixiert behandeln, ohne dass danach 🔒 erscheint;
   Tests in `lib/replan.ts`. Idee „Tauschen in der laufenden Woche plant die schon vergangenen Tage dieser Woche mit“.
+  - 09.12.2026: `prepareReplan` in `lib/replan.ts` gibt dem Planer Vergangenes (vor heute) und Gegessenes aus den neu geplanten Wochen wie fixierte Gerichte mit und merkt sie sich als `kept`; `finishReplan` nimmt ihnen danach das 🔒 (fixierte bleiben fixiert, das getauschte Gericht auch). Ausnahme ist das getauschte Gericht selbst; gibt es ein Rezept nicht mehr (z. B. von einem Admin ausgeblendet), plant der Planer den Platz neu statt „Ein fixiertes Gericht gibt es nicht mehr“ zu melden. „Neu planen“ beginnt weiter heute und nimmt das Gegessene von heute an seinem Kalendertag mit. Der Haken „Gegessen“ wandert mit dem Gericht (`carryEaten` im Store: gleicher Kalendertag, gleiche Mahlzeit, gleiches Rezept) – vorher hing er am Platz und fiel bei neuem Startdatum ganz weg. „⇄ Tauschen“ ist bei Gegessenem gesperrt (es steht schon im Tagebuch und ist vom Vorrat abgebucht). `mealKey` liegt jetzt in `lib/replan.ts`. Hinweise unter „Neu planen“ und im Tausch-Dialog in fünf Sprachen. 16 App-Tests (386), davon 2 mit dem echten Planer – gegen den alten Stand rot (Tag 0 bzw. das gegessene Mittagessen hatten danach ein anderes Rezept). Web-Rauchtest: Gegessenes bleibt beim Tauschen eines anderen Gerichts mit Rezept und „✓“, ohne 🔒, und mit Playwrights Uhr drei Tage später bleiben beim Tauschen an Tag 5 alle 9 Gerichte der Tage 1 bis 3 – gegen den alten Stand rot (alle 9 geändert, „Tauschen“ beim Gegessenen antippbar), jetzt grün. Bundles für iOS und Android grün.
 - [ ] **15. „Daten auf diesem Gerät löschen“ im Profil:** mit Rückfrage (Aufgabe 11); löscht Plan, Vorrat, Tagebuch,
   eigene Rezepte und Einstellungen auf dem Gerät und meldet ab (sonst kämen sie mit dem Abgleich zurück; das Konto
   bleibt, dafür gibt es „Konto löschen“). Hilft beim Testen des ersten Fragebogens in Expo Go und passt zur
@@ -930,28 +2306,229 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - [ ] **17. Checks bei jedem Push:** GitHub-Actions-Workflow für Pushes auf `claude/nightly` und PRs mit `npm run check`
   in `app/` und `server/` (für öffentliche Repositories kostenlos) – Benjamin sieht im PR ein grünes Häkchen; später
   auch `web:smoke`. Idee „Checks bei jedem Push (GitHub Actions)“.
-- [ ] **18. Datenschutz, bevor andere den Server nutzen:** (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
+- [x] **18. Datenschutz, bevor andere den Server nutzen** (= V0.2, Teilschritte unter „Vorrang 0“; mit dem Schluss seit
+  18.12.2026 fertig): (a) Sicherung des Tagebuchs und Abgleich erst nach Nachfrage,
   im Profil abschaltbar, nach „Konto löschen“ aus; (b) Einwilligung in die KI-Funktionen auf dem Server nachweisen
   (Fassung, Zeitpunkt, Widerruf je Konto bzw. Gerät, ohne Inhalte) und mit dem Konto verbinden; (c) im
   Nutzerverzeichnis nur Konten, die zustimmen. Teil B der Datenschutzerklärung nachziehen. In Teilschritten. Ideen
   „Sicherung der Historie startet ohne Nachfrage“, „Nach „Konto löschen“ geht die Historie wieder in die Sicherung pro
   Gerät“, „Einwilligung nachweisen“, „Einwilligung gilt pro Gerät“, „Nutzerverzeichnis nur mit Zustimmung“.
-- [ ] **19. Grenzen für einen Server für andere:** Speicherplatz je Konto (z. B. 200 MB Fotos, `413 sync_full`),
+  - 18.12.2026: fertig in den Teilschritten V0.2 Teile 1 bis 5 (11. bis 18.12.2026) und dem Schluss unter „Vorrang 0“ –
+    Einwilligungen vor Sicherung, Abgleich, KI-Funktionen und Nutzerverzeichnis, auf dem Server nachgewiesen und
+    widerrufbar; Teil B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer.
+- [x] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; mit Teil 5 seit 19.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
   öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung vorher auf etwa 1600 px verkleinern,
   fremde Bildadressen in Admin-Änderungen ablehnen, „Abbrechen“ beendet auch die laufende KI-Anfrage. Ideen
   „Speicherplatz je Konto begrenzen“, „Fotos ohne Konto“, „Fotos für die Erkennung verkleinern“, „Katalogfotos nur über
   `recipeImages.ts` ändern“, „Abbrechen während der KI-Antwort“.
+  - 19.12.2026: fertig in den Teilschritten V0.3 Teile 1 bis 5 (18. und 19.12.2026) unter „Vorrang 0“ – höchstens 50 MB
+    Fotos je Konto, öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung verkleinert, keine
+    fremden Bildadressen in Admin-Änderungen, „Abbrechen“ beendet auch die KI-Anfrage.
 - [ ] **20. Store-Vorbereitung, Teil 2:** Store-Builds ohne „Bald verfügbar“ (Schalter im Profil production),
   Datenschutz-Angaben für App Store und Google Play als Entwurf in `docs/store/`, Store-Screenshots mit Playwright
   (Deutsch und Englisch, Beispieldaten). Für das App-Symbol einen Vorschlag machen und Benjamin per Auswahlmenü fragen.
   Ideen „Store-Builds ohne „Bald verfügbar““, „Datenschutz-Angaben für die Stores vorbereiten“, „Store-Screenshots mit
   Playwright“, „App-Symbol ist noch das Expo-Standardsymbol“.
-- [ ] **21. npm audit in `app/` (frühestens 13.12.2026, dann vor der obersten offenen Aufgabe):** `cross-spawn` 7.1.x
+- [x] **21. npm audit in `app/` (frühestens 13.12.2026, dann vor der obersten offenen Aufgabe):** `cross-spawn` 7.1.x
   und `minimatch` mit `npm audit fix` bzw. dem nächsten Expo-Patchstand anheben (nicht `--force`), alle Checks. Idee
   „npm audit in `app/`“.
+  - 17.12.2026: `npm update cross-spawn minimatch` statt `npm audit fix` – Letzteres hätte auch Unbeteiligtes neu
+    aufgelöst (etwa `noxcturnal` von `@expo/metro-config`); so ändern sich in `package-lock.json` genau zwei Einträge:
+    `cross-spawn` 7.0.6 → 7.1.2 (kritisch, nur Windows; veröffentlicht 29.11.2026) und `minimatch` für ESLint
+    (`@typescript-eslint/typescript-estree`) 11.0.9 → 11.0.13. Es bleibt `minimatch` 10.2.6 in `@expo/fingerprint`
+    (mittel): Eine behobene 10er-Fassung gibt es nicht, auch das neueste `@expo/fingerprint` (0.22.0) verlangt `^10.2.6`,
+    und `npm audit fix --force` setzte Expo auf SDK 52 zurück – das wartet auf Expo (Aufgabe 22). Den nächsten
+    Expo-Patchstand (expo 58.1.4, expo-router 58.1.1) gibt es erst seit 16.12.2026; damit nicht einen Tag alte Pakete
+    unbeaufsichtigt hineinkommen, ebenfalls Aufgabe 22. Checks: App-Typecheck, Lint und 476 Tests, Web-Export,
+    Web-Rauchtest, Bundles für iOS und Android grün; `npx expo-doctor` meldet nur die sieben Pakete hinter dem
+    neuesten Patchstand von SDK 58 (gab es schon vorher).
+- [ ] **22. Abhängigkeiten nachziehen (frühestens 30.12.2026, dann vor der obersten offenen Aufgabe):** In `app/`
+  `npx expo install --fix` auf den dann neuesten Patchstand von SDK 58 (am 17.12.2026: expo 58.1.4, expo-router
+  58.1.1, react-native 0.88.2, react-native-screens 4.31.0, expo-file-system 58.0.18, expo-secure-store 58.0.4,
+  expo-status-bar 58.0.6) und `npx expo-doctor` ohne Fehler; danach `npm audit` – verlangt ein neues
+  `@expo/fingerprint` ein behobenes `minimatch`, ist das mit erledigt. Im Server `npm audit fix` für `vite` (kritisch,
+  aber nur der Entwicklungsserver von Vite, den hier niemand startet; `vite` kommt als Peer von `vitest`, die Lösung
+  brächte am 17.12.2026 vite 8.4.4 vom 15.12. und rolldown 1.5.1 vom 16.12.). Alle Checks samt `web:account`,
+  `web:e2e` und Bundles. Idee „Abhängigkeiten erst nach zwei Wochen“.
 
 ## Ideen und Erkenntnisse
 
+- **Zwei Wege zum Austauschen:** Im Plan gibt es jetzt „⇄ Tauschen“ am Gericht (plant ab dieser Woche neu) und im
+  Tagesdialog „⇄ Ersetzen“ (nur dieses Gericht, die anderen Tage bleiben). Beim Testen beobachten, ob das verwirrt; dann
+  „Tauschen“ in den Tagesdialog verlegen bzw. beides als ein Knopf mit der Wahl „nur dieses Gericht“ oder „Woche neu
+  planen“ (dazu passt „Rest der Woche neu berechnen“ aus V4.2 Teil 3). Gesehen bei V4.2 Teil 2. (19.12.2026)
+- **Abgehakte Zeile braucht nach einer Änderung mehr:** Tauschen, „Neu planen“ in derselben Woche und ab V4.2 das
+  Ändern eines Tages können die Packungen einer Zeile erhöhen, die schon abgehakt bzw. „🧺 im Vorrat“ ist (Häkchen hängen
+  an „Woche:Zutat“). Die Liste zeigt dann die neue Zahl als erledigt, die fehlende Packung fällt nicht auf. Beim Abhaken
+  bzw. Buchen die Packungen merken und bei mehr einen Hinweis „1 Packung mehr“ zeigen (und nur die Differenz buchen).
+  Gesehen bei V4.2 Teil 1. (19.12.2026)
+- **Hinweis „Als App nutzen“ unter iOS 26:** Seit iOS 26 steckt „Teilen“ in Safari hinter den drei Punkten neben der
+  Adresse (MacRumors-Anleitung „save Safari bookmark web app iPhone home screen“); die Karte sagt in fünf Sprachen noch
+  „Tippe unten auf „Teilen““. Text anpassen wie in `docs/TESTER.md` (drei Punkte, bei älteren iOS-Versionen unten das
+  Teilen-Symbol), mit Web-Rauchtest. Gesehen bei V0.4. (19.12.2026)
+- **`node --test <Ordner>` geht unter Node 22 nicht:** Node 22 nimmt Ordner nicht mehr als Ordner, sondern als
+  Muster und versucht sie als Datei zu laden (`MODULE_NOT_FOUND`). Die Kopfkommentare von `reports/make-report.cjs` und
+  `reports/make-report.test.cjs` nennen noch `node --test FoodTracker/reports/`; auf den Dateipfad umstellen wie hier oben
+  und im README. Gesehen bei V0.4. (19.12.2026)
+- **Tagesbericht kürzt mehrzeilige Notizen zu Aufgaben:** `reports/make-report.cjs` liest bei „  - TT.MM.JJJJ: …“ unter
+  einer nummerierten Aufgabe nur die erste Zeile – im Bericht vom 18.12.2026 endet die Notiz zu Aufgabe 18 deshalb mit
+  „… unter „Vorrang 0“ –“. Folgezeilen (vier Leerzeichen eingerückt) anhängen, mit Test in `make-report.test.cjs`.
+  (19.12.2026)
+- **Abbrechen auch ohne Video:** Beim Import aus einem Link, bei Foto, Kassenbon, Übersetzen und „Text verbessern“ gibt
+  es kein „Abbrechen“, und wer den Bildschirm verlässt, lässt die Anfrage weiterlaufen – die App hört nur nach 330 s auf
+  zu warten, der Server merkt nichts. Dafür in der App beim Verlassen bzw. mit einem Knopf die Anfrage abbrechen und im
+  Server das Signal der Anfrage (`c.req.raw.signal`; vorher prüfen, ob `@hono/node-server` es beim Trennen der Verbindung
+  auslöst und nicht schon nach dem Lesen des Inhalts) an die KI-Funktion geben – `AiRequest.signal` gibt es seit V0.3
+  Teil 5. (19.12.2026)
+- **Kosten abgebrochener Claude-Anfragen genauer:** Eine abgebrochene Anfrage an Claude zählt zum Monatsdeckel geschätzt
+  wie eine vollständige Antwort (ein Token je 3 Zeichen, 2600 je Bild, 2000 Tokens Antwort), weil die API ohne Antwort
+  keinen Verbrauch nennt. Mit Streaming nennt sie die Tokens der Eingabe gleich am Anfang und die der Antwort laufend –
+  damit ließe sich genau zählen, was bis zum Abbruch anfiel. Erst wichtig, wenn Claude eingeschaltet ist. (19.12.2026)
+
+- **Links in Rezepten nur mit https:** `z.string().url()` (zod 4) lässt jedes Schema durch, auch `javascript:` und
+  `data:` – bei `media.image.source` und `media.videos[].url` geteilter Rezepte, im Abgleich und in Admin-Änderungen;
+  `source.url` importierter Rezepte prüft der Server gar nicht. Die App öffnet diese Links mit `Linking.openURL`, in der
+  Web-Version über react-native-web als `window.open(url, "_blank", "noopener")`. Am 18.12.2026 in headless Chromium
+  nachgestellt: Ein `javascript:`-Link läuft so nicht (ohne „noopener“ hätte er die Sitzung aus dem localStorage
+  gelesen); Safari und Firefox nicht geprüft, auf iPhone und Android öffnet sich nichts. Vorschlag: Der Server nimmt in
+  Links nur `https://` bzw. `http://` an (`z.url({ protocol: /^https?$/ })`), die App öffnet nur solche – vor dem
+  Testteam sinnvoll, passt zu V0.3. (18.12.2026)
+- **Admin-Fotos in den Bildspeicher:** Ein eigenes Foto, das ein Admin einem Katalogrezept gibt, speichert der Server
+  als data-URI in `recipe_overrides`, und jede App lädt es beim Start mit `GET /api/recipes/overrides` (bis rund 700 KB
+  je Foto). Geteilte Rezepte und der Abgleich legen Fotos dagegen in den Bildspeicher (9.2). Besser ebenso: Datei im
+  Bildspeicher, in der Änderung nur der Pfad (dann wären auch eigene Pfade in V0.3 Teil 4 erlaubt), Datei weg beim
+  Zurücksetzen oder Ersetzen. Niedrige Priorität, solange nur Benjamin Admin ist. (18.12.2026)
+- **Admin-Änderungen frieren Foto und Videos ein:** Der Editor schickt bei jeder Admin-Änderung `media` mit (Foto und
+  alle Katalogvideos), auch wenn nur der Text geändert wurde; die Änderung ersetzt dann `media` des Katalogs. Neue
+  Videos aus `recipeVideos.ts` (Daueraufgabe „Videos je Sprache“) oder ein neues Katalogfoto erreichen so ein Rezept
+  nicht mehr. Besser: `media` nur schicken, wenn Foto oder eigener Videolink geändert wurden (mit Test). Niedrige
+  Priorität, solange nur Benjamin Admin ist. (18.12.2026)
+- **Einzelbilder aus Videos auf dem Handy in voller Größe:** Beim Rezept-Import aus einem gespeicherten Video begrenzt
+  die App die Einzelbilder nur im Browser auf 1280 Pixel (`FRAME_MAX_SIDE` in `lib/videoImport.ts`); auf iPhone und
+  Android liefert expo-video-thumbnails sie in voller Größe (eine Bildschirmaufnahme vom iPhone etwa 1290 × 2796). Wie
+  bei `scanPhoto` (V0.3 Teil 3) mit `ImageManipulator.manipulate(thumb.uri, { maxWidth: 1280, maxHeight: 1280 })`
+  verkleinert, wären es weniger Daten und mit Claude rund halb so viele Bild-Tokens. Niedrige Priorität: Einzelbilder
+  gehen nur noch an Server, die keine Videos annehmen, und bei Videos, die zum Hochladen zu groß oder zu lang sind
+  (`videoPlan`, 9.4 Teil 3). (18.12.2026)
+- **`web:account` einmal rot bei „Konto löschen“:** Am 18.12.2026 (V0.3 Teil 2b) lief der Test bis zum Schritt „Platz für
+  Fotos“ durch und wartete danach 30 Sekunden vergeblich auf „🗑️ Konto löschen“. Davor ruft er `page.goto(…/profile)`
+  auf, das Bildschirmfoto zeigte aber „Heute“ (0 kcal, „Als App nutzen“) – als wäre die Seite nach dem Laden wieder auf
+  „/“ gewechselt. Die App leitet nirgends von `/profile` dorthin um. Der zweite Lauf mit demselben Code war grün.
+  Seitdem nennt der Test bei einem Fehler die Seite und die letzten Navigationen; kommt es wieder, damit die Ursache
+  suchen. Niedrige Priorität, solange es selten bleibt. (18.12.2026)
+- **Anzeigename wirkt mit Konto nicht:** Mit Konto nimmt der Server beim Teilen und bei öffentlichen Fotos den Namen des
+  Kontos (`user.name`), nicht den Anzeigenamen aus dem Profil – und seit V0.3 Teil 2a geht beides nur noch mit Konto. Das
+  Feld „Anzeigename“ im Profil wirkt damit nirgends mehr, sein Hinweis „Wird angezeigt, wenn du Rezepte in der Community
+  teilst.“ stimmt nicht, und den Namen des Kontos kann man in der App nicht ändern. Vorschlag: Mit Konto ändert das Feld
+  den Namen des Kontos (`PATCH /api/auth/me` und `api.renameMe` gibt es schon; danach „Angemeldet als …“ und die
+  gespeicherte Sitzung nachziehen), ohne Konto das Feld ausblenden. Die Prüfung zu Aufgabe 13 in `web:account` tippt in
+  dieses Feld – mit umstellen. Mittlere Priorität, vor der Testversion für andere sinnvoll. (18.12.2026)
+- **Fotos ohne Platz nachreichen:** Hatte ein Foto im Abgleich keinen Platz (V0.3 Teil 1a/1b), steht sein Rezept bzw.
+  Foto ohne Bild im Konto, und das Gerät behält es. Schafft man danach Platz, geht es erst wieder mit, wenn sich das
+  Rezept bzw. Foto ändert; der Hinweis „Platz voll“ gilt nur für die Sitzung. Besser: Die App merkt sich solche Einträge
+  (lokales Bild ohne Pfad im Bildspeicher, nicht wartend) und schickt sie noch einmal, sobald `GET /api/storage` Platz
+  zeigt – eine Millisekunde neuer, wie beim Verlauf; der Hinweis bliebe dann auch nach einem Neustart, solange welche
+  warten. Mittlere Priorität: Bei 50 MB je Konto (rund 300 Fotos) trifft es Tester:innen selten. (18.12.2026)
+- **Platz für Fotos im Admin-Bereich:** Die Liste der Konten zeigt je Konto die Zahl der Fotos und geteilten Rezepte,
+  aber nicht, wie viel Platz es belegt. Mit `PhotoQuota.usage` (V0.3 Teil 1a) ginge „12,3 von 50 MB“ je Konto – hilft
+  Benjamin zu sehen, ob 50 MB passen, sobald Tester:innen dabei sind. Niedrige Priorität. (18.12.2026)
+- **Videos: zweiter Durchgang für die Lücken:** Seit 18.12.2026 ist jede Sprache einmal ganz durchgesehen; ohne Video
+  sind noch it 75, fr 36, es 35, en 5 und de 4 Rezepte. Ein zweiter Durchgang mit anderen Suchbegriffen (Landesname,
+  Hauptzutat, „ricetta“/„recette“/„receta“) fände vor allem auf Italienisch noch manches – niedrige Priorität, die App
+  bietet dort schon die YouTube-Suche in der Sprache an. (18.12.2026)
+- **KI-Einwilligung nur erfragen, wenn der Server eine KI hat:** Ohne KI (Render, `BETRIEB.ki` „keine“) fragt FoodTracker
+  vor der ersten KI-Funktion trotzdem, ob Daten an Claude oder ein Modell gehen dürfen, speichert das Ja seit V0.2 Teil 4
+  zum Nachweis, und erst die Anfrage meldet „keine KI eingerichtet“ – für Tester:innen verwirrend. Besser: Meldet
+  `/api/health` `ai.state: "not_configured"`, gleich den Hinweis zeigen, ohne zu fragen; dann kann der Satz dazu in B3
+  (ohne KI) entfallen. Gesehen bei V0.2 Teil 4. (17.12.2026)
+- **Zeitlimit beim Aufwachen von Render:** Gewöhnliche Anfragen brechen nach 10 Sekunden ab (`lib/api.ts`), Render
+  braucht nach 15 Minuten Ruhe bis zu einer Minute zum Aufwachen. Tippt man gleich nach dem Öffnen „Einverstanden“, „Ja,
+  sichern“ oder „Anmelden“, kann die erste Antwort „Der Server ist gerade nicht erreichbar“ sein; der zweite Versuch
+  klappt. Für Einwilligungen und Anmeldung 60 Sekunden wie beim Abgleich, oder die App weckt den Server beim Start
+  (`/api/health/live`) und zeigt „Server wird geweckt …“. Gesehen bei V0.2 Teil 4. (17.12.2026)
+- **Verlauf: Rezeptnamen über 300 Zeichen:** Beim Laden kürzt der Verlauf Namen auf 300 Zeichen, beim Aufnehmen aus dem
+  Plan (`daysBefore` in `lib/planHistory.ts`) noch nicht; eigene Rezepte dürfen bis 500 Zeichen heißen. Bis zum nächsten
+  Start nähme der Server so einen Tag nicht an – die App lässt ihn dann auf dem Gerät, statt den ganzen Abgleich scheitern
+  zu lassen. Beim Aufnehmen gleich kürzen (mit Test). Gesehen beim Abgleich des Verlaufs (V4.1 Teil 3). (10.12.2026)
+- **„Daten auf diesem Gerät löschen“ (Aufgabe 15) und der Verlauf:** Seit V4.1 Teil 3 gehen keine Löschmarken für den
+  Verlauf hoch; leert die Aufgabe den Verlauf auf dem Gerät, bleibt er im Konto und kommt nach dem nächsten Anmelden
+  zurück – wie geplant („das Konto bleibt“). Beim Bau darauf achten, dass das Leeren nicht über `update` vor dem Abmelden
+  läuft (sonst gingen bei den anderen Arten Löschmarken ins Konto). (10.12.2026)
+- **Vergangene Plan-Tage lassen sich noch ändern:** „⇄ Tauschen“ ist nur bei Gegessenem gesperrt – ein vergangenes, nicht
+  abgehaktes Gericht lässt sich also noch tauschen, und gibt es ein Rezept nicht mehr, plant Tauschen in derselben Woche
+  dessen Platz neu, auch an einem vergangenen Tag (`prepareReplan`). Der Verlauf (V4.1 Teil 2) übernimmt dann das neue Gericht für diesen
+  Tag. Gesehen beim Bau des Verlaufs. Mit V4.2 (Tage einzeln ändern) entscheiden, ob vergangene Tage änderbar bleiben
+  (z. B. „das habe ich stattdessen gegessen“) oder nur noch zum Ansehen sind. (09.12.2026)
+- **Safari löscht die Web-Version nach sieben Tagen ohne Besuch:** Laut WebKit (Blog vom 24.03.2020, „7-Day Cap on All
+  Script-Writeable Storage“) löscht Safari localStorage, IndexedDB und Service Worker einer Website nach sieben Tagen
+  Safari-Nutzung ohne Besuch dieser Website. Web-Apps auf dem Home-Bildschirm zählen eigene Tage, dort erwartet WebKit
+  kein Löschen. Wer die Web-Version im iPhone-Safari ohne Konto nutzt und eine Woche pausiert, verliert also Tagebuch,
+  Plan und Vorrat – trotz „Wird für immer gespeichert“ (V4.1). Ideen: in Safari (nicht als Home-Bildschirm-App) bei der
+  Ernährungshistorie ein Satz mit „Zum Home-Bildschirm hinzufügen“ bzw. Konto; `navigator.storage.persist()` als
+  installierte Web-App (WebKit gewährt es laut Blog vom 10.08.2023 z. B. Home-Bildschirm-Apps; Firefox fragt dafür nach,
+  deshalb nicht ungefragt beim Start). (09.12.2026)
+- **„1 Einträge“ in der Ernährungshistorie:** Die Liste der Tage zeigt bei einem Eintrag „650 kcal · 1 Einträge“
+  (Englisch „1 entries“), weil `profile.entries` keine Einzahl kennt. Gesehen auf den Screenshots für V4.1. Eine Form für
+  1 in allen fünf Sprachen (oder `Intl.PluralRules`), mit Test. (09.12.2026) Dasselbe bei den Sternen: „4 ★ · 1
+  Bewertungen“ (`feedback.avg`), gesehen beim Bau von „Bewertung zurücknehmen“ (11.12.2026).
+- **Gegessenes von heute kann nach dem Neuplanen andere Portionen zeigen:** Seit Aufgabe 14 bleibt Gegessenes beim
+  Tauschen und Neuplanen mit Rezept und Haken. Die Portionsgröße gilt im Planer aber je Tag (er passt sie an den
+  Kalorienbedarf aller Gerichte des Tages an): Werden Mittag- und Abendessen neu geplant, kann das gegessene Frühstück
+  danach eine andere Portionszahl und andere kcal zeigen. Das Tagebuch behält, was beim Abhaken galt, und der Vorrat
+  ist schon abgebucht – nur die Anzeige im Plan weicht ab. Idee: Portionen von Gegessenem übernehmen und die übrigen
+  Gerichte des Tages danach ausrichten. (09.12.2026)
+- **Knöpfe ragen bei 390 px über den Rand:** Unter 🍳 Rezepte bricht „📲 Aus Instagram/TikTok/YouTube“ neben „+ Eigenes
+  Rezept“ in zwei Zeilen um und ragt rechts hinaus, im Rezept-Import ist „📋 Einfügen“ neben dem Link-Feld abgeschnitten –
+  hell und dunkel gleich, aufgefallen bei den Screenshots für V3.4. Kürzer beschriften oder auf schmalen Bildschirmen
+  untereinander. (09.12.2026)
+- **Promo-Clips und Tagesbericht im alten Grün:** `marketing/clips/make-clips.cjs` und `reports/make-report.cjs` nehmen
+  noch #1E9E5A (der Bericht auch das alte Orange). Beim nächsten Clip auf die Farben aus `app/src/components/colors.ts`
+  umstellen. (09.12.2026)
+- **Dialoge im Kontrast-Test:** Der Web-Rauchtest misst den Kontrast auf allen Seiten, aber nicht in geöffneten
+  Dialogen (Tauschen, Einwilligung für die KI, Vorrat bearbeiten). Deren Farben kommen aus denselben Stilen; bei
+  Gelegenheit mitmessen. (09.12.2026)
+- **Google-Anmeldung im eigenen Build:** In Expo Go geht sie nicht (V3.3). Für einen eigenen Build die native
+  Anmeldung mit `react-native-nitro-google-signin` (bringt den Credential Manager von Android mit) oder
+  `@react-native-google-signin/google-signin` und Client-IDs für iOS und Android in `GOOGLE_CLIENT_IDS`; der Server
+  prüft die Tokens schon. Erst mit dem ersten eigenen Build angehen. (08.12.2026)
+- **Apple und ein Konto mit Passwort zur selben Adresse:** Seit V3.3 Teil 1 verknüpft Google nach dem Passwort statt
+  ein zweites Konto anzulegen; „Mit Apple anmelden“ legt in diesem Fall weiter ein eigenes Konto an (Apple gibt oft
+  eine Weiterleitungsadresse heraus, dann passt die Adresse ohnehin nicht). Bei Bedarf dieselbe Regel für Apple. (08.12.2026)
+- **Google im Profil verbinden und trennen:** Verknüpfen geht seit V3.3 nur beim Anmelden mit Google. Im Profil
+  anzeigen, ob Google verbunden ist, und „Google trennen“ anbieten (bzw. „Mit Google verbinden“ für angemeldete Konten
+  mit Passwort). (08.12.2026)
+- **Konto nur mit Google auf dem Handy:** Wer sein Konto im Browser mit Google anlegt, hat kein Passwort und kommt in
+  Expo Go nicht hinein: Dort geht Google nicht (V3.3 Teil 2), die Anmeldung mit Passwort findet zu der Adresse kein
+  Konto mit Passwort, und „Registrieren“ legt ein zweites Konto an, das Google danach nicht anmeldet (die
+  Google-Kennung gehört schon zum ersten). Im Profil „Passwort festlegen“ für Konten ohne Passwort anbieten. Bis dahin
+  sagt der Satz in Expo Go, erst mit E-Mail und Passwort zu registrieren und Google danach im Browser zu verknüpfen –
+  das klappt nur in dieser Reihenfolge. (09.12.2026)
+- **Lange KI-Anfragen über den Tunnel (Weg a):** Foto, Kassenbon, Link-Import, Übersetzen, „Text verbessern“ und
+  KI-Wünsche warten in einer einzigen Anfrage auf die Antwort; über Cloudflare Tunnel bricht die nach rund zwei Minuten
+  ohne Antwort ab (524). Mit Grafikkarte reicht das, rechnet Ollama aber auf dem Prozessor (V3.1), kommen Antworten
+  über den Tunnel nie an. Robuster wie beim Video-Import: Hintergrundauftrag mit Statusabfrage, zuerst für den
+  Link-Import. Erst angehen, wenn Benjamin Weg (a) einrichtet und die Grafikkarte nicht hilft. (08.12.2026)
+- **Originallink importierter Videos verschwindet:** Beim Test am 08.12. aufgefallen – importiert man ein Video, das als
+  Katalogvideo in einer anderen Sprache bekannt ist, zeigt das importierte Rezept den Originallink nicht
+  (`videosForLanguage` filtert ihn über `known` heraus). Originalbeiträge eines Imports sollten immer sichtbar bleiben.
+  (08.12.2026)
+- **Plan unter dem Kalorienziel, wenn Mahlzeiten fehlen:** Beim Test am 08.12. zeigte der Plan bei Ziel 3100 kcal im
+  Schnitt nur 1881 kcal pro Tag (vegetarisch, nur Frühstück und Abendessen, 1,5 Portionen). Prüfen, ob der Planer die
+  Portionen an das Ziel anpasst, wenn Mahlzeiten fehlen. (08.12.2026)
+- **Integrierter Browser der Claude-App:** Dort erreicht die Web-App auf Port 8081 den Server auf Port 3000 nicht
+  (Anfragen an einen zweiten lokalen Port werden blockiert); in Chrome und Edge geht es. Nur ein Hinweis für Tests, kein
+  Fehler der App. (08.12.2026)
+- **Grün als Textfarbe hat zu wenig Kontrast:** `colors.primary` (#1E9E5A) hat auf Weiß 3,4 : 1 und auf
+  `colors.selected` 2,9 : 1 (empfohlen ab 4,5 : 1) – aktive Tab-Beschriftung, Abzeichen, Zusätze im Plan, Links; weiße
+  Schrift auf grünen Knöpfen ebenso (fette 15 px zählen noch als kleiner Text). `colors.primaryDark` (#14774A) hätte
+  5,6 : 1. Für Text auf `primaryDark` umstellen und den Kontrasttest in `app/test/colors.test.ts` auf alle Textfarben
+  erweitern; dabei auch `colors.muted` auf dem Hintergrund (4,4 : 1, auf Weiß 4,8 : 1). (08.12.2026)
+- **Katalog auf Englisch britisch:** Die App-Texte sind seit 08.12. amerikanisch wie der Store-Eintrag „English (U.S.)“,
+  Rezepte und Zutaten auf Englisch aber britisch in Schreibweise und Wortschatz (yoghurt, chilli, aubergine, courgette,
+  coriander, spring onions, minced beef, prawns, rocket, beetroot, tomato purée …). Bei Gelegenheit amerikanisch
+  (yogurt, chili, eggplant, zucchini, cilantro, scallions, ground beef, shrimp, arugula, beets, tomato paste …) – betrifft
+  Namen, Zutaten und Schritte in `server/src/data/`, die Suche nach englischen Videos und deren Tests. Niedrige
+  Priorität: Verständlich ist beides. (08.12.2026)
 - **Store-Builds ohne „Bald verfügbar“:** Apple lehnt Platzhalter und unfertige Funktionen ab (Richtlinie 2.1(a)). Ohne
   Server zeigt die App aber bei Foto-Erkennung, Import, Community, Anmeldung usw. „🚧 Bald verfügbar“. Vor dem ersten
   Einreichen bei Apple entweder mit fester Server-Adresse bauen (`EXPO_PUBLIC_API_URL` in der EAS-Umgebung production)
@@ -975,14 +2552,21 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   `expo-dev-client`. Danach startet `npx expo start` im Modus für Development Builds, und der QR-Code öffnet nicht mehr
   Expo Go. Dann in `start-test.cmd` `npx expo start --go` nehmen (Batch-Regel beachten: alles nach `git pull` im
   Klammerblock) oder `expo-dev-client` erst gar nicht ins Repository nehmen. (05.12.2026)
-- **npm audit in `app/`:** `cross-spawn` 7.0.6 (kritisch, nur Windows: Befehle bzw. Argumente beim Starten von
+- ✅ **npm audit in `app/`:** `cross-spawn` 7.0.6 (kritisch, nur Windows: Befehle bzw. Argumente beim Starten von
   Batch-Dateien) über ESLint und `@expo/cli`, dazu `minimatch` in `@expo/fingerprint` (mittel). Betrifft Werkzeuge auf dem
   Laptop, nicht die App selbst; behoben in `cross-spawn` 7.1.x, veröffentlicht am 29.11.2026 vom bisherigen Maintainer.
   Ab etwa 13.12. (zwei Wochen alt) mit `npm audit fix` bzw. dem nächsten Expo-Update anheben und alle Checks laufen
-  lassen; der Server meldet nichts. (05.12.2026)
-- **Englische App-Texte mischen Schreibweisen:** `src/i18n/en.ts` hat „favourite“ und „favorite“, „catalogue“ und
+  lassen; der Server meldet nichts. (05.12.2026) Erledigt 17.12.2026: `cross-spawn` 7.1.2 und `minimatch` 11.0.13 für
+  ESLint (Aufgabe 21); `minimatch` in `@expo/fingerprint` wartet auf Expo (Aufgabe 22).
+- **Abhängigkeiten erst nach zwei Wochen:** Am 17.12.2026 meldet `npm audit` im Server `vite` 8.3.4 als kritisch (der
+  Entwicklungsserver von Vite ist übers Netz angreifbar; hier läuft er nicht, `vite` kommt nur als Peer von `vitest`
+  mit), und `npx expo-doctor` in `app/` findet sieben Pakete hinter dem neuesten Patchstand von SDK 58. Die Lösungen
+  sind ein bis zwei Tage alt (vite 8.4.4, rolldown 1.5.1, expo 58.1.4, expo-router 58.1.1); wie bei `cross-spawn`
+  erst nach etwa zwei Wochen übernehmen, damit eine fehlerhafte oder kompromittierte Fassung nicht unbeaufsichtigt
+  hineinkommt – Aufgabe 22, frühestens 30.12.2026. (17.12.2026)
+- ✅ **Englische App-Texte mischen Schreibweisen:** `src/i18n/en.ts` hat „favourite“ und „favorite“, „catalogue“ und
   „catalog“ nebeneinander. Die Store-Texte nehmen amerikanisches Englisch (Eintrag „English (U.S.)“); die App bei
-  Gelegenheit auf eine Schreibweise bringen. (05.12.2026)
+  Gelegenheit auf eine Schreibweise bringen. (05.12.2026) Erledigt 08.12.2026: alle App-Texte amerikanisch (favorite, catalog, analyze, recognize, canceled), ein Test findet britische Schreibweisen (Aufgabe 12). Rezepte und Zutaten auf Englisch sind noch britisch – eigener Punkt „Katalog auf Englisch britisch“.
 
 - **KI-Budget im Profil und im Admin-Bereich zeigen:** Seit Punkt 9, Teil 3 kennt der Server den Stand je Konto und
   Monat (`server/src/ai/budget.ts`). Das Profil könnte „KI diesen Monat: 0,42 $ von 1 $“ zeigen (wie im
@@ -1013,11 +2597,13 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   auf dem Server ginge auch eine Antwort direkt aus der App (mit Absender `SMTP_FROM`) – erst, wenn es Tester:innen
   gibt und Benjamin das möchte. (04.12.2026)
 
-- **Katalogfotos nur über `recipeImages.ts` ändern:** Admins können über `PUT /api/admin/recipes/:id` auch `media` eines
+- ✅ **Katalogfotos nur über `recipeImages.ts` ändern:** Admins können über `PUT /api/admin/recipes/:id` auch `media` eines
   Katalogrezepts ändern (die Admin-Ansicht der App bietet das nicht an). Ein so gesetztes Foto mit fremder Adresse lädt
   die App wieder von dort – der Anbieter erführe die IP-Adresse, und Abschnitt 4 der Datenschutzerklärung stimmte nicht
   mehr. Neue Katalogfotos deshalb in `server/src/data/recipeImages.ts` eintragen und `cd server && npm run
   photos:recipes` laufen lassen; bei Gelegenheit fremde Bildadressen in Admin-Änderungen ablehnen. (04.12.2026)
+  Erledigt 18.12.2026: V0.3 Teil 4 – der Server nimmt nur Katalogfotos (mit deren Bildnachweis) und eigene Fotos als
+  data-URI an, alles andere mit `400 foreign_image`.
 - **Checks bei jedem Push (GitHub Actions):** Ein Workflow, der bei Pushes auf `claude/nightly` und bei PRs `npm run
   check` in `app/` und `server/` laufen lässt (für öffentliche Repositories kostenlos) – Benjamin sähe im PR ein grünes
   Häkchen statt nur der Tabelle, und ein Fehler fiele auch auf, wenn ein Lauf die Checks übersieht. Später ebenso
@@ -1078,28 +2664,34 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Video-Import im Hintergrund weiterlaufen lassen:** Verlässt man den Import-Bildschirm, bricht die App den Auftrag ab
   (sonst fragte niemand mehr nach, das Ergebnis verfiele nach 30 Minuten). Schöner wäre: weiter auswerten, das Rezept
   später als Hinweis anbieten (Auftrags-ID im Speicher, beim nächsten Start nachfragen). (04.12.2026)
-- **Abbrechen während der KI-Antwort:** „Abbrechen“ beendet ffmpeg und Whisper sofort, eine laufende Anfrage an die KI
+- ✅ **Abbrechen während der KI-Antwort:** „Abbrechen“ beendet ffmpeg und Whisper sofort, eine laufende Anfrage an die KI
   aber nicht (`Ai.generate` kennt kein AbortSignal) – das Ergebnis wird nur verworfen. Bei Claude kostet die Anfrage
-  trotzdem. (04.12.2026)
+  trotzdem. (04.12.2026) Erledigt 19.12.2026: V0.3 Teil 5 – „Abbrechen“ trennt die Verbindung zu Claude, Ollama und auch
+  Whisper (die Spracherkennung lief bis dahin ebenfalls weiter); abgebrochene Anfragen an Claude zählen geschätzt zum
+  Monatsdeckel.
 
-- **Speicherplatz je Konto begrenzen:** Ein Konto darf heute bis zu 3000 eigene Rezepte mit Foto (je bis rund 1,5 MB)
+- ✅ **Speicherplatz je Konto begrenzen:** Ein Konto darf heute bis zu 3000 eigene Rezepte mit Foto (je bis rund 1,5 MB)
   und 2000 „Nur ich“-Fotos speichern – mehrere GB; Konten sind kostenlos (10 pro Stunde und Adresse). Bei Neon gratis
   (5 GB Fotos, 1 GB Datenbank) könnte so jemand den Speicher füllen. Vor dem Start für andere eine Grenze in Bytes je
-  Konto (z. B. 200 MB Fotos) im Bildspeicher mitzählen und mit `413 sync_full` melden. (27.11.2026)
-- **Fotos ohne Konto:** Fotos für die Galerie gehen auch ohne Konto (5 je Gerät und Rezept, Geräte-IDs frei erfindbar);
+  Konto (z. B. 200 MB Fotos) im Bildspeicher mitzählen und mit `413 sync_full` melden. (27.11.2026) Erledigt
+  18.12.2026: 50 MB je Konto im Server (V0.3 Teil 1a, `PHOTO_QUOTA_MB`) – im Abgleich ohne das neue Foto statt `413
+  sync_full`, bei Galerie und Teilen `413 storage_full`; die Anzeige in der App kam am selben Tag mit Teil 1b.
+- ✅ **Fotos ohne Konto:** Fotos für die Galerie gehen auch ohne Konto (5 je Gerät und Rezept, Geräte-IDs frei erfindbar);
   seit 9.3 bremst nur noch die Grenze von 60 Uploads pro Stunde und Adresse. Für einen Server für andere überlegen,
   öffentliche Fotos und geteilte Rezepte nur mit Konto anzunehmen (Moderation und Löschen hängen dann an einem Konto).
-  (27.11.2026)
+  (27.11.2026) Erledigt 18.12.2026: öffentliche Fotos und geteilte Rezepte nur mit Konto, in der App (V0.3 Teil 2a)
+  und im Server (Teil 2b, sonst `401 account_required`); Älteres ohne Konto lässt sich weiter löschen.
 - **KI-Kosten für alle zusammen:** `AI_REQUESTS_PER_HOUR` bremst je Adresse und Konto. Eine Obergrenze für alle zusammen
   (z. B. pro Tag, `AI_REQUESTS_PER_DAY`) gegen eine überraschende Rechnung mit der Claude-API, dazu Kosten je Anfrage im
   Protokoll – gehört zu Punkt 9 („KI-Kosten im Server begrenzen“). (27.11.2026)
 - **Rate-Limits nur im Speicher:** Zählt jede Instanz für sich und beginnt nach einem Neustart von vorn – bei Render
   gratis (eine Instanz, Neustart nach dem Schlafen) reicht das. Mit mehreren Instanzen die Zähler in die Datenbank
   legen. (27.11.2026)
-- **Fotos für die Erkennung verkleinern:** „Mahlzeit fotografieren“ und „Kassenbon“ schicken das Foto mit Qualität 0,5,
+- ✅ **Fotos für die Erkennung verkleinern:** „Mahlzeit fotografieren“ und „Kassenbon“ schicken das Foto mit Qualität 0,5,
   aber in voller Größe (bis rund 5 MB als Base64; Claude nimmt höchstens 5 MB je Bild und rechnet ohnehin auf etwa
   1600 px herunter). Vorher auf etwa 1600 px verkleinern (`expo-image-manipulator`, wie bei eigenen Fotos) – schneller,
-  billiger, weniger Daten. (27.11.2026)
+  billiger, weniger Daten. (27.11.2026) Erledigt 18.12.2026: V0.3 Teil 3 – schon beim Laden verkleinert und als JPEG,
+  Mahlzeit bis 1600, Kassenbon bis 2576 Pixel (so viel liest Claude seit Claude 4.7); Unlesbares geht nicht hinaus.
 
 - **Datenbank vom Laptop zu Postgres umziehen:** Die Fotos zieht `npm run photos:copy` um, die Datenbank nichts. Wer vom
   Laptop (SQLite) zu einem Server mit Neon wechselt, beginnt mit einer leeren Datenbank: Konten müssen neu registriert
@@ -1115,10 +2707,10 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **„Passwort vergessen?“ auf Render gratis:** Render sperrt dort die Mail-Ports 25, 465 und 587, Gmail geht nicht.
   `SERVER-HOSTING.md` nennt Port 2525 (z. B. Brevo) – ungeprüft, und der Server verlangt dort STARTTLS (`requireTLS`).
   Sicherer Ausweg: Versand über die HTTP-Schnittstelle eines Mail-Dienstes als zweite Art von `Mailer`. (27.11.2026)
-- **KI-Fehlertexte nennen den Laptop:** „Läuft Ollama auf dem Server-Rechner?“ (`errors.ai_unavailable`) und „Anleitung
+- ✅ **KI-Fehlertexte nennen den Laptop:** „Läuft Ollama auf dem Server-Rechner?“ (`errors.ai_unavailable`) und „Anleitung
   im README“ (`errors.ai_not_configured`) passen für Tester:innen eines Servers im Internet nicht. Vor 9.5 allgemeiner
   formulieren (fünf Sprachen), z. B. „Die KI ist gerade nicht erreichbar. Bitte später noch einmal versuchen.“
-  (27.11.2026)
+  (27.11.2026) Erledigt 08.12.2026: allgemein in fünf Sprachen, auch ohne „lokale KI“, Modell und ffmpeg; den Grund schreibt der Server ins Serverfenster (Aufgabe 12).
 - **Wege aus `SERVER-HOSTING.md` mit echten Diensten ungeprüft:** Weiterleitung, Schlüssel und Dev-Login-Sperre sind mit
   Tests und einem nachgebauten Ollama geprüft; Cloudflare Tunnel, Tailscale Funnel, Render und Neon selbst erst, wenn
   Benjamin dort einrichtet (9.5). Dabei prüfen: Sieht das Rate-Limit hinter Render und Tailscale Funnel die echten
@@ -1180,10 +2772,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Server-Seite in Expo Go ungeprüft:** Tastatur für Adressen, „Prüfen und verwenden“ und der Wechsel sind im Browser
   geprüft (`npm run web:account` mit zweitem Test-Server), die Bundles für iOS und Android bauen – auf iPhone und Android
   selbst nicht. Benjamin im PR gebeten. (27.11.2026)
-- **Pages-Version mit Server:** Setzt Benjamin die Repository-Variable `FOODTRACKER_API_URL`, baut der Pages-Workflow
+- ✅ **Pages-Version mit Server:** Setzt Benjamin die Repository-Variable `FOODTRACKER_API_URL`, baut der Pages-Workflow
   mit Server – dann verlangt `npm run web:pages` auch Teil B der Datenschutzerklärung ohne Platzhalter und bricht sonst
   ab (gewollt). Vorher Teil B ausfüllen und `CORS_ORIGINS=https://bennitut.github.io` am Server setzen (9.3).
-  (27.11.2026)
+  (27.11.2026) – erledigt 18.12.2026: Teil B ist ohne Platzhalter (Schluss von V0.2), `CORS_ORIGINS` steht im
+  Docker-Image; seit dem Kontaktformular im Impressum ist die Variable Pflicht – anlegen muss sie Benjamin bzw. Claude
+  im Chat (steht im PR).
 - ✅ **Neuere App, älterer Server:** Kennt der Server eine Art des Abgleichs nicht (z. B. `photos` mit einem noch laufenden
   älteren Server-Fenster), lehnt er die ganze Anfrage mit 400 ab (`UserDataSyncBody` ist `strict`) – dann gleicht gar
   nichts ab, die App versucht es jede Minute. Nur den Server nachsichtig zu machen, reicht nicht: Die App zählt eine Art
@@ -1230,19 +2824,20 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Fotos eigener Rezepte sind über ihren Pfad ohne Anmeldung abrufbar:** wie die Galerie – der Schlüssel ist eine
   zufällige UUID, den Pfad bekommt nur das Konto (Datenschutz B7 sagt es so). Strenger wäre, private Fotos nur mit
   Sitzungstoken auszuliefern (in der App `Image` mit `headers`, im Browser über `fetch` und eine Blob-Adresse). (27.11.2026)
-- **Chips melden ihren Zustand im Browser nicht:** `Chip` in `components/ui.tsx` nutzt `accessibilityState={{ selected,
+- ✅ **Chips melden ihren Zustand im Browser nicht:** `Chip` in `components/ui.tsx` nutzt `accessibilityState={{ selected,
   disabled }}` – im Browser wirkungslos (siehe oben). Auf `aria-selected`/`aria-disabled` umstellen und danach alle
-  Rauchtests laufen lassen (Playwright behandelt `aria-disabled` als „nicht anklickbar“). (27.11.2026)
+  Rauchtests laufen lassen (Playwright behandelt `aria-disabled` als „nicht anklickbar“). (27.11.2026) Erledigt 08.12.2026: `aria-pressed` im Browser, `aria-selected`/`aria-disabled` in der App; `aria-disabled` setzt Pressable im Browser schon selbst. Rauch-, Ende-zu-Ende- und Konto-Test grün (Aufgabe 12).
 - **Vorrat auf zwei Geräten ohne Verbindung:** Je Vorratsposten gilt die zuletzt geänderte Menge. Kocht man auf zwei
   Geräten offline aus demselben Posten, fehlt danach ein Abzug (bzw. ein Nachzählen geht verloren). Für eine Person mit
   einem Handy selten; falls nötig, Abzüge als Buchungen (je Buchung ein Eintrag) statt des Stands abgleichen. (27.11.2026)
 - **Sprache und Region gelten mit Konto auf allen Geräten:** Sie stehen in den Einstellungen und werden mit abgeglichen
   (stellt man am iPhone zum Testen Englisch ein, ist auch der Laptop danach englisch). Falls Benjamin das pro Gerät will:
   `language` und `region` in `recordsOf` weglassen und beim Übernehmen behalten. (27.11.2026)
-- **Textfelder zeigen nach einem Abgleich den alten Text:** Wünsche im Plan und Anzeigename im Profil sind
+- ✅ **Textfelder zeigen nach einem Abgleich den alten Text:** Wünsche im Plan und Anzeigename im Profil sind
   unkontrollierte Felder (`defaultValue`); kommt ein neuer Wert von einem anderen Gerät, steht im offenen Feld bis zum
   nächsten Öffnen der alte – tippt man dann weiter, gilt wieder der alte Text plus Eingabe. Kontrolliert machen oder mit
-  `key` neu aufbauen, wenn der Wert von außen kommt. (27.11.2026)
+  `key` neu aufbauen, wenn der Wert von außen kommt. (27.11.2026) Erledigt 09.12.2026: kontrolliertes Feld
+  `SyncedInput`, Ende-zu-Ende-Test mit zwei Browsern (Aufgabe 13).
 - **Bestellungen werden nicht abgeglichen:** `orders` (Demo-Lieferdienst) bleiben auf dem Gerät; was eine Bestellung in
   den Vorrat bucht, gleicht der Vorrat ab, und „in den Vorrat gebucht“ verhindert doppeltes Buchen auch auf anderen
   Geräten. Mit einem echten Lieferdienst neu ansehen. (27.11.2026)
@@ -1349,21 +2944,21 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Pages-Workflow nach dem Mergen rot, bis das Impressum ausgefüllt ist:** gewollt – `npm run web:pages` bricht ab und
   listet die fehlenden Angaben im Protokoll; GitHub schickt dann eine Mail „workflow failed“. Nach dem Eintragen läuft
   er beim nächsten Push von selbst (oder „Re-run jobs“). (24.11.2026)
-- **Anzeigename im Profil ohne Server ohne Wirkung:** Unter „Über dich“ steht „Wird angezeigt, wenn du Rezepte in der
+- ✅ **Anzeigename im Profil ohne Server ohne Wirkung:** Unter „Über dich“ steht „Wird angezeigt, wenn du Rezepte in der
   Community teilst.“ – der Name wird nur fürs Teilen und für öffentliche Fotos genutzt, beides gibt es ohne Server
-  nicht. Ohne Server ausblenden oder den Hinweis anpassen. (24.11.2026)
+  nicht. Ohne Server ausblenden oder den Hinweis anpassen. (24.11.2026) Erledigt 08.12.2026: ohne Server ausgeblendet, Rauchtest (Aufgabe 12).
 - **„Bald verfügbar“ gibt es nur ohne Server-Adresse:** In Expo Go und mit `npx expo start` + Taste `w` kennt die App
   immer eine (der Rechner, Port 3000) und meldet ohne laufenden Server weiter „Keine Verbindung zum Server.“ – gewollt,
   beim Entwickeln soll ein fehlender Server auffallen. Den Offline-Modus der Web-Version sieht man lokal mit
   `npm run web:export` und `npx expo serve` (liefert `dist/` aus; Direktlinks wie `/plan` geben dort 404, also bei `/`
   anfangen). Ein Schalter wie `EXPO_PUBLIC_API_URL=off` für Expo Go wäre machbar, falls Benjamin das braucht. (24.11.2026)
-- **Tab-Leiste auf Französisch abgeschnitten:** Bei 360 px Breite stehen dort „Aujour…“ und „Provisi…“ (Heute, Vorrat);
+- ✅ **Tab-Leiste auf Französisch abgeschnitten:** Bei 360 px Breite stehen dort „Aujour…“ und „Provisi…“ (Heute, Vorrat);
   auf Deutsch passt alles. Kürzere Beschriftungen oder etwas kleinere Schrift prüfen, auch auf Italienisch und Spanisch.
-  (24.11.2026)
-- **Kontrast von Orange auf Hellorange:** `colors.warning` (#D9822B) hat auf `colors.accentTint` nur 2,6 : 1 und auf
+  (24.11.2026) Erledigt 08.12.2026: 58 statt 50 px für die Beschriftung, auf Französisch 10 px; Rauchtest bei 360 px in fünf Sprachen (Aufgabe 12). In Expo Go auf einem kleinen Android-Handy noch nicht gesehen.
+- ✅ **Kontrast von Orange auf Hellorange:** `colors.warning` (#D9822B) hat auf `colors.accentTint` nur 2,6 : 1 und auf
   Weiß 2,9 : 1 (empfohlen ab 4,5 : 1), z. B. „⚠️ bald verbrauchen“ unter „Könnte schlecht werden“ und die
   Resthaltbarkeit im Vorrat. Der neue Hinweis „Bald verfügbar“ nimmt deshalb #A0561A (4,9 : 1). Bei Gelegenheit
-  `colors.warning` für Text abdunkeln. (24.11.2026)
+  `colors.warning` für Text abdunkeln. (24.11.2026) Erledigt 08.12.2026: `colors.warning` = #A0561A, `warningText` entfällt, Test nach WCAG (Aufgabe 12).
 - ✅ **Fotos verschwinden an der Quelle:** Zwei Flickr-Fotos gab es am 24.11.2026 nicht mehr (Pancakes, Tofu-Gemüse-Pfanne,
   jetzt Platzhalter). Dann zeigt die App ein leeres Bild, und der Link unter dem Foto führt ins Leere. Ab und zu prüfen
   (z. B. monatlich) oder die Fotos langfristig selbst ausliefern (siehe Datenschutz). Die Fotos der übrigen Rezepte
@@ -1427,10 +3022,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Letzter Admin bei Postgres:** Entmachten sich zwei Admins gleichzeitig gegenseitig, kann das bei Postgres beides
   klappen (Standard-Isolation READ COMMITTED); bei SQLite laufen Transaktionen nacheinander. Unwahrscheinlich, bei Bedarf
   mit `SELECT … FOR UPDATE` lösen. (27.11.2026)
-- **Nach „Konto löschen“ geht die Historie wieder in die Sicherung pro Gerät:** Ohne Konto sichert die App das Tagebuch
+- ✅ **Nach „Konto löschen“ geht die Historie wieder in die Sicherung pro Gerät:** Ohne Konto sichert die App das Tagebuch
   automatisch unter der Geräte-ID (so gewünscht, 8.2). Wer sein Konto löscht, damit seine Daten vom Server verschwinden,
   hat die Historie danach also wieder dort, nur unter der Geräte-ID. Zusammen mit „Sicherung der Historie startet ohne
-  Nachfrage“ lösen: Sicherung abschaltbar machen und beim Löschen mit ausschalten. (26.11.2026)
+  Nachfrage“ lösen: Sicherung abschaltbar machen und beim Löschen mit ausschalten. (26.11.2026) Erledigt 11.12.2026: Die
+  Sicherung läuft nur nach „Ja, sichern“, nach „Konto löschen“ bleibt sie aus, bis man sie im Profil wieder einschaltet
+  (V0.2 Teil 2a; `web:account` prüft, dass danach nichts unter der Geräte-Kennung auf dem Server landet).
 - ✅ **Geräte-ID ließ sich als fremdes Konto ausgeben:** Der Server nahm als `X-Device-Id` jede Zeichenkette mit 8 bis
   100 Zeichen. Ohne Anmeldung handelt er unter der Geräte-ID, mit Anmeldung unter „user:<Konto-ID>“ – und die Konto-IDs
   stehen im Nutzerverzeichnis. Mit `X-Device-Id: user:<ID>` konnte man so ohne Passwort die Fotos und geteilten Rezepte
@@ -1454,19 +3051,20 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **„Passwort vergessen?“ mit echter Mail ungeprüft:** Der Konto-Test im Browser geht bis zum falschen Code (die Mail
   geht dort ins Leere), den richtigen Code prüfen die Server-Tests. Mit einem Gmail-App-Passwort in `server/.env` einmal
   von Hand ausprobieren. (26.11.2026)
-- **Mail mit dem Code duzt auf Französisch:** Die App siezt auf Französisch („vous“), die Mail zum Zurücksetzen duzt
-  („ton mot de passe“, `server/src/mail/mailer.ts`). Bei Gelegenheit angleichen. (26.11.2026)
+- ✅ **Mail mit dem Code duzt auf Französisch:** Die App siezt auf Französisch („vous“), die Mail zum Zurücksetzen duzt
+  („ton mot de passe“, `server/src/mail/mailer.ts`). Bei Gelegenheit angleichen. (26.11.2026) Erledigt 08.12.2026: „votre code“, „Saisissez-le“, Server-Test (Aufgabe 12).
 - **Admin-Änderungen frieren die Videos eines Rezepts ein:** `applyOverrides` ersetzt `media` als Ganzes. Speichert ein
   Admin ein Katalogrezept, erscheinen später ergänzte Videos in anderen Sprachen bei diesem Rezept nicht. Erst mit Server
   und Admin-Konten relevant; Lösung: im Patch nur geänderte Medien speichern oder Katalogvideos beim Anwenden ergänzen.
   (24.11.2026)
 - **Suche im Tausch-Dialog:** Ohne Einschränkungen passen fast 190 Rezepte; trotz „Mehr anzeigen“ ist das viel Blättern.
   Ein Suchfeld wie in „Entdecken“ wäre eine neue Funktion – erst nach dem Mergen. (24.11.2026)
-- **Tauschen in der laufenden Woche plant die schon vergangenen Tage dieser Woche mit:** Dort kann danach ein
+- ✅ **Tauschen in der laufenden Woche plant die schon vergangenen Tage dieser Woche mit:** Dort kann danach ein
   anderes Gericht stehen, auch bei schon als gegessen markierten (der Haken hängt am Platz, nicht am Rezept). „Neu
   planen“ an einem späteren Tag beginnt einen neuen Monat und setzt Gegessenes zurück, auch das von heute. Idee:
   Vergangenes und Gegessenes beim Neuplanen wie fixiert behandeln. Achtung: Der Planer setzt bei fixierten Gerichten
-  `locked: true` (zeigt 🔒), das müsste danach wieder weg. (24.11.2026)
+  `locked: true` (zeigt 🔒), das müsste danach wieder weg. (24.11.2026) Erledigt 09.12.2026: Vergangenes und Gegessenes
+  bleiben ohne 🔒, der Haken wandert mit dem Gericht, Tauschen ist bei Gegessenem gesperrt (Aufgabe 14).
 - **Tests der App (`app/test/`):** TypeScript 6 bindet `@types/*` nicht mehr automatisch ein; die Tests haben deshalb
   eine eigene `test/tsconfig.json` mit Node-Typen, der App-Code bleibt ohne (damit nichts aus Node hineinrutscht).
   Zeitzonen stellen die Tests über `process.env.TZ` um (unter Windows noch nicht ausprobiert). Klappt das nicht,
@@ -1513,13 +3111,17 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   Anthropics Vorgaben für Produkte, die Minderjährige nutzen können
   (https://support.claude.com/en/articles/9307344) – die App hat kein Mindestalter (Vorrang 2, Antwort 3). Vor dem Start
   des Servers für andere prüfen. (25.11.2026)
-- **Einwilligung nachweisen:** Art. 7 Abs. 1 DSGVO verlangt, dass der Verantwortliche eine Einwilligung nachweisen kann.
+- ✅ **Einwilligung nachweisen:** Art. 7 Abs. 1 DSGVO verlangt, dass der Verantwortliche eine Einwilligung nachweisen kann.
   Heute liegt sie nur auf dem Gerät (Fassung und Zeitpunkt); der Server sieht sie bei jeder KI-Anfrage im Header
   `X-AI-Consent`, speichert sie aber nicht. Mit der Speicherschicht aus 9.2 je Konto bzw. Geräte-ID Fassung, Zeitpunkt
-  und Widerruf speichern (ohne Inhalte der Anfragen). (26.11.2026)
-- **Einwilligung gilt pro Gerät:** Wer sich auf einem fremden Gerät anmeldet, auf dem schon jemand den KI-Funktionen
+  und Widerruf speichern (ohne Inhalte der Anfragen). (26.11.2026) Erledigt 17.12.2026: Seit V0.2 Teil 1 speichert der
+  Server Zustimmung und Widerruf je Konto bzw. Gerät mit Fassung und Zeitpunkt, ohne Inhalte; seit Teil 4 schickt die App
+  auch die zu den KI-Funktionen hin und trägt eine ältere Zustimmung einmal nach.
+- ✅ **Einwilligung gilt pro Gerät:** Wer sich auf einem fremden Gerät anmeldet, auf dem schon jemand den KI-Funktionen
   zugestimmt hat, wird nicht noch einmal gefragt (wie bei „Geteilte Geräte“). Mit 9.2 könnte die Einwilligung zum Konto
-  wandern: beim Anmelden die des Kontos übernehmen bzw. fragen. (26.11.2026)
+  wandern: beim Anmelden die des Kontos übernehmen bzw. fragen. (26.11.2026) Erledigt 17.12.2026 (V0.2 Teil 4): Die
+  Antwort gilt je Besitzer; nach der Anmeldung gilt die des Kontos, wer sich mit einem anderen Konto anmeldet, wird
+  gefragt. Die Antwort eines Geräts ohne Konto kommt beim Anmelden ins Konto (wie Tagebuch und Sterne).
 - **Fassung der Einwilligung erhöhen:** Ändert sich, was an wen geht (z. B. ein neuer KI-Anbieter, der Reel-Import aus
   9.4 mit Ton und Standbildern), `AI_CONSENT_VERSION` in `app/src/lib/aiConsent.ts` und `server/src/ai/consent.ts`
   gemeinsam erhöhen und die Texte im Dialog (`aiConsent.*`, fünf Sprachen) und in B3 anpassen – dann fragt die App neu.
@@ -1542,11 +3144,16 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **scrypt auf sehr kleinen Servern:** Eine Passwort-Prüfung kostet hier rund 0,2 s und 32 MiB; auf einem Gratis-Server
   mit 0,1 CPU eher 1–2 s. Falls das stört, die Kosten in `auth/password.ts` senken (alte Hashes werden beim nächsten
   Anmelden automatisch neu berechnet, `needsRehash`). (25.11.2026)
-- **Sicherung der Historie startet ohne Nachfrage:** Sobald ein Server erreichbar ist, geht das Tagebuch dorthin (so
+- ✅ **Sicherung der Historie startet ohne Nachfrage:** Sobald ein Server erreichbar ist, geht das Tagebuch dorthin (so
   gewünscht). Für Benjamins Laptop unkritisch; vor einem Server für andere zusammen mit der Einwilligung für die
   KI-Funktionen fragen und im Profil abschaltbar machen – Ernährungsdaten können Gesundheitsdaten sein (Art. 9 DSGVO,
-  im Datenschutz-Entwurf B6 als `[[PRÜFEN]]`). (24.11.2026) Seit 27.11.2026 gilt dasselbe für den Abgleich von
-  Essgewohnheiten (Unverträglichkeiten, Körperdaten), Plan und Vorrat mit dem Konto (B7) – beides zusammen lösen.
+  im Datenschutz-Entwurf B5, bis 11.12.2026 B6, als `[[PRÜFEN]]`). (24.11.2026) Seit 27.11.2026 gilt dasselbe für den
+  Abgleich von Essgewohnheiten (Unverträglichkeiten, Körperdaten), Plan und Vorrat mit dem Konto (B6, bis 11.12.2026
+  B7) – beides zusammen lösen. Stand 11.12.2026: Teil Tagebuch erledigt – die App fragt seit V0.2 Teil 2a vorher, der
+  Server verlangt die Einwilligung seit Teil 2b (23 Uhr); offen bleibt der Abgleich mit dem Konto (V0.2 Teil 3). Stand
+  12.12.2026: Die App fragt seit V0.2 Teil 3b auch vor dem Abgleich mit dem Konto; offen bleibt die Pflicht im Server
+  (Teil 3c). Erledigt 17.12.2026: Seit V0.2 Teil 3c verlangt der Server die Einwilligung auch für den Abgleich mit dem
+  Konto (403 `consent_required`); nach einem Widerruf auf einem anderen Gerät bleibt die App aus, sonst fragt sie neu.
 - **Eigene Fotos füllen den Speicher:** Eigene Rezeptfotos stehen als data-URI (je etwa 60–120 KB) im übrigen Zustand;
   im Browser (localStorage, meist etwa 5 MB pro Adresse) ist nach einigen Dutzend Fotos Schluss. Seit 8.2 erscheint
   dann ein Hinweis, und das Tagebuch ist nicht betroffen, aber Plan und Vorrat werden nicht mehr gespeichert. Lösung:
@@ -1557,9 +3164,10 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Tagebuch nur heute bearbeitbar:** Einträge lassen sich nur unter „Heute“ löschen, vergangene Tage im Profil weder
   löschen noch ändern; nachtragen geht nur am selben Tag. Der Abgleich kann Änderungen schon (`updatedAt`) – eine
   Bearbeitung im Profil wäre eine neue Funktion. (24.11.2026)
-- **Nutzerverzeichnis nur mit Zustimmung:** Heute steht jedes nicht gesperrte Konto mit Namen im Verzeichnis, das alle
+- ✅ **Nutzerverzeichnis nur mit Zustimmung:** Heute steht jedes nicht gesperrte Konto mit Namen im Verzeichnis, das alle
   Angemeldeten sehen. Datensparsamer: nur wer zustimmt oder etwas teilt. Vor dem Start der Anmeldung entscheiden.
-  (24.11.2026)
+  (24.11.2026) Erledigt 18.12.2026: Im Verzeichnis steht nur, wer zustimmt – beim Registrieren oder im Profil,
+  voreingestellt aus; die Suche dort geht nur noch nach Namen (V0.2 Teil 5).
 - **RIS und Wikimedia aus der Cloud nicht lesbar:** WebFetch meldet beim RIS (Gesetzestexte) „ROBOTS_UNREACHABLE“ und
   bei Wikimedia-Seiten „url_not_found“ – nicht auf anderem Weg holen. Für Rechtsfragen reichen meist die Erläuterungen
   von WKO und USP (beide lesbar). (24.11.2026)

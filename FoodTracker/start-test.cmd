@@ -60,6 +60,8 @@ if not exist "server\.env" (
   echo Einstellungen angelegt: server\.env - bei Bedarf mit dem Editor anpassen.
 )
 
+call :ffmpeg
+
 echo.
 echo Starte den Server in einem eigenen Fenster ...
 start "FoodTracker - Server" /d "%~dp0server" cmd /k npm start
@@ -84,6 +86,29 @@ set rc=%errorlevel%
 popd
 if not "%rc%"=="0" exit /b %rc%
 node "%~dp0scripts\needs-install.cjs" "%~1" --done
+exit /b 0
+
+:ffmpeg
+rem Video-Import braucht ffmpeg und ffprobe. npm run ffmpeg:check sucht wie der Server beim Start: FFMPEG_PATH, PATH,
+rem dann die Ordner von winget. Fehlt es, einmalig mit winget installieren - danach findet der Server es im Ordner von
+rem winget, auch ohne neues Fenster. Klappt das nicht, startet trotzdem alles, nur ohne Video-Import.
+rem Exit-Code der Pruefung: 0 gefunden oder nicht noetig, 1 fehlt, 2 FFMPEG_PATH in server\.env stimmt nicht.
+pushd server
+call npm run --silent ffmpeg:check
+set rc=%errorlevel%
+popd
+if not "%rc%"=="1" exit /b 0
+where winget >nul 2>nul
+if errorlevel 1 goto :nowinget
+echo Installiere ffmpeg fuer den Video-Import mit winget (einmalig, ein paar Minuten) ...
+winget install --id Gyan.FFmpeg -e --source winget --accept-source-agreements --accept-package-agreements
+pushd server
+call npm run --silent ffmpeg:check
+popd
+exit /b 0
+
+:nowinget
+echo winget fehlt - ohne ffmpeg bleibt der Video-Import aus. Hilfe: README.md, Abschnitt "Video-Import mit Ton".
 exit /b 0
 
 :nonode

@@ -310,4 +310,51 @@ describe.skipIf(!hasFfmpeg)("Video-Import mit ffmpeg", () => {
     expect(done.recipe.source).toEqual({ kind: "import", url: "https://www.instagram.com/reel/ABC123/", platform: "instagram" });
     expect(done.recipe.media.videos).toEqual([{ platform: "instagram", url: "https://www.instagram.com/reel/ABC123/" }]);
   });
+
+  describe("„Abbrechen“ beendet auch KI und Spracherkennung (V0.3 Teil 5)", () => {
+    /** Wartet, bis die Verbindung getrennt wird – wie eine KI bzw. ein Whisper-Server, der noch rechnet. */
+    const untilDisconnected = (signal: AbortSignal) => new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+
+    it("während die KI das Rezept schreibt: Die Verbindung zu Ollama wird sofort getrennt", async () => {
+      const signals: AbortSignal[] = [];
+      const fetchFn = async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/api/tags")) return Response.json({ models: [{ name: OLLAMA.model, model: OLLAMA.model }] });
+        if (url.endsWith("/api/chat")) {
+          signals.push(init!.signal!);
+          return untilDisconnected(init!.signal!);
+        }
+        return new Response("not found", { status: 404 });
+      };
+      const { app, create, upload, status, headers } = setup({ ollama: { ai: new Ai(AI_SETTINGS, fetchFn), chats: [] } });
+      const { id } = await (await create()).json();
+      await upload(id, read("reel.mp4"));
+      await vi.waitFor(() => expect(signals).toHaveLength(1), { timeout: 15_000, interval: 25 });
+      expect(await (await status(id)).json()).toMatchObject({ status: "processing", step: "recipe" });
+
+      expect((await app.request(`${PATH}/${id}`, { method: "DELETE", headers: headers() })).status).toBe(204);
+      // Vorher lief die Anfrage bis zum Zeitlimit weiter (hier 5 s, sonst bis zu 300 s) – bei Claude kostete sie trotzdem.
+      await vi.waitFor(() => expect(signals[0]!.aborted).toBe(true), { timeout: 1000, interval: 10 });
+      await vi.waitFor(() => expect(readdirSync(tmp)).toEqual([]), { timeout: 2000 });
+    });
+
+    it("während der Spracherkennung: Whisper wird sofort getrennt, danach geht nichts mehr an die KI", async () => {
+      const signals: AbortSignal[] = [];
+      const whisper = {
+        forms: [] as FormData[],
+        fetchFn: async (_url: string, init?: RequestInit) => {
+          signals.push(init!.signal!);
+          return untilDisconnected(init!.signal!);
+        },
+      };
+      const { app, create, upload, headers, ollama } = setup({ whisper });
+      const { id } = await (await create()).json();
+      await upload(id, read("reel.mp4"));
+      await vi.waitFor(() => expect(signals).toHaveLength(1), { timeout: 15_000, interval: 25 });
+
+      expect((await app.request(`${PATH}/${id}`, { method: "DELETE", headers: headers() })).status).toBe(204);
+      await vi.waitFor(() => expect(signals[0]!.aborted).toBe(true), { timeout: 1000, interval: 10 });
+      await vi.waitFor(() => expect(readdirSync(tmp)).toEqual([]), { timeout: 2000 });
+      expect(ollama.chats).toHaveLength(0);
+    });
+  });
 });

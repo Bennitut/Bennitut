@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { nowIso } from "../storage/clock.js";
 import { batches, placeholders, type Db, type Queryable } from "../storage/db.js";
 import { decodeDataUri, imageKeyOf, imageUri, newImageKey, toDataUri, type ImageStore } from "../storage/images.js";
+import type { PhotoQuota } from "../storage/photoQuota.js";
 import type { Recipe } from "../types.js";
 
 /** Antwort an Clients: ohne fremde Geräte-IDs. */
@@ -37,24 +38,30 @@ type RecipeImage = NonNullable<NonNullable<Recipe["media"]>["image"]>;
  * Das Foto eines Rezepts zum Teilen in den Bildspeicher legen: Ein eigenes Foto (data-URI) und ein Foto aus dem
  * Bildspeicher (Kopie eines Community-Rezepts) bekommen eine eigene Datei – so bleibt es, auch wenn das Original
  * gelöscht wird. Fotos im Netz (Katalog, Vorschaubild eines Imports) bleiben verlinkt; alles andere fällt weg (z. B. eine
- * Datei auf dem Gerät, die andere nicht öffnen können). Liefert das Rezept mit dem neuen Pfad und den Schlüssel.
+ * Datei auf dem Gerät, die andere nicht öffnen können). Liefert das Rezept mit dem neuen Pfad, den Schlüssel und die
+ * Größe der Datei. `beforeStore` kommt vor dem Speichern einer neuen Datei mit deren Größe (z. B. um den Platz zu prüfen).
  */
-export async function storeRecipeImage(images: ImageStore, recipe: Recipe): Promise<{ recipe: Recipe; imageKey: string | null }> {
+export async function storeRecipeImage(
+  images: ImageStore,
+  recipe: Recipe,
+  beforeStore?: (bytes: number) => Promise<void>,
+): Promise<{ recipe: Recipe; imageKey: string | null; bytes: number }> {
   const image = recipe.media?.image;
-  if (!image) return { recipe, imageKey: null };
+  if (!image) return { recipe, imageKey: null, bytes: 0 };
   const withImage = (next: RecipeImage | undefined): Recipe => {
     const { image: _old, ...media } = recipe.media!;
     return { ...recipe, media: next ? { ...media, image: next } : media };
   };
-  if (/^https:\/\//i.test(image.uri)) return { recipe, imageKey: null };
+  if (/^https:\/\//i.test(image.uri)) return { recipe, imageKey: null, bytes: 0 };
   const existingKey = imageKeyOf(image.uri);
   const stored = existingKey ? await images.get(existingKey) : decodeDataUri(image.uri);
-  if (!stored) return { recipe: withImage(undefined), imageKey: null };
+  if (!stored) return { recipe: withImage(undefined), imageKey: null, bytes: 0 };
+  await beforeStore?.(stored.bytes.length);
   const key = newImageKey(stored.type);
   await images.put(key, stored);
   // Der Pfad zum Foto im Bildspeicher des eigenen Kontos (nur für den Abgleich, siehe types.ts) geht nicht an andere.
   const { server: _own, ...shared } = image;
-  return { recipe: withImage({ ...shared, uri: imageUri(key) }), imageKey: key };
+  return { recipe: withImage({ ...shared, uri: imageUri(key) }), imageKey: key, bytes: stored.bytes.length };
 }
 
 /** Bilder erst nach der Transaktion löschen: Scheitert sie, bleibt alles, wie es war. */
@@ -71,6 +78,8 @@ export class CommunityStore {
   constructor(
     private readonly db: Db,
     private readonly images: ImageStore,
+    /** Speicherplatz für Fotos je Konto (storage/photoQuota.ts); ohne Angabe keine Grenze. */
+    private readonly quota?: PhotoQuota,
   ) {}
 
   async list(actor: string, { sort = "popular", query = "" }: { sort?: "popular" | "new"; query?: string } = {}): Promise<CommunityRecipeView[]> {
@@ -93,9 +102,11 @@ export class CommunityStore {
     return page.filter((r) => recipes.has(r.id)).map((r) => this.view(r, recipes.get(r.id)!, count(r), mine.has(r.id), actor));
   }
 
+  /** Teilt ein Rezept. Braucht sein Foto eine neue Datei und hat `actor` dafür keinen Platz mehr: PhotoQuotaError. */
   async publish(actor: string, authorName: string, recipe: Recipe): Promise<CommunityRecipeView> {
     const id = randomUUID();
-    const stored = await storeRecipeImage(this.images, recipe);
+    const quota = this.quota;
+    const stored = await storeRecipeImage(this.images, recipe, quota ? (bytes) => quota.requireRoom(actor, bytes) : undefined);
     const shared: Recipe = { ...stored.recipe, id: `community_${id}`, source: { kind: "community", communityId: id, author: authorName } };
     const row: Row = { id, author: actor, author_name: authorName, name: shared.name, created_at: nowIso(), image_key: stored.imageKey };
     try {
@@ -104,6 +115,7 @@ export class CommunityStore {
       await deleteImages(this.images, [stored.imageKey]);
       throw e;
     }
+    if (stored.imageKey) await quota?.remember([[stored.imageKey, stored.bytes]]);
     return this.view(row, shared, 0, false, actor);
   }
 

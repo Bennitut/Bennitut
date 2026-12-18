@@ -1,8 +1,8 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Image, Pressable, Text, TextInput, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import { IngredientPicker } from "../../components/IngredientPicker";
-import { Badge, Button, Card, Chip, ChipRow, ErrorText, Field, Screen, colors, styles } from "../../components/ui";
+import { Badge, Button, Card, Chip, ChipRow, ErrorText, Field, Input, Screen, useAppTheme } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { api, imageUrl } from "../../lib/api";
 import { CATALOG_VIDEO_LANGUAGES } from "../../lib/catalog";
@@ -44,6 +44,7 @@ const lines = (text: string) =>
     .filter(Boolean);
 
 export default function RecipeEditorScreen() {
+  const { colors, styles } = useAppTheme();
   const { id, admin } = useLocalSearchParams<{ id?: string; admin?: string }>();
   const { myRecipes, ingredients, saveRecipe, recipes, isAdmin, refreshOverrides } = useStore();
   const i18n = useI18n();
@@ -141,17 +142,17 @@ export default function RecipeEditorScreen() {
       {adminMode ? <Badge label={t("admin.adminEditHint")} color={colors.warning} tint={colors.accentTint} /> : null}
       <Card>
         <Field label={t("editor.name")}>
-          <TextInput style={styles.input} value={name} onChangeText={setName} accessibilityLabel={t("editor.name")} />
+          <Input value={name} onChangeText={setName} accessibilityLabel={t("editor.name")} />
         </Field>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
             <Field label={t("editor.servings")}>
-              <TextInput style={styles.input} value={servings} onChangeText={setServings} keyboardType="number-pad" accessibilityLabel={t("editor.servings")} />
+              <Input value={servings} onChangeText={setServings} keyboardType="number-pad" accessibilityLabel={t("editor.servings")} />
             </Field>
           </View>
           <View style={{ flex: 1 }}>
             <Field label={t("editor.cookMinutes")}>
-              <TextInput style={styles.input} value={cookMinutes} onChangeText={setCookMinutes} keyboardType="number-pad" accessibilityLabel={t("editor.cookMinutes")} />
+              <Input value={cookMinutes} onChangeText={setCookMinutes} keyboardType="number-pad" accessibilityLabel={t("editor.cookMinutes")} />
             </Field>
           </View>
         </View>
@@ -176,8 +177,7 @@ export default function RecipeEditorScreen() {
           {photo ? <Button label={t("editor.removePhoto")} variant="secondary" onPress={() => setPhoto(undefined)} /> : null}
         </View>
         <Field label={t("editor.video")}>
-          <TextInput
-            style={styles.input}
+          <Input
             value={videoUrl}
             onChangeText={setVideoUrl}
             autoCapitalize="none"
@@ -194,8 +194,8 @@ export default function RecipeEditorScreen() {
           return (
             <View key={item.ingredientId} style={styles.row}>
               <Text style={[styles.text, { flex: 1 }]}>{i18n.ingredientName(item.ingredientId)}</Text>
-              <TextInput
-                style={[styles.input, { width: 80 }]}
+              <Input
+                style={{ width: 80 }}
                 value={item.amount}
                 keyboardType="decimal-pad"
                 accessibilityLabel={t("editor.amount")}
@@ -213,10 +213,10 @@ export default function RecipeEditorScreen() {
 
       <Card>
         <Field label={t("editor.other")}>
-          <TextInput style={[styles.input, { minHeight: 80 }]} value={other} onChangeText={setOther} multiline accessibilityLabel={t("editor.other")} />
+          <Input style={{ minHeight: 80 }} value={other} onChangeText={setOther} multiline accessibilityLabel={t("editor.other")} />
         </Field>
         <Field label={t("editor.steps")}>
-          <TextInput style={[styles.input, { minHeight: 140 }]} value={steps} onChangeText={setSteps} multiline accessibilityLabel={t("editor.steps")} />
+          <Input style={{ minHeight: 140 }} value={steps} onChangeText={setSteps} multiline accessibilityLabel={t("editor.steps")} />
         </Field>
       </Card>
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { nowIso } from "../storage/clock.js";
 import { batches, placeholders, type Db, type Queryable } from "../storage/db.js";
 import { decodeDataUri, imageUri, newImageKey, toDataUri, type ImageStore } from "../storage/images.js";
+import type { PhotoQuota } from "../storage/photoQuota.js";
 
 export const FLAG_REASONS = ["text", "amounts", "image", "other"] as const;
 export type FlagReason = (typeof FLAG_REASONS)[number];
@@ -98,6 +99,8 @@ export class FeedbackStore {
   constructor(
     private readonly db: Db,
     private readonly images: ImageStore,
+    /** Speicherplatz für Fotos je Konto (storage/photoQuota.ts); ohne Angabe keine Grenze. */
+    private readonly quota?: PhotoQuota,
   ) {}
 
   async photos(recipeId: string, actor: string): Promise<PhotoView[]> {
@@ -130,10 +133,14 @@ export class FeedbackStore {
     return Object.fromEntries([...best].map(([recipeId, b]) => [recipeId, this.photoView(b.row, b.stats, actor)]));
   }
 
-  /** Neues Foto aus einer data-URI; "invalid", wenn es kein JPEG, PNG oder WebP ist, "limit" bei zu vielen Fotos. */
+  /**
+   * Neues Foto aus einer data-URI; "invalid", wenn es kein JPEG, PNG oder WebP ist, "limit" bei zu vielen Fotos. Hat
+   * `actor` keinen Platz mehr für Fotos, wirft es PhotoQuotaError (413 storage_full).
+   */
   async addPhoto(actor: string, recipeId: string, authorName: string, uri: string): Promise<PhotoView | "limit" | "invalid"> {
     const image = decodeDataUri(uri);
     if (!image) return "invalid";
+    await this.quota?.requireRoom(actor, image.bytes.length);
     const row: PhotoRow = { id: randomUUID(), recipe_id: recipeId, author: actor, author_name: authorName, image_key: newImageKey(image.type), created_at: nowIso() };
     // Erst das Bild, dann der Eintrag (in der Transaktion nichts Langsames); klappt der Eintrag nicht, kommt das Bild weg.
     await this.images.put(row.image_key, image);
@@ -153,6 +160,7 @@ export class FeedbackStore {
       await deleteImages(this.images, [row.image_key]);
       return "limit";
     }
+    await this.quota?.remember([[row.image_key, image.bytes.length]]);
     return this.photoView(row, NO_STATS, actor);
   }
 
@@ -162,6 +170,19 @@ export class FeedbackStore {
       if (!photo) return undefined;
       // Eigene Fotos kann man nicht selbst hochbewerten.
       if (photo.author !== actor) await tx.run(UPSERT_PHOTO_RATING, [photoId, actor, stars]);
+      return this.photoView(photo, (await photoStats(tx, [photoId], actor)).get(photoId) ?? NO_STATS, actor);
+    });
+  }
+
+  /**
+   * „Bewertung zurücknehmen“ für ein Foto (Backlog V0.1 Teil 2b, Benjamins Antwort 3: Sterne bleiben, bis man sie
+   * löscht): nur die eigenen Sterne; ohne eigene ändert sich nichts. undefined, wenn es das Foto nicht gibt.
+   */
+  async unratePhoto(actor: string, photoId: string): Promise<PhotoView | undefined> {
+    return this.db.transaction(async (tx) => {
+      const photo = await tx.get<PhotoRow>(`SELECT ${PHOTO_COLUMNS} FROM recipe_photos WHERE id = ?`, [photoId]);
+      if (!photo) return undefined;
+      await tx.run("DELETE FROM photo_ratings WHERE photo_id = ? AND actor = ?", [photoId, actor]);
       return this.photoView(photo, (await photoStats(tx, [photoId], actor)).get(photoId) ?? NO_STATS, actor);
     });
   }
@@ -300,8 +321,15 @@ export class FeedbackStore {
   async rateRecipe(actor: string, recipeId: string, stars: number): Promise<RatingView> {
     return this.db.transaction(async (tx) => {
       await tx.run(UPSERT_RECIPE_RATING, [recipeId, actor, stars]);
-      const rows = await tx.all<{ actor: string; stars: number | string }>("SELECT actor, stars FROM recipe_ratings WHERE recipe_id = ?", [recipeId]);
-      return summary({ count: rows.length, sum: rows.reduce((a, r) => a + Number(r.stars), 0), mine: stars });
+      return recipeSummary(tx, recipeId, stars);
+    });
+  }
+
+  /** „Bewertung zurücknehmen“ für ein Rezept: nur die eigenen Sterne; liefert den neuen Schnitt (ohne eigene). */
+  async unrateRecipe(actor: string, recipeId: string): Promise<RatingView> {
+    return this.db.transaction(async (tx) => {
+      await tx.run("DELETE FROM recipe_ratings WHERE recipe_id = ? AND actor = ?", [recipeId, actor]);
+      return recipeSummary(tx, recipeId, null);
     });
   }
 
@@ -376,6 +404,12 @@ export class FeedbackStore {
       mine: p.author === actor,
     };
   }
+}
+
+/** Schnitt und Anzahl der Sterne eines Rezepts; `mine` = die eigenen (null = nicht bewertet). */
+async function recipeSummary(q: Queryable, recipeId: string, mine: number | null): Promise<RatingView> {
+  const rows = await q.all<{ stars: number | string }>("SELECT stars FROM recipe_ratings WHERE recipe_id = ?", [recipeId]);
+  return summary({ count: rows.length, sum: rows.reduce((a, r) => a + Number(r.stars), 0), mine });
 }
 
 /** Sterne dieser Fotos löschen (vor dem Foto selbst – die Datenbank verlangt es so). */

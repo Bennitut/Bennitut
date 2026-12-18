@@ -12,6 +12,11 @@ export interface AiRequest<T extends z.ZodType> {
   text: string;
   /** Bilder vor dem Text, z. B. ein Foto oder Einzelbilder aus einem Video. */
   images?: FetchedImage[];
+  /**
+   * „Abbrechen“ (z. B. beim Video-Import): trennt die Verbindung zu Claude bzw. Ollama, damit nichts weiterrechnet. Die
+   * Anfrage endet dann mit dem Grund des Signals (meist ein AbortError), nicht mit AiError.
+   */
+  signal?: AbortSignal;
 }
 
 /** Verbrauch einer Anfrage fürs Protokoll und die Kostenschätzung (ai/models.ts). */

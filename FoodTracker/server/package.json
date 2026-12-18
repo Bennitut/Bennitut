@@ -16,6 +16,7 @@
     "photos:copy": "tsx --disable-warning=ExperimentalWarning scripts/copy-photos.ts",
     "photos:recipes": "tsx --disable-warning=ExperimentalWarning scripts/recipe-photos.ts",
     "ollama:relay": "tsx --disable-warning=ExperimentalWarning scripts/ollama-relay.ts",
+    "ffmpeg:check": "tsx --disable-warning=ExperimentalWarning scripts/ffmpeg-check.ts",
     "check": "npm run typecheck && npm test",
     "docker:smoke": "bash scripts/docker-smoke.sh"
   },

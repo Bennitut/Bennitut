@@ -32,8 +32,9 @@ import { addNutrients, nutrientsFor, recipeNutrients, roundNutrients } from "./n
 const DURABLE_DAYS = 60;
 /** Reste, die nach Planende noch so viele Tage halten, gehen in den Vorrat für den nächsten Plan. */
 const CARRY_OVER_DAYS = 7;
-const MIN_PORTION = 0.7;
-const MAX_PORTION = 1.5;
+/** Portion je Person: so weit passt der Planer die Menge an, um das Kalorienziel eines Tages zu treffen. */
+export const MIN_PORTION = 0.7;
+export const MAX_PORTION = 1.5;
 /** Resteverwertung darf die Menge einer Zutat in einem Gericht um höchstens so viel erhöhen. */
 const MAX_EXTRA_SHARE = 0.5;
 /** …und den Tag höchstens auf diesen Anteil des Kalorienziels bringen. */

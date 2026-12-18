@@ -45,9 +45,10 @@ const RESET_TEXTS: Record<string, { subject: string; text: (code: string, minute
       `Hello,\n\nsomeone (hopefully you) asked to reset the password of your FoodTracker account.\n\nYour code: ${code}\n\nEnter it in the app. It is valid for ${minutes} minutes and only once. If this wasn't you, ignore this email – your password stays as it is.\n`,
   },
   fr: {
-    subject: "FoodTracker : code pour réinitialiser ton mot de passe",
+    // Wie die App auf Französisch: „vous“.
+    subject: "FoodTracker : code pour réinitialiser votre mot de passe",
     text: (code, minutes) =>
-      `Bonjour,\n\nquelqu'un (toi, espérons-le) souhaite réinitialiser le mot de passe de ton compte FoodTracker.\n\nTon code : ${code}\n\nSaisis-le dans l'application. Il est valable ${minutes} minutes et une seule fois. Si ce n'était pas toi, ignore cet e-mail : ton mot de passe ne change pas.\n`,
+      `Bonjour,\n\nquelqu'un (vous, espérons-le) souhaite réinitialiser le mot de passe de votre compte FoodTracker.\n\nVotre code : ${code}\n\nSaisissez-le dans l'application. Il est valable ${minutes} minutes et une seule fois. Si ce n'était pas vous, ignorez cet e-mail : votre mot de passe ne change pas.\n`,
   },
   it: {
     subject: "FoodTracker: codice per reimpostare la password",
