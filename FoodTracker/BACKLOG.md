@@ -142,8 +142,10 @@ Mahlzeit mit höchstens 1600 Pixeln, ein Kassenbon mit höchstens 2576 – mehr 
 öffnen lässt, gar nicht), seit 23 Uhr **Teil 4** (Admin-Änderungen an Katalogrezepten nehmen als Foto nur ein
 Katalogfoto mit dessen Bildnachweis oder ein eigenes als data-URI, sonst `400 foreign_image`). Seit 19.12.2026, 1 Uhr
 ist **V0.3 fertig** (Teil 5: „Abbrechen“ beim Video-Import trennt auch die Verbindung zu Claude, Ollama und Whisper;
-eine abgebrochene Anfrage an Claude zählt geschätzt zum Monatsdeckel), als Nächstes V0.4 (Anleitung für Tester:innen). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
-ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+eine abgebrochene Anfrage an Claude zählt geschätzt zum Monatsdeckel). Seit 3 Uhr ist **V0.4 fertig** (Anleitung
+`docs/TESTER.md` auf Deutsch und Englisch, Promo-Clips neu aufgenommen) – **damit ist „Vorrang 0: Testversion für das
+Testteam“ fertig**. **Jetzt** weiter mit **V4.2** (Gerichte einzelner Tage ändern), dann der Reihe nach Vorrang 4, 5 und
+6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -636,12 +638,30 @@ Reihenfolge:
   nicht – ohne Zählung ließe sich der Monatsdeckel mit „Abbrechen“ umgehen (Idee „Kosten abgebrochener Claude-Anfragen
   genauer“). (2) Import aus einem Link, Foto und Kassenbon haben kein „Abbrechen“ – dafür die Idee „Abbrechen auch ohne
   Video“.
-- [ ] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
+- [x] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
   statt Platzhalter; kurze Anleitung `docs/TESTER.md` in Deutsch und Englisch: Web-Version öffnen, am iPhone „Zum
   Home-Bildschirm“, Konto anlegen, erste Anfrage kann bis zu einer Minute dauern (Render schläft), KI-Funktionen sind
   vorerst aus, Fehler über 👤 Profil → ✉️ Kontakt melden. Dabei die Promo-Clips neu aufnehmen (`npm run web:export`,
   dann in `marketing/clips/` `node make-clips.cjs`): Clip 02 zeigt nach „Abgehaktes in den Vorrat“ noch kurz „Liefern lassen – Bald
-  verfügbar“, das es seit V0.1 Teil 3 nicht mehr gibt. Danach weiter mit V4.2.
+  verfügbar“, das es seit V0.1 Teil 3 nicht mehr gibt. Danach weiter mit V4.2. – erledigt 19.12.2026: Neu
+  `docs/TESTER.md`, Deutsch und Englisch in je sechs kurzen Abschnitten: Web-Version öffnen, auf den Home-Bildschirm
+  (iPhone seit iOS 26 über die drei Punkte neben der Adresse → „Teilen“ → „Zum Home-Bildschirm“, Android „App
+  installieren“), Plan, Einkauf und „Gegessen“ ausprobieren, Konto freiwillig samt den Rückfragen zu Abgleich und
+  Sicherung, Render schläft (erste Anfrage bis zu einer Minute; bei „Keine Verbindung zum Server.“ noch einmal tippen),
+  KI-Funktionen in der Testphase aus (mit der Meldung der App), Fehler über 👤 → „✉️ Kontakt“ → „Fehler“. Neu
+  `app/test/testerGuide.test.ts` (3 Tests, App 532): beide Teile mit dem Link, 23 Knöpfe und Meldungen in beiden Sprachen
+  so, wie sie in der App heißen, und nichts in Anführungszeichen, was es weder in der App noch bei iOS bzw. Android gibt –
+  gegen kaputte Fassungen rot (Link fehlt, Knopf umbenannt, erfundener Knopf, deutscher Knopf im englischen Teil).
+  `marketing/clips/clips.md`: Der Link stand schon drin; neu der Verweis auf `docs/TESTER.md` und eine Kurzfassung mit
+  Konto statt „es wird nichts hochgeladen“, KI aus, Render schläft. Clips neu aufgenommen (20, 23 und 18 s; 0,76, 1,31
+  und 0,78 MB): Clip 02 zeigt nach dem Buchen „✓ 3 Lebensmittel in den Vorrat gebucht.“, kein „Liefern lassen“ mehr.
+  Dabei behoben: `make-clips.cjs` erkannte Rezeptfotos nur an Anfragen an Wikimedia und Flickr – seit 04.12. kommen sie
+  aus dem eigenen Projekt, die Neuaufnahme hätte in `bildnachweise.md` „Keine Rezeptfotos.“ geschrieben und die
+  Namensnennung (CC BY, CC BY-SA) verloren. Jetzt erkennt `creditsFor` sie am Dateinamen (über `recipePhotoFiles.ts`)
+  und bricht bei einem Foto ohne Nachweis ab; `main()` läuft nur noch beim Aufruf mit node. Neu
+  `marketing/clips/make-clips.test.cjs` (6 Tests, jede Regel gegen eine kaputte Fassung geprüft). README ergänzt.
+  Vorläufige Entscheidung: Die Anleitung beschreibt den Stand nach dem Merge von PR #3 mit `FOODTRACKER_API_URL` (Konto
+  und Kontakt über Render); die Web-Version von heute hat noch keinen Server. Damit ist Vorrang 0 fertig.
 
 ## Vorrang 3: Benjamins Wünsche vom 08.12.2026 (nach dem gemeinsamen Test mit Claude im Chat)
 
@@ -2281,6 +2301,14 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Hinweis „Als App nutzen“ unter iOS 26:** Seit iOS 26 steckt „Teilen“ in Safari hinter den drei Punkten neben der
+  Adresse (MacRumors-Anleitung „save Safari bookmark web app iPhone home screen“); die Karte sagt in fünf Sprachen noch
+  „Tippe unten auf „Teilen““. Text anpassen wie in `docs/TESTER.md` (drei Punkte, bei älteren iOS-Versionen unten das
+  Teilen-Symbol), mit Web-Rauchtest. Gesehen bei V0.4. (19.12.2026)
+- **`node --test <Ordner>` geht unter Node 22 nicht:** Node 22 nimmt Ordner nicht mehr als Ordner, sondern als
+  Muster und versucht sie als Datei zu laden (`MODULE_NOT_FOUND`). Die Kopfkommentare von `reports/make-report.cjs` und
+  `reports/make-report.test.cjs` nennen noch `node --test FoodTracker/reports/`; auf den Dateipfad umstellen wie hier oben
+  und im README. Gesehen bei V0.4. (19.12.2026)
 - **Tagesbericht kürzt mehrzeilige Notizen zu Aufgaben:** `reports/make-report.cjs` liest bei „  - TT.MM.JJJJ: …“ unter
   einer nummerierten Aufgabe nur die erste Zeile – im Bericht vom 18.12.2026 endet die Notiz zu Aufgabe 18 deshalb mit
   „… unter „Vorrang 0“ –“. Folgezeilen (vier Leerzeichen eingerückt) anhängen, mit Test in `make-report.test.cjs`.
