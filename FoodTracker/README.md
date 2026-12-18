@@ -53,11 +53,13 @@ FoodTracker/
 │   ├── src/legal/        Impressum und Datenschutzerklärung: angaben.ts (eigene Angaben, nur hier eintragen), texte.ts
 │   └── test/             Tests der App-Logik (Datum, Vorrat, Einkaufsliste → Vorrat, Nährwerte, Planer, Neuplanen, Übersetzungen, Rezepttexte, Rezeptlisten, Tagebuch und Historie, Abgleich mit dem Konto, Einwilligung vor der KI)
 ├── docs/         SERVER-HOSTING.md (Server im Internet), GOOGLE-ANMELDUNG.md (Client-ID für „Mit Google anmelden“),
-│                 MONETARISIERUNG.md (Konzept: kostenlos und Premium, Preise, KI-Kosten)
+│                 MONETARISIERUNG.md (Konzept: kostenlos und Premium, Preise, KI-Kosten), TESTER.md (Anleitung für
+│                 Tester:innen auf Deutsch und Englisch; app/test/testerGuide.test.ts prüft die Knopfnamen darin)
 │   ├── store/    Store-Vorbereitung: Anleitung mit Kosten und Hürden (README.md), Texte für App Store und Google Play
 │   │             auf Deutsch und Englisch (de.md, en.md); die Bau-Profile stehen in app/eas.json
 │   └── recht/    Entwürfe für Impressum und Datenschutzerklärung (Österreich) mit Platzhaltern für die eigenen Angaben
-├── marketing/clips/  Promo-Clips (Hochkant), Beitragstexte und das Aufnahme-Skript make-clips.cjs
+├── marketing/clips/  Promo-Clips (Hochkant), Beitragstexte und das Aufnahme-Skript make-clips.cjs (Test der
+│                     Bildnachweise: node --test marketing/clips/make-clips.test.cjs)
 ├── reports/      Tagesberichte der Nachtschicht als PDF (make-report.cjs, Test: node --test reports/make-report.test.cjs)
 └── server/   Backend (Node, Hono, TypeScript); Dockerfile für einen Server im Internet (siehe „Server im Internet (Docker)“)
     ├── src/planner/      Zero-Waste-Planer (Simulated Annealing + Resteverwertung) und Monatsplaner
@@ -465,6 +467,7 @@ cd app && npm run web:e2e       # Ende zu Ende wie beim Ausprobieren: Konto, Dat
                                 # anmelden – alles wieder da; Rezept aus einem Testvideo mit Ton (Port 3919, braucht ffmpeg)
 cd app && npm run web:google    # „Mit Google anmelden“ im Browser mit nachgebautem Google und Testschlüssel (Port 3921)
 cd server && npm run docker:smoke   # Docker-Image bauen und als Container prüfen (braucht Docker und curl)
+node --test marketing/clips/make-clips.test.cjs   # Bildnachweise der Promo-Clips (ohne Browser und ffmpeg)
 ```
 
 Einzeln: `npm run typecheck` und `npm test` (in beiden Ordnern) bzw. `npm run lint` (App).
