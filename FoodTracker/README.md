@@ -8,8 +8,8 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 
 | Bereich | Was passiert |
 |---|---|
-| **Foto einer Mahlzeit** | Claude erkennt die Lebensmittel, schätzt Mengen und Nährwerte → Eintrag im Tagebuch. |
-| **Foto eines Kassenbons** | Claude liest jede Position (REWE, BILLA, Migros …), ordnet sie Zutaten zu und rechnet Mengen um → Vorrat. |
+| **Foto einer Mahlzeit** | Claude erkennt die Lebensmittel, schätzt Mengen und Nährwerte → Eintrag im Tagebuch. Das Foto geht verkleinert hinaus (höchstens 1600 Pixel, JPEG – `lib/photos.ts`, `scanPhoto`); eins, das sich nicht öffnen lässt, gar nicht. |
+| **Foto eines Kassenbons** | Claude liest jede Position (REWE, BILLA, Migros …), ordnet sie Zutaten zu und rechnet Mengen um → Vorrat. Der Bon geht mit höchstens 2576 Pixeln hinaus – mehr liest Claude nicht, die Schrift bleibt lesbar. |
 | **Fragebogen** | Beim ersten Planen fragt die App nach Ernährungsweise (alles, pescetarisch, vegetarisch, vegan), religiösen Speiseregeln (halal, koscher), Unverträglichkeiten, Abneigungen, Ziel und Körperdaten (daraus der Kalorienbedarf), Personen, Mahlzeiten, Kochzeit, Lieblingsküchen, Budget und Abwechslung. |
 | **Monatsplan** | Plant immer 30 Tage in vier Wochenblöcken mit je eigener Einkaufsliste; Reste und Vorräte einer Woche gehen in die nächste. Der Plan richtet sich nach den Antworten aus dem Fragebogen. Optional schlägt Claude neue Rezepte nach Wunsch vor. |
 | **Profil (👤)** | Ernährungshistorie (alles oder 7 Tage, 30 Tage, 1 Jahr – öffnet mit „Alles“, die Wahl merkt sich das Gerät; Kalorien pro Tag, Woche oder Monat, Durchschnitt pro erfasstem Tag, Makros, häufigste Gerichte, alle erfassten Tage zum Blättern), Essgewohnheiten jederzeit neu anpassen, Anzeigename, Sprache und Region. |
@@ -277,7 +277,8 @@ Was der Server selbst tut, damit er gefahrlos im Internet stehen kann (Vorrang 1
   Geräte-ID kann sich jede:r ausdenken). Dazu wie bisher Anmelden, Registrieren und „Passwort vergessen?“. Darüber
   antwortet der Server mit `429` und `Retry-After`; die App nennt die Wartezeit.
 - **Größengrenzen je Schnittstelle** statt 30 MB für alles: Abgleich mit dem Konto 32 MB, Rezept-Import 24 MB, Foto
-  bzw. Kassenbon 12 MB, Plan 8 MB, Sicherung des Tagebuchs 4 MB, geteiltes Rezept 2 MB, Foto der Galerie 1 MB, alles
+  bzw. Kassenbon 12 MB (die App schickt verkleinerte Fotos, meist unter 1 MB – die Grenze bleibt für ältere Fassungen),
+  Plan 8 MB, Sicherung des Tagebuchs 4 MB, geteiltes Rezept 2 MB, Foto der Galerie 1 MB, alles
   andere 512 KB; darüber `413 payload_too_large`. Ausnahme: Das Video beim Rezept-Import schreibt der Server Stück für
   Stück in eine Datei und begrenzt es dabei selbst (`VIDEO_MAX_MB`) – die allgemeine Grenze puffert Anfragen ohne
   Content-Length ganz im Arbeitsspeicher.
