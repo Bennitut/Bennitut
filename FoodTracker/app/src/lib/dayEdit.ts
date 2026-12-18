@@ -61,6 +61,24 @@ export function addMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: Da
   return editDay(plan, slot, recipe, ctx, true);
 }
 
+/** Eine Änderung aus dem Tagesdialog im Plan (V4.2 Teil 2). */
+export type DayEdit =
+  | { kind: "replace"; slot: MealSlot; recipe: Recipe }
+  | { kind: "remove"; slot: MealSlot }
+  | { kind: "add"; slot: MealSlot; recipe: Recipe };
+
+/** Wendet eine Änderung aus dem Tagesdialog an (Ersetzen, Entfernen oder Hinzufügen). */
+export function applyDayEdit(plan: MonthPlan, edit: DayEdit, ctx: DayEditContext): DayEditResult {
+  switch (edit.kind) {
+    case "replace":
+      return replaceMeal(plan, edit.slot, edit.recipe, ctx);
+    case "remove":
+      return removeMeal(plan, edit.slot, ctx);
+    case "add":
+      return addMeal(plan, edit.slot, edit.recipe, ctx);
+  }
+}
+
 function editDay(plan: MonthPlan, slot: MealSlot, recipe: Recipe | null, ctx: DayEditContext, add = false): DayEditResult {
   const w = plan.weeks.findIndex((week) => slot.day >= week.startDay && slot.day < week.startDay + week.days);
   if (w < 0 || !Number.isInteger(slot.day)) return { refused: "outside" };

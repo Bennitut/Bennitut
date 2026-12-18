@@ -1,0 +1,215 @@
+import { useState } from "react";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { confirmAction } from "../lib/confirmDialog";
+import { addDays, daysBetween, formatDay } from "../lib/dates";
+import { dayOverview, preferenceConflicts, recipeChoices, type DaySlot, type PreferenceConflicts } from "../lib/dayDialog";
+import type { DayEdit, DayEditRefusal } from "../lib/dayEdit";
+import { useI18n } from "../lib/i18n";
+import { today } from "../lib/pantry";
+import { planOptions } from "../lib/profile";
+import { PAGE_SIZE, firstPage } from "../lib/recipeLists";
+import { useStore } from "../lib/store";
+import type { MealType, Recipe } from "../lib/types";
+import { RecipeThumb } from "./RecipeThumb";
+import { Button, Chip, ChipRow, ErrorText, Input, Muted, ShowMore, useAppTheme } from "./ui";
+
+/** Welches Gericht gerade ausgewählt wird: ersetzen (mit dem bisherigen Rezept) oder an einem leeren Platz hinzufügen. */
+type Picking = { mealType: MealType; kind: "replace"; current: string } | { mealType: MealType; kind: "add" };
+
+/**
+ * Tagesdialog im Plan (Backlog V4.2 Teil 2): die Mahlzeiten eines Tages – je Gericht „Ersetzen“ und „Entfernen“, für
+ * entfernte und nicht geplante Mahlzeiten „Hinzufügen“ –, dazu die Kalorien des Tages neben dem Ziel. Die anderen Tage
+ * bleiben, die Einkaufsliste rechnet nach (lib/dayEdit.ts); vergangene Tage und Gegessenes nur ansehen.
+ */
+export function DayDialog({ day, onClose }: { day: number | null; onClose: () => void }) {
+  const { colors, styles } = useAppTheme();
+  const store = useStore();
+  const { plan, settings, eatenMeals, recipes, favoriteIds, ingredients } = store;
+  const i18n = useI18n();
+  const { t } = i18n;
+  const [picking, setPicking] = useState<Picking | null>(null);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [error, setError] = useState<string | null>(null);
+
+  const view = plan && day !== null ? dayOverview(plan, day, { todayIndex: daysBetween(plan.startDate, today()), eaten: eatenMeals }) : null;
+  const dayLabel = plan && day !== null ? formatDay(addDays(plan.startDate, day), i18n.language) : "";
+  const options = planOptions(settings);
+
+  const close = () => {
+    setPicking(null);
+    setQuery("");
+    setError(null);
+    onClose();
+  };
+  const pick = (next: Picking) => {
+    setQuery("");
+    setLimit(PAGE_SIZE);
+    setError(null);
+    setPicking(next);
+  };
+
+  const apply = (edit: DayEdit) => {
+    const refused: DayEditRefusal | null = store.editPlanDay(edit);
+    setPicking(null);
+    if (!refused) setError(null);
+    else setError(t(refused === "past" || refused === "eaten" ? `plan.dayRefused_${refused}` : "plan.dayRefused_changed"));
+  };
+
+  const remove = async (slot: DaySlot) => {
+    if (day === null || !slot.meal) return;
+    const recipe = recipes.get(slot.meal.recipeId);
+    const ok = await confirmAction({
+      title: t("plan.dayRemoveConfirm", { meal: i18n.mealType(slot.mealType), day: dayLabel }),
+      message: t("plan.dayRemoveMessage", { name: recipe ? i18n.recipe(recipe).name : slot.meal.recipeName }),
+      confirm: t("plan.dayRemove"),
+      cancel: t("common.cancel"),
+    });
+    if (ok) apply({ kind: "remove", slot: { day, mealType: slot.mealType } });
+  };
+
+  const choose = (recipe: Recipe) => {
+    if (day === null || !picking) return;
+    const slot = { day, mealType: picking.mealType };
+    apply(picking.kind === "replace" ? { kind: "replace", slot, recipe } : { kind: "add", slot, recipe });
+  };
+
+  /** „⚠️ Passt nicht zu deinen Angaben: Vegetarisch · Gluten · Champignons · Halal“ – die Begriffe wie im Fragebogen. */
+  const conflictText = (c: PreferenceConflicts) =>
+    t("plan.dayConflict", {
+      list: [
+        ...(c.diet ? [t(`diets.${settings.diet}`)] : []),
+        ...c.allergens.map((a) => t(`allergens.${a}`)),
+        ...c.dislikes.map((id) => i18n.ingredientName(id)),
+        ...c.rules.map((r) => t(`rules.${r}`)),
+      ].join(" · "),
+    });
+
+  const renderSlot = (slot: DaySlot) => {
+    const meal = slot.meal;
+    if (!meal) {
+      return (
+        <View key={slot.mealType} style={[styles.card, { gap: 8 }]}>
+          <Muted>{t(slot.skipped ? "plan.daySkipped" : "plan.dayNotPlanned", { meal: i18n.mealType(slot.mealType) })}</Muted>
+          {slot.editable ? (
+            <ChipRow>
+              <Chip label={`＋ ${t("plan.dayAdd")}`} onPress={() => pick({ mealType: slot.mealType, kind: "add" })} />
+            </ChipRow>
+          ) : null}
+        </View>
+      );
+    }
+    const recipe = recipes.get(meal.recipeId);
+    return (
+      <View key={slot.mealType} style={[styles.card, { gap: 8 }]}>
+        <View style={[styles.row, { justifyContent: "flex-start" }]}>
+          <RecipeThumb image={recipe ? store.imageFor(recipe) : undefined} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Muted>
+              {i18n.mealType(meal.mealType)}
+              {meal.locked ? " · 🔒" : ""}
+              {favoriteIds.includes(meal.recipeId) ? " · ♥" : ""}
+            </Muted>
+            <Text style={[styles.text, { fontWeight: "600" }]}>{recipe ? i18n.recipe(recipe).name : meal.recipeName}</Text>
+            <Muted>
+              {t("common.portions", { n: i18n.number(meal.portions) })} · {t("common.perPerson", { kcal: meal.nutrientsPerPortion.kcal })}
+            </Muted>
+            {slot.eaten ? <Text style={[styles.muted, { color: colors.primary, fontWeight: "600" }]}>{t("plan.historyEaten")}</Text> : null}
+          </View>
+        </View>
+        {slot.editable ? (
+          <ChipRow>
+            <Chip label={`⇄ ${t("plan.dayReplace")}`} onPress={() => pick({ mealType: slot.mealType, kind: "replace", current: meal.recipeId })} />
+            <Chip label={`🗑️ ${t("plan.dayRemove")}`} onPress={() => remove(slot)} />
+          </ChipRow>
+        ) : null}
+      </View>
+    );
+  };
+
+  const renderPicker = (current: Picking) => {
+    const choices = recipeChoices(recipes.values(), {
+      mealType: current.mealType,
+      favorites: favoriteIds,
+      query,
+      name: (recipe) => i18n.recipe(recipe).name,
+      fits: (recipe) => preferenceConflicts(recipe, options, ingredients) === null,
+      exclude: current.kind === "replace" ? current.current : undefined,
+    });
+    // Alle Rezepte wären über 200 Fotos auf einmal: zuerst nur einen Teil (wie beim Tauschen).
+    const page = firstPage(choices, limit);
+    return (
+      <>
+        <View style={styles.row}>
+          <Text style={[styles.cardTitle, { flex: 1 }]} accessibilityRole="header">
+            {t("plan.dayPickTitle", { meal: i18n.mealType(current.mealType), day: dayLabel })}
+          </Text>
+          <Button label={t("common.back")} variant="secondary" onPress={() => setPicking(null)} />
+        </View>
+        <Input
+          placeholder={t("plan.daySearch")}
+          value={query}
+          onChangeText={(text) => {
+            setQuery(text);
+            setLimit(PAGE_SIZE);
+          }}
+          clearButtonMode="while-editing"
+          autoCorrect={false}
+        />
+        {page.total === 0 ? (
+          <Muted>{t("plan.dayNoMatch")}</Muted>
+        ) : (
+          <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+            {page.shown.map((recipe) => {
+              const conflicts = preferenceConflicts(recipe, options, ingredients);
+              return (
+                <Pressable
+                  key={recipe.id}
+                  onPress={() => choose(recipe)}
+                  style={[styles.card, styles.row, { justifyContent: "flex-start" }]}
+                  accessibilityRole="button"
+                >
+                  <RecipeThumb image={store.imageFor(recipe)} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.text}>
+                      {favoriteIds.includes(recipe.id) ? "♥ " : ""}
+                      {i18n.recipe(recipe).name}
+                    </Text>
+                    <Muted>{t("common.minutes", { n: recipe.cookMinutes })}</Muted>
+                    {conflicts ? <Text style={styles.warning}>{conflictText(conflicts)}</Text> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+            <ShowMore shown={page.shown.length} total={page.total} onPress={() => setLimit((n) => n + PAGE_SIZE)} />
+          </ScrollView>
+        )}
+      </>
+    );
+  };
+
+  // Vergangene Tage: nur, was geplant war oder entfallen ist.
+  const slots = view ? (view.past ? view.slots.filter((s) => s.meal || s.skipped) : view.slots) : [];
+  return (
+    <Modal visible={view !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => (picking ? setPicking(null) : close())}>
+      <View style={[styles.screen, { padding: 16, gap: 12 }]}>
+        {view && picking ? (
+          renderPicker(picking)
+        ) : view ? (
+          <>
+            <View style={styles.row}>
+              <Text style={[styles.cardTitle, { flex: 1 }]} accessibilityRole="header">
+                📅 {dayLabel}
+              </Text>
+              <Button label={t("common.close")} variant="secondary" onPress={close} />
+            </View>
+            <Text style={[styles.text, { fontWeight: "600" }]}>🔥 {t("plan.dayKcal", { kcal: view.kcal, target: settings.kcalPerPersonPerDay })}</Text>
+            <Muted>{t(view.past ? "plan.dayPast" : "plan.dayHint")}</Muted>
+            <ErrorText message={error} />
+            <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 40 }}>{slots.map(renderSlot)}</ScrollView>
+          </>
+        ) : null}
+      </View>
+    </Modal>
+  );
+}

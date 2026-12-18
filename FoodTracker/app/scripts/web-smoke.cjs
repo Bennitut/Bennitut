@@ -7,7 +7,9 @@
 //                                     # (Community „Bald verfügbar“), die Tab-Leiste bei 360 px in fünf Sprachen und Tauschen
 //                                     # (zuerst 30 Rezepte, nicht alle Fotos auf einmal; Gegessenes bleibt mit „✓“ und
 //                                     # ohne 🔒, wenn ein anderes Gericht getauscht wird), den „🕘 Verlauf“ vergangener
-//                                     # Plan-Tage nach „Neu planen“ zwei Tage später, zuletzt „Bald verfügbar“
+//                                     # Plan-Tage nach „Neu planen“ zwei Tage später, den Tagesdialog (Ersetzen mit
+//                                     # Suche und Hinweis bei unpassenden Rezepten, Entfernen mit Rückfrage, „… entfällt“,
+//                                     # Hinzufügen; andere Tage bleiben, wie sie waren), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
@@ -622,6 +624,120 @@ async function main() {
     await later.close();
   } catch (e) {
     failures.push(`Verlauf: ${e.message.split("\n")[0]}`);
+  }
+
+  // Tagesdialog (V4.2 Teil 2): Einen Tag später (Playwrights Uhr, Kopie des Speichers, Ernährungsweise „Vegetarisch“,
+  // damit Fleischgerichte den Hinweis bekommen) ist der erste Tag vorbei – seine Kopfzeile öffnet nichts. Am vierten Tag:
+  // Kalorien neben dem Ziel, „Ersetzen“ mit Suche (Hinweis bei Fleisch), „Entfernen“ mit Rückfrage („… entfällt“ im Plan)
+  // und „Hinzufügen“ – Gerichte anderer Tage bleiben genau, wie sie waren. Vorher gab es nur „Tauschen“ (plant neu).
+  try {
+    const later = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+    await later.addInitScript(() => {
+      const s = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}");
+      if (s.settings && s.settings.diet !== "vegetarisch") localStorage.setItem("foodtracker/state/v2", JSON.stringify({ ...s, settings: { ...s.settings, diet: "vegetarisch" } }));
+    });
+    const dpage = await later.newPage();
+    watch(dpage, "Tagesdialog");
+    await dpage.clock.setFixedTime(new Date(Date.now() + 86_400_000));
+    await dpage.goto(site + "/plan", { waitUntil: "networkidle" });
+    await dpage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const saved = () => dpage.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const key = (m) => `${m.day}:${m.mealType}`;
+    const meals = (state) => state.plan.weeks.flatMap((w) => w.meals);
+    const before = await saved();
+    const week = before.plan.weeks[0];
+    const edits = dpage.getByRole("button", { name: /✏️ Ändern$/ });
+    if ((await edits.count()) !== week.days - 1) throw new Error(`${await edits.count()}× „✏️ Ändern“ in Woche 1 statt ${week.days - 1} (alle Tage außer dem vergangenen)`);
+    const day = 3;
+    // In der Reihenfolge des Dialogs: Frühstück, Mittag-, Abendessen.
+    const mealOrder = ["breakfast", "lunch", "dinner"];
+    const dayMeals = week.meals.filter((m) => m.day === day).sort((a, b) => mealOrder.indexOf(a.mealType) - mealOrder.indexOf(b.mealType));
+    if (dayMeals.length < 2) throw new Error(`Tag ${day + 1} hat ${dayMeals.length} Gerichte statt mindestens 2`);
+    const dialog = dpage.getByRole("dialog");
+    const kcalText = (state) => `🔥 ${Math.round(meals(state).filter((m) => m.day === day).reduce((s, m) => s + m.nutrientsPerPortion.kcal, 0))} von ${state.settings.kcalPerPersonPerDay} kcal p. P.`;
+    await edits.nth(day - 1).click();
+    await dialog.getByText(kcalText(before), { exact: true }).waitFor({ timeout: 5_000 });
+    const unchangedElsewhere = (state, slots) => {
+      const now = new Map(meals(state).map((m) => [key(m), m]));
+      const changed = meals(before).filter((m) => !slots.includes(key(m)) && JSON.stringify([now.get(key(m))?.recipeId, now.get(key(m))?.portions, now.get(key(m))?.locked]) !== JSON.stringify([m.recipeId, m.portions, m.locked]));
+      if (changed.length) throw new Error(`geändert, obwohl nicht gewählt: ${changed.map(key).join(", ")}`);
+    };
+
+    // Ersetzen: Suche „Hähnchen“ zeigt nur Hähnchengerichte, mit Hinweis; „suppe“ ohne Hinweis – eine davon nehmen.
+    const [first, second] = dayMeals;
+    await dialog.getByRole("button", { name: "⇄ Ersetzen", exact: true }).first().click();
+    const search = dialog.getByPlaceholder("Rezept suchen");
+    await search.fill("Hähnchen");
+    const rows = dialog.getByRole("button", { name: / Min\./ });
+    await rows.first().waitFor({ timeout: 5_000 });
+    const chicken = await rows.allInnerTexts();
+    const hint = "⚠️ Passt nicht zu deinen Angaben: Vegetarisch";
+    const offTopic = chicken.filter((text) => !/hähnchen/i.test(text) || !text.includes(hint));
+    if (chicken.length === 0 || offTopic.length) throw new Error(`Suche „Hähnchen“: ${chicken.length} Treffer, ohne „Hähnchen“ bzw. Hinweis: ${JSON.stringify(offTopic.slice(0, 2))}`);
+    await search.fill("suppe");
+    await dpage.waitForTimeout(300);
+    const soups = await rows.allInnerTexts();
+    if (soups.length === 0 || soups.some((text) => !/suppe/i.test(text))) throw new Error(`Suche „suppe“ zeigt ${JSON.stringify(soups.slice(0, 3))}`);
+    if (soups[0].includes("⚠️")) throw new Error(`erste Suppe mit Hinweis: ${soups[0]}`);
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) {
+      fs.mkdirSync(screens, { recursive: true });
+      await dpage.screenshot({ path: path.join(screens, "13-auswahl-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    for (const low of (await dpage.evaluate(contrastScan)).low) failures.push(`Tagesdialog Auswahl light: Kontrast ${low}`);
+    await rows.first().click();
+    await dpage.waitForFunction((k) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.weeks.flatMap((w) => w.meals).find((m) => `${m.day}:${m.mealType}` === k)?.locked === true, key(first), { timeout: 10_000 });
+    const replaced = await saved();
+    const now = meals(replaced).find((m) => key(m) === key(first));
+    if (now.recipeId === first.recipeId) throw new Error(`Ersetzen: an ${key(first)} steht weiter ${first.recipeId}`);
+    unchangedElsewhere(replaced, [key(first)]);
+    await dialog.getByText(kcalText(replaced), { exact: true }).waitFor({ timeout: 5_000 });
+
+    // Entfernen mit Rückfrage (im Browser window.confirm): Der Platz „entfällt“, die Einkaufsliste kauft dafür nichts mehr.
+    let asked = "";
+    dpage.once("dialog", (d) => {
+      asked = d.message();
+      d.accept();
+    });
+    await dialog.getByRole("button", { name: "🗑️ Entfernen", exact: true }).nth(1).click();
+    await dpage.waitForFunction((k) => (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.skipped ?? []).includes(k), key(second), { timeout: 10_000 });
+    const mealName = { breakfast: "Frühstück", lunch: "Mittagessen", dinner: "Abendessen" }[second.mealType];
+    if (!asked.startsWith(`${mealName} am `) || !asked.includes("entfernen?")) throw new Error(`Rückfrage „${asked}“`);
+    const removed = await saved();
+    if (meals(removed).some((m) => key(m) === key(second))) throw new Error(`Entfernen: ${key(second)} steht noch im Plan`);
+    unchangedElsewhere(removed, [key(first), key(second)]);
+    await dialog.getByText(`${mealName} entfällt`, { exact: true }).waitFor({ timeout: 5_000 });
+    await dialog.getByText(kcalText(removed), { exact: true }).waitFor({ timeout: 5_000 });
+    // Hell und dunkel keine Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS je ein Screenshot für den Tagesbericht.
+    for (const [n, scheme] of [[11, "light"], [12, "dark"]]) {
+      await dpage.emulateMedia({ colorScheme: scheme });
+      await dpage.waitForTimeout(400);
+      for (const low of (await dpage.evaluate(contrastScan)).low) failures.push(`Tagesdialog ${scheme}: Kontrast ${low}`);
+      if (screens) await dpage.screenshot({ path: path.join(screens, `${n}-tag-${scheme === "dark" ? "dunkel" : "hell"}.jpg`), type: "jpeg", quality: 75 });
+    }
+    await dpage.emulateMedia({ colorScheme: "light" });
+    await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+    await dpage.getByText(`${mealName} entfällt`, { exact: true }).first().waitFor({ timeout: 5_000 });
+
+    // Hinzufügen: Der entfernte Platz bekommt wieder ein Gericht, „entfällt“ ist weg.
+    await edits.nth(day - 1).click();
+    await dialog.getByRole("button", { name: "＋ Hinzufügen", exact: true }).first().waitFor({ timeout: 5_000 });
+    // Frühstück plant der Fragebogen des Rauchtests mit; sonst steht es als „nicht geplant“ zuerst da.
+    const adds = await dialog.getByRole("button", { name: "＋ Hinzufügen", exact: true }).count();
+    const skippedIndex = mealOrder.filter((t) => !dayMeals.some((m) => m.mealType === t) || t === second.mealType).indexOf(second.mealType);
+    if (adds < 1 || skippedIndex < 0) throw new Error(`${adds}× „＋ Hinzufügen“`);
+    await dialog.getByRole("button", { name: "＋ Hinzufügen", exact: true }).nth(skippedIndex).click();
+    await rows.first().click();
+    await dpage.waitForFunction((k) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.weeks.flatMap((w) => w.meals).some((m) => `${m.day}:${m.mealType}` === k), key(second), { timeout: 10_000 });
+    const added = await saved();
+    if ((added.plan.skipped ?? []).includes(key(second))) throw new Error(`Hinzufügen: ${key(second)} steht weiter unter „skipped“`);
+    unchangedElsewhere(added, [key(first), key(second)]);
+    await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+    if (await dpage.getByText(`${mealName} entfällt`, { exact: true }).count()) throw new Error(`„${mealName} entfällt“ steht nach dem Hinzufügen noch im Plan`);
+    console.log(`Tagesdialog: der vergangene Tag ohne „✏️ Ändern“, am Tag ${day + 1} Kalorien neben dem Ziel, Ersetzen mit Suche (${chicken.length}× Hähnchen mit Hinweis „Vegetarisch“), Entfernen mit Rückfrage („${mealName} entfällt“) und Hinzufügen – die übrigen ${meals(before).length - 2} Gerichte unverändert, Kontrast hell und dunkel.`);
+    await later.close();
+  } catch (e) {
+    failures.push(`Tagesdialog: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“

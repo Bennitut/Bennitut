@@ -3,12 +3,14 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
 import { AiStarting } from "../../components/AiStarting";
+import { DayDialog } from "../../components/DayDialog";
 import { RecipeThumb } from "../../components/RecipeThumb";
 import { SyncConsentCard } from "../../components/SyncConsent";
 import { Button, Card, Chip, ChipRow, ErrorText, Muted, Screen, ShowMore, SyncedInput, useAppTheme } from "../../components/ui";
 import { ApiError, hasServer, api } from "../../lib/api";
 import { MONTH_WEEKS, PlanError, matchesPreferences, planMonth, weekOfDay } from "../../lib/catalog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
+import { dayOverview } from "../../lib/dayDialog";
 import { useI18n } from "../../lib/i18n";
 import { aggregatePantry, today } from "../../lib/pantry";
 import { pastPlanDays, type PastMeal } from "../../lib/planHistory";
@@ -16,7 +18,7 @@ import { planOptions } from "../../lib/profile";
 import { PAGE_SIZE, firstPage } from "../../lib/recipeLists";
 import { finishReplan, mealKey, prepareReplan } from "../../lib/replan";
 import { useStore } from "../../lib/store";
-import type { LockedMeal, MonthPlan, PlannedMeal, WeekPlan } from "../../lib/types";
+import { MEAL_TYPES, type LockedMeal, type MonthPlan, type PlannedMeal, type WeekPlan } from "../../lib/types";
 
 /** Kleinere Suchtiefe auf dem Handy: gleiche Qualität, halbe Rechenzeit. */
 const DEVICE_EFFORT = 0.5;
@@ -41,6 +43,8 @@ export default function PlanScreen() {
   // „🕘 Verlauf“ statt einer Woche: vergangene Plan-Tage, in Seiten zu 30 Tagen (lib/planHistory.ts).
   const [showHistory, setShowHistory] = useState(false);
   const [historyLimit, setHistoryLimit] = useState(PAGE_SIZE);
+  // Tagesdialog (V4.2): Tag ab Planbeginn, dessen Gerichte gerade geändert werden.
+  const [dayDialog, setDayDialog] = useState<number | null>(null);
   const loading = progress !== null;
 
   const options = planOptions(settings);
@@ -350,11 +354,18 @@ export default function PlanScreen() {
 
       {(showHistory ? [] : days).map((day) => {
         const isToday = day === todayIndex;
+        // Heute und später: Kopfzeile antippen öffnet den Tagesdialog (Gerichte ersetzen, entfernen, hinzufügen).
+        const editable = day >= todayIndex;
+        const skipped = dayOverview(plan!, day, { todayIndex, eaten: eatenMeals })?.slots.filter((s) => s.skipped) ?? [];
+        const headerText = isToday ? colors.primaryText : colors.primary;
         return (
           <Card key={day} style={{ paddingTop: 0, overflow: "hidden" }}>
             {/* Farbige Kopfzeile je Tag; heute in Grün hervorgehoben. */}
-            <View
-              style={{
+            <Pressable
+              onPress={() => setDayDialog(day)}
+              disabled={!editable || loading}
+              accessibilityRole={editable ? "button" : undefined}
+              style={({ pressed }) => ({
                 marginHorizontal: -18,
                 paddingHorizontal: 18,
                 paddingVertical: 12,
@@ -362,18 +373,33 @@ export default function PlanScreen() {
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 8,
-              }}
+                opacity: pressed ? 0.7 : 1,
+              })}
             >
               <Text style={{ fontSize: 18 }}>{isToday ? "⭐" : "📅"}</Text>
-              <Text style={[styles.cardTitle, { flex: 1, color: isToday ? colors.primaryText : colors.primary }]}>
+              <Text style={[styles.cardTitle, { flex: 1, color: headerText }]}>
                 {formatDay(addDays(plan!.startDate, day), i18n.language)}
                 {isToday ? ` · ${t("tabs.today")}` : ""}
               </Text>
-            </View>
-            {week!.meals.filter((m) => m.day === day).map(renderMeal)}
+              {editable ? <Text style={{ fontSize: 14, fontWeight: "700", color: headerText }}>✏️ {t("plan.dayEdit")}</Text> : null}
+            </Pressable>
+            {/* Gerichte und entfernte Mahlzeiten („… entfällt“) in der Reihenfolge Frühstück, Mittag-, Abendessen. */}
+            {[...week!.meals.filter((m) => m.day === day).map((meal) => ({ mealType: meal.mealType, meal })), ...skipped]
+              .sort((a, b) => MEAL_TYPES.indexOf(a.mealType) - MEAL_TYPES.indexOf(b.mealType))
+              .map((entry) =>
+                entry.meal ? (
+                  renderMeal(entry.meal)
+                ) : (
+                  <View key={entry.mealType} style={{ paddingVertical: 8, borderTopWidth: 1, borderColor: colors.border }}>
+                    <Muted>{t("plan.daySkipped", { meal: i18n.mealType(entry.mealType) })}</Muted>
+                  </View>
+                ),
+              )}
           </Card>
         );
       })}
+
+      <DayDialog day={dayDialog} onClose={() => setDayDialog(null)} />
 
       <Modal visible={swap !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSwap(null)}>
         <View style={[styles.screen, { padding: 16, gap: 12 }]}>

@@ -29,6 +29,8 @@ import {
   setServer as setApiServer,
 } from "./api";
 import { INGREDIENTS, RECIPES, applyOverrides } from "./catalog";
+import { daysBetween } from "./dates";
+import { applyDayEdit, type DayEdit, type DayEditRefusal, type DayEditResult } from "./dayEdit";
 import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, withPastDaysKept, type DataKind, type DataSync } from "./dataSync";
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
@@ -435,6 +437,11 @@ interface Store extends PersistedState {
   /** Bucht die abgehakten, noch nicht gebuchten Zeilen einer Woche (ab 0) als ganze Packungen in den Vorrat. */
   bookCheckedShopping: (week: number) => void;
   toggleLock: (meal: PlannedMeal) => void;
+  /**
+   * Ein Gericht eines Tages ersetzen, entfernen oder hinzufügen (Tagesdialog im Plan, lib/dayEdit.ts): Die anderen Tage
+   * bleiben, die Einkaufsliste rechnet nach; mit Konto abgeglichen. null, wenn es geklappt hat, sonst der Grund.
+   */
+  editPlanDay: (edit: DayEdit) => DayEditRefusal | null;
   /** Nach dem Fragebogen soll der Plan-Tab gleich einen Plan erstellen. */
   pendingPlan: boolean;
   setPendingPlan: (pending: boolean) => void;
@@ -1275,6 +1282,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }
             : s,
         ),
+      editPlanDay: (edit) => {
+        // Erst am gezeigten Stand prüfen (für die Antwort an den Dialog), dann am neuesten Stand ändern.
+        const run = (s: PersistedState): DayEditResult =>
+          s.plan
+            ? applyDayEdit(s.plan, edit, {
+                todayIndex: daysBetween(s.plan.startDate, today()),
+                eaten: s.eatenMeals,
+                people: s.settings.people,
+                ingredients,
+                recipe: (id) => recipes.get(id),
+              })
+            : { refused: "outside" };
+        const shown = run(state);
+        if ("refused" in shown) return shown.refused;
+        update((s) => {
+          const result = s === state ? shown : run(s);
+          return "plan" in result ? { ...s, plan: result.plan } : s;
+        });
+        return null;
+      },
       saveOrder: (order) => update((s) => ({ ...s, orders: [order, ...s.orders.filter((o) => o.id !== order.id)] })),
       receiveOrder: (order, delivered) =>
         update((s) => {
