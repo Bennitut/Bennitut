@@ -7,6 +7,7 @@ import { newId } from "../lib/pantry";
 import { CameraDeniedError, pickRecipePhoto } from "../lib/photos";
 import { publishFailure } from "../lib/photoSpace";
 import { canRemoveRating } from "../lib/ratings";
+import { canMakePublic, shareAccess, sharedName } from "../lib/sharing";
 import { useStore } from "../lib/store";
 import { FLAG_REASONS, type FlagReason, type ImprovedRecipe, type Recipe, type RecipePhoto } from "../lib/types";
 import { useAiConsent } from "./AiConsent";
@@ -98,13 +99,10 @@ interface GalleryItem {
   own: { localId: string; public: boolean; remoteId: string | null; uri: string } | null;
 }
 
-/** Ob das Foto auf diesem Gerät liegt (data-URI) – nur dann lässt es sich von hier aus öffentlich machen. */
-const onDevice = (uri: string) => /^data:image\//i.test(uri);
-
 /** Galerie des Rezepts; `removable` wie bei RatingCard: „Bewertung zurücknehmen“ für eigene Sterne an fremden Fotos. */
 export function PhotoGallery({ recipe, removable = false }: { recipe: Recipe; removable?: boolean }) {
   const { colors, styles } = useAppTheme();
-  const { myPhotos, addMyPhoto, updateMyPhoto, removeMyPhoto, settings, ready } = useStore();
+  const { myPhotos, addMyPhoto, updateMyPhoto, removeMyPhoto, settings, ready, auth } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
   const [remote, setRemote] = useState<RecipePhoto[]>([]);
@@ -112,6 +110,8 @@ export function PhotoGallery({ recipe, removable = false }: { recipe: Recipe; re
   const [makePublic, setMakePublic] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Öffentliche Fotos nur mit Konto (lib/sharing.ts); ohne bleibt jedes neue Foto „Nur ich“.
+  const access = shareAccess({ server: hasServer(), signedIn: auth !== null });
 
   // Erst nach dem Laden des Zustands abfragen, sonst fehlt die Geräte-ID. Ohne Server gibt es nur eigene Fotos.
   useEffect(() => {
@@ -160,7 +160,7 @@ export function PhotoGallery({ recipe, removable = false }: { recipe: Recipe; re
   };
 
   const publish = async (uri: string) => {
-    const photo = await api.addPhoto(recipe.id, settings.displayName.trim(), uri);
+    const photo = await api.addPhoto(recipe.id, sharedName(settings.displayName, auth?.user.name ?? ""), uri);
     setRemote((list) => [...list, photo]);
     return photo.id;
   };
@@ -171,9 +171,10 @@ export function PhotoGallery({ recipe, removable = false }: { recipe: Recipe; re
     setError(null);
     const id = newId();
     let remoteId: string | null = null;
-    // Ohne Server bleibt das Foto privat (statt nach dem Speichern „Ohne Verbindung …“ zu melden). Nimmt der Server es
-    // nicht an (z. B. kein Platz mehr im Konto, genug Fotos zum Rezept), seine Meldung – privat gespeichert ist es trotzdem.
-    if (makePublic && hasServer()) {
+    // Ohne Server bzw. ohne Konto bleibt das Foto privat (statt nach dem Speichern „Ohne Verbindung …“ zu melden). Nimmt
+    // der Server es nicht an (z. B. kein Platz mehr im Konto, genug Fotos zum Rezept), seine Meldung – privat gespeichert
+    // ist es trotzdem.
+    if (makePublic && access === "ok") {
       try {
         remoteId = await publish(draft);
       } catch (e) {
@@ -250,7 +251,7 @@ export function PhotoGallery({ recipe, removable = false }: { recipe: Recipe; re
               ) : null}
               {item.own ? (
                 <View style={{ flexDirection: "row", gap: 6 }}>
-                  {!item.own.public && hasServer() && onDevice(item.own.uri) ? <Chip label={t("feedback.makePublic")} onPress={() => share(item)} /> : null}
+                  {canMakePublic(item.own, access) ? <Chip label={t("feedback.makePublic")} onPress={() => share(item)} /> : null}
                   <Chip label={t("feedback.deletePhoto")} onPress={() => remove(item)} />
                 </View>
               ) : null}
@@ -273,13 +274,20 @@ export function PhotoGallery({ recipe, removable = false }: { recipe: Recipe; re
         <ScrollView style={styles.screen} contentContainerStyle={styles.screenContent}>
           {draft ? <Image source={{ uri: draft }} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 16 }} /> : null}
           <Card title={t("feedback.visibility")} icon="👀">
-            {hasServer() ? (
+            {access === "ok" ? (
               <>
                 <ChipRow>
                   <Chip label={t("feedback.public")} selected={makePublic} onPress={() => setMakePublic(true)} />
                   <Chip label={t("feedback.private")} selected={!makePublic} onPress={() => setMakePublic(false)} />
                 </ChipRow>
                 <Muted>{t("feedback.publicHint")}</Muted>
+              </>
+            ) : access === "account" ? (
+              <>
+                <ChipRow>
+                  <Badge label={t("feedback.private")} />
+                </ChipRow>
+                <Muted>{t("feedback.publicNeedsAccount")}</Muted>
               </>
             ) : (
               <ComingSoonNote text={t("feedback.shareSoon")} />

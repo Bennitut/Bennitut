@@ -570,10 +570,30 @@ describe("Speicherdauer in B4 (Community, Fotos, Bewertungen und Meldungen, Back
     }
   });
 
+  it("sagt, dass Rezepte teilen und öffentliche Fotos nur mit Konto gehen – mit dessen Namen (Backlog V0.3 Teil 2)", () => {
+    const text = b4().join("\n");
+    for (const expected of [
+      "Rezepte teilen und öffentliche Fotos gehen nur mit Konto (B2)",
+      "von jedem deiner Geräte aus wieder löschen",
+      "Was ein Gerät früher ohne Konto geteilt hat",
+      "Geteilte Rezepte sind für alle sichtbar, mit dem Namen deines Kontos",
+      "Öffentliche Fotos (verkleinert) erscheinen mit dem Namen deines Kontos",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+    // Der Server nimmt mit Konto dessen Namen, nicht den Anzeigenamen aus dem Profil.
+    assert.ok(!text.includes("Anzeigenamen"), text);
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks.join("\n") ?? "";
+    assert.ok(summary.includes("geteilte Rezepte und öffentliche Fotos (nur mit Konto)"), summary);
+  });
+
   it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
     const flat = (text: string) => text.replace(/\s+/g, " ").trim();
     const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
     for (const block of b4()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks ?? [];
+    const line = summary.find((b) => b.includes("(B4)"));
+    assert.ok(line && md.includes(flat(line)), `„Kurz gesagt“ nicht im Entwurf: ${line}`);
   });
 });
 

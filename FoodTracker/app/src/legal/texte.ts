@@ -183,8 +183,8 @@ function summaryWithServer(b: Betrieb): string[] {
   return [
     "- FoodTracker funktioniert ohne Konto und ohne Anmeldung.",
     "- Was du eingibst, bleibt auf deinem Gerät – bis auf das, was die Funktionen mit Server brauchen (Teil B): Dein " +
-      "Ernährungstagebuch sichert FoodTracker nur mit deiner Einwilligung auf dem Server (B5), geteilte Rezepte, " +
-      "öffentliche Fotos, Bewertungen und Meldungen liegen dort (B4).",
+      "Ernährungstagebuch sichert FoodTracker nur mit deiner Einwilligung auf dem Server (B5), geteilte Rezepte und " +
+      "öffentliche Fotos (nur mit Konto), Bewertungen und Meldungen liegen dort (B4).",
     "- Mit einem Konto gleicht FoodTracker deine Daten über den Server zwischen deinen Geräten ab, auch Gesundheitsangaben " +
       "wie Unverträglichkeiten – nur mit deiner Einwilligung (B2, B6). Im Profil kannst du den Abgleich ausschalten, deine " +
       "Daten exportieren und mit dem Konto löschen.",
@@ -642,14 +642,18 @@ function partB(b: Betrieb): LegalSection[] {
       title: "B4. Community, Fotos, Bewertungen und Meldungen",
       level: 3,
       blocks: [
-        "- **Rezepte teilen:** Geteilte Rezepte sind für alle sichtbar, mit deinem Anzeigenamen. Favoriten anderer zählen " +
-          "als „Likes“ (gespeichert wird die Geräte-Kennung bzw. das Konto).",
-        "- **Fotos:** Öffentliche Fotos (verkleinert) erscheinen mit deinem Anzeigenamen in der Galerie des Rezepts und " +
-          "können bewertet werden; das bestbewertete Foto sehen alle als Rezeptbild. Der Server speichert sie als " +
+        "- **Rezepte teilen:** Geteilte Rezepte sind für alle sichtbar, mit dem Namen deines Kontos. Favoriten anderer " +
+          "zählen als „Likes“ (gespeichert wird die Geräte-Kennung bzw. das Konto).",
+        "- **Fotos:** Öffentliche Fotos (verkleinert) erscheinen mit dem Namen deines Kontos in der Galerie des Rezepts " +
+          "und können bewertet werden; das bestbewertete Foto sehen alle als Rezeptbild. Der Server speichert sie als " +
           "Bilddateien, ebenso das Foto eines geteilten Rezepts. Fotos mit „Nur ich“ bleiben auf deinem Gerät.",
         "- **Sterne für Rezepte** werden je Gerät bzw. Konto gespeichert und nur als Durchschnitt angezeigt.",
         "- **„Problem melden“:** gespeichert werden Rezept, Grund, deine Notiz und die Geräte-Kennung bzw. das Konto.",
         "- Admins können Fotos, geteilte Rezepte und Meldungen sehen und löschen sowie Konten sperren.",
+        // Backlog V0.3 Teil 2 (app/src/lib/sharing.ts): Löschen, Moderation und Platz für Fotos hängen am Konto.
+        "Rezepte teilen und öffentliche Fotos gehen nur mit Konto (B2): So kannst du sie von jedem deiner Geräte aus wieder " +
+          "löschen, und bei Missbrauch kann ein Admin das Konto sperren. Was ein Gerät früher ohne Konto geteilt hat, " +
+          "bleibt, bis du es löschst, und gehört deinem Konto, sobald du dich auf diesem Gerät anmeldest (B2).",
         "Du kannst eigene Fotos und geteilte Rezepte selbst löschen; der Server löscht dabei auch die Bilddateien. " +
           "Deine Sterne für ein Rezept oder ein Foto nimmst du mit „Bewertung zurücknehmen“ zurück, einen Favoriten mit " +
           "einem weiteren Tipp auf „♥ Favorit“. Ohne Konto geht das nur auf dem Gerät bzw. im Browser, von dem sie " +

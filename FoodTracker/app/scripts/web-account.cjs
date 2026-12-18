@@ -7,7 +7,9 @@
 //                                     # ausschalten“ widerruft und löscht, bleibt nach dem Neuladen aus, älterer
 //                                     # Server ohne Einwilligungen);
 //                                     # „Bewertung zurücknehmen“ für Rezept und Foto (älterer Server ohne Knopf,
-//                                     # fremde Sterne bleiben); Umzug der Anmeldung aus einer älteren Version (Token danach
+//                                     # fremde Sterne bleiben); ohne Konto kein öffentliches Foto und kein Teilen
+//                                     # (Hinweis und „Anmelden oder registrieren“, nichts an den Server), mit Konto
+//                                     # beides; Umzug der Anmeldung aus einer älteren Version (Token danach
 //                                     # nicht mehr im übrigen Zustand), Fehler vor dem Absenden (Adresse, kurzes Passwort), Hinweis zur
 //                                     # Zustimmung eines Elternteils, Registrieren (Sterne, die das Gerät ohne Konto
 //                                     # vergeben hat, gehören danach dem Konto), Abgleich mit dem Konto erst nach
@@ -562,6 +564,46 @@ async function main() {
       step("„Bewertung zurücknehmen“ für Rezept und Foto: älterer Server ohne Knopf, fremde Sterne bleiben");
     }
 
+    // Rezepte teilen und öffentliche Fotos nur mit Konto (Backlog V0.3 Teil 2): Ohne Konto sagt die App, wofür es eins
+    // braucht – kein „🌍 Öffentlich“, kein „In der Community teilen“, und nichts davon geht an den Server.
+    {
+      const anonContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+      const ap = await anonContext.newPage();
+      ap.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Teilen ohne Konto): ${e.message}`));
+      const published = [];
+      ap.on("request", (r) => {
+        if (r.method() === "POST" && (/\/api\/recipes\/[^/]+\/photos$/.test(r.url()) || r.url().endsWith("/api/community/recipes"))) published.push(r.url());
+      });
+      const anonButton = (name) => ap.getByRole("button", { name, exact: true });
+      const anonSee = (text, what) =>
+        ap.getByText(text, { exact: false }).first().waitFor({ timeout: 10_000 }).catch(() => failures.push(`${what}: „${text}“ nicht gefunden`));
+      const shareFile = path.join(dataDir, "ohne-konto.jpg");
+      fs.writeFileSync(shareFile, Buffer.from(jpeg.split(",")[1], "base64"));
+
+      // Galerie: Ein neues Foto bleibt „Nur ich“, der Dialog sagt warum; „Öffentlich machen“ gibt es nicht.
+      await ap.goto(`${site}/recipe/linsen_dal`, { waitUntil: "networkidle" });
+      const [chooser] = await Promise.all([ap.waitForEvent("filechooser"), anonButton("🖼️ Galerie").click()]);
+      await chooser.setFiles(shareFile);
+      await anonSee("Öffentliche Fotos gehen nur mit Konto", "Hinweis im Foto-Dialog ohne Konto");
+      if ((await anonButton("🌍 Öffentlich").count()) !== 0) failures.push("„🌍 Öffentlich“ ohne Konto");
+      await anonButton("Speichern").last().click();
+      await ap.getByText("🔒 Nur ich", { exact: true }).first().waitFor({ timeout: 5_000 }).catch(() => failures.push("Foto ohne Konto nicht als „Nur ich“ gespeichert"));
+      if ((await anonButton("Öffentlich machen").count()) !== 0) failures.push("„Öffentlich machen“ ohne Konto");
+
+      // Eigenes Rezept: statt „In der Community teilen“ der Hinweis und „Anmelden oder registrieren“.
+      await anonButton("Als eigenes Rezept speichern").click();
+      await ap.waitForURL(/\/recipe\/edit/);
+      await anonButton("Speichern").click();
+      await ap.waitForURL(/\/recipe\/eigen_/);
+      await anonSee("Teilen geht nur mit Konto", "Hinweis zum Teilen ohne Konto");
+      if ((await anonButton("In der Community teilen").count()) !== 0) failures.push("„In der Community teilen“ ohne Konto");
+      await anonButton("Anmelden oder registrieren").click();
+      await ap.waitForURL(/\/login$/, { timeout: 5_000 }).catch(() => failures.push("„Anmelden oder registrieren“ beim Teilen führt nicht zur Anmeldung"));
+      if (published.length) failures.push(`Ohne Konto an den Server geschickt: ${published.join(", ")}`);
+      await anonContext.close();
+      step("Ohne Konto: neues Foto nur „Nur ich“ mit Hinweis, eigenes Rezept mit „Teilen geht nur mit Konto“ und „Anmelden oder registrieren“ – nichts davon an den Server");
+    }
+
     // Umzug: Eine ältere Version speicherte die Anmeldung im übrigen Zustand – sie muss erhalten bleiben und in den
     // eigenen Speicher wandern, ohne dass das Token im übrigen Zustand bleibt.
     const legacy = await (
@@ -925,6 +967,9 @@ async function main() {
     await button("Speichern").click();
     await page.waitForURL(/\/recipe\/eigen_/);
     const ownId = decodeURIComponent(new URL(page.url()).pathname.split("/").pop());
+    // Mit Konto geht Teilen (Backlog V0.3 Teil 2): der Knopf statt des Hinweises.
+    await button("In der Community teilen").waitFor({ timeout: 5_000 }).catch(() => failures.push("„In der Community teilen“ fehlt mit Konto"));
+    if (await page.getByText("Teilen geht nur mit Konto", { exact: false }).count()) failures.push("Hinweis „Teilen geht nur mit Konto“ trotz Anmeldung");
     const ownOnServer = (k) => (k.recipes?.changes ?? []).find((r) => r.id === ownId && r.data);
     const withRecipe = await waitForServer((k) => ownOnServer(k)?.data.recipe.media?.image?.uri?.startsWith("/api/images/") && (k.favorites?.changes ?? []).some((r) => r.id === "kaiserschmarrn" && r.data));
     let ownPath = ownOnServer(withRecipe)?.data.recipe.media?.image?.uri;
@@ -946,6 +991,9 @@ async function main() {
     await page.goto(`${site}/recipe/kaiserschmarrn`, { waitUntil: "networkidle" });
     const [galleryChooser] = await Promise.all([page.waitForEvent("filechooser"), button("🖼️ Galerie").click()]);
     await galleryChooser.setFiles(photoFile);
+    // Mit Konto gibt es die Wahl „🌍 Öffentlich“ (Backlog V0.3 Teil 2), ohne den Hinweis.
+    await button("🌍 Öffentlich").waitFor({ timeout: 5_000 }).catch(() => failures.push("„🌍 Öffentlich“ fehlt mit Konto"));
+    if (await page.getByText("Öffentliche Fotos gehen nur mit Konto", { exact: false }).count()) failures.push("Hinweis „nur mit Konto“ im Foto-Dialog trotz Anmeldung");
     await button("🔒 Nur ich").click();
     await button("Speichern").last().click();
     const galleryOnServer = (k) => (k.photos?.changes ?? []).find((r) => r.data?.recipeId === "kaiserschmarrn");

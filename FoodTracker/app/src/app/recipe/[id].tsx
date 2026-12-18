@@ -17,6 +17,7 @@ import { newId } from "../../lib/pantry";
 import { serverRemovesRatings } from "../../lib/ratings";
 import { photoSource } from "../../lib/recipePhotos";
 import { needsTranslation } from "../../lib/recipeText";
+import { shareAccess, sharedName } from "../../lib/sharing";
 import { useStore } from "../../lib/store";
 import type { Recipe } from "../../lib/types";
 import { useServerHealth } from "../../lib/useServerHealth";
@@ -40,7 +41,7 @@ export default function RecipeDetailScreen() {
   const { colors, styles } = useAppTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
-  const { recipes, ingredients, favoriteIds, myRecipes, shared, settings, isAdmin, catalogOverrides } = store;
+  const { recipes, ingredients, favoriteIds, myRecipes, shared, settings, isAdmin, catalogOverrides, auth } = store;
   const i18n = useI18n();
   const { t } = i18n;
   const [busy, setBusy] = useState<"translate" | "share" | "favorite" | null>(null);
@@ -104,6 +105,9 @@ export default function RecipeDetailScreen() {
     });
   };
 
+  // Teilen nur mit Konto (lib/sharing.ts); „Aus der Community entfernen“ auch ohne – für Rezepte, die dieses Gerät
+  // früher ohne Konto geteilt hat.
+  const access = shareAccess({ server: hasServer(), signedIn: auth !== null });
   const toggleShare = () =>
     run("share", async () => {
       if (communityId) {
@@ -111,11 +115,8 @@ export default function RecipeDetailScreen() {
         store.setShared(recipe.id, null);
         return;
       }
-      if (!settings.displayName.trim()) {
-        setError(t("recipes.needName"));
-        return;
-      }
-      const entry = await api.shareRecipe(settings.displayName.trim(), recipe);
+      if (!auth) return;
+      const entry = await api.shareRecipe(sharedName(settings.displayName, auth.user.name), recipe);
       store.setShared(recipe.id, entry.id);
     });
 
@@ -242,10 +243,17 @@ export default function RecipeDetailScreen() {
         {isOwn ? (
           <>
             <Button label={t("common.edit")} variant="secondary" onPress={() => router.push(`/recipe/edit?id=${encodeURIComponent(recipe.id)}`)} />
-            {hasServer() ? (
+            {hasServer() && (communityId || access === "ok") ? (
               <>
                 <Button label={communityId ? t("recipes.unshare") : t("recipes.share")} variant="secondary" onPress={toggleShare} loading={busy === "share"} />
                 {communityId ? <Muted>{t("recipes.shared")}</Muted> : null}
+              </>
+            ) : null}
+            {/* Ohne Konto: wofür es eins braucht, statt eines Knopfs, den der Server ablehnt. */}
+            {access === "account" && !communityId ? (
+              <>
+                <Muted>{t("recipes.shareNeedsAccount")}</Muted>
+                <Button label={t("account.signInOrRegister")} variant="secondary" onPress={() => router.push("/login")} />
               </>
             ) : null}
             <Button label={t("common.delete")} variant="secondary" onPress={remove} />
