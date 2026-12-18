@@ -438,7 +438,14 @@ function readPlanRecord(raw: unknown): { plan: MonthPlan; recipes: Recipe[] } | 
   const recipes = (Array.isArray(raw.recipes) ? raw.recipes : []).filter(
     (r): r is Recipe => isObject(r) && typeof r.id === "string" && typeof r.name === "string" && Array.isArray(r.ingredients) && Array.isArray(r.mealTypes),
   );
-  return { plan: plan as unknown as MonthPlan, recipes };
+  // Entfernte Mahlzeiten (lib/dayEdit.ts): nur Plätze („Tag:Mahlzeit“) innerhalb des Plans.
+  const { skipped, ...rest } = plan;
+  const days = (plan.weeks as { days: number }[]).reduce((sum, w) => sum + w.days, 0);
+  const slots = (Array.isArray(skipped) ? skipped : []).filter((key): key is string => {
+    const match = typeof key === "string" ? /^(\d{1,2}):(breakfast|lunch|dinner)$/.exec(key) : null;
+    return match !== null && Number(match[1]) < days;
+  });
+  return { plan: (slots.length > 0 ? { ...rest, skipped: slots } : rest) as unknown as MonthPlan, recipes };
 }
 
 /** Häkchen und ihre Abgleich-Daten vergessen, die nicht zum Plan mit Startdatum `start` gehören (null: alle). */

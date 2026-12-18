@@ -262,6 +262,28 @@ describe("Abgleich mit dem Konto auf dem Server", () => {
     assert.deepEqual(data(browser), data(phone));
   });
 
+  it("bringt einen geänderten Tag (V4.2) mit entfernter Mahlzeit auf das andere Gerät", async () => {
+    const { run } = await server();
+    const phone = new Device({ settings: settings({ people: 2 }), plan: monthPlan("2026-11-27") }, true);
+    await run(phone);
+    const browser = new Device();
+    await run(browser);
+    // Am Handy: Mittagessen an Tag 0 entfernt, Abendessen an Tag 1 ersetzt (wie lib/dayEdit.ts).
+    phone.change((s) => {
+      const week = s.plan!.weeks[0]!;
+      const meals = week.meals.filter((m) => m.day !== 0).map((m) => ({ ...m, recipeId: "kaiserschmarrn", recipeName: "kaiserschmarrn", locked: true }));
+      return { plan: { ...s.plan!, weeks: [{ ...week, meals, shoppingList: [shopping("reis")] }], skipped: ["0:lunch"] } };
+    });
+    await run(phone);
+    await run(browser);
+    assert.deepEqual(browser.state.plan?.skipped, ["0:lunch"]);
+    assert.deepEqual(
+      browser.state.plan?.weeks[0]!.meals.map((m) => [m.day, m.mealType, m.recipeId, m.locked]),
+      [[1, "dinner", "kaiserschmarrn", true]],
+    );
+    assert.deepEqual(data(browser), data(phone));
+  });
+
   it("übernimmt beim ersten Abgleich den Stand des ersten Geräts, Vorrat von beiden kommt zusammen", async () => {
     const { run } = await server();
     const laptop = new Device({ settings: settings({ people: 2 }), plan: monthPlan("2026-11-24"), pantry: [post("reis", 500, "2026-11-20")] }, true);
@@ -369,6 +391,19 @@ describe("Abgleich: was vom Server kommt", () => {
     const newer = applyRemote(s, "pantry", [{ id: "reis@2026-11-27", updatedAt: at(6000), data: { amount: 250 } }]);
     assert.deepEqual(newer.pantry, [post("reis", 250)]);
     assert.deepEqual(newer.dataSync.pantry.pending, [], "die neuere Fassung vom Server ersetzt die eigene");
+  });
+
+  it("übernimmt entfernte Mahlzeiten eines Plans (V4.2) und übergeht ungültige Einträge", () => {
+    const s = base();
+    const record = (skipped: unknown) => [{ id: "plan", updatedAt: at(6000), data: { plan: { ...monthPlan("2026-11-27"), skipped }, recipes: [] } }];
+    // Der Plan hier hat eine Woche (Tage 0 bis 6).
+    const valid = applyRemote(s, "plan", record(["2:breakfast", 5, "7:lunch", "3:brunch", "6:dinner", "x:lunch"]));
+    assert.deepEqual(valid.plan?.skipped, ["2:breakfast", "6:dinner"]);
+    for (const skipped of ["2:breakfast", { 0: "2:breakfast" }, [], null]) {
+      const next = applyRemote(s, "plan", record(skipped));
+      assert.equal(next.plan?.startDate, "2026-11-27", JSON.stringify(skipped));
+      assert.ok(!("skipped" in next.plan!), JSON.stringify(skipped));
+    }
   });
 
   it("prüft Einstellungen Feld für Feld", () => {

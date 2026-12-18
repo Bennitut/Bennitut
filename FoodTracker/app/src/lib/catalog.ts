@@ -6,7 +6,7 @@ export { INGREDIENTS } from "../../../server/src/data/ingredients";
 export { RECIPES };
 export { applyOverrides } from "../../../server/src/admin/recipePatch";
 export { MONTH_DAYS, MONTH_WEEKS, planMonth, weekOfDay } from "../../../server/src/planner/monthPlanner";
-export { PlanError, matchesPreferences } from "../../../server/src/planner/zeroWastePlanner";
+export { MAX_PORTION, MIN_PORTION, PlanError, keepsAfterPlan, matchesPreferences } from "../../../server/src/planner/zeroWastePlanner";
 export type { PlanRequest } from "../../../server/src/types";
 
 /** Sprache der Katalogvideos nach URL – auch für Kopien und Admin-Änderungen, die sie ohne Sprache gespeichert haben. */

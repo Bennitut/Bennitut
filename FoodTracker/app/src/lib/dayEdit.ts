@@ -1,0 +1,287 @@
+import { MAX_PORTION, MIN_PORTION, keepsAfterPlan } from "./catalog";
+import { recipeNutrients } from "./nutrition";
+import { mealKey } from "./replan";
+import { MEAL_TYPES, type Ingredient, type MealType, type MonthPlan, type Nutrients, type PlannedMeal, type Recipe, type ShoppingItem, type WeekPlan } from "./types";
+
+/*
+ * Gerichte einzelner Tage ändern (Backlog V4.2): ersetzen, entfernen, hinzufügen – ohne dass sich andere Tage ändern.
+ *
+ * Anders als „Tauschen“ plant hier nicht der Planer neu: Die übrigen Gerichte bleiben, wie sie sind. Nachgerechnet wird
+ * nur, was die Änderung betrifft – die Einkaufsliste der Woche bei den Zutaten des alten und des neuen Gerichts und, wo
+ * sich dadurch ändert, was nach der Woche im Vorrat bleibt, dieselben Zutaten in den folgenden Wochen (sonst stünde dort
+ * z. B. noch Reis „aus dem Vorrat“, den jetzt schon die erste Woche verbraucht). Zeilen, die die Änderung nicht betrifft,
+ * bleiben genau, wie sie waren – auch abgehakte.
+ *
+ * Gerechnet wird wie im Planer (server/src/planner/zeroWastePlanner.ts): Rezeptmengen × Portionen plus Resteverwertung
+ * der übrigen Gerichte, zuerst aus dem Vorrat zu Beginn der Woche, der Rest in ganzen Packungen. Den Vorrat zu Beginn
+ * der ersten Woche speichert der Plan nicht; er folgt aus der alten Liste (aus dem Vorrat, ungenutzter Vorrat).
+ */
+
+export interface MealSlot {
+  /** Tag ab Planbeginn. */
+  day: number;
+  mealType: MealType;
+}
+
+export interface DayEditContext {
+  /** Heute als Tag ab Planbeginn: Frühere Tage bleiben, wie sie waren. */
+  todayIndex: number;
+  /** Gegessenes (`mealKey`, wie `eatenMeals` im Store): bleibt, wie es war. */
+  eaten: readonly string[];
+  /** Personen, für die gekocht wird (`settings.people`). */
+  people: number;
+  ingredients: Map<string, Ingredient>;
+  /** Rezept nach ID (Katalog, eigene und KI-Rezepte); gelöschte fehlen. */
+  recipe: (id: string) => Recipe | undefined;
+}
+
+/** Warum eine Änderung nicht geht: Tag nicht im Plan, Tag vorbei, schon gegessen, Platz leer bzw. belegt. */
+export type DayEditRefusal = "outside" | "past" | "eaten" | "missing" | "occupied";
+export type DayEditResult = { plan: MonthPlan } | { refused: DayEditRefusal };
+
+/**
+ * Ersetzt das Gericht an einem Platz. Das neue bekommt so viele Portionen, dass es etwa die Kalorien des alten liefert
+ * (wie im Planer zwischen 0,7 und 1,5 Portionen je Person); der Tag bleibt so nah am Kalorienziel. Es ist fixiert (🔒),
+ * damit es ein späteres Neuplanen nicht wieder austauscht.
+ */
+export function replaceMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: DayEditContext): DayEditResult {
+  return editDay(plan, slot, recipe, ctx);
+}
+
+/** Entfernt das Gericht an einem Platz; der Plan merkt sich das unter `skipped`. */
+export function removeMeal(plan: MonthPlan, slot: MealSlot, ctx: DayEditContext): DayEditResult {
+  return editDay(plan, slot, null, ctx);
+}
+
+/**
+ * Setzt ein Rezept an einen leeren Platz – eine entfernte Mahlzeit oder eine, die sonst nicht geplant wird (z. B.
+ * Frühstück für Gäste). Die Portionen je Person wie bei den übrigen Gerichten des Tages; fixiert wie beim Ersetzen.
+ */
+export function addMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: DayEditContext): DayEditResult {
+  return editDay(plan, slot, recipe, ctx, true);
+}
+
+function editDay(plan: MonthPlan, slot: MealSlot, recipe: Recipe | null, ctx: DayEditContext, add = false): DayEditResult {
+  const w = plan.weeks.findIndex((week) => slot.day >= week.startDay && slot.day < week.startDay + week.days);
+  if (w < 0 || !Number.isInteger(slot.day)) return { refused: "outside" };
+  if (slot.day < ctx.todayIndex) return { refused: "past" };
+  const week = plan.weeks[w]!;
+  const index = week.meals.findIndex((m) => m.day === slot.day && m.mealType === slot.mealType);
+  const old = index >= 0 ? week.meals[index] : undefined;
+  if (add && old) return { refused: "occupied" };
+  if (!add && !old) return { refused: "missing" };
+  const key = mealKey(slot);
+  if (old && ctx.eaten.includes(key)) return { refused: "eaten" };
+
+  const lookup = (id: string) => (recipe && id === recipe.id ? recipe : ctx.recipe(id));
+  const meals = [...week.meals];
+  let added: PlannedMeal | undefined;
+  if (recipe) {
+    const kcal = recipeNutrients(recipe, ctx.ingredients).kcal;
+    const sameDay = week.meals.filter((m) => m.day === slot.day);
+    const factor = old
+      ? portionFactor(old.nutrientsPerPortion.kcal / Math.max(kcal, 1))
+      : portionFactor(sameDay.length > 0 ? sameDay.reduce((sum, m) => sum + m.portions / ctx.people, 0) / sameDay.length : 1);
+    added = {
+      day: slot.day,
+      mealType: slot.mealType,
+      recipeId: recipe.id,
+      recipeName: recipe.name,
+      portions: factor * ctx.people,
+      nutrientsPerPortion: roundNutrients(recipeNutrients(recipe, ctx.ingredients), factor),
+      locked: true,
+      extras: [],
+    };
+    if (old) meals[index] = added;
+    else {
+      const order = (m: MealSlot) => m.day * MEAL_TYPES.length + MEAL_TYPES.indexOf(m.mealType);
+      const at = meals.findIndex((m) => order(m) > order(slot));
+      meals.splice(at < 0 ? meals.length : at, 0, added);
+    }
+  } else {
+    meals.splice(index, 1);
+  }
+
+  // Betroffen sind die Zutaten des alten und des neuen Gerichts; ist das alte Rezept gelöscht, alle der Woche.
+  const dirty = new Set<string>();
+  if (old) {
+    const oldRecipe = lookup(old.recipeId);
+    for (const id of oldRecipe ? oldRecipe.ingredients.map((ri) => ri.ingredientId) : week.shoppingList.map((i) => i.ingredientId)) dirty.add(id);
+    for (const extra of old.extras) dirty.add(extra.ingredientId);
+  }
+  for (const ri of recipe?.ingredients ?? []) dirty.add(ri.ingredientId);
+
+  const weeks = [...plan.weeks];
+  const start = w > 0 ? new Map(weeks[w - 1]!.endPantry.map((p) => [p.ingredientId, p.amount])) : null;
+  weeks[w] = recomputeWeek(week, meals, dirty, start, lookup, ctx.ingredients, slot.day);
+  // Was nach der Woche im Vorrat bleibt, ist der Vorrat zu Beginn der nächsten: dort dieselben Zutaten nachrechnen.
+  let carried = changedAmounts(week.endPantry, weeks[w]!.endPantry);
+  for (let k = w + 1; k < weeks.length && carried.size > 0; k++) {
+    const before = weeks[k]!;
+    const pantry = new Map(weeks[k - 1]!.endPantry.map((p) => [p.ingredientId, p.amount]));
+    weeks[k] = recomputeWeek(before, before.meals, carried, pantry, lookup, ctx.ingredients, null);
+    carried = changedAmounts(before.endPantry, weeks[k]!.endPantry);
+  }
+
+  const skipped = new Set(plan.skipped ?? []);
+  if (recipe) skipped.delete(key);
+  else skipped.add(key);
+  const { skipped: _, ...rest } = plan;
+  return { plan: skipped.size > 0 ? { ...rest, weeks, skipped: [...skipped].sort(bySlot) } : { ...rest, weeks } };
+}
+
+/**
+ * Rechnet die Zeilen `dirty` einer Woche mit ihren (neuen) Gerichten nach; alles andere bleibt. `pantry`: Vorrat zu
+ * Beginn der Woche – für die erste Woche (null) aus der alten Liste. `editedDay`: Tag, dessen Kalorien sich ändern.
+ */
+function recomputeWeek(
+  old: WeekPlan,
+  meals: PlannedMeal[],
+  dirty: Set<string>,
+  pantry: Map<string, number> | null,
+  lookup: (id: string) => Recipe | undefined,
+  ingredients: Map<string, Ingredient>,
+  editedDay: number | null,
+): WeekPlan {
+  const items = new Map(old.shoppingList.map((i) => [i.ingredientId, i]));
+  const unused = new Map(old.unusedPantry.map((p) => [p.ingredientId, p.amount]));
+  const end = new Map(old.endPantry.map((p) => [p.ingredientId, p.amount]));
+  const warnings = new Map(old.spoilageWarnings.map((s) => [s.ingredientId, s]));
+  // Gerichte mit gelöschtem Rezept: Was sie brauchen, steht nur noch in der bisherigen Liste (`needed`). Ersetzt man
+  // das einzige solche Gericht, rechnet die Woche wieder genau.
+  const unknownBefore = old.meals.some((m) => !lookup(m.recipeId));
+  const unknownNow = meals.some((m) => !lookup(m.recipeId));
+
+  for (const id of dirty) {
+    const ingredient = ingredients.get(id);
+    if (!ingredient) continue;
+    const before = needs(old.meals, id, lookup, old.startDay);
+    const now = needs(meals, id, lookup, old.startDay);
+    const item = items.get(id);
+    let unknownShare = unknownBefore ? (item?.needed ?? 0) - before.base : 0;
+    if (unknownShare <= 0.05) unknownShare = 0;
+    const base = now.base + (unknownNow ? unknownShare : 0);
+    let lastUse = now.lastUse;
+    const warning = warnings.get(id);
+    if (unknownNow && unknownShare > 0 && warning) lastUse = Math.max(lastUse, warning.day - old.startDay);
+
+    const have = pantry ? (pantry.get(id) ?? 0) : startAmount(item, unused.get(id), before.base + unknownShare + before.extras);
+    const total = base + now.extras;
+    const toBuy = total - Math.min(have, total);
+    const packs = Math.ceil(toBuy / ingredient.packSize - 1e-9);
+    const leftover = packs * ingredient.packSize - toBuy;
+    const durable = keepsAfterPlan(ingredient, old.days);
+    let next: ShoppingItem | undefined;
+    if (base > 1e-9) {
+      next = {
+        ingredientId: id,
+        unit: ingredient.unit,
+        needed: round1(base),
+        fromPantry: round1(Math.min(have, base)),
+        packs,
+        packSize: ingredient.packSize,
+        price: round2(packs * ingredient.packPrice),
+        leftover: round1(leftover),
+        durable,
+      };
+      items.set(id, next);
+    } else {
+      items.delete(id);
+    }
+    const left = have - total;
+    if (left > 1e-6) unused.set(id, round1(left));
+    else unused.delete(id);
+    // Wie `remainingPantry` im Planer: ungenutzter Vorrat und haltbare Reste der Einkäufe.
+    let carried: number | undefined = unused.get(id);
+    if (next?.durable && next.leftover > 0) carried = (carried ?? 0) + next.leftover;
+    if (carried !== undefined) end.set(id, round1(carried));
+    else end.delete(id);
+    if (next && next.packs > 0 && lastUse >= ingredient.shelfLifeDays) {
+      warnings.set(id, { ingredientId: id, shelfLifeDays: ingredient.shelfLifeDays, day: lastUse + old.startDay });
+    } else {
+      warnings.delete(id);
+    }
+  }
+
+  const shoppingList = [...items.values()].sort((a, b) => a.ingredientId.localeCompare(b.ingredientId));
+  let bought = 0;
+  let wasted = 0;
+  for (const item of shoppingList) {
+    if (item.durable) continue;
+    bought += item.packs * item.packSize;
+    wasted += Math.max(0, item.leftover);
+  }
+  const dailyKcalPerPerson = [...old.dailyKcalPerPerson];
+  if (editedDay !== null) {
+    dailyKcalPerPerson[editedDay - old.startDay] = Math.round(meals.filter((m) => m.day === editedDay).reduce((sum, m) => sum + m.nutrientsPerPortion.kcal, 0));
+  }
+  return {
+    ...old,
+    meals,
+    shoppingList,
+    totalPrice: round2(shoppingList.reduce((sum, i) => sum + i.price, 0)),
+    wasteRatio: bought > 0 ? Math.round((wasted / bought) * 1000) / 1000 : 0,
+    unusedPantry: [...unused].map(([ingredientId, amount]) => ({ ingredientId, amount })),
+    endPantry: [...end].map(([ingredientId, amount]) => ({ ingredientId, amount })),
+    spoilageWarnings: [...warnings.values()].sort((a, b) => a.ingredientId.localeCompare(b.ingredientId)),
+    dailyKcalPerPerson,
+  };
+}
+
+/** Was die Gerichte einer Woche von einer Zutat brauchen: Rezeptmengen × Portionen, Resteverwertung, letzter Tag. */
+function needs(meals: PlannedMeal[], id: string, lookup: (id: string) => Recipe | undefined, startDay: number) {
+  let base = 0;
+  let extras = 0;
+  let lastUse = -1;
+  for (const meal of meals) {
+    for (const ri of lookup(meal.recipeId)?.ingredients ?? []) {
+      if (ri.ingredientId !== id) continue;
+      base += ri.amount * meal.portions;
+      lastUse = Math.max(lastUse, meal.day - startDay);
+    }
+    for (const extra of meal.extras) if (extra.ingredientId === id) extras += extra.amount;
+  }
+  return { base, extras, lastUse };
+}
+
+/**
+ * Vorrat einer Zutat zu Beginn der ersten Woche, aus der Liste vor der Änderung: Wurde eingekauft, kam alles aus dem
+ * Vorrat, was es gab („aus dem Vorrat“); sonst reichte er für alles (`total`, mit Resteverwertung), und der Rest steht
+ * unter „ungenutzt“.
+ */
+function startAmount(item: ShoppingItem | undefined, unused: number | undefined, total: number): number {
+  if (!item) return unused ?? 0;
+  if (item.packs > 0) return item.fromPantry;
+  return (unused ?? 0) + total;
+}
+
+/** Zutaten, deren Menge sich geändert hat (oder die dazugekommen bzw. weggefallen sind). */
+function changedAmounts(before: { ingredientId: string; amount: number }[], after: { ingredientId: string; amount: number }[]): Set<string> {
+  const old = new Map(before.map((p) => [p.ingredientId, p.amount]));
+  const next = new Map(after.map((p) => [p.ingredientId, p.amount]));
+  return new Set([...old.keys(), ...next.keys()].filter((id) => old.get(id) !== next.get(id)));
+}
+
+/** Portion je Person wie im Planer: zwischen 0,7 und 1,5, in Schritten von 0,05. */
+function portionFactor(wanted: number): number {
+  return Math.round(Math.min(MAX_PORTION, Math.max(MIN_PORTION, wanted)) * 20) / 20;
+}
+
+function roundNutrients(n: Nutrients, factor: number): Nutrients {
+  return {
+    kcal: Math.round(n.kcal * factor),
+    protein: round1(n.protein * factor),
+    carbs: round1(n.carbs * factor),
+    fat: round1(n.fat * factor),
+  };
+}
+
+/** Plätze („Tag:Mahlzeit“) nach Tag und Mahlzeit. */
+function bySlot(a: string, b: string): number {
+  const [dayA = "", mealA = ""] = a.split(":");
+  const [dayB = "", mealB = ""] = b.split(":");
+  return Number(dayA) - Number(dayB) || MEAL_TYPES.indexOf(mealA as MealType) - MEAL_TYPES.indexOf(mealB as MealType);
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+const round2 = (n: number) => Math.round(n * 100) / 100;

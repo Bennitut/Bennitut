@@ -242,4 +242,9 @@ export interface MonthPlan {
   /** Datum des ersten Tages (YYYY-MM-DD). */
   startDate: string;
   weeks: WeekPlan[];
+  /**
+   * Mahlzeiten, die jemand an einem Tag entfernt hat („Tag:Mahlzeit“, Tag ab `startDate`; in der App
+   * lib/dayEdit.ts). Fehlt, solange nichts entfernt ist.
+   */
+  skipped?: string[];
 }
