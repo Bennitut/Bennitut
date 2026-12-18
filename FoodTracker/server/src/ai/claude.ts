@@ -21,18 +21,23 @@ export async function claudeGenerate<T extends z.ZodType>(req: AiRequest<T>, mod
   ];
   let response;
   try {
-    response = await getClient().beta.messages.parse({
-      model,
-      max_tokens: 16000,
-      // Lehnt das Modell eine Anfrage ab, übernimmt serverseitig ein passendes Ersatzmodell (Haiku 5.5 hat keins –
-      // dort bleibt es bei der Ablehnung).
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: req.system,
-      messages: [{ role: "user", content }],
-      output_config: { format: betaZodOutputFormat(req.schema) },
-    });
+    response = await getClient().beta.messages.parse(
+      {
+        model,
+        max_tokens: 16000,
+        // Lehnt das Modell eine Anfrage ab, übernimmt serverseitig ein passendes Ersatzmodell (Haiku 5.5 hat keins –
+        // dort bleibt es bei der Ablehnung).
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        system: req.system,
+        messages: [{ role: "user", content }],
+        output_config: { format: betaZodOutputFormat(req.schema) },
+      },
+      // „Abbrechen“ trennt die Verbindung zu Anthropic, statt nur das Ergebnis zu verwerfen.
+      { signal: req.signal },
+    );
   } catch (err) {
+    if (req.signal?.aborted) throw req.signal.reason;
     throw toAiError(err, model);
   }
   // Auch unbrauchbare Antworten kosten Tokens – der Verbrauch geht mit, damit er zum Monatsdeckel zählt (ai/budget.ts).

@@ -106,8 +106,16 @@ export function cleanTranscript(text: string): string {
 
 const isTimeout = (err: unknown) => err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
 
-/** Ton (WAV, 16 kHz mono) → gesprochener Text; leer, wenn niemand spricht. */
-export async function transcribe(settings: WhisperSettings, wav: Uint8Array<ArrayBuffer>, fetchFn: FetchLike = (input, init) => fetch(input, init)): Promise<string> {
+/**
+ * Ton (WAV, 16 kHz mono) → gesprochener Text; leer, wenn niemand spricht. Mit `signal` („Abbrechen“) trennt es die
+ * Verbindung zum Whisper-Server und endet mit dem Grund des Signals statt mit WhisperError.
+ */
+export async function transcribe(
+  settings: WhisperSettings,
+  wav: Uint8Array<ArrayBuffer>,
+  fetchFn: FetchLike = (input, init) => fetch(input, init),
+  signal?: AbortSignal,
+): Promise<string> {
   const form = new FormData();
   form.append("file", new Blob([wav], { type: "audio/wav" }), "audio.wav");
   form.append("response_format", "json");
@@ -117,15 +125,17 @@ export async function transcribe(settings: WhisperSettings, wav: Uint8Array<Arra
   if (settings.kind === "whisper.cpp") form.append("language", "auto");
   else form.append("model", settings.model);
   const where = displayUrl(settings.url);
+  const timeout = AbortSignal.timeout(settings.timeoutMs);
   let res: Response;
   try {
     res = await fetchFn(settings.url, {
       method: "POST",
       body: form,
       headers: settings.apiKey ? { Authorization: `Bearer ${settings.apiKey}` } : {},
-      signal: AbortSignal.timeout(settings.timeoutMs),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
   } catch (err) {
+    if (signal?.aborted) throw signal.reason;
     if (isTimeout(err)) throw new WhisperError("timeout", `Whisper unter ${where} nach ${Math.round(settings.timeoutMs / 1000)} s`);
     throw new WhisperError("unavailable", `Whisper unter ${where} nicht erreichbar`);
   }

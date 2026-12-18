@@ -8,6 +8,7 @@ import {
   AI_TASK_LABELS,
   DEFAULT_CLAUDE_MODELS,
   HIGHEST_CLAUDE_PRICE,
+  abortedUsage,
   claudeModelsFromEnv,
   describeClaudeModels,
   estimateClaudeCost,
@@ -131,11 +132,32 @@ export interface AiClient {
   warmUp(): Promise<void>;
 }
 
+/**
+ * Eine Anfrage an die KI, auf die eine oder mehrere gleiche Anfragen warten (Zwischenspeicher). Abgebrochen wird sie
+ * erst, wenn niemand mehr wartet – „Abbrechen“ auf einem Gerät soll die Antwort für ein anderes nicht verhindern.
+ */
+interface SharedRequest {
+  answer: Promise<unknown>;
+  waiting: number;
+  abort: AbortController;
+}
+
+/** Wartet auf `promise`, hört aber mit dem Grund des Signals auf, sobald abgebrochen wird. */
+function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
 export class Ai {
   /** Antworten auf gleiche Anfragen (ai/cache.ts); null = aus. */
   private readonly cache: AiCache | null;
   /** Anfragen, die gerade an der KI laufen, nach Prüfsumme – eine gleiche Anfrage wartet darauf statt neu zu fragen. */
-  private readonly running = new Map<string, Promise<unknown>>();
+  private readonly running = new Map<string, SharedRequest>();
   /** Ollama: Prüfen und ggf. Laden des Modells, das gerade läuft – gleichzeitige Anfragen warten darauf (ensureLoaded). */
   private loading: Promise<void> | null = null;
   /** Ollama lädt das Modell gerade (für /api/health). */
@@ -286,9 +308,11 @@ export class Ai {
    * Strukturierte Antwort von der gerade nutzbaren KI – bei Claude mit dem Modell der Funktion. Protokolliert Dauer,
    * Tokens und die geschätzten Kosten im Serverfenster (Ollama ist kostenlos). Gleiche Anfragen beantwortet der
    * Zwischenspeicher (ai/cache.ts, nur für CACHED_TASKS); läuft dieselbe Anfrage gerade, wartet sie darauf. Mit
-   * `billing` gilt der Monatsdeckel (ai/budget.ts) – nur für Anfragen, die wirklich an Claude gehen.
+   * `billing` gilt der Monatsdeckel (ai/budget.ts) – nur für Anfragen, die wirklich an Claude gehen. Mit `req.signal`
+   * („Abbrechen“) endet die Anfrage sofort mit dessen Grund, und die Verbindung zur KI wird getrennt (V0.3 Teil 5).
    */
   async generate<T extends z.ZodType>(req: AiRequest<T>, billing?: AiBilling): Promise<z.infer<T>> {
+    req.signal?.throwIfAborted();
     const { provider } = await this.require();
     const model = provider === "claude" ? this.claudeModels[req.task] : this.settings.ollama.model;
     const label = `KI ${provider === "claude" ? "Claude" : "Ollama"} (${model}), ${AI_TASK_LABELS[req.task]}`;
@@ -302,30 +326,51 @@ export class Ai {
       console.log(`${label}: aus dem Zwischenspeicher – keine neue Anfrage an die KI, kostenlos`);
       return cached as z.infer<T>;
     }
-    let running = this.running.get(key);
-    if (running) {
+    let shared = this.running.get(key);
+    if (shared) {
       console.log(`${label}: dieselbe Anfrage läuft schon – wartet auf deren Antwort statt neu zu fragen`);
     } else {
-      running = this.ask(provider, model, req, label, metered)
+      // Die Anfrage an die KI bekommt ein eigenes Signal: Sie gehört allen, die darauf warten (SharedRequest).
+      const abort = new AbortController();
+      const entry: SharedRequest = { waiting: 0, abort, answer: Promise.resolve() };
+      entry.answer = this.ask(provider, model, { ...req, signal: abort.signal }, label, metered)
         .then((data) => {
           cache.set(key, data);
           return data;
         })
-        .finally(() => this.running.delete(key));
-      this.running.set(key, running);
+        .finally(() => {
+          if (this.running.get(key) === entry) this.running.delete(key);
+        });
+      // Wer abgebrochen hat, wartet nicht mehr auf den Fehler – er gilt trotzdem als behandelt.
+      entry.answer.catch(() => undefined);
+      this.running.set(key, entry);
+      shared = entry;
     }
-    // Jede wartende Anfrage bekommt ihre eigene Kopie.
-    return structuredClone(await running) as z.infer<T>;
+    shared.waiting++;
+    try {
+      // Jede wartende Anfrage bekommt ihre eigene Kopie.
+      return structuredClone(await untilAborted(shared.answer, req.signal)) as z.infer<T>;
+    } finally {
+      shared.waiting--;
+      // Wartet niemand mehr auf eine Anfrage, die noch läuft: abbrechen – eine neue gleiche Anfrage fragt dann neu.
+      if (shared.waiting === 0 && this.running.get(key) === shared) {
+        this.running.delete(key);
+        shared.abort.abort(req.signal?.reason);
+      }
+    }
   }
 
   /**
    * Eine Anfrage an die KI, mit Dauer, Tokens und Kosten im Serverfenster. Mit `billing` (nur bei Claude) vorher den
-   * Monatsdeckel prüfen und danach die Kosten zählen – auch die einer unbrauchbaren Antwort.
+   * Monatsdeckel prüfen und danach die Kosten zählen – auch die einer unbrauchbaren oder abgebrochenen Antwort.
    */
   private async ask<T extends z.ZodType>(provider: AiProviderName, model: string, req: AiRequest<T>, label: string, billing?: AiBilling): Promise<z.infer<T>> {
     if (billing) await billing.budget.check(billing.account);
-    // Erst das Modell laden (eigenes Zeitlimit), dann zählt die Zeit für die Antwort.
-    if (provider === "ollama") await this.ensureLoaded();
+    // Erst das Modell laden (eigenes Zeitlimit), dann zählt die Zeit für die Antwort. Wer abbricht, wartet nicht weiter –
+    // das Laden läuft für die nächste Anfrage weiter.
+    if (provider === "ollama") await untilAborted(this.ensureLoaded(), req.signal);
+    // Bis hier ist nichts an die KI gegangen – also auch nichts zu zählen.
+    req.signal?.throwIfAborted();
     const started = Date.now();
     const seconds = () => ((Date.now() - started) / 1000).toFixed(1);
     try {
@@ -335,6 +380,18 @@ export class Ai {
       console.log(`${label}: ${seconds()} s, ${tokens}, ${provider === "claude" ? claudeCost(usage, model) : "kostenlos"}${month}`);
       return data;
     } catch (err) {
+      if (req.signal?.aborted) {
+        // Was Anthropic für eine abgebrochene Anfrage berechnet, sagt die API nicht: zählen wie eine vollständige Antwort.
+        let cost = "";
+        if (provider === "claude") {
+          const usage = abortedUsage(req);
+          cost = billing
+            ? ` – gezählt wie eine vollständige Antwort: ${claudeCost(usage, model)}${await charge(billing, usage, model)}`
+            : ` – geschätzt wie eine vollständige Antwort: ${claudeCost(usage, model)}`;
+        }
+        console.log(`${label}: abgebrochen nach ${seconds()} s${cost}`);
+        throw err;
+      }
       if (billing && err instanceof AnalysisError && err.usage) await charge(billing, err.usage, model);
       console.warn(`${label}: fehlgeschlagen nach ${seconds()} s – ${redact(err instanceof Error ? err.message : String(err))}`);
       throw err;

@@ -204,17 +204,22 @@ const isTimeout = (err: unknown) =>
   err instanceof Error &&
   (err.name === "TimeoutError" || err.name === "AbortError" || /HEADERS_TIMEOUT|BODY_TIMEOUT/.test(String((err.cause as { code?: string })?.code)));
 
-/** POST /api/chat; liefert Status und Antworttext, übersetzt Verbindungsfehler und Zeitüberschreitung. */
-async function postChat(settings: OllamaSettings, body: object, fetchFn: FetchLike): Promise<{ status: number; text: string }> {
+/**
+ * POST /api/chat; liefert Status und Antworttext, übersetzt Verbindungsfehler und Zeitüberschreitung. Mit `signal`
+ * („Abbrechen“) trennt es die Verbindung – Ollama hört dann auf zu rechnen – und endet mit dem Grund des Signals.
+ */
+async function postChat(settings: OllamaSettings, body: object, fetchFn: FetchLike, signal?: AbortSignal): Promise<{ status: number; text: string }> {
+  const timeout = AbortSignal.timeout(settings.timeoutMs);
   try {
     const res = await fetchFn(`${settings.url}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeaders(settings) },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(settings.timeoutMs),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     return { status: res.status, text: await res.text() };
   } catch (err) {
+    if (signal?.aborted) throw signal.reason;
     if (isTimeout(err)) throw new AiError("timeout", `Ollama nach ${Math.round(settings.timeoutMs / 1000)} s`);
     throw new AiError("unavailable", `Ollama unter ${displayUrl(settings.url)} nicht erreichbar`);
   }
@@ -255,11 +260,11 @@ export async function ollamaGenerate<T extends z.ZodType>(
       { role: "user", content: req.text, ...(images.length > 0 ? { images } : {}) },
     ],
   };
-  let res = await postChat(settings, body, fetchFn);
+  let res = await postChat(settings, body, fetchFn, req.signal);
   if (res.status === 400 && /think/i.test(errorOf(res.text))) {
     // Modelle ohne Denk-Modus lehnen `think` womöglich ab – dann ohne.
     delete body.think;
-    res = await postChat(settings, body, fetchFn);
+    res = await postChat(settings, body, fetchFn, req.signal);
   }
   if (res.status === 404) throw new AiError("model_missing", `${settings.model} fehlt – „ollama pull ${settings.model}“`);
   if (res.status === 401 || res.status === 403) {
