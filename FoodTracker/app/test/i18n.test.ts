@@ -128,6 +128,16 @@ describe("Übersetzungen", () => {
     }
   });
 
+  it("nennt bei foreign_image den Knopf „Foto entfernen“ im Editor so, wie er heißt", () => {
+    // 400 foreign_image: Ein Katalogrezept zeigt nur Fotos aus dem eigenen Projekt oder ein eigenes (Server:
+    // admin/recipeImage.ts, Backlog V0.3 Teil 4) – sieht ein Admin, der ein Rezept mit einem älteren Foto speichert.
+    for (const language of UI_LANGUAGES) {
+      const text = translate(language, "errors.foreign_image" as TKey);
+      const button = translate(language, "editor.removePhoto");
+      assert.ok(text.includes(button), `${language}: „${button}“ fehlt in „${text}“`);
+    }
+  });
+
   it("nennt im Hinweis unten im Rezept den Knopf „Favorit“ so, wie er heißt", () => {
     // Ohne Server ersetzt feedback.soon Bewerten, Melden und „Text mit KI verbessern“ und rät zu Favoriten.
     for (const language of UI_LANGUAGES) {

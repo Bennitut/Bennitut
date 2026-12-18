@@ -70,6 +70,7 @@ export const en: Dictionary = {
     cannot_block_self: "You can't block yourself.",
     photo_limit: "This recipe already has enough photos.",
     invalid_image: "The photo could not be read. Please choose another one (JPEG, PNG or WebP).",
+    foreign_image: "This photo comes from another web address. Catalog recipes only show photos included with FoodTracker or your own photo. Tap “Remove photo” or choose your own.",
     storage_full: "Your photo storage on the server is full (up to {limit} MB). Delete photos or your own recipes with photos that you no longer need, then try again.",
     account_required: "This requires an account (👤 Profile → Sign in or create account).",
     network: "Can't reach the server.",

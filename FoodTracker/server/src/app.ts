@@ -9,6 +9,7 @@ import { Ai, aiSettingsFromEnv, type AiClient } from "./ai/provider.js";
 import { analyzeMealPhoto, analyzeReceipt, generateRecipes, improveRecipe, importRecipe, translateRecipe } from "./ai/tasks.js";
 import { AI_ERROR_STATUS, AiError, AnalysisError } from "./ai/types.js";
 import { OverrideStore } from "./admin/overrides.js";
+import { adminRecipeImage } from "./admin/recipeImage.js";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem, type ScryptCost } from "./auth/password.js";
 import { AuthError, LinkRequiredError, RESET_MINUTES, ROLES, UserStore, normalizeEmail, verifyAppleToken, verifyGoogleToken, type User } from "./auth/users.js";
 import { FLAG_REASONS, FeedbackStore } from "./community/feedback.js";
@@ -1338,6 +1339,13 @@ export function createApp({
       .partial()
       .extend({ hidden: z.boolean().optional() })
       .parse(await readJson(c));
+    // Fotos nur aus dem eigenen Projekt oder ein eigenes Foto (admin/recipeImage.ts); sonst bleibt alles, wie es war.
+    if (patch.media?.image) {
+      const image = adminRecipeImage(patch.media.image);
+      if (image === "foreign") return c.json({ error: "foreign_image" }, 400);
+      if (image === "invalid") return c.json({ error: "invalid_image" }, 400);
+      patch.media = { ...patch.media, image };
+    }
     return c.json(await overrides.set(id, patch as Parameters<typeof overrides.set>[1], admin.name));
   });
 

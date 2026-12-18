@@ -70,6 +70,7 @@ export const de = {
     cannot_block_self: "Du kannst dich nicht selbst sperren.",
     photo_limit: "Für dieses Rezept sind schon genug Fotos hochgeladen.",
     invalid_image: "Das Foto ließ sich nicht lesen. Bitte ein anderes wählen (JPEG, PNG oder WebP).",
+    foreign_image: "Dieses Foto kommt von einer fremden Adresse. Katalogrezepte zeigen nur Fotos, die FoodTracker mitbringt, oder ein eigenes Foto. Tippe auf „Foto entfernen“ oder wähle ein eigenes.",
     storage_full: "Dein Platz für Fotos auf dem Server ist voll (bis {limit} MB). Lösche Fotos oder eigene Rezepte mit Foto, die du nicht mehr brauchst – dann geht es wieder.",
     account_required: "Das geht nur mit Konto (👤 Profil → Anmelden oder registrieren).",
     network: "Keine Verbindung zum Server.",
