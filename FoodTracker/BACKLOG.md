@@ -140,8 +140,9 @@ account_required`; eine abgelaufene Sitzung meldet sich, statt still unter der G
 V0.3 Teil 2 fertig. Seit 21 Uhr ist **Teil 3** fertig (Fotos für die Erkennung gehen verkleinert als JPEG hinaus: eine
 Mahlzeit mit höchstens 1600 Pixeln, ein Kassenbon mit höchstens 2576 – mehr liest Claude nicht; ein Foto, das sich nicht
 öffnen lässt, gar nicht), seit 23 Uhr **Teil 4** (Admin-Änderungen an Katalogrezepten nehmen als Foto nur ein
-Katalogfoto mit dessen Bildnachweis oder ein eigenes als data-URI, sonst `400 foreign_image`), als Nächstes Teil 5
-(„Abbrechen“ beendet auch die laufende KI-Anfrage). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+Katalogfoto mit dessen Bildnachweis oder ein eigenes als data-URI, sonst `400 foreign_image`). Seit 19.12.2026, 1 Uhr
+ist **V0.3 fertig** (Teil 5: „Abbrechen“ beim Video-Import trennt auch die Verbindung zu Claude, Ollama und Whisper;
+eine abgebrochene Anfrage an Claude zählt geschätzt zum Monatsdeckel), als Nächstes V0.4 (Anleitung für Tester:innen). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -488,7 +489,7 @@ Reihenfolge:
   `web:account` prüft jetzt mit echtem Server das Impressum ohne „Entwurf“ und den Link zum Formular. Ohne Server zeigt
   die App „Entwurf“ mit dem fehlenden zweiten Kontaktweg (der Web-Rauchtest erwartet das so). Damit ist V0.2 (Aufgabe
   18) fertig.
-- [ ] **V0.3 = Aufgabe 19** (Grenzen für einen Server für andere), in diesen Teilschritten:
+- [x] **V0.3 = Aufgabe 19** (Teile 1 bis 5 fertig seit 19.12.2026.) (Grenzen für einen Server für andere), in diesen Teilschritten:
 - [x] **V0.3 Teil 1a (Server): höchstens 50 MB Fotos je Konto** – erledigt 18.12.2026: Neu `storage/photoQuota.ts`. Es
   zählen alle Dateien im Bildspeicher, die einem Besitzer gehören: Fotos eigener Rezepte und „Nur ich“-Fotos aus dem
   Abgleich, Fotos in der Galerie (`recipe_photos`) und Fotos geteilter Rezepte; öffentliche Fotos im Abgleich zeigen auf
@@ -617,7 +618,24 @@ Reihenfolge:
   schicken, nur ein Aufruf der Schnittstelle von Hand; speichert ein Admin so ein Rezept, kommt der neue Hinweis.
   (3) Pfade im Bildspeicher gelten als fremd, solange der Server Admin-Fotos nicht selbst dort ablegt (Idee
   „Admin-Fotos in den Bildspeicher“).
-- [ ] **V0.3 Teil 5: „Abbrechen“ beendet auch die laufende KI-Anfrage** (AbortSignal bis zu Claude bzw. Ollama).
+- [x] **V0.3 Teil 5: „Abbrechen“ beendet auch die laufende KI-Anfrage** (AbortSignal bis zu Claude bzw. Ollama) – erledigt
+  19.12.2026: `AiRequest` hat jetzt `signal`. „Abbrechen“ beim Video-Import (`DELETE /api/recipes/import/video/<id>`)
+  trennt damit auch die Verbindung zu Claude (Option `signal` des SDK), zu Ollama (zusammen mit dem Zeitlimit – Ollama
+  hört dann auf zu rechnen) und zu Whisper; vorher beendete es nur ffmpeg, Spracherkennung und KI-Anfrage liefen bis zum
+  Ende weiter (die Idee nahm an, Whisper sei schon dabei). Lädt Ollama gerade das Modell, wartet eine abgebrochene Anfrage
+  nicht weiter, das Laden läuft für die nächste weiter; schon vorher Abgebrochenes geht gar nicht hinaus. Gleiche
+  Anfragen, die gemeinsam auf eine Antwort warten (Zwischenspeicher), bricht der Server erst ab, wenn keine mehr wartet –
+  „Abbrechen“ auf einem Gerät nimmt einem anderen die Antwort nicht. Im Serverfenster „…: abgebrochen nach 3.2 s“.
+  Abgebrochene Anfragen an Claude zählen zum Monatsdeckel geschätzt wie eine vollständige Antwort (`abortedUsage` in
+  `ai/models.ts`: ein Token je 3 Zeichen, 2600 je Bild, 2000 Tokens Antwort) – was Anthropic davon berechnet, verrät die
+  API nicht. Neu `server/test/aiAbort.test.ts` (9 Tests; Claude über das echte SDK gegen eine nachgebaute API, die
+  Verbindung wird getrennt) und 2 Tests in `videoImport.test.ts` (mit ffmpeg: „Abbrechen“ während KI bzw. Spracherkennung
+  trennt die Verbindung binnen einer Sekunde, danach geht nichts mehr an die KI); alle gegen den alten Stand rot, die
+  Zählung der Wartenden auch gegen eine Fassung ohne sie (Server 716). App unverändert (529); kein Web-Export nötig (nur
+  Server). README ergänzt. Vorläufige Entscheidungen: (1) Abgebrochene Anfragen an Claude lieber zu hoch zählen als gar
+  nicht – ohne Zählung ließe sich der Monatsdeckel mit „Abbrechen“ umgehen (Idee „Kosten abgebrochener Claude-Anfragen
+  genauer“). (2) Import aus einem Link, Foto und Kassenbon haben kein „Abbrechen“ – dafür die Idee „Abbrechen auch ohne
+  Video“.
 - [ ] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
   statt Platzhalter; kurze Anleitung `docs/TESTER.md` in Deutsch und Englisch: Web-Version öffnen, am iPhone „Zum
   Home-Bildschirm“, Konto anlegen, erste Anfrage kann bis zu einer Minute dauern (Render schläft), KI-Funktionen sind
@@ -2226,11 +2244,14 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   - 18.12.2026: fertig in den Teilschritten V0.2 Teile 1 bis 5 (11. bis 18.12.2026) und dem Schluss unter „Vorrang 0“ –
     Einwilligungen vor Sicherung, Abgleich, KI-Funktionen und Nutzerverzeichnis, auf dem Server nachgewiesen und
     widerrufbar; Teil B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer.
-- [ ] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; Teile 1 bis 4 seit 18.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
+- [x] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; mit Teil 5 seit 19.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
   öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung vorher auf etwa 1600 px verkleinern,
   fremde Bildadressen in Admin-Änderungen ablehnen, „Abbrechen“ beendet auch die laufende KI-Anfrage. Ideen
   „Speicherplatz je Konto begrenzen“, „Fotos ohne Konto“, „Fotos für die Erkennung verkleinern“, „Katalogfotos nur über
   `recipeImages.ts` ändern“, „Abbrechen während der KI-Antwort“.
+  - 19.12.2026: fertig in den Teilschritten V0.3 Teile 1 bis 5 (18. und 19.12.2026) unter „Vorrang 0“ – höchstens 50 MB
+    Fotos je Konto, öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung verkleinert, keine
+    fremden Bildadressen in Admin-Änderungen, „Abbrechen“ beendet auch die KI-Anfrage.
 - [ ] **20. Store-Vorbereitung, Teil 2:** Store-Builds ohne „Bald verfügbar“ (Schalter im Profil production),
   Datenschutz-Angaben für App Store und Google Play als Entwurf in `docs/store/`, Store-Screenshots mit Playwright
   (Deutsch und Englisch, Beispieldaten). Für das App-Symbol einen Vorschlag machen und Benjamin per Auswahlmenü fragen.
@@ -2259,6 +2280,17 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   `web:e2e` und Bundles. Idee „Abhängigkeiten erst nach zwei Wochen“.
 
 ## Ideen und Erkenntnisse
+
+- **Abbrechen auch ohne Video:** Beim Import aus einem Link, bei Foto, Kassenbon, Übersetzen und „Text verbessern“ gibt
+  es kein „Abbrechen“, und wer den Bildschirm verlässt, lässt die Anfrage weiterlaufen – die App hört nur nach 330 s auf
+  zu warten, der Server merkt nichts. Dafür in der App beim Verlassen bzw. mit einem Knopf die Anfrage abbrechen und im
+  Server das Signal der Anfrage (`c.req.raw.signal`; vorher prüfen, ob `@hono/node-server` es beim Trennen der Verbindung
+  auslöst und nicht schon nach dem Lesen des Inhalts) an die KI-Funktion geben – `AiRequest.signal` gibt es seit V0.3
+  Teil 5. (19.12.2026)
+- **Kosten abgebrochener Claude-Anfragen genauer:** Eine abgebrochene Anfrage an Claude zählt zum Monatsdeckel geschätzt
+  wie eine vollständige Antwort (ein Token je 3 Zeichen, 2600 je Bild, 2000 Tokens Antwort), weil die API ohne Antwort
+  keinen Verbrauch nennt. Mit Streaming nennt sie die Tokens der Eingabe gleich am Anfang und die der Antwort laufend –
+  damit ließe sich genau zählen, was bis zum Abbruch anfiel. Erst wichtig, wenn Claude eingeschaltet ist. (19.12.2026)
 
 - **Links in Rezepten nur mit https:** `z.string().url()` (zod 4) lässt jedes Schema durch, auch `javascript:` und
   `data:` – bei `media.image.source` und `media.videos[].url` geteilter Rezepte, im Abgleich und in Admin-Änderungen;
@@ -2539,9 +2571,11 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Video-Import im Hintergrund weiterlaufen lassen:** Verlässt man den Import-Bildschirm, bricht die App den Auftrag ab
   (sonst fragte niemand mehr nach, das Ergebnis verfiele nach 30 Minuten). Schöner wäre: weiter auswerten, das Rezept
   später als Hinweis anbieten (Auftrags-ID im Speicher, beim nächsten Start nachfragen). (04.12.2026)
-- **Abbrechen während der KI-Antwort:** „Abbrechen“ beendet ffmpeg und Whisper sofort, eine laufende Anfrage an die KI
+- ✅ **Abbrechen während der KI-Antwort:** „Abbrechen“ beendet ffmpeg und Whisper sofort, eine laufende Anfrage an die KI
   aber nicht (`Ai.generate` kennt kein AbortSignal) – das Ergebnis wird nur verworfen. Bei Claude kostet die Anfrage
-  trotzdem. (04.12.2026)
+  trotzdem. (04.12.2026) Erledigt 19.12.2026: V0.3 Teil 5 – „Abbrechen“ trennt die Verbindung zu Claude, Ollama und auch
+  Whisper (die Spracherkennung lief bis dahin ebenfalls weiter); abgebrochene Anfragen an Claude zählen geschätzt zum
+  Monatsdeckel.
 
 - ✅ **Speicherplatz je Konto begrenzen:** Ein Konto darf heute bis zu 3000 eigene Rezepte mit Foto (je bis rund 1,5 MB)
   und 2000 „Nur ich“-Fotos speichern – mehrere GB; Konten sind kostenlos (10 pro Stunde und Adresse). Bei Neon gratis
