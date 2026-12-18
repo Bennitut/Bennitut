@@ -285,7 +285,11 @@ Was der Server selbst tut, damit er gefahrlos im Internet stehen kann (Vorrang 1
   ich“-Fotos, Fotos in der Galerie und geteilte Rezepte zählen zusammen (`storage/photoQuota.ts`; die Größe je Datei
   steht in der Tabelle `image_sizes`). Darüber speichert der Abgleich das Rezept bzw. Foto ohne das neue Bild – es bleibt
   auf dem Gerät, die Antwort nennt es unter `photoQuota` –, Galerie und Teilen antworten mit `413 storage_full`.
-  `GET /api/storage` nennt einem Konto den belegten Platz.
+  `GET /api/storage` nennt einem Konto den belegten Platz. Die App zeigt ihn unter 👤 Profil → 🔐 Konto („📷 Fotos im
+  Konto: 12,3 von 50 MB“, ältere Server ohne die Schnittstelle: keine Zeile); hatte im Abgleich ein Foto keinen Platz,
+  steht auf „Heute“ und im Profil, dass neue Fotos vorerst nur auf dem Gerät bleiben, bis ein neues Foto wieder Platz
+  hat. Ein öffentliches Foto für die Galerie, das der Server ablehnt, speichert sie privat und zeigt seine Meldung
+  (`lib/photoSpace.ts`). Fotos, die keinen Platz hatten, gehen erst wieder mit, wenn sich ihr Rezept bzw. Foto ändert.
 - **Protokoll ohne Geheimnisse:** Unerwartete Fehler stehen ohne E-Mail-Adressen, Tokens, Passwörter, Schlüssel und
   Zugangsdaten in Adressen im Protokoll, nur mit dem Muster der Route (ohne Suchbegriffe). Kaputtes JSON ist ein
   `400 invalid_request` und landet gar nicht im Protokoll (die Meldung von `JSON.parse` enthält den Anfang des Textes).
