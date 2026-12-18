@@ -555,7 +555,8 @@ allen eingecheckten Dateien).
 Der Web-Rauchtest öffnet jede Seite in headless Chromium und spielt Fragebogen → Monatsplan → Einkauf (zwei Zeilen
 abhaken und in den Vorrat buchen) → Vorrat durch, danach „Entdecken“ und Tauschen (nicht alle Fotos auf einmal;
 Gegessenes bleibt, und mit Playwrights Uhr drei Tage später auch die vergangenen Tage; zwei Tage später „Neu planen“
-stehen die alten Tage unter „🕘 Verlauf“),
+stehen die alten Tage unter „🕘 Verlauf“; einen Tag später der Tagesdialog: Ersetzen mit Suche und Hinweis bei Fleisch,
+Entfernen mit Rückfrage, „… entfällt“, Hinzufügen – die Gerichte anderer Tage bleiben, wie sie waren),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
 vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
@@ -640,12 +641,19 @@ Ersetzt ein neuer Plan den alten (auf dem Gerät oder über den Abgleich), bleib
 im Plan neben den Wochen unter „🕘 Verlauf“, neueste zuerst, je Tag die Gerichte mit Portionen, kcal und „✓ Gegessen“,
 in Seiten zu 30 Tagen. Nichts daraus wird automatisch gelöscht; gespeichert wird er wie das Tagebuch unter eigenen
 Schlüsseln, ein Teil pro Jahr (`app/src/lib/planHistory.ts`); mit Konto gleicht er sich ab (Art `history`, unten).
-Einzelne Tage ändern (Backlog V4.2, in der App ab Teil 2): Ein Gericht ersetzen, entfernen oder hinzufügen, ohne dass
-der Planer neu plant – die anderen Tage bleiben, wie sie sind (`app/src/lib/dayEdit.ts`). Das neue Gericht bekommt so
-viele Portionen, dass es etwa die Kalorien des alten liefert (0,7–1,5×), und ist fixiert. Die Einkaufsliste rechnet nur
-die Zutaten des alten und des neuen Gerichts nach – wie der Planer, zuerst aus dem Vorrat zu Beginn der Woche – und,
-wo sich dadurch der Rest nach der Woche ändert, dieselben Zutaten in den folgenden Wochen; alle anderen Zeilen bleiben
-unverändert. Entfernte Mahlzeiten merkt sich der Plan unter `skipped`. Vergangene Tage und Gegessenes bleiben.
+**Einzelne Tage ändern** (Backlog V4.2): Im Plan die Kopfzeile eines Tages antippen (heute und später, „✏️ Ändern“).
+Der Tagesdialog zeigt Frühstück, Mittag- und Abendessen mit den Kalorien des Tages neben dem Ziel; je Gericht
+„⇄ Ersetzen“ (alle Rezepte mit Suche – Favoriten zuerst, dann die für diese Mahlzeit, eigene und importierte dabei – und
+„⚠️ Passt nicht zu deinen Angaben: …“, wenn ein Rezept nicht zu Ernährungsweise, Allergien, Abneigungen oder
+Halal/koscher passt; `app/src/lib/dayDialog.ts`) und „🗑️ Entfernen“ (mit Rückfrage; im Plan steht dann „… entfällt“),
+für entfernte und nicht geplante Mahlzeiten „＋ Hinzufügen“. Gegessenes und vergangene Tage nur ansehen. Anders als beim
+Tauschen plant der Planer nicht neu – die anderen Tage bleiben, wie sie sind (`app/src/lib/dayEdit.ts`). Das neue
+Gericht bekommt so viele Portionen, dass es etwa die Kalorien des alten liefert (0,7–1,5×), und ist fixiert. Die
+Einkaufsliste rechnet nur die Zutaten des alten und des neuen Gerichts nach – wie der Planer, zuerst aus dem Vorrat zu
+Beginn der Woche – und, wo sich dadurch der Rest nach der Woche ändert, dieselben Zutaten in den folgenden Wochen; alle
+anderen Zeilen bleiben unverändert. Entfernte Mahlzeiten merkt sich der Plan unter `skipped`; mit Konto gleicht sich die
+Änderung wie jede andere am Plan ab. Noch offen (Teil 3): „Neu planen“ und Tauschen füllen entfernte Mahlzeiten wieder
+auf und kennen hinzugefügte nicht geplante Mahlzeiten (z. B. ein Frühstück) noch nicht.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
