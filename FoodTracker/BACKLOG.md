@@ -2281,6 +2281,10 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Tagesbericht kürzt mehrzeilige Notizen zu Aufgaben:** `reports/make-report.cjs` liest bei „  - TT.MM.JJJJ: …“ unter
+  einer nummerierten Aufgabe nur die erste Zeile – im Bericht vom 18.12.2026 endet die Notiz zu Aufgabe 18 deshalb mit
+  „… unter „Vorrang 0“ –“. Folgezeilen (vier Leerzeichen eingerückt) anhängen, mit Test in `make-report.test.cjs`.
+  (19.12.2026)
 - **Abbrechen auch ohne Video:** Beim Import aus einem Link, bei Foto, Kassenbon, Übersetzen und „Text verbessern“ gibt
   es kein „Abbrechen“, und wer den Bildschirm verlässt, lässt die Anfrage weiterlaufen – die App hört nur nach 330 s auf
   zu warten, der Server merkt nichts. Dafür in der App beim Verlassen bzw. mit einem Knopf die Anfrage abbrechen und im
