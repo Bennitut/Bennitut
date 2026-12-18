@@ -144,8 +144,10 @@ Katalogfoto mit dessen Bildnachweis oder ein eigenes als data-URI, sonst `400 fo
 ist **V0.3 fertig** (Teil 5: „Abbrechen“ beim Video-Import trennt auch die Verbindung zu Claude, Ollama und Whisper;
 eine abgebrochene Anfrage an Claude zählt geschätzt zum Monatsdeckel). Seit 3 Uhr ist **V0.4 fertig** (Anleitung
 `docs/TESTER.md` auf Deutsch und Englisch, Promo-Clips neu aufgenommen) – **damit ist „Vorrang 0: Testversion für das
-Testteam“ fertig**. **Jetzt** weiter mit **V4.2** (Gerichte einzelner Tage ändern), dann der Reihe nach Vorrang 4, 5 und
-6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+Testteam“ fertig**. Seit 5 Uhr ist **V4.2 Teil 1 fertig** (Logik `lib/dayEdit.ts`: ein Gericht eines Tages ersetzen,
+entfernen oder hinzufügen, ohne dass sich andere Tage ändern; die Einkaufsliste rechnet nur die betroffenen Zutaten nach,
+auch in den Folgewochen). **Jetzt** weiter mit **V4.2 Teil 2** (Tagesdialog im Plan), dann der Reihe nach Vorrang 4, 5
+und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -911,7 +913,38 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   antippen und dort jedes Gericht dieses Tages direkt ersetzen (aus allen Rezepten mit Suche, Favoriten, eigenen und
   importierten Rezepten), eine Mahlzeit entfernen oder hinzufügen – ohne dass sich andere Tage ändern, außer man wählt
   ausdrücklich „Rest der Woche neu berechnen“. Einkaufsliste und Kalorien des Tages passen sich an; bereits Gegessenes
-  bleibt. Mit Konto abgeglichen.
+  bleibt. Mit Konto abgeglichen. In drei Teilen (aufgeteilt am 19.12.2026, unten).
+- [x] **V4.2 Teil 1: Logik in `lib/dayEdit.ts`.** `replaceMeal`, `removeMeal`, `addMeal` für einen Platz (Tag,
+  Mahlzeit); andere Tage bleiben, die Einkaufsliste rechnet nur nach, was die Änderung betrifft – auch in den Folgewochen,
+  deren Vorrat sich dadurch ändert. Entfernte Mahlzeiten merkt sich der Plan (`skipped`), der Abgleich prüft sie. –
+  erledigt 19.12.2026: Vorläufige Entscheidungen (im PR): Das neue Gericht bekommt so viele Portionen, dass es etwa die
+  Kalorien des alten liefert (wie im Planer 0,7 bis 1,5 je Person) – so bleibt der Tag beim Ziel, ohne die anderen
+  Gerichte des Tages anzufassen; ein hinzugefügtes bekommt die Portion der übrigen Gerichte des Tages. Geänderte Gerichte
+  sind fixiert (🔒), damit ein späteres Neuplanen sie behält. Vergangene Tage und Gegessenes lassen sich nicht ändern
+  (Gründe `past`, `eaten`, dazu `outside`, `missing`, `occupied`). Die Einkaufsliste: Zeilen, die die Änderung nicht
+  betrifft, bleiben genau, wie sie waren (auch abgehakte); betroffene rechnen wie der Planer (Rezeptmengen × Portionen
+  plus Resteverwertung der übrigen Gerichte, zuerst aus dem Vorrat, Rest in ganzen Packungen), den Vorrat zu Beginn der
+  ersten Woche aus der alten Liste; ändert sich, was nach der Woche übrig bleibt, rechnen die folgenden Wochen dieselben
+  Zutaten nach. Gelöschte Rezepte im Plan: deren Anteil bleibt aus der alten Liste. Kalorien des Tages neu, Preis und
+  Verschwendung der Woche neu. `MonthPlan.skipped` („Tag:Mahlzeit“) im Server-Typ; `readPlanRecord` nimmt vom Server nur
+  Plätze innerhalb des Plans. 15 App-Tests in `test/dayEdit.test.ts` (eine unabhängige Nachrechnung jeder Woche, die auch
+  den Plan des Planers prüft; Einkaufen und Kochen nach den Listen; 40 zufällige Änderungen hintereinander; Vorrat zu
+  Beginn; gelöschtes Rezept; Ablehnungen), 2 im Abgleich (Prüfen, Weg über den Server-Code zum zweiten Gerät) – zusammen
+  549; gegengeprüft mit vier absichtlich eingebauten Fehlern (ohne Folgewochen, ohne Startvorrat, ohne gelöschte Rezepte,
+  ohne Resteverwertung), die alle auffallen. Web-Rauchtest und Bundles für iOS und Android grün; in der App noch nicht
+  sichtbar (Teil 2).
+- [ ] **V4.2 Teil 2: Tagesdialog im Plan.** Kopfzeile eines Tages antippen (heute und später; vergangene Tage und
+  Gegessenes nur ansehen): Dialog mit den Mahlzeiten des Tages – je Gericht „Ersetzen“ (Auswahl aus allen Rezepten mit
+  Suche, Favoriten zuerst, eigene und importierte dabei; Hinweis, wenn ein Rezept nicht zu Ernährungsweise, Allergien oder
+  Abneigungen passt) und „Entfernen“ (mit Rückfrage), für leere bzw. entfernte Mahlzeiten „+ Hinzufügen“; Kalorien des
+  Tages neben dem Ziel. Im Plan bei entfernten Mahlzeiten „… entfällt“. Store-Aktion über `update` (Abgleich mit Konto,
+  Verlauf). Fünf Sprachen, Web-Rauchtest, hell und dunkel, README, Screenshots für den Tagesbericht.
+- [ ] **V4.2 Teil 3: Neuplanen behält Tagesänderungen, „Rest der Woche neu berechnen“.** Der Planer kennt entfernte
+  Plätze (`PlanRequest.skipped`) und plant zusätzliche Mahlzeiten einzelner Tage mit (Plätze je Tag: Mahlzeiten des
+  Fragebogens plus fixierte, minus entfernte – ohne Unterschied für Pläne ohne Änderungen); `prepareReplan` überträgt
+  `skipped` und hinzugefügte Gerichte, auch wenn deren Mahlzeit nicht im Fragebogen steht. Im Tagesdialog „Rest der Woche
+  neu berechnen“ (plant wie Tauschen ab dieser Woche um den Tag herum neu). Server- und App-Tests, `web:account` mit
+  zwei Browsern. Danach ist V4.2 fertig.
 - [ ] **V4.3 Einzelne Tage für mehr Personen planen (Gäste einladen).** Lädt Benjamin Leute ein, soll er für einen Tag
   (oder eine einzelne Mahlzeit) eine andere Personenzahl angeben können als in den Einstellungen (`settings.people`),
   z. B. „Samstag Abend: 6 Personen“. Daraus folgen Portionen bzw. Mengen im Rezept dieses Tages und die Einkaufsliste;
@@ -2301,6 +2334,11 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Abgehakte Zeile braucht nach einer Änderung mehr:** Tauschen, „Neu planen“ in derselben Woche und ab V4.2 das
+  Ändern eines Tages können die Packungen einer Zeile erhöhen, die schon abgehakt bzw. „🧺 im Vorrat“ ist (Häkchen hängen
+  an „Woche:Zutat“). Die Liste zeigt dann die neue Zahl als erledigt, die fehlende Packung fällt nicht auf. Beim Abhaken
+  bzw. Buchen die Packungen merken und bei mehr einen Hinweis „1 Packung mehr“ zeigen (und nur die Differenz buchen).
+  Gesehen bei V4.2 Teil 1. (19.12.2026)
 - **Hinweis „Als App nutzen“ unter iOS 26:** Seit iOS 26 steckt „Teilen“ in Safari hinter den drei Punkten neben der
   Adresse (MacRumors-Anleitung „save Safari bookmark web app iPhone home screen“); die Karte sagt in fünf Sprachen noch
   „Tippe unten auf „Teilen““. Text anpassen wie in `docs/TESTER.md` (drei Punkte, bei älteren iOS-Versionen unten das
