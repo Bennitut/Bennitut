@@ -130,8 +130,10 @@ B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer –
 Repository-Variable `FOODTRACKER_API_URL` stehen**, sonst baut der Pages-Workflow keine neue Web-Version; anlegen
 Benjamin bzw. Claude im Chat); weiter mit V0.3 (Aufgabe 19). Seit 18.12.2026, 9 Uhr ist **V0.3 Teil 1a fertig** (Server:
 höchstens 50 MB Fotos je Konto – eigene Rezepte, „Nur ich“-Fotos, Galerie und geteilte Rezepte zusammen, `PHOTO_QUOTA_MB`;
-der Abgleich speichert darüber das Rezept ohne das neue Foto, Galerie und Teilen melden 413 `storage_full`), als
-Nächstes Teil 1b (die App zeigt den Platz im Profil). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+der Abgleich speichert darüber das Rezept ohne das neue Foto, Galerie und Teilen melden 413 `storage_full`), seit 11 Uhr
+**Teil 1b** (die App zeigt im Profil „📷 Fotos im Konto: 12,3 von 50 MB“, nach einem Abgleich ohne Platz auf „Heute“ und
+im Profil den Hinweis, dass neue Fotos vorerst auf dem Gerät bleiben, und bei der Galerie die Meldung des Servers), als
+Nächstes Teil 2 (öffentliche Fotos und geteilte Rezepte nur mit Konto). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -501,11 +503,25 @@ Reihenfolge:
   ohne das Foto, das auf dem Gerät bleibt. (2) 50 MB = 50 × 1024 × 1024 Bytes. (3) Ohne Konto gilt die Grenze je
   Geräte-ID (frei erfindbar, also kein Schutz) – das schließt Teil 2. (4) Zwei Anfragen desselben Kontos genau
   gleichzeitig können die Grenze um ein paar Fotos überschreiten (Schutz vor Missbrauch, keine Abrechnung).
-- [ ] **V0.3 Teil 1b (App): Platz für Fotos zeigen.** Im Profil unter 🔐 Konto „Fotos im Konto: 12,3 von 50 MB“ (`GET
-  /api/storage`, ältere Server ohne die Schnittstelle: keine Zeile); kam im Abgleich `photoQuota`, dort und auf „Heute“
-  der Hinweis, dass neue Fotos nur auf diesem Gerät bleiben, bis Platz frei ist. Beim öffentlichen Foto für die Galerie
-  die Meldung des Servers statt „Ohne Verbindung zum Server wurde das Foto nur privat gespeichert.“ (heute bei jedem
-  Fehler, auch `photo_limit`) plus „nur privat gespeichert“. Fünf Sprachen, `web:account` mit kleinem `PHOTO_QUOTA_MB`.
+- [x] **V0.3 Teil 1b (App): Platz für Fotos zeigen** – erledigt 18.12.2026: Neu `lib/photoSpace.ts` und
+  `components/PhotoSpace.tsx`. Im Profil unter 🔐 Konto „📷 Fotos im Konto: 12,3 von 50 MB“ (bei jedem Öffnen `GET
+  /api/storage`; MB mit einer Nachkommastelle, mit Fotos mindestens 0,1; ohne Grenze „… 12,3 MB“; ältere Server ohne die
+  Schnittstelle bzw. ohne Antwort: keine Zeile). `syncData` zählt Fotos ohne Platz über alle Anfragen eines Abgleichs
+  zusammen (`photoQuota`) und dazu neue Fotos (`imagesSent`: data-URIs eigener Rezepte und privater Fotos). Hatte im
+  Abgleich ein Foto keinen Platz, steht auf „Heute“ (Kasten) und im Profil unter 💾 Sicherung „Dein Platz für Fotos im
+  Konto ist voll (bis 50 MB): Neue Fotos bleiben vorerst nur auf diesem Gerät. …“ – bis ein neues Foto wieder Platz hat,
+  nur für das Konto, bei dem es passiert ist, und nur in dieser Sitzung. Galerie: Lehnt der Server ein öffentliches Foto
+  ab, zeigt die App seine Meldung (z. B. Platz voll, genug Fotos zum Rezept) und „Das Foto wurde nur privat
+  gespeichert.“; „Ohne Verbindung …“ nur noch ohne Verbindung. Texte in fünf Sprachen. 12 neue App-Tests (520), jede
+  Regel gegen eine absichtlich kaputte Fassung geprüft (nicht zusammengezählt, Pfade als neue Fotos gezählt, private
+  Fotos nicht gezählt, ohne Mindestwert 0,1, Hinweis bleibt trotz Platz, Grenze 0 als Angabe, Hinweis für andere Konten:
+  rot). `web:account` läuft jetzt mit `PHOTO_QUOTA_MB=1` und spielt es mit echtem Server durch (älterer Server ohne Zeile,
+  Zeile mit den Zahlen, bis auf 2 KB gefüllt, öffentliches Foto nur privat mit der Meldung, im Konto ohne Foto und auf dem
+  Gerät mit, Hinweis auf „Heute“ und im Profil, nach dem Löschen hat ein neues Foto Platz und der Hinweis ist weg). Server
+  694, Web-Export, Web-Rauchtest und Bundles für iOS und Android grün. Vorläufige Entscheidungen: (1) Der Hinweis gilt
+  für die Sitzung – nach einem Neustart erst wieder, wenn ein neues Foto keinen Platz hat. (2) Fotos, die keinen Platz
+  hatten, gehen erst wieder mit, wenn sich ihr Rezept bzw. Foto ändert (Idee „Fotos ohne Platz nachreichen“). (3) Belegt
+  wird gerundet (49,96 MB zeigt „50 von 50 MB“), mit Fotos mindestens 0,1 MB.
 - [ ] **V0.3 Teil 2: Öffentliche Fotos und geteilte Rezepte nur mit Konto** (Moderation, Löschen und der Platz aus Teil 1
   hängen dann an einem Konto; ohne Konto sagt die App, wofür es eins braucht). Datenschutzerklärung prüfen.
 - [ ] **V0.3 Teil 3: Fotos für die Erkennung vorher auf etwa 1600 px verkleinern** (Mahlzeit, Kassenbon).
@@ -2119,7 +2135,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   - 18.12.2026: fertig in den Teilschritten V0.2 Teile 1 bis 5 (11. bis 18.12.2026) und dem Schluss unter „Vorrang 0“ –
     Einwilligungen vor Sicherung, Abgleich, KI-Funktionen und Nutzerverzeichnis, auf dem Server nachgewiesen und
     widerrufbar; Teil B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer.
-- [ ] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; Teil 1a seit 18.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
+- [ ] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; Teile 1a und 1b seit 18.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
   öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung vorher auf etwa 1600 px verkleinern,
   fremde Bildadressen in Admin-Änderungen ablehnen, „Abbrechen“ beendet auch die laufende KI-Anfrage. Ideen
   „Speicherplatz je Konto begrenzen“, „Fotos ohne Konto“, „Fotos für die Erkennung verkleinern“, „Katalogfotos nur über
@@ -2153,6 +2169,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Fotos ohne Platz nachreichen:** Hatte ein Foto im Abgleich keinen Platz (V0.3 Teil 1a/1b), steht sein Rezept bzw.
+  Foto ohne Bild im Konto, und das Gerät behält es. Schafft man danach Platz, geht es erst wieder mit, wenn sich das
+  Rezept bzw. Foto ändert; der Hinweis „Platz voll“ gilt nur für die Sitzung. Besser: Die App merkt sich solche Einträge
+  (lokales Bild ohne Pfad im Bildspeicher, nicht wartend) und schickt sie noch einmal, sobald `GET /api/storage` Platz
+  zeigt – eine Millisekunde neuer, wie beim Verlauf; der Hinweis bliebe dann auch nach einem Neustart, solange welche
+  warten. Mittlere Priorität: Bei 50 MB je Konto (rund 300 Fotos) trifft es Tester:innen selten. (18.12.2026)
 - **Platz für Fotos im Admin-Bereich:** Die Liste der Konten zeigt je Konto die Zahl der Fotos und geteilten Rezepte,
   aber nicht, wie viel Platz es belegt. Mit `PhotoQuota.usage` (V0.3 Teil 1a) ginge „12,3 von 50 MB“ je Konto – hilft
   Benjamin zu sehen, ob 50 MB passen, sobald Tester:innen dabei sind. Niedrige Priorität. (18.12.2026)
@@ -2395,7 +2417,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   (5 GB Fotos, 1 GB Datenbank) könnte so jemand den Speicher füllen. Vor dem Start für andere eine Grenze in Bytes je
   Konto (z. B. 200 MB Fotos) im Bildspeicher mitzählen und mit `413 sync_full` melden. (27.11.2026) Erledigt
   18.12.2026: 50 MB je Konto im Server (V0.3 Teil 1a, `PHOTO_QUOTA_MB`) – im Abgleich ohne das neue Foto statt `413
-  sync_full`, bei Galerie und Teilen `413 storage_full`; die Anzeige in der App folgt mit Teil 1b.
+  sync_full`, bei Galerie und Teilen `413 storage_full`; die Anzeige in der App kam am selben Tag mit Teil 1b.
 - **Fotos ohne Konto:** Fotos für die Galerie gehen auch ohne Konto (5 je Gerät und Rezept, Geräte-IDs frei erfindbar);
   seit 9.3 bremst nur noch die Grenze von 60 Uploads pro Stunde und Adresse. Für einen Server für andere überlegen,
   öffentliche Fotos und geteilte Rezepte nur mit Konto anzunehmen (Moderation und Löschen hängen dann an einem Konto).
