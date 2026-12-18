@@ -86,10 +86,6 @@ export interface ImagePayload {
   mediaType: ImageMediaType;
 }
 
-export function toMediaType(mimeType: string | undefined | null): ImageMediaType {
-  return mimeType === "image/png" || mimeType === "image/webp" || mimeType === "image/gif" ? mimeType : "image/jpeg";
-}
-
 /**
  * Fehler mit Code aus dem Backend (z. B. "plan_no_recipe_for_meal"), wird in der App übersetzt. `details`: übrige
  * Felder der Antwort, z. B. `retryAfter` (Sekunden) nach zu vielen Anmeldeversuchen oder `minLength` beim Passwort.

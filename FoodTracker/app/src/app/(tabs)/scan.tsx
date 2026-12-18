@@ -5,8 +5,9 @@ import { useAiConsent } from "../../components/AiConsent";
 import { AiStarting } from "../../components/AiStarting";
 import { Button, Card, Chip, ChipRow, ErrorText, Muted, NutrientRow, Screen, useAppTheme } from "../../components/ui";
 import { ComingSoon } from "../../components/ComingSoon";
-import { api, hasServer, toMediaType } from "../../lib/api";
+import { api, ApiError, hasServer } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
+import { scanPhoto } from "../../lib/photos";
 import { useStore } from "../../lib/store";
 import type { MealAnalysis, PantryItem, ReceiptAnalysis } from "../../lib/types";
 
@@ -49,17 +50,18 @@ export default function ScanScreen() {
         return;
       }
     }
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: "images", base64: true, quality: 0.5 };
+    // Ohne Base64 und ohne neues Kodieren in voller Größe: Verkleinert und komprimiert wird danach in einem Schritt.
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: "images", quality: 1 };
     const result =
       source === "camera" ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
     const asset = result.canceled ? undefined : result.assets[0];
-    if (!asset?.base64) return;
+    if (!asset) return;
 
     reset(mode);
     setImageUri(asset.uri);
     setLoading(true);
     try {
-      const image = { data: asset.base64, mediaType: toMediaType(asset.mimeType) };
+      const image = await scanPhoto(asset.uri, mode);
       if (mode === "meal") {
         setMeal(await api.analyzeMeal(image, i18n.language));
         setPortion(1);
@@ -67,6 +69,8 @@ export default function ScanScreen() {
         setReceipt(await api.analyzeReceipt(image, i18n.language));
       }
     } catch (e) {
+      // Ein Foto, das sich nicht öffnen ließ, hat auch keine Vorschau.
+      if (e instanceof ApiError && e.code === "invalid_image") setImageUri(null);
       setError(i18n.error(e));
     } finally {
       setLoading(false);
@@ -117,7 +121,7 @@ export default function ScanScreen() {
       {/* Ohne Server keine Foto- und Bon-Erkennung: erklären statt nach dem Foto einen Fehler zu zeigen. */}
       {hasServer() ? null : <ComingSoon />}
 
-      {imageUri ? <Image source={{ uri: imageUri }} style={{ width: "100%", height: 220, borderRadius: 14 }} /> : null}
+      {imageUri ? <Image testID="scan-photo" source={{ uri: imageUri }} style={{ width: "100%", height: 220, borderRadius: 14 }} /> : null}
 
       {meal ? (
         <Card title={meal.description}>

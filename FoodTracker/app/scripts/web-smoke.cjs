@@ -13,7 +13,9 @@
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
 //                                     # gespeichert“, merkt sich die Wahl, Umzug aus dem alten Speicherort,
 //                                     # Export (JSON, CSV), Import nach gelöschten Browserdaten ohne Duplikate und
-//                                     # der Hinweis bei vollem Speicher; dazu „Impressum & Datenschutz“ (Link oben
+//                                     # der Hinweis bei vollem Speicher; mit nachgestelltem Server die Foto- und
+//                                     # Bon-Erkennung (Fotos verkleinert als JPEG, Unlesbares geht nicht hinaus);
+//                                     # dazu „Impressum & Datenschutz“ (Link oben
 //                                     # auf jeder Seite, „Entwurf“, solange Angaben fehlen, Hinweis auf Englisch),
 //                                     # zuletzt das Kontaktformular (ohne Server über die E-Mail-App, mit
 //                                     # nachgestelltem Server Prüfen, Senden, Dank, Hinweis bei 429, älterer Server),
@@ -30,6 +32,7 @@
 // Playwright ist keine Abhängigkeit der App (in der Cloud-Sitzung ist es vorinstalliert). Lokal im App-Ordner:
 //   npm install --no-save playwright && npx playwright install chromium
 // Schlägt fehl (Exit-Code 1), sobald eine Seite einen JavaScript-Fehler wirft oder der Ablauf hängt.
+const { Buffer } = require("node:buffer");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -921,6 +924,14 @@ async function main() {
     failures.push(`Rezept-Import: ${e.message.split("\n")[0]}`);
   }
 
+  // Foto- und Bon-Erkennung (V0.3 Teil 3) mit nachgestelltem Server: Fotos gehen verkleinert als JPEG hinaus (Mahlzeit
+  // bis 1600, Kassenbon bis 2576 Pixel), Unlesbares gar nicht.
+  try {
+    await smokeScan(browser, { site, failures, expected404 });
+  } catch (e) {
+    failures.push(`Foto- und Bon-Erkennung: ${e.message.split("\n")[0]}`);
+  }
+
   // Kontaktformular (Vorrang 2, Antwort 6): ohne Server über die E-Mail-App (mailto mit Betreff, Text und Name), mit
   // nachgestelltem Server an POST /api/contact – Prüfen vor dem Absenden, Dank mit Antwortadresse, bei 429 Hinweis und
   // zusätzlich der Weg über die E-Mail-App, ein älterer Server ohne `contact` wie ohne Server.
@@ -1114,6 +1125,135 @@ async function smokeConfirm(browser, { site, failures, expected404 }) {
   await see("Rezept nicht gefunden.");
   await context.close();
   console.log(`Löschen mit Rückfrage ok: eigenes Rezept „${name}“ – „Abbrechen“ behält es, „OK“ löscht es dauerhaft.`);
+}
+
+/**
+ * Foto- und Bon-Erkennung (V0.3 Teil 3) mit nachgestelltem Server: Die App verkleinert das Foto vor dem Senden – eine
+ * Mahlzeit auf höchstens 1600 Pixel, einen Kassenbon auf höchstens 2576 (mehr liest Claude nicht) – und schickt es als
+ * JPEG. Kleinere Fotos bleiben so groß, Hochformat bleibt Hochformat; was sich nicht öffnen lässt, geht gar nicht hinaus.
+ */
+async function smokeScan(browser, { site, failures, expected404 }) {
+  const origin = new URL(site).origin;
+  const fake = "http://192.168.77.79:3000";
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+  await context.addInitScript((address) => {
+    if (!localStorage.getItem("foodtracker/server/v1")) localStorage.setItem("foodtracker/server/v1", JSON.stringify({ custom: address, deviceIds: {} }));
+  }, fake);
+  const sent = [];
+  const unknown = [];
+  await context.route(`${fake}/**`, async (route) => {
+    const request = route.request();
+    const cors = {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Headers": request.headers()["access-control-request-headers"] ?? "*",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const json = (status, body) => route.fulfill({ status, headers: cors, contentType: "application/json", body: JSON.stringify(body) });
+    const { pathname } = new URL(request.url());
+    if (pathname === "/api/health") return json(200, { ok: true, ai: { provider: "ollama", model: "test", state: "ready" } });
+    const kind = pathname.match(/^\/api\/analyze\/(meal|receipt)$/)?.[1];
+    if (kind && request.method() === "POST") {
+      sent.push({ kind, body: request.postDataJSON(), consent: request.headers()["x-ai-consent"] });
+      const n = sent.length;
+      if (kind === "meal") {
+        const total = { kcal: 195, protein: 4, carbs: 42, fat: 1 };
+        return json(200, { description: `Testteller ${n}`, items: [{ name: "Reis", estimatedGrams: 150, nutrients: total }], total, confidence: "mittel", notes: "" });
+      }
+      const items = [{ rawText: "REIS 1KG", name: "Reis", isFood: true, ingredientId: null, quantity: 1000, price: 2.49 }];
+      return json(200, { receipt: { store: `Testmarkt ${n}`, date: null, currency: "EUR", items, total: 2.49 }, pantry: [] });
+    }
+    unknown.push(`${request.method()} ${pathname}`);
+    return json(404, { error: "not_found" });
+  });
+
+  const page = await context.newPage();
+  page.on("pageerror", (e) => failures.push(`/scan: ${e.message}`));
+  // 404 des nachgestellten Servers für Schnittstellen, die er nicht nachbildet (etwa die Einwilligung), sind erwartet.
+  const fake404 = (m) => /status of 404/.test(m.text()) && (m.location().url ?? "").startsWith(fake);
+  page.on("console", (m) => m.type() === "error" && !fake404(m) && !expected404(m) && failures.push(`/scan: ${m.text()}`));
+  await page.goto(`${site}/scan`, { waitUntil: "networkidle" });
+  const see = (text) => page.getByText(text, { exact: true }).first().waitFor({ timeout: 15_000 });
+
+  // Testbilder malt der Browser selbst (ohne ffmpeg): Verlauf mit der Größe als Schrift.
+  const picture = (width, height, type) =>
+    page
+      .evaluate(
+        ({ width, height, type }) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const context = canvas.getContext("2d");
+          const gradient = context.createLinearGradient(0, 0, width, height);
+          gradient.addColorStop(0, "#f4a261");
+          gradient.addColorStop(1, "#2a9d8f");
+          context.fillStyle = gradient;
+          context.fillRect(0, 0, width, height);
+          context.fillStyle = "#ffffff";
+          context.font = `${Math.round(Math.min(width, height) / 8)}px sans-serif`;
+          context.fillText(`${width}×${height}`, width / 12, height / 2);
+          return canvas.toDataURL(type, 0.92).split(",")[1];
+        },
+        { width, height, type },
+      )
+      .then((data) => ({ name: `foto-${width}x${height}.${type === "image/png" ? "png" : "jpg"}`, mimeType: type, buffer: Buffer.from(data, "base64") }));
+  const size = (data) =>
+    page.evaluate(
+      (data) =>
+        new Promise((resolve) => {
+          const image = new Image();
+          image.onload = () => resolve(`${image.naturalWidth}×${image.naturalHeight}`);
+          image.onerror = () => resolve("unlesbar");
+          image.src = `data:image/jpeg;base64,${data}`;
+        }),
+      data,
+    );
+  const choose = async (label, file, { consent = false } = {}) => {
+    const chooser = page.waitForEvent("filechooser", { timeout: 10_000 });
+    await page.getByText(label, { exact: true }).click();
+    // Nur beim ersten Foto: Einwilligung in die KI-Funktionen, danach öffnet sich die Auswahl.
+    if (consent) await page.getByRole("button", { name: "Einverstanden", exact: true }).click();
+    await (await chooser).setFiles(file);
+  };
+  const expectSent = async (index, kind, expected, what) => {
+    const request = sent[index];
+    if (!request) throw new Error(`${what}: keine Anfrage an den Server (${sent.length} insgesamt)`);
+    const { body } = request;
+    if (request.kind !== kind || !request.consent || !body.language?.startsWith("de")) {
+      throw new Error(`${what}: ${request.kind}, Einwilligung im Header: ${request.consent}, Sprache ${body.language}`);
+    }
+    if (body.mediaType !== "image/jpeg" || !body.imageBase64?.startsWith("/9j/")) throw new Error(`${what}: ${body.mediaType} statt JPEG`);
+    const actual = await size(body.imageBase64);
+    if (actual !== expected) throw new Error(`${what}: ${actual} statt ${expected} an den Server`);
+    return Math.round((body.imageBase64.length * 3) / 4 / 1024);
+  };
+
+  // Mahlzeit aus der Galerie: Handyfoto 4032 × 3024 (12 MP) → 1600 × 1200.
+  const photo = await picture(4032, 3024, "image/jpeg");
+  await choose("Aus Galerie wählen", photo, { consent: true });
+  await see("Testteller 1");
+  const photoKb = await expectSent(0, "meal", "1600×1200", "Mahlzeit 4032 × 3024");
+  // Bildschirmfoto als PNG, kleiner als die Grenze: bleibt 800 × 600, kommt aber als JPEG.
+  await choose("Aus Galerie wählen", await picture(800, 600, "image/png"));
+  await see("Testteller 2");
+  await expectSent(1, "meal", "800×600", "Mahlzeit 800 × 600 (PNG)");
+  // Kassenbon mit der Kamera, hochkant 3024 × 4032 → 1932 × 2576.
+  await page.getByText("🧾 Kassenbon", { exact: true }).click();
+  await choose("📷 Foto aufnehmen", await picture(3024, 4032, "image/jpeg"));
+  await see("Testmarkt 3");
+  const receiptKb = await expectSent(2, "receipt", "1932×2576", "Kassenbon 3024 × 4032");
+  const preview = page.locator('[data-testid="scan-photo"]');
+  if ((await preview.count()) !== 1) throw new Error("Keine Vorschau des Kassenbons");
+  // Keine lesbare Bilddatei (im Browser z. B. HEIC in Chrome): Meldung, nichts geht an den Server.
+  await choose("Aus Galerie wählen", { name: "kaputt.jpg", mimeType: "image/jpeg", buffer: Buffer.from("kein Bild") });
+  await see("Das Foto ließ sich nicht lesen. Bitte ein anderes wählen (JPEG, PNG oder WebP).");
+  if (sent.length !== 3) throw new Error(`Nach einem unlesbaren Foto ${sent.length - 3} Anfrage(n) an den Server`);
+  // … und ohne leeren Kasten, wo sonst die Vorschau steht.
+  if (await preview.count()) throw new Error("Leere Vorschau eines unlesbaren Fotos");
+  await context.close();
+  console.log(
+    `Foto- und Bon-Erkennung ok: Mahlzeit 4032 × 3024 als 1600 × 1200 (${photoKb} KB), Bildschirmfoto 800 × 600 als JPEG in derselben Größe, Kassenbon 3024 × 4032 als 1932 × 2576 (${receiptKb} KB), unlesbares Foto mit Meldung und ohne Anfrage${unknown.length ? ` (nicht nachgebildet: ${[...new Set(unknown)].join(", ")})` : ""}.`,
+  );
 }
 
 function testVideo() {

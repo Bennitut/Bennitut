@@ -74,7 +74,8 @@ export const BODY_LIMITS: readonly (readonly [method: string, path: RegExp, byte
   ["POST", /^\/api\/sync$/, 32 * MB],
   // Rezept-Import: Beschreibung und bis zu zehn Einzelbilder aus einem Video (die App schickt sechs).
   ["POST", /^\/api\/recipes\/import$/, 24 * MB],
-  // Foto einer Mahlzeit bzw. eines Kassenbons (die App verkleinert nicht, Qualität 0,5).
+  // Foto einer Mahlzeit bzw. eines Kassenbons: Die App verkleinert seit V0.3 Teil 3 auf höchstens 1600 bzw. 2576 Pixel
+  // (JPEG, meist unter 1 MB); ältere Fassungen schicken das Foto in voller Größe, deshalb bleibt die Grenze.
   ["POST", /^\/api\/analyze\/(?:meal|receipt)$/, 12 * MB],
   // Plan mit Wünschen: eigene Rezepte ohne Fotos (bis 500).
   ["POST", /^\/api\/(?:plan|recipes\/matching)$/, 8 * MB],
