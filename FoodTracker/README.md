@@ -639,7 +639,13 @@ mit. Auf dem Handy rechnet die App Woche für Woche mit Fortschrittsanzeige.
 Ersetzt ein neuer Plan den alten (auf dem Gerät oder über den Abgleich), bleiben dessen vergangene Tage im **Verlauf**:
 im Plan neben den Wochen unter „🕘 Verlauf“, neueste zuerst, je Tag die Gerichte mit Portionen, kcal und „✓ Gegessen“,
 in Seiten zu 30 Tagen. Nichts daraus wird automatisch gelöscht; gespeichert wird er wie das Tagebuch unter eigenen
-Schlüsseln, ein Teil pro Jahr (`app/src/lib/planHistory.ts`). Abgleich mit dem Konto: kommt mit V4.1 Teil 3.
+Schlüsseln, ein Teil pro Jahr (`app/src/lib/planHistory.ts`); mit Konto gleicht er sich ab (Art `history`, unten).
+Einzelne Tage ändern (Backlog V4.2, in der App ab Teil 2): Ein Gericht ersetzen, entfernen oder hinzufügen, ohne dass
+der Planer neu plant – die anderen Tage bleiben, wie sie sind (`app/src/lib/dayEdit.ts`). Das neue Gericht bekommt so
+viele Portionen, dass es etwa die Kalorien des alten liefert (0,7–1,5×), und ist fixiert. Die Einkaufsliste rechnet nur
+die Zutaten des alten und des neuen Gerichts nach – wie der Planer, zuerst aus dem Vorrat zu Beginn der Woche – und,
+wo sich dadurch der Rest nach der Woche ändert, dieselben Zutaten in den folgenden Wochen; alle anderen Zeilen bleiben
+unverändert. Entfernte Mahlzeiten merkt sich der Plan unter `skipped`. Vergangene Tage und Gegessenes bleiben.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
