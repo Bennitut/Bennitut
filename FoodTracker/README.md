@@ -140,7 +140,8 @@ KI-Wünschen im Plan, die sollen bei jedem neuen Plan Neues bringen; `AI_CACHE_H
 (`AI_BUDGET_USD_PER_ACCOUNT`), alle Anfragen ohne Konto zählen zusammen wie ein Konto; `0` = kein Deckel. Ist er
 erreicht, melden die KI-Funktionen bis zum Monatsersten, dass das KI-Budget aufgebraucht ist (`429 ai_budget_exceeded`),
 ohne Konto mit dem Hinweis aufs Anmelden; das Server-Fenster zeigt nach jeder Anfrage „diesen Monat … von …“ und beim
-Start unter „KI-Monatsdeckel“ den Stand. Ollama kostet nichts und zählt nicht. Ohne KI melden Foto, Kassenbon, Import, Übersetzen und KI-Wünsche „Auf dem
+Start unter „KI-Monatsdeckel“ den Stand. Eine abgebrochene Anfrage an Claude zählt geschätzt wie eine vollständige
+Antwort – was Anthropic davon berechnet, verrät die API nicht. Ollama kostet nichts und zählt nicht. Ohne KI melden Foto, Kassenbon, Import, Übersetzen und KI-Wünsche „Auf dem
 Server ist keine KI eingerichtet“ – alles andere geht auch so. Alle Variablen erklärt `server/.env.example`. Vor der
 ersten KI-Funktion fragt die App einmal um Erlaubnis (widerrufbar im Profil unter „KI-Funktionen“); KI-Anfragen ohne
 Einwilligung lehnt der Server ab (`403 ai_consent_required`, Header `X-AI-Consent`).
@@ -535,7 +536,9 @@ Einwilligung keine Anfrage an die KI geht (`403 ai_consent_required` für jede K
 geprüft, Planen ohne Wünsche braucht keine), den Monatsdeckel für die KI-Kosten (`aiBudget.test.ts`: Zählung je Konto,
 ohne Konto gemeinsam und für alle in SQLite und Postgres, `429 ai_budget_exceeded` mit Bereich und Tag, Abbruch vor dem
 Laden eines Beitrags, Zwischenspeicher und Ollama kostenlos, unbrauchbare Antworten zählen mit, Export, Konto löschen
-und Löschen nach dem Folgemonat), die Speicherfristen (`retention.test.ts`: Sicherung ohne Konto nach 12 Monaten ohne
+und Löschen nach dem Folgemonat), „Abbrechen“ (`aiAbort.test.ts` und `videoImport.test.ts`: Verbindung zu Claude,
+Ollama und Whisper wird getrennt, kein Warten mehr auf das Laden des Modells, eine gemeinsame gleiche Anfrage erst,
+wenn niemand mehr darauf wartet, abgebrochene Anfragen an Claude zählen geschätzt zum Monatsdeckel), die Speicherfristen (`retention.test.ts`: Sicherung ohne Konto nach 12 Monaten ohne
 Anfrage samt Löschmarken und Revision, auf den Tag genau, jede Anfrage des Geräts verlängert, Geräte ohne Sicherung
 bleiben unbekannt, Meldungen nach 12 Monaten, je Gerät und Tag ein Schreiben, in SQLite und Postgres) sowie die
 Sicherheit im Internet (`security.test.ts`: nur über https mit
@@ -904,7 +907,9 @@ Sperren, kein Herunterladen der Videos (Werkzeuge wie yt-dlp verstoßen gegen di
   (Sprache, optional Beschreibung, Link, Größe und Dauer) legt einen Auftrag an, `PUT /api/recipes/import/video/<id>`
   nimmt das Video als rohen Inhalt (`video/*`) und schreibt es Stück für Stück in eine Datei (nie ganz in den
   Arbeitsspeicher; höchstens `VIDEO_MAX_MB`, Standard 90 MB – Cloudflare lässt 100 MB je Anfrage durch), `GET …/<id>`
-  meldet Schritt und Fortschritt und am Ende das Rezept, `DELETE …/<id>` bricht ab. Ausgewertet wird nacheinander:
+  meldet Schritt und Fortschritt und am Ende das Rezept, `DELETE …/<id>` bricht ab – auch eine laufende Spracherkennung
+  und die Anfrage an die KI: Der Server trennt die Verbindung zu Whisper, Claude bzw. Ollama, statt das Ergebnis nur zu
+  verwerfen (seit 19.12.2026). Ausgewertet wird nacheinander:
   Dauer prüfen (höchstens `VIDEO_MAX_MINUTES`, Standard 10), 6 bis 10 Standbilder mit ffmpeg (höchstens 1280 Pixel,
   Hochkant bleibt hochkant), den Ton als WAV (16 kHz mono) an die Spracherkennung (`WHISPER_URL`, nächster Absatz), dann
   Standbilder, Gesprochenes, Beschreibung und – mit Link – die öffentlichen Angaben zum Beitrag an die KI, mit demselben
