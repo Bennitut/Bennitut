@@ -146,8 +146,11 @@ eine abgebrochene Anfrage an Claude zählt geschätzt zum Monatsdeckel). Seit 3 
 `docs/TESTER.md` auf Deutsch und Englisch, Promo-Clips neu aufgenommen) – **damit ist „Vorrang 0: Testversion für das
 Testteam“ fertig**. Seit 5 Uhr ist **V4.2 Teil 1 fertig** (Logik `lib/dayEdit.ts`: ein Gericht eines Tages ersetzen,
 entfernen oder hinzufügen, ohne dass sich andere Tage ändern; die Einkaufsliste rechnet nur die betroffenen Zutaten nach,
-auch in den Folgewochen). **Jetzt** weiter mit **V4.2 Teil 2** (Tagesdialog im Plan), dann der Reihe nach Vorrang 4, 5
-und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+auch in den Folgewochen). Seit 7 Uhr ist **V4.2 Teil 2 fertig** (Tagesdialog im Plan: Kopfzeile „✏️ Ändern“ für heute und
+später, je Gericht „Ersetzen“ aus allen Rezepten mit Suche und Hinweis bei unpassenden, „Entfernen“ mit Rückfrage und
+„… entfällt“ im Plan, „Hinzufügen“, Kalorien des Tages neben dem Ziel). **Jetzt** weiter mit **V4.2 Teil 3** („Neu
+planen“ behält Tagesänderungen, „Rest der Woche neu berechnen“), dann der Reihe nach Vorrang 4, 5 und 6, danach
+Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -933,12 +936,28 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   549; gegengeprüft mit vier absichtlich eingebauten Fehlern (ohne Folgewochen, ohne Startvorrat, ohne gelöschte Rezepte,
   ohne Resteverwertung), die alle auffallen. Web-Rauchtest und Bundles für iOS und Android grün; in der App noch nicht
   sichtbar (Teil 2).
-- [ ] **V4.2 Teil 2: Tagesdialog im Plan.** Kopfzeile eines Tages antippen (heute und später; vergangene Tage und
+- [x] **V4.2 Teil 2: Tagesdialog im Plan.** Kopfzeile eines Tages antippen (heute und später; vergangene Tage und
   Gegessenes nur ansehen): Dialog mit den Mahlzeiten des Tages – je Gericht „Ersetzen“ (Auswahl aus allen Rezepten mit
   Suche, Favoriten zuerst, eigene und importierte dabei; Hinweis, wenn ein Rezept nicht zu Ernährungsweise, Allergien oder
   Abneigungen passt) und „Entfernen“ (mit Rückfrage), für leere bzw. entfernte Mahlzeiten „+ Hinzufügen“; Kalorien des
   Tages neben dem Ziel. Im Plan bei entfernten Mahlzeiten „… entfällt“. Store-Aktion über `update` (Abgleich mit Konto,
-  Verlauf). Fünf Sprachen, Web-Rauchtest, hell und dunkel, README, Screenshots für den Tagesbericht.
+  Verlauf). Fünf Sprachen, Web-Rauchtest, hell und dunkel, README, Screenshots für den Tagesbericht. – erledigt
+  19.12.2026: Kopfzeile mit „✏️ Ändern“ für heute und später; vergangene Tage öffnen nichts (ihre Gerichte stehen im Plan),
+  bleibt der Dialog über Mitternacht offen, zeigt er den Tag nur noch zum Ansehen. Der Dialog (`components/DayDialog.tsx`)
+  zeigt immer Frühstück, Mittag- und Abendessen – nicht geplante als „… – nicht geplant“ mit „＋ Hinzufügen“, entfernte
+  als „… entfällt“ –, Gegessenes mit „✓ Gegessen“ ohne Knöpfe und „🔥 1075 von 2000 kcal p. P.“. Vorläufige
+  Entscheidungen (im PR): Die Auswahl umfasst alle Rezepte (Katalog, eigene, gespeicherte und KI-Rezepte des Plans) ohne
+  das Gericht, das dort steht: Favoriten zuerst, dann die für diese Mahlzeit, die zu den Angaben passen, dann unpassende,
+  zuletzt Rezepte anderer Mahlzeiten; die Suche achtet nicht auf Groß- und Kleinschreibung, Akzente und die Reihenfolge
+  der Wörter und findet auch den Originalnamen. Der Hinweis nennt die Begriffe aus dem Fragebogen („⚠️ Passt nicht zu
+  deinen Angaben: Vegetarisch · Gluten · Champignons · Halal“) und kommt genau dann, wenn der Planer das Rezept nicht
+  nähme (ohne Kochzeit, die steht bei jedem Rezept). Logik in `lib/dayDialog.ts` (`dayOverview`, `preferenceConflicts`,
+  `recipeChoices`), Store-Aktion `editPlanDay` über `update` (Abgleich mit Konto, Verlauf). Bis Teil 3 füllen „Neu
+  planen“ und Tauschen entfernte Mahlzeiten wieder auf und verwerfen hinzugefügte, die der Fragebogen nicht plant (im
+  README). 17 App-Tests (566; gegengeprüft mit vier absichtlich eingebauten Fehlern); Web-Rauchtest einen Tag später:
+  vergangener Tag ohne „✏️ Ändern“, Ersetzen mit Suche (22 Hähnchengerichte mit Hinweis „Vegetarisch“), Entfernen mit
+  Rückfrage, „Mittagessen entfällt“, Hinzufügen, die übrigen 88 Gerichte unverändert, Kontrast hell und dunkel – gegen
+  den alten Stand rot, jetzt grün; Screenshots 11–13 für den Tagesbericht. Bundles für iOS und Android grün.
 - [ ] **V4.2 Teil 3: Neuplanen behält Tagesänderungen, „Rest der Woche neu berechnen“.** Der Planer kennt entfernte
   Plätze (`PlanRequest.skipped`) und plant zusätzliche Mahlzeiten einzelner Tage mit (Plätze je Tag: Mahlzeiten des
   Fragebogens plus fixierte, minus entfernte – ohne Unterschied für Pläne ohne Änderungen); `prepareReplan` überträgt
@@ -2334,6 +2353,10 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Zwei Wege zum Austauschen:** Im Plan gibt es jetzt „⇄ Tauschen“ am Gericht (plant ab dieser Woche neu) und im
+  Tagesdialog „⇄ Ersetzen“ (nur dieses Gericht, die anderen Tage bleiben). Beim Testen beobachten, ob das verwirrt; dann
+  „Tauschen“ in den Tagesdialog verlegen bzw. beides als ein Knopf mit der Wahl „nur dieses Gericht“ oder „Woche neu
+  planen“ (dazu passt „Rest der Woche neu berechnen“ aus V4.2 Teil 3). Gesehen bei V4.2 Teil 2. (19.12.2026)
 - **Abgehakte Zeile braucht nach einer Änderung mehr:** Tauschen, „Neu planen“ in derselben Woche und ab V4.2 das
   Ändern eines Tages können die Packungen einer Zeile erhöhen, die schon abgehakt bzw. „🧺 im Vorrat“ ist (Häkchen hängen
   an „Woche:Zutat“). Die Liste zeigt dann die neue Zahl als erledigt, die fehlende Packung fällt nicht auf. Beim Abhaken
