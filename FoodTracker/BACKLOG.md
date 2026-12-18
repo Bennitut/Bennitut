@@ -132,8 +132,10 @@ Benjamin bzw. Claude im Chat); weiter mit V0.3 (Aufgabe 19). Seit 18.12.2026, 9 
 höchstens 50 MB Fotos je Konto – eigene Rezepte, „Nur ich“-Fotos, Galerie und geteilte Rezepte zusammen, `PHOTO_QUOTA_MB`;
 der Abgleich speichert darüber das Rezept ohne das neue Foto, Galerie und Teilen melden 413 `storage_full`), seit 11 Uhr
 **Teil 1b** (die App zeigt im Profil „📷 Fotos im Konto: 12,3 von 50 MB“, nach einem Abgleich ohne Platz auf „Heute“ und
-im Profil den Hinweis, dass neue Fotos vorerst auf dem Gerät bleiben, und bei der Galerie die Meldung des Servers), als
-Nächstes Teil 2 (öffentliche Fotos und geteilte Rezepte nur mit Konto). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+im Profil den Hinweis, dass neue Fotos vorerst auf dem Gerät bleiben, und bei der Galerie die Meldung des Servers), seit
+15 Uhr **Teil 2a** (App: öffentliche Fotos und Teilen nur mit Konto – ohne Konto bleibt ein neues Foto „Nur ich“ mit
+Hinweis, das eigene Rezept zeigt „Teilen geht nur mit Konto“ und „Anmelden oder registrieren“; B4 angepasst), als
+Nächstes Teil 2b (dieselbe Regel im Server). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -523,7 +525,36 @@ Reihenfolge:
   hatten, gehen erst wieder mit, wenn sich ihr Rezept bzw. Foto ändert (Idee „Fotos ohne Platz nachreichen“). (3) Belegt
   wird gerundet (49,96 MB zeigt „50 von 50 MB“), mit Fotos mindestens 0,1 MB.
 - [ ] **V0.3 Teil 2: Öffentliche Fotos und geteilte Rezepte nur mit Konto** (Moderation, Löschen und der Platz aus Teil 1
-  hängen dann an einem Konto; ohne Konto sagt die App, wofür es eins braucht). Datenschutzerklärung prüfen.
+  hängen dann an einem Konto; ohne Konto sagt die App, wofür es eins braucht). Datenschutzerklärung prüfen. (Teil 2a
+  fertig seit 18.12.2026.) Am 18.12.2026 geteilt wie bei V0.2 (vorläufige Entscheidung: erst die App, zuletzt die Pflicht
+  im Server – so läuft jeder Stand für sich):
+- [x] **V0.3 Teil 2a (App): Öffentliche Fotos und Teilen nur mit Konto** – erledigt 18.12.2026: Neu `lib/sharing.ts`
+  (`shareAccess`: mit Server und Konto „ok“, ohne Konto „account“, ohne Server „server“; `canMakePublic`; `sharedName`).
+  Galerie: ohne Konto statt der Wahl „🌍 Öffentlich“/„🔒 Nur ich“ das Abzeichen „🔒 Nur ich“ und „Öffentliche Fotos gehen
+  nur mit Konto (👤 Profil → Anmelden oder registrieren) – dann kannst du sie von jedem Gerät aus wieder löschen. Ohne
+  Konto bleibt dein Foto auf diesem Gerät.“; das Foto bleibt privat, „Öffentlich machen“ gibt es nur mit Konto. Eigenes
+  Rezept: ohne Konto statt „In der Community teilen“ „Teilen geht nur mit Konto – …“ und „Anmelden oder registrieren“
+  (führt zur Anmeldung); „Aus der Community entfernen“ geht weiter ohne Konto – für Rezepte, die ein Gerät früher ohne
+  Konto geteilt hat. Der Hinweis „Lege in den Einstellungen einen Anzeigenamen fest …“ entfällt: Mit Konto nimmt der
+  Server ohnehin dessen Namen, die App schickt den Anzeigenamen, sonst den Namen des Kontos. Texte in fünf Sprachen
+  (`recipes.shareNeedsAccount`, `feedback.publicNeedsAccount`; `recipes.needName` entfällt). B4 in App und
+  `docs/recht/`: „Rezepte teilen und öffentliche Fotos gehen nur mit Konto (B2)“, warum, was mit früher ohne Konto
+  Geteiltem geschieht, „mit dem Namen deines Kontos“ statt „mit deinem Anzeigenamen“; „Kurz gesagt“ „(nur mit Konto)“.
+  README nachgezogen. 7 neue App-Tests (527) – jede Regel gegen eine absichtlich kaputte Fassung geprüft (ohne Konto
+  „ok“, ohne Server nicht „server“, „Öffentlich machen“ ohne Konto bzw. für Pfade, Anzeigename ohne Trimmen: rot).
+  `web:account` spielt es mit echtem Server durch (ohne Konto: Hinweis im Foto-Dialog, kein „🌍 Öffentlich“, Foto „Nur
+  ich“, kein „Öffentlich machen“, eigenes Rezept mit Hinweis und Weg zur Anmeldung, keine Anfrage an Galerie oder
+  Community; mit Konto „In der Community teilen“ und „🌍 Öffentlich“ ohne Hinweis); Web-Export, Web-Rauchtest und Bundles
+  für iOS und Android grün, Server unverändert (694). Vorläufige Entscheidungen: (1) Die App verlangt das Konto immer,
+  auch von einem älteren Server, der noch ohne annimmt – Render und GitHub Pages kommen mit demselben Merge, Expo Go lädt
+  vom Laptop. (2) Im Foto-Dialog kein Knopf zur Anmeldung (er läge über dem offenen Dialog, das Foto ginge verloren), der
+  Text nennt den Weg. (3) Sterne, Favoriten und „Problem melden“ bleiben ohne Konto möglich.
+- [ ] **V0.3 Teil 2b (Server): öffentliche Fotos und geteilte Rezepte nur mit Konto** – `POST /api/recipes/:id/photos`
+  und `POST /api/community/recipes` ohne Anmeldung mit `401 account_required` ablehnen (abgelaufene Sitzung
+  `auth_invalid_token` wie beim Tagebuch), Text dazu in fünf Sprachen; Löschen und „Aus der Community entfernen“ für
+  Älteres unter der Geräte-Kennung weiter ohne Konto, beim Anmelden kommt es wie bisher ins Konto. Tests, die heute ohne
+  Konto teilen (`api`, `claim`, `communityStorage`, `objectStorage`), auf Konto bzw. Altdaten direkt über die Stores
+  umstellen; `web:account` legt Altdaten ggf. ebenso an. README und B4 prüfen.
 - [ ] **V0.3 Teil 3: Fotos für die Erkennung vorher auf etwa 1600 px verkleinern** (Mahlzeit, Kassenbon).
 - [ ] **V0.3 Teil 4: Fremde Bildadressen in Admin-Änderungen ablehnen** (`PUT /api/admin/recipes/:id`).
 - [ ] **V0.3 Teil 5: „Abbrechen“ beendet auch die laufende KI-Anfrage** (AbortSignal bis zu Claude bzw. Ollama).
@@ -2135,7 +2166,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   - 18.12.2026: fertig in den Teilschritten V0.2 Teile 1 bis 5 (11. bis 18.12.2026) und dem Schluss unter „Vorrang 0“ –
     Einwilligungen vor Sicherung, Abgleich, KI-Funktionen und Nutzerverzeichnis, auf dem Server nachgewiesen und
     widerrufbar; Teil B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer.
-- [ ] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; Teile 1a und 1b seit 18.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
+- [ ] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; Teile 1a, 1b und 2a seit 18.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
   öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung vorher auf etwa 1600 px verkleinern,
   fremde Bildadressen in Admin-Änderungen ablehnen, „Abbrechen“ beendet auch die laufende KI-Anfrage. Ideen
   „Speicherplatz je Konto begrenzen“, „Fotos ohne Konto“, „Fotos für die Erkennung verkleinern“, „Katalogfotos nur über
@@ -2169,6 +2200,13 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Anzeigename wirkt mit Konto nicht:** Mit Konto nimmt der Server beim Teilen und bei öffentlichen Fotos den Namen des
+  Kontos (`user.name`), nicht den Anzeigenamen aus dem Profil – und seit V0.3 Teil 2a geht beides nur noch mit Konto. Das
+  Feld „Anzeigename“ im Profil wirkt damit nirgends mehr, sein Hinweis „Wird angezeigt, wenn du Rezepte in der Community
+  teilst.“ stimmt nicht, und den Namen des Kontos kann man in der App nicht ändern. Vorschlag: Mit Konto ändert das Feld
+  den Namen des Kontos (`PATCH /api/auth/me` und `api.renameMe` gibt es schon; danach „Angemeldet als …“ und die
+  gespeicherte Sitzung nachziehen), ohne Konto das Feld ausblenden. Die Prüfung zu Aufgabe 13 in `web:account` tippt in
+  dieses Feld – mit umstellen. Mittlere Priorität, vor der Testversion für andere sinnvoll. (18.12.2026)
 - **Fotos ohne Platz nachreichen:** Hatte ein Foto im Abgleich keinen Platz (V0.3 Teil 1a/1b), steht sein Rezept bzw.
   Foto ohne Bild im Konto, und das Gerät behält es. Schafft man danach Platz, geht es erst wieder mit, wenn sich das
   Rezept bzw. Foto ändert; der Hinweis „Platz voll“ gilt nur für die Sitzung. Besser: Die App merkt sich solche Einträge
