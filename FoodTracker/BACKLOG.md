@@ -139,7 +139,9 @@ Hinweis, das eigene Rezept zeigt „Teilen geht nur mit Konto“ und „Anmelden
 account_required`; eine abgelaufene Sitzung meldet sich, statt still unter der Geräte-Kennung zu speichern) – damit ist
 V0.3 Teil 2 fertig. Seit 21 Uhr ist **Teil 3** fertig (Fotos für die Erkennung gehen verkleinert als JPEG hinaus: eine
 Mahlzeit mit höchstens 1600 Pixeln, ein Kassenbon mit höchstens 2576 – mehr liest Claude nicht; ein Foto, das sich nicht
-öffnen lässt, gar nicht), als Nächstes Teil 4 (fremde Bildadressen in Admin-Änderungen ablehnen). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
+öffnen lässt, gar nicht), seit 23 Uhr **Teil 4** (Admin-Änderungen an Katalogrezepten nehmen als Foto nur ein
+Katalogfoto mit dessen Bildnachweis oder ein eigenes als data-URI, sonst `400 foreign_image`), als Nächstes Teil 5
+(„Abbrechen“ beendet auch die laufende KI-Anfrage). **Jetzt (seit 10.12.2026, 21 Uhr): zuerst „Vorrang 0: Testversion für das Testteam“ (Abschnitt unten), danach** weiter mit **V4.2** (Gerichte einzelner Tage
 ändern), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -595,7 +597,26 @@ Reihenfolge:
   Größengrenze für `/api/analyze/*` bleibt 12 MB, weil ältere Fassungen der App das Foto in voller Größe schicken.
   (3) Einzelbilder aus Videos bleiben auf dem Handy, wie sie sind (Idee „Einzelbilder aus Videos auf dem Handy in voller
   Größe“).
-- [ ] **V0.3 Teil 4: Fremde Bildadressen in Admin-Änderungen ablehnen** (`PUT /api/admin/recipes/:id`).
+- [x] **V0.3 Teil 4: Fremde Bildadressen in Admin-Änderungen ablehnen** (`PUT /api/admin/recipes/:id`) – erledigt
+  18.12.2026: Neu `server/src/admin/recipeImage.ts`. Ändert ein Admin ein Katalogrezept, nimmt der Server als Foto nur
+  ein Katalogfoto (Adresse aus `recipeImages.ts`, auch das eines anderen Rezepts – Bildnachweis und Quelle setzt er aus
+  `recipeImages.ts`, damit die Lizenz erfüllt bleibt) oder ein eigenes Foto als data-URI mit einem echten JPEG, PNG oder
+  WebP darin (`decodeDataUri`), so wie es der Editor schickt. Alles andere – fremde Adressen, `//…`, Adressen im
+  eigenen Netz, Pfade im Bildspeicher, `javascript:`, `file:`, dasselbe Flickr-Foto in anderer Größe – lehnt er mit
+  `400 foreign_image` ab, eine data-URI ohne Bild mit `400 invalid_image`; von der Änderung wird dann nichts
+  gespeichert. App: Text `errors.foreign_image` in fünf Sprachen („Dieses Foto kommt von einer fremden Adresse. …
+  Tippe auf „Foto entfernen“ oder wähle ein eigenes.“), 1 App-Test (529: nennt den Knopf so, wie er heißt; gegen einen
+  falschen Knopfnamen rot). Neu `server/test/adminRecipes.test.ts` (6 Tests, Server 705): gegen den alten Stand 4 rot,
+  jede Regel gegen eine absichtlich kaputte Fassung geprüft (Bildnachweis wie geschickt, jede Adresse auf den Hosts der
+  Katalogfotos, data-URI ohne Prüfung der Bytes, Pfade im Bildspeicher erlaubt: jeweils rot); mit echtem Server per
+  curl nachgespielt. README (Sicherheit im Internet, Tests) und `docs/recht/README.md` (Entscheidung 2) ergänzt;
+  Abschnitt 4 der Datenschutzerklärung stimmt so weiter. Web-Export, Web-Rauchtest und Bundles für iOS und Android grün.
+  Vorläufige Entscheidungen: (1) Ein eigenes Foto des Admins bleibt erlaubt – es geht an niemanden sonst, und der
+  Editor bietet „📷 Foto aufnehmen“ und „🖼️ Aus Galerie“ auch für Katalogrezepte an (die Idee nahm an, die Admin-Ansicht
+  biete das nicht an). (2) Schon gespeicherte Änderungen bleiben, wie sie sind: Die App konnte nie eine fremde Adresse
+  schicken, nur ein Aufruf der Schnittstelle von Hand; speichert ein Admin so ein Rezept, kommt der neue Hinweis.
+  (3) Pfade im Bildspeicher gelten als fremd, solange der Server Admin-Fotos nicht selbst dort ablegt (Idee
+  „Admin-Fotos in den Bildspeicher“).
 - [ ] **V0.3 Teil 5: „Abbrechen“ beendet auch die laufende KI-Anfrage** (AbortSignal bis zu Claude bzw. Ollama).
 - [ ] **V0.4 Anleitung für Tester:innen:** in `marketing/clips.md` den echten Link (https://bennitut.github.io/Bennitut/)
   statt Platzhalter; kurze Anleitung `docs/TESTER.md` in Deutsch und Englisch: Web-Version öffnen, am iPhone „Zum
@@ -2205,7 +2226,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   - 18.12.2026: fertig in den Teilschritten V0.2 Teile 1 bis 5 (11. bis 18.12.2026) und dem Schluss unter „Vorrang 0“ –
     Einwilligungen vor Sicherung, Abgleich, KI-Funktionen und Nutzerverzeichnis, auf dem Server nachgewiesen und
     widerrufbar; Teil B ohne Platzhalter, im Impressum das Kontaktformular statt der Telefonnummer.
-- [ ] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; Teile 1 bis 3 seit 18.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
+- [ ] **19. Grenzen für einen Server für andere** (= V0.3, Teilschritte unter „Vorrang 0“; Teile 1 bis 4 seit 18.12.2026 fertig): Speicherplatz je Konto (50 MB Fotos – Benjamins Antwort vom 11.12.2026),
   öffentliche Fotos und geteilte Rezepte nur mit Konto, Fotos für die Erkennung vorher auf etwa 1600 px verkleinern,
   fremde Bildadressen in Admin-Änderungen ablehnen, „Abbrechen“ beendet auch die laufende KI-Anfrage. Ideen
   „Speicherplatz je Konto begrenzen“, „Fotos ohne Konto“, „Fotos für die Erkennung verkleinern“, „Katalogfotos nur über
@@ -2239,6 +2260,24 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Links in Rezepten nur mit https:** `z.string().url()` (zod 4) lässt jedes Schema durch, auch `javascript:` und
+  `data:` – bei `media.image.source` und `media.videos[].url` geteilter Rezepte, im Abgleich und in Admin-Änderungen;
+  `source.url` importierter Rezepte prüft der Server gar nicht. Die App öffnet diese Links mit `Linking.openURL`, in der
+  Web-Version über react-native-web als `window.open(url, "_blank", "noopener")`. Am 18.12.2026 in headless Chromium
+  nachgestellt: Ein `javascript:`-Link läuft so nicht (ohne „noopener“ hätte er die Sitzung aus dem localStorage
+  gelesen); Safari und Firefox nicht geprüft, auf iPhone und Android öffnet sich nichts. Vorschlag: Der Server nimmt in
+  Links nur `https://` bzw. `http://` an (`z.url({ protocol: /^https?$/ })`), die App öffnet nur solche – vor dem
+  Testteam sinnvoll, passt zu V0.3. (18.12.2026)
+- **Admin-Fotos in den Bildspeicher:** Ein eigenes Foto, das ein Admin einem Katalogrezept gibt, speichert der Server
+  als data-URI in `recipe_overrides`, und jede App lädt es beim Start mit `GET /api/recipes/overrides` (bis rund 700 KB
+  je Foto). Geteilte Rezepte und der Abgleich legen Fotos dagegen in den Bildspeicher (9.2). Besser ebenso: Datei im
+  Bildspeicher, in der Änderung nur der Pfad (dann wären auch eigene Pfade in V0.3 Teil 4 erlaubt), Datei weg beim
+  Zurücksetzen oder Ersetzen. Niedrige Priorität, solange nur Benjamin Admin ist. (18.12.2026)
+- **Admin-Änderungen frieren Foto und Videos ein:** Der Editor schickt bei jeder Admin-Änderung `media` mit (Foto und
+  alle Katalogvideos), auch wenn nur der Text geändert wurde; die Änderung ersetzt dann `media` des Katalogs. Neue
+  Videos aus `recipeVideos.ts` (Daueraufgabe „Videos je Sprache“) oder ein neues Katalogfoto erreichen so ein Rezept
+  nicht mehr. Besser: `media` nur schicken, wenn Foto oder eigener Videolink geändert wurden (mit Test). Niedrige
+  Priorität, solange nur Benjamin Admin ist. (18.12.2026)
 - **Einzelbilder aus Videos auf dem Handy in voller Größe:** Beim Rezept-Import aus einem gespeicherten Video begrenzt
   die App die Einzelbilder nur im Browser auf 1280 Pixel (`FRAME_MAX_SIDE` in `lib/videoImport.ts`); auf iPhone und
   Android liefert expo-video-thumbnails sie in voller Größe (eine Bildschirmaufnahme vom iPhone etwa 1290 × 2796). Wie
@@ -2433,11 +2472,13 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   auf dem Server ginge auch eine Antwort direkt aus der App (mit Absender `SMTP_FROM`) – erst, wenn es Tester:innen
   gibt und Benjamin das möchte. (04.12.2026)
 
-- **Katalogfotos nur über `recipeImages.ts` ändern:** Admins können über `PUT /api/admin/recipes/:id` auch `media` eines
+- ✅ **Katalogfotos nur über `recipeImages.ts` ändern:** Admins können über `PUT /api/admin/recipes/:id` auch `media` eines
   Katalogrezepts ändern (die Admin-Ansicht der App bietet das nicht an). Ein so gesetztes Foto mit fremder Adresse lädt
   die App wieder von dort – der Anbieter erführe die IP-Adresse, und Abschnitt 4 der Datenschutzerklärung stimmte nicht
   mehr. Neue Katalogfotos deshalb in `server/src/data/recipeImages.ts` eintragen und `cd server && npm run
   photos:recipes` laufen lassen; bei Gelegenheit fremde Bildadressen in Admin-Änderungen ablehnen. (04.12.2026)
+  Erledigt 18.12.2026: V0.3 Teil 4 – der Server nimmt nur Katalogfotos (mit deren Bildnachweis) und eigene Fotos als
+  data-URI an, alles andere mit `400 foreign_image`.
 - **Checks bei jedem Push (GitHub Actions):** Ein Workflow, der bei Pushes auf `claude/nightly` und bei PRs `npm run
   check` in `app/` und `server/` laufen lässt (für öffentliche Repositories kostenlos) – Benjamin sähe im PR ein grünes
   Häkchen statt nur der Tabelle, und ein Fehler fiele auch auf, wenn ein Lauf die Checks übersieht. Später ebenso
