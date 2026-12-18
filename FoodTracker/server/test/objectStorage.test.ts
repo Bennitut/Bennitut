@@ -284,9 +284,16 @@ describe("Objektspeicher als Bildspeicher (nachgebaut, über HTTP)", () => {
     const noAi = new Ai({ hasAnthropicKey: false, ollama: { url: "http://ollama.test", model: "gemma4:e4b", numCtx: 1024, timeoutMs: 1000 } }, async () => {
       throw new TypeError("offline");
     });
-    const app = createApp({ images: store, ai: noAi });
+    const app = createApp({ images: store, ai: noAi, auth: { appleAudiences: [], googleAudiences: [], adminEmails: [], allowDevLogin: true } });
+    let token = "";
     const call = (method: string, path: string, body?: unknown) =>
-      app.request(path, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { "Content-Type": "application/json", "X-Device-Id": "geraet0objekt1" } });
+      app.request(path, {
+        method,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { "Content-Type": "application/json", "X-Device-Id": "geraet0objekt1", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      });
+    // Öffentliche Fotos nur mit Konto (Backlog V0.3 Teil 2b, sharing.test.ts).
+    token = ((await (await call("POST", "/api/auth/dev", { name: "Lena" })).json()) as { token: string }).token;
     const res = await call("POST", "/api/recipes/shakshuka/photos", { authorName: "Lena", uri: JPEG(4) });
     expect(res.status).toBe(201);
     const photo = (await res.json()) as { id: string; uri: string };

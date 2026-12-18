@@ -115,6 +115,19 @@ describe("Übersetzungen", () => {
     }
   });
 
+  it("sagt bei account_required, dass es ein Konto braucht, und nennt den Weg dorthin so, wie er heißt", () => {
+    // 401 account_required: öffentliche Fotos und geteilte Rezepte nimmt der Server nur mit Konto an (Backlog V0.3
+    // Teil 2b) – etwa von einer Fassung der App, die noch ohne Konto teilen ließ.
+    for (const language of UI_LANGUAGES) {
+      const text = translate(language, "errors.account_required" as TKey);
+      assert.notEqual(text, "errors.account_required", `${language}: Text fehlt`);
+      const profile = `${translate(language, "profile.open")} ${translate(language, "profile.title")}`;
+      assert.ok(text.includes(profile), `${language}: „${profile}“ fehlt`);
+      const button = translate(language, "account.signInOrRegister");
+      assert.ok(text.includes(button), `${language}: „${button}“ fehlt`);
+    }
+  });
+
   it("nennt im Hinweis unten im Rezept den Knopf „Favorit“ so, wie er heißt", () => {
     // Ohne Server ersetzt feedback.soon Bewerten, Melden und „Text mit KI verbessern“ und rät zu Favoriten.
     for (const language of UI_LANGUAGES) {

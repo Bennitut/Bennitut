@@ -71,6 +71,7 @@ export const de = {
     photo_limit: "Für dieses Rezept sind schon genug Fotos hochgeladen.",
     invalid_image: "Das Foto ließ sich nicht lesen. Bitte ein anderes wählen (JPEG, PNG oder WebP).",
     storage_full: "Dein Platz für Fotos auf dem Server ist voll (bis {limit} MB). Lösche Fotos oder eigene Rezepte mit Foto, die du nicht mehr brauchst – dann geht es wieder.",
+    account_required: "Das geht nur mit Konto (👤 Profil → Anmelden oder registrieren).",
     network: "Keine Verbindung zum Server.",
     internal: "Etwas ist schiefgelaufen. Bitte später erneut versuchen.",
     invalid_request: "Die Eingaben sind unvollständig oder ungültig.",

@@ -71,6 +71,7 @@ export const es: Dictionary = {
     photo_limit: "Esta receta ya tiene suficientes fotos.",
     invalid_image: "No se pudo leer la foto. Elige otra (JPEG, PNG o WebP).",
     storage_full: "Tu espacio para fotos en el servidor está lleno (hasta {limit} MB). Borra fotos o recetas propias con foto que ya no necesites y vuelve a intentarlo.",
+    account_required: "Para esto necesitas una cuenta (👤 Perfil → Iniciar sesión o registrarse).",
     network: "No se puede conectar con el servidor.",
     internal: "Algo ha fallado. Inténtalo más tarde.",
     invalid_request: "Faltan datos o no son válidos.",

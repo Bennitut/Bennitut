@@ -8,7 +8,9 @@
 //                                     # Server ohne Einwilligungen);
 //                                     # „Bewertung zurücknehmen“ für Rezept und Foto (älterer Server ohne Knopf,
 //                                     # fremde Sterne bleiben); ohne Konto kein öffentliches Foto und kein Teilen
-//                                     # (Hinweis und „Anmelden oder registrieren“, nichts an den Server), mit Konto
+//                                     # (Hinweis und „Anmelden oder registrieren“, nichts an den Server; der Server
+//                                     # lehnt beides ohne Konto mit 401 account_required ab, früher ohne Konto
+//                                     # Geteiltes löscht das Gerät weiter ohne), mit Konto
 //                                     # beides; Umzug der Anmeldung aus einer älteren Version (Token danach
 //                                     # nicht mehr im übrigen Zustand), Fehler vor dem Absenden (Adresse, kurzes Passwort), Hinweis zur
 //                                     # Zustimmung eines Elternteils, Registrieren (Sterne, die das Gerät ohne Konto
@@ -293,6 +295,9 @@ async function main() {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", acceptDownloads: true });
   const page = await context.newPage();
   const failures = [];
+  // Für die Meldung bei einem Fehler: wohin die Seite zuletzt navigiert ist (auch innerhalb der App).
+  const navigations = [];
+  page.on("framenavigated", (frame) => frame === page.mainFrame() && navigations.push(`${new Date().toISOString().slice(11, 23)} ${new URL(frame.url()).pathname}`));
   page.on("pageerror", (e) => failures.push(`JavaScript-Fehler: ${e.message}`));
   // Erwartete Fehlerantworten (falsches Passwort usw.) meldet Chromium als „Failed to load resource“.
   page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && failures.push(`Konsole: ${m.text()}`));
@@ -602,6 +607,43 @@ async function main() {
       if (published.length) failures.push(`Ohne Konto an den Server geschickt: ${published.join(", ")}`);
       await anonContext.close();
       step("Ohne Konto: neues Foto nur „Nur ich“ mit Hinweis, eigenes Rezept mit „Teilen geht nur mit Konto“ und „Anmelden oder registrieren“ – nichts davon an den Server");
+
+      // Auch der Server nimmt beides nur noch mit Konto an (Backlog V0.3 Teil 2b) – etwa von einer älteren App, die ohne
+      // Konto teilen ließ: 401 account_required, nichts gespeichert. Was ein Gerät früher ohne Konto geteilt hat (hier
+      // aus den alten Dateien), löscht es weiter ohne Konto.
+      const oldAuthor = { "Content-Type": "application/json", "X-Device-Id": "e2e-autorin-0001" };
+      const olderAppRecipe = {
+        id: "eigen_aeltere_app",
+        language: "de",
+        name: "Aus einer älteren App",
+        steps: ["Kochen"],
+        otherIngredients: [],
+        mealTypes: ["lunch"],
+        ingredients: [{ ingredientId: "kartoffeln", amount: 300 }],
+        cookMinutes: 20,
+        tags: [],
+        source: { kind: "eigen" },
+      };
+      const attempts = [
+        ["Foto für die Galerie", await fetch(`${API}/api/recipes/linsen_dal/photos`, { method: "POST", headers: oldAuthor, body: JSON.stringify({ authorName: "Ältere App", uri: jpeg }) })],
+        ["Rezept teilen", await fetch(`${API}/api/community/recipes`, { method: "POST", headers: oldAuthor, body: JSON.stringify({ authorName: "Ältere App", recipe: olderAppRecipe }) })],
+      ];
+      for (const [what, res] of attempts) {
+        const answer = await res.json().catch(() => ({}));
+        if (res.status !== 401 || answer.error !== "account_required") failures.push(`${what} ohne Konto: HTTP ${res.status} ${JSON.stringify(answer)} statt 401 account_required`);
+      }
+      const galleryNow = await (await fetch(`${API}/api/recipes/linsen_dal/photos`, { headers: oldAuthor })).json();
+      if (galleryNow.some((p) => p.authorName === "Ältere App")) failures.push("Foto ohne Konto trotzdem in der Galerie");
+      const communityNow = await (await fetch(`${API}/api/community/recipes?sort=new`, { headers: oldAuthor })).json();
+      if (communityNow.some((r) => r.recipe?.name === "Aus einer älteren App")) failures.push("Rezept ohne Konto trotzdem in der Community");
+      for (const [what, url] of [
+        ["Altes Foto", `${API}/api/photos/e2e-foto-1`],
+        ["Altes geteiltes Rezept", `${API}/api/community/recipes/e2e-geteilt-1`],
+      ]) {
+        const res = await fetch(url, { method: "DELETE", headers: oldAuthor });
+        if (res.status !== 204) failures.push(`${what} ohne Konto löschen: HTTP ${res.status}`);
+      }
+      step("Server: Foto und Rezept ohne Konto mit 401 account_required abgelehnt, nichts gespeichert; früher ohne Konto Geteiltes löscht das Gerät weiter ohne Konto");
     }
 
     // Umzug: Eine ältere Version speicherte die Anmeldung im übrigen Zustand – sie muss erhalten bleiben und in den
@@ -1726,6 +1768,7 @@ async function main() {
     }
   } catch (e) {
     failures.push(e.message);
+    failures.push(`Seite beim Fehler: ${new URL(page.url()).pathname}, zuletzt: ${navigations.slice(-6).join(" → ")}`);
     await page.screenshot({ path: path.join(os.tmpdir(), "foodtracker-account-fehler.png"), fullPage: true }).catch(() => {});
   } finally {
     await browser.close();

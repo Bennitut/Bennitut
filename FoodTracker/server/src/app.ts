@@ -176,7 +176,10 @@ const JobId = z.string().regex(/^[0-9a-f-]{36}$/);
 const DeviceId = z.string().regex(/^[A-Za-z0-9_-]{8,100}$/);
 const Stars = z.object({ stars: z.number().int().min(1).max(5) });
 const RecipeIdParam = z.string().min(1).max(200);
-/** Eigene Fotos kommen verkleinert als data-URI aus der App. */
+/**
+ * Eigene Fotos kommen verkleinert als data-URI aus der App. `authorName` schickt die App noch mit (ältere Server nahmen
+ * ihn ohne Konto); seit V0.3 Teil 2b gibt es öffentliche Fotos nur mit Konto, der Name kommt dann vom Konto.
+ */
 const PhotoBody = z.object({
   authorName: z.string().trim().max(40).default(""),
   uri: z.string().max(700_000).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
@@ -235,6 +238,9 @@ function webAppUrl(): string {
 }
 
 class InvalidJsonError extends Error {}
+
+/** Geht nur mit Konto (öffentliche Fotos, geteilte Rezepte – Backlog V0.3 Teil 2b): 401 account_required. */
+class AccountRequiredError extends Error {}
 
 /**
  * Inhalt der Anfrage als JSON. Kaputtes JSON wird zu InvalidJsonError: Die Meldung von JSON.parse enthält den Anfang
@@ -423,6 +429,18 @@ export function createApp({
     if (user.role !== "admin") throw new AuthError("forbidden");
     return user;
   };
+  /**
+   * Was andere sehen, nur mit Konto (öffentliche Fotos und geteilte Rezepte – Backlog V0.3 Teil 2, Datenschutzerklärung
+   * B4): Löschen von jedem Gerät, Moderation und der Platz für Fotos hängen dann an einem Konto statt an einer frei
+   * erfindbaren Geräte-Kennung. Ohne Anmeldung 401 account_required. Eine abgelaufene Sitzung meldet sich wie beim
+   * Tagebuch als auth_invalid_token (die App meldet dann ab), statt still unter der Geräte-Kennung zu speichern.
+   */
+  const requireAccount = async (c: Context): Promise<User> => {
+    const user = await currentUser(c);
+    if (user) return user;
+    if (bearer(c)) throw new AuthError("invalid_token");
+    throw new AccountRequiredError();
+  };
   const me = (user: User) => ({ id: user.id, name: user.name, email: user.email, role: user.role, provider: user.provider, createdAt: user.createdAt });
   /**
    * Vor jeder KI-Anfrage: Die App nennt im Header die Fassung der Einwilligung, der zugestimmt wurde (ai/consent.ts).
@@ -447,7 +465,10 @@ export function createApp({
    * zusammen (Monatsdeckel, ai/budget.ts).
    */
   const aiFor = async (c: Context): Promise<AiClient> => ai.billedTo({ budget: spending, account: (await currentUser(c))?.id ?? null });
-  /** Neues, das der Server speichert und andere sehen (Fotos, geteilte Rezepte, Meldungen) – auch ohne Konto. */
+  /**
+   * Neues, das der Server speichert und andere sehen (Fotos, geteilte Rezepte, Meldungen) – je Adresse, auch mit Konto;
+   * Meldungen gehen auch ohne Konto.
+   */
   const uploadQuota = (c: Context) => {
     const wait = limits.uploads.hit(`upload:${clients.key(c)}`);
     if (wait > 0) throw new TooManyRequestsError("rate_limited", wait);
@@ -497,6 +518,7 @@ export function createApp({
     // Kein Platz mehr für Fotos im Konto (storage/photoQuota.ts): wie viel belegt ist und wie viel geht.
     if (err instanceof PhotoQuotaError) return c.json({ error: "storage_full", usedBytes: err.usedBytes, limitBytes: err.limitBytes }, 413);
     if (err instanceof InvalidJsonError) return c.json({ error: "invalid_request" }, 400);
+    if (err instanceof AccountRequiredError) return c.json({ error: "account_required" }, 401);
     if (err instanceof z.ZodError) return c.json({ error: "invalid_request", details: err.issues }, 400);
     if (err instanceof AnalysisError) return c.json({ error: `analysis_${err.code}` }, 422);
     if (err instanceof AiError) return c.json({ error: `ai_${err.code}` }, AI_ERROR_STATUS[err.code]);
@@ -831,12 +853,13 @@ export function createApp({
 
   app.get("/api/recipes/:id/photos", async (c) => c.json(await feedback.photos(RecipeIdParam.parse(c.req.param("id")), await actorId(c))));
 
+  // Öffentliche Fotos nur mit Konto (requireAccount). Löschen geht weiter mit der Geräte-Kennung – für Fotos, die ein
+  // Gerät vor V0.3 Teil 2 ohne Konto hochgeladen hat; beim Anmelden kommen sie ins Konto (/api/auth/claim-device).
   app.post("/api/recipes/:id/photos", async (c) => {
+    const user = await requireAccount(c);
     const body = PhotoBody.parse(await readJson(c));
     uploadQuota(c);
-    const user = await currentUser(c);
-    const actor = user ? `user:${user.id}` : deviceId(c);
-    const photo = await feedback.addPhoto(actor, RecipeIdParam.parse(c.req.param("id")), user?.name ?? body.authorName, body.uri);
+    const photo = await feedback.addPhoto(`user:${user.id}`, RecipeIdParam.parse(c.req.param("id")), user.name, body.uri);
     if (photo === "limit") return c.json({ error: "photo_limit" }, 429);
     // Kein JPEG, PNG oder WebP (die ersten Bytes zählen, nicht die Angabe in der data-URI).
     if (photo === "invalid") return c.json({ error: "invalid_image" }, 400);
@@ -1328,12 +1351,16 @@ export function createApp({
     return c.json(await community.list(await actorId(c), { sort, query: c.req.query("q") ?? "" }));
   });
 
-  /** Ein eigenes Foto des Rezepts (data-URI) kommt in den Bildspeicher; im Rezept steht danach sein Pfad. */
+  /**
+   * Rezept teilen, nur mit Konto (requireAccount); ein eigenes Foto des Rezepts (data-URI) kommt in den Bildspeicher, im
+   * Rezept steht danach sein Pfad. „Aus der Community entfernen“ geht weiter mit der Geräte-Kennung – für Rezepte, die ein
+   * Gerät vor V0.3 Teil 2 ohne Konto geteilt hat.
+   */
   app.post("/api/community/recipes", async (c) => {
+    const user = await requireAccount(c);
     const body = z.object({ authorName: z.string().trim().min(1).max(40), recipe: RecipeBody }).parse(await readJson(c));
     uploadQuota(c);
-    const user = await currentUser(c);
-    return c.json(await community.publish(user ? `user:${user.id}` : deviceId(c), user?.name ?? body.authorName, asRecipe(body.recipe)), 201);
+    return c.json(await community.publish(`user:${user.id}`, user.name, asRecipe(body.recipe)), 201);
   });
 
   app.post("/api/community/recipes/:id/like", async (c) => {

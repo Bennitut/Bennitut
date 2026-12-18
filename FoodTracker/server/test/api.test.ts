@@ -108,8 +108,10 @@ describe("Rezept-Import", () => {
 });
 
 describe("Community", () => {
+  // Teilen nur mit Konto (Backlog V0.3 Teil 2b, Einzelheiten in sharing.test.ts); Favoriten auch ohne.
   it("teilt Rezepte, zählt Favoriten und lässt nur die Autorin löschen", async () => {
-    const created = await post("/api/community/recipes", { authorName: "Lena", recipe: ownRecipe });
+    const lena = await devLogin("Lena");
+    const created = await authed(lena.token, "POST", "/api/community/recipes", { authorName: "Lena", recipe: ownRecipe });
     expect(created.status).toBe(201);
     const shared = await created.json();
     expect(shared.recipe.source).toEqual({ kind: "community", communityId: shared.id, author: "Lena" });
@@ -119,10 +121,10 @@ describe("Community", () => {
 
     const list = await (await request("GET", "/api/community/recipes?sort=popular", undefined, DEVICE_B)).json();
     expect(list[0].id).toBe(shared.id);
-    expect(JSON.stringify(list)).not.toContain(DEVICE_A);
+    expect(JSON.stringify(list)).not.toContain(lena.user.id);
 
     expect((await request("DELETE", `/api/community/recipes/${shared.id}`, undefined, DEVICE_B)).status).toBe(404);
-    expect((await request("DELETE", `/api/community/recipes/${shared.id}`)).status).toBe(204);
+    expect((await authed(lena.token, "DELETE", `/api/community/recipes/${shared.id}`)).status).toBe(204);
   });
 
   it("verlangt eine Geräte-ID", async () => {
@@ -143,21 +145,24 @@ describe("Bewertungen, Fotos und Meldungen", () => {
     expect((await post("/api/recipes/kaiserschmarrn/rating", { stars: 6 })).status).toBe(400);
   });
 
+  // Öffentliche Fotos nur mit Konto (Backlog V0.3 Teil 2b, Einzelheiten in sharing.test.ts); Sterne auch ohne.
   it("sammelt öffentliche Fotos, sortiert nach Bewertung und lässt nur die Urheberin löschen", async () => {
-    const a = await (await post("/api/recipes/shakshuka/photos", { authorName: "Lena", uri: photo })).json();
-    const b = await (await post("/api/recipes/shakshuka/photos", { authorName: "Tom", uri: photo }, DEVICE_B)).json();
+    const lena = await devLogin("Lena");
+    const tom = await devLogin("Tom");
+    const a = await (await authed(lena.token, "POST", "/api/recipes/shakshuka/photos", { authorName: "Lena", uri: photo })).json();
+    const b = await (await authed(tom.token, "POST", "/api/recipes/shakshuka/photos", { authorName: "Tom", uri: photo })).json();
     expect(a.mine).toBe(true);
     // Eigene Fotos zählen nicht als Bewertung.
-    expect((await (await post(`/api/photos/${a.id}/rating`, { stars: 5 })).json()).count).toBe(0);
+    expect((await (await authed(lena.token, "POST", `/api/photos/${a.id}/rating`, { stars: 5 })).json()).count).toBe(0);
     await post(`/api/photos/${b.id}/rating`, { stars: 5 });
     const list = await (await request("GET", "/api/recipes/shakshuka/photos", undefined, DEVICE_B)).json();
     expect(list.map((p: { id: string }) => p.id)).toEqual([b.id, a.id]);
-    expect(JSON.stringify(list)).not.toContain(DEVICE_A);
+    expect(JSON.stringify(list)).not.toContain(lena.user.id);
     const top = await (await request("GET", "/api/recipes/top-photos")).json();
     expect(top.shakshuka.id).toBe(b.id);
 
-    expect((await request("DELETE", `/api/photos/${a.id}`, undefined, DEVICE_B)).status).toBe(404);
-    expect((await request("DELETE", `/api/photos/${a.id}`)).status).toBe(204);
+    expect((await authed(tom.token, "DELETE", `/api/photos/${a.id}`)).status).toBe(404);
+    expect((await authed(lena.token, "DELETE", `/api/photos/${a.id}`)).status).toBe(204);
   });
 
   it("nimmt eigene Sterne zurück – für Rezepte und Fotos (DELETE …/rating)", async () => {
@@ -170,7 +175,8 @@ describe("Bewertungen, Fotos und Meldungen", () => {
     expect((await (await request("GET", "/api/recipes/ratings", undefined, DEVICE_B)).json()).shakshuka).toEqual({ avg: 2, count: 1, mine: 2 });
     expect((await request("DELETE", `/api/recipes/${"x".repeat(201)}/rating`)).status).toBe(400);
 
-    const theirs = await (await post("/api/recipes/linsen_dal/photos", { authorName: "Tom", uri: photo }, DEVICE_B)).json();
+    const tom = await devLogin("Tom");
+    const theirs = await (await authed(tom.token, "POST", "/api/recipes/linsen_dal/photos", { authorName: "Tom", uri: photo })).json();
     await post(`/api/photos/${theirs.id}/rating`, { stars: 5 });
     const unrated = await request("DELETE", `/api/photos/${theirs.id}/rating`);
     expect(unrated.status).toBe(200);
@@ -183,7 +189,8 @@ describe("Bewertungen, Fotos und Meldungen", () => {
   });
 
   it("nimmt nur Bilder als data-URI an", async () => {
-    expect((await post("/api/recipes/shakshuka/photos", { uri: "https://example.com/x.jpg" })).status).toBe(400);
+    const { token } = await devLogin("Lena");
+    expect((await authed(token, "POST", "/api/recipes/shakshuka/photos", { uri: "https://example.com/x.jpg" })).status).toBe(400);
   });
 
   it("sammelt Meldungen zu Rezepten", async () => {
@@ -263,8 +270,9 @@ describe("Konten, Rollen und Admin-Bereich", () => {
 
   it("lässt Admins fremde Fotos und Community-Rezepte entfernen", async () => {
     const admin = await devLogin("Chefin", "chefin@example.com");
-    const photo = await (await post("/api/recipes/minestrone/photos", { uri: "data:image/jpeg;base64,/9j/4AAQ" }, DEVICE_B)).json();
-    const shared = await (await post("/api/community/recipes", { authorName: "Tom", recipe: ownRecipe }, DEVICE_B)).json();
+    const tom = await devLogin("Tom", "tom@example.com");
+    const photo = await (await authed(tom.token, "POST", "/api/recipes/minestrone/photos", { uri: "data:image/jpeg;base64,/9j/4AAQ" })).json();
+    const shared = await (await authed(tom.token, "POST", "/api/community/recipes", { authorName: "Tom", recipe: ownRecipe })).json();
     expect((await post("/api/admin/photos", {})).status).toBe(404);
     expect((await authed(admin.token, "DELETE", `/api/admin/photos/${photo.id}`)).status).toBe(204);
     expect((await authed(admin.token, "DELETE", `/api/admin/community/${shared.id}`)).status).toBe(204);
