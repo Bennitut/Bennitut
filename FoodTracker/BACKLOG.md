@@ -151,9 +151,10 @@ später, je Gericht „Ersetzen“ aus allen Rezepten mit Suche und Hinweis bei 
 „… entfällt“ im Plan, „Hinzufügen“, Kalorien des Tages neben dem Ziel). Nach fünf Tagen ohne Lauf ist seit 24.12.2026,
 22 Uhr **V4.2 Teil 3a fertig** („Neu planen“ und Tauschen behalten entfernte Mahlzeiten und hinzugefügte Gerichte, auch
 Mahlzeiten, die der Fragebogen nicht plant; fehlt eine Mahlzeit, bekommen die übrigen keine größeren Portionen; der Plan
-merkt sich seine Mahlzeiten in `mealTypes`). **Jetzt** weiter mit **V4.2 Teil 3b** („Rest der Woche neu berechnen“ im
-Tagesdialog), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter
-„Aufgaben“);
+merkt sich seine Mahlzeiten in `mealTypes`). Seit 24.12.2026, 23 Uhr ist **V4.2 fertig** (Teil 3b: „🔄 Rest der Woche
+neu berechnen“ im Tagesdialog plant nur die Woche des Tages um die Änderungen herum neu, die anderen Wochen behalten ihre
+Gerichte; mit Konto auf allen Geräten). **Jetzt** weiter mit **V4.3** (einzelne Tage für Gäste), dann der Reihe nach
+Vorrang 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -914,12 +915,14 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   `web:account`: zwei Tage später „Neu planen“ in einer Kopie des Browsers → beide Tage im Konto, im frischen Browser
   unter „🕘 Verlauf“ und im Export – gegen den alten Stand rot (0 statt 2 Tage), jetzt grün. Web-Rauchtest und Bundles
   für iOS und Android grün.
-- [ ] **V4.2 Gerichte einzelner Tage ändern.** Benjamin will für einen bestimmten Tag die Speisen ändern können. Heute
+- [x] **V4.2 Gerichte einzelner Tage ändern.** Benjamin will für einen bestimmten Tag die Speisen ändern können. Heute
   gibt es „Tauschen“ (`plan.swapHint`: fixiert das Gericht und rechnet ab dieser Woche neu). Ziel: Im Plan einen Tag
   antippen und dort jedes Gericht dieses Tages direkt ersetzen (aus allen Rezepten mit Suche, Favoriten, eigenen und
   importierten Rezepten), eine Mahlzeit entfernen oder hinzufügen – ohne dass sich andere Tage ändern, außer man wählt
   ausdrücklich „Rest der Woche neu berechnen“. Einkaufsliste und Kalorien des Tages passen sich an; bereits Gegessenes
-  bleibt. Mit Konto abgeglichen. In drei Teilen (aufgeteilt am 19.12.2026, unten).
+  bleibt. Mit Konto abgeglichen. In drei Teilen (aufgeteilt am 19.12.2026, unten) – erledigt 24.12.2026: Alle drei Teile
+  fertig – Gerichte einzelner Tage ersetzen, entfernen und hinzufügen, „Neu planen“ und Tauschen behalten die Änderungen,
+  „Rest der Woche neu berechnen“ plant nur die Woche des Tages neu; mit Konto abgeglichen.
 - [x] **V4.2 Teil 1: Logik in `lib/dayEdit.ts`.** `replaceMeal`, `removeMeal`, `addMeal` für einen Platz (Tag,
   Mahlzeit); andere Tage bleiben, die Einkaufsliste rechnet nur nach, was die Änderung betrifft – auch in den Folgewochen,
   deren Vorrat sich dadurch ändert. Entfernte Mahlzeiten merkt sich der Plan (`skipped`), der Abgleich prüft sie. –
@@ -961,12 +964,13 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   vergangener Tag ohne „✏️ Ändern“, Ersetzen mit Suche (22 Hähnchengerichte mit Hinweis „Vegetarisch“), Entfernen mit
   Rückfrage, „Mittagessen entfällt“, Hinzufügen, die übrigen 88 Gerichte unverändert, Kontrast hell und dunkel – gegen
   den alten Stand rot, jetzt grün; Screenshots 11–13 für den Tagesbericht. Bundles für iOS und Android grün.
-- [ ] **V4.2 Teil 3: Neuplanen behält Tagesänderungen, „Rest der Woche neu berechnen“.** Der Planer kennt entfernte
+- [x] **V4.2 Teil 3: Neuplanen behält Tagesänderungen, „Rest der Woche neu berechnen“.** Der Planer kennt entfernte
   Plätze (`PlanRequest.skipped`) und plant zusätzliche Mahlzeiten einzelner Tage mit (Plätze je Tag: Mahlzeiten des
   Fragebogens plus fixierte, minus entfernte – ohne Unterschied für Pläne ohne Änderungen); `prepareReplan` überträgt
   `skipped` und hinzugefügte Gerichte, auch wenn deren Mahlzeit nicht im Fragebogen steht. Im Tagesdialog „Rest der Woche
   neu berechnen“ (plant wie Tauschen ab dieser Woche um den Tag herum neu). Server- und App-Tests, `web:account` mit
-  zwei Browsern. Danach ist V4.2 fertig. In zwei Teilen (aufgeteilt am 24.12.2026, unten).
+  zwei Browsern. Danach ist V4.2 fertig. In zwei Teilen (aufgeteilt am 24.12.2026, unten) – erledigt 24.12.2026: Beide
+  Teile fertig.
 - [x] **V4.2 Teil 3a: Planer und Neuplanen kennen die Tagesänderungen.** – erledigt 24.12.2026: Der Planer plant je Tag
   die Mahlzeiten des Fragebogens ohne entfernte (`PlanRequest.skipped`, im Monat je Woche umgerechnet, auch in `POST
   /api/plan` mit Prüfung) plus fixierte Gerichte anderer Mahlzeiten; ein fixiertes Gericht auf einem entfernten Platz
@@ -986,10 +990,32 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   absichtlich eingebaute Fehler (volles Tagesziel trotz entfernter Mahlzeit, Hinzugefügtes zählt zum Ziel) fallen auf.
   Web-Rauchtest: einen Tag später entfernen, „Neu planen“ – „… entfällt“ und das ersetzte Gericht 🔒 bleiben am
   Kalendertag.
-- [ ] **V4.2 Teil 3b: „Rest der Woche neu berechnen“ im Tagesdialog.** Knopf im Dialog (heute und später): plant wie
+- [x] **V4.2 Teil 3b: „Rest der Woche neu berechnen“ im Tagesdialog.** Knopf im Dialog (heute und später): plant wie
   Tauschen ab der Woche des Tages um die Änderungen herum neu, das Startdatum bleibt (`prepareReplan` braucht dafür eine
   Angabe wie beim Tauschen); Fortschritt im Plan, fünf Sprachen, README, Web-Rauchtest, `web:account` mit zwei Browsern
-  (die Änderungen eines Tages kommen nach dem Neuberechnen auf dem zweiten Gerät an). Danach ist V4.2 fertig.
+  (die Änderungen eines Tages kommen nach dem Neuberechnen auf dem zweiten Gerät an). Danach ist V4.2 fertig. – erledigt
+  24.12.2026: „🔄 Rest der Woche neu berechnen“ unten im Tagesdialog: `replanWeek` in `lib/dayEdit.ts` lässt den Planer
+  die Woche des Tages neu planen, mit den Vorgaben wie beim Tauschen (`prepareReplan` mit `keepStart`: das Startdatum
+  bleibt auch in der ersten Woche; Ersetztes und Hinzugefügtes fixiert, entfernte Plätze frei, Vergangenes und Gegessenes
+  bleibt ohne 🔒). Vorläufige Entscheidungen (im PR): (1) Nur diese Woche, nicht wie Tauschen bis zum Monatsende – die
+  Wochen danach behalten Gerichte und Portionen und rechnen wie nach einer Tagesänderung nur die Zutaten nach, deren
+  Vorrat zu Wochenbeginn sich ändert (`keepLaterWeeks`; den Teil dafür teilt es sich jetzt mit dem Tagesdialog,
+  `carryForward`); die Wochen davor bleiben ganz. (2) Die erste Woche beginnt mit dem Vorrat, mit dem sie geplant wurde
+  (`weekStartPantry`, aus ihrer Liste), nicht mit dem von heute – sonst stünde, was an den vergangenen Tagen gekocht
+  wurde, ein zweites Mal auf der Liste (beim Tauschen ist das so, neue Idee). (3) Ohne KI-Wünsche, die gelten nur für den
+  ganzen Monat. (4) Gegessenes von heute bekommt wie beim Tauschen die Portion, die der Planer dem Tag gibt (neue Idee).
+  Während des Rechnens zeigt der Dialog „Woche 1 wird neu berechnet …“ und sperrt Ersetzen, Entfernen und Hinzufügen,
+  danach „✓ Woche 1 ist neu berechnet.“, einen Fehler des Planers im Dialog; im Plan der Fortschritt (fünf Sprachen).
+  8 App-Tests (580): `keepStart`, Startvorrat aus der Liste (mit Resteverwertung, auch nach zehn Tagesänderungen), die
+  Woche neu geplant – Änderungen bleiben, der geänderte Tag bekommt wieder die Portion des Planers, Vergangenes und
+  Gegessenes ohne 🔒, die Wochen danach mit denselben Gerichten und unberührten Zeilen, jede Woche nachgerechnet und
+  kochbar –, eine spätere Woche, der heutige Vorrat zählt nicht, der Plan bleibt unverändert; gegengeprüft mit fünf
+  absichtlich eingebauten Fehlern (heutiger Vorrat, Wochen danach ohne Nachrechnen, alle Wochen neu, ohne `keepStart`,
+  Startvorrat ohne Resteverwertung), die alle auffallen. Web-Rauchtest einen Tag später: beide geänderten Gerichte 🔒,
+  der vergangene Tag, die 69 Gerichte der anderen Wochen und das Startdatum bleiben, Kontrast hell und dunkel – gegen den
+  alten Stand rot, jetzt grün; `web:account`: einen Tag später ein Gericht entfernt und die Woche neu berechnet, im Konto
+  und im frischen Browser derselbe Plan mit „Frühstück entfällt“; Screenshots 14 und 15 für den Tagesbericht. Bundles für
+  iOS und Android grün.
 - [ ] **V4.3 Einzelne Tage für mehr Personen planen (Gäste einladen).** Lädt Benjamin Leute ein, soll er für einen Tag
   (oder eine einzelne Mahlzeit) eine andere Personenzahl angeben können als in den Einstellungen (`settings.people`),
   z. B. „Samstag Abend: 6 Personen“. Daraus folgen Portionen bzw. Mengen im Rezept dieses Tages und die Einkaufsliste;
@@ -2379,6 +2405,17 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Tauschen in der ersten Woche rechnet mit dem heutigen Vorrat:** Tauscht man ein Gericht, nachdem die erste Woche
+  begonnen hat, plant der Planer die ganze Woche mit dem Vorrat von heute – so, als würde erst jetzt eingekauft. Die
+  vergangenen Tage der Woche zählt er dabei mit, obwohl ihre Zutaten schon gekauft und verbraucht sind; die Liste kann
+  sie ein zweites Mal enthalten (z. B. nach „Abgehaktes in den Vorrat“). „Rest der Woche neu berechnen“ startet die Woche
+  deshalb mit ihrem Vorrat aus dem Plan (`weekStartPantry` in `lib/dayEdit.ts`); Tauschen könnte dasselbe tun. Gesehen
+  bei V4.2 Teil 3b. (24.12.2026)
+- **Gegessenes von heute bekommt beim Neuberechnen die Portion des Tages:** Der Planer gibt allen Gerichten eines Tages
+  dieselbe Portion. Plant er die übrigen Mahlzeiten von heute neu (Tauschen, „Rest der Woche neu berechnen“), ändert sich
+  auch die Portion eines schon gegessenen Gerichts leicht (im Test 2,2 → 2,3 bei zwei Personen), obwohl Tagebuch und
+  Vorrat die alte Menge gebucht haben. Besser: Der Planer übernimmt bei Gegessenem die Portion als feste Vorgabe. Gesehen
+  bei V4.2 Teil 3b. (24.12.2026)
 - **Hinzugefügtes wieder entfernen zeigt „… entfällt“:** Entfernt man im Tagesdialog ein Gericht einer Mahlzeit, die
   der Fragebogen nicht plant (z. B. ein Frühstück für Gäste), merkt sich der Plan den Platz unter `skipped`, und dort
   steht „Frühstück entfällt“, obwohl nie eines geplant war. `lib/dayEdit.ts` könnte mit `MonthPlan.mealTypes` erkennen,
