@@ -162,9 +162,11 @@ Teil 3a fertig** (Gäste im Tagesdialog – „👥 2“ je Gericht und „Perso
 Allergien der Gäste – und im Plan „· 👥 6“ mit „👥 Zurück auf …“; jede Woche merkt sich, für wie viele Personen sie
 geplant ist). Seit 25.12.2026, 7 Uhr ist **V4.3 fertig** (Teil 3b: ein Tipp aufs Gericht im Plan, unter „Heute“ oder im
 Tagesdialog öffnet das Rezept mit den Mengen für alle am Platz samt Resteverwertung, umschaltbar auf eine Portion; Gäste
-kommen mit Konto samt der Zahl jeder Woche auf dem anderen Gerät an) – **damit ist Vorrang 4 fertig**. **Jetzt** weiter
-mit **Vorrang 5** (zuerst V5.1 Kochmodus), dann Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter
-„Aufgaben“);
+kommen mit Konto samt der Zahl jeder Woche auf dem anderen Gerät an) – **damit ist Vorrang 4 fertig**. Seit 25.12.2026,
+9 Uhr ist **V5.1 Teil 1 fertig** (Logik für den Kochmodus: Zeitangaben in fünf Sprachen werden Timer, mehrere laufen
+gleichzeitig über ihre Endzeit, jeder Schritt kennt seine Zutaten mit den Mengen des Rezepts; in der App noch nicht
+sichtbar). **Jetzt** weiter mit **Vorrang 5** (V5.1 Teil 2: der Bildschirm „👩‍🍳 Kochen“), dann Vorrang 6, danach
+Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -1146,6 +1148,35 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   und zurück, Zutaten des Schritts mit Mengen für die geplante Personenzahl (V4.3), Timer bei Zeitangaben im Text
   („10 Minuten köcheln“ → Knopf „⏱ 10:00“, mehrere Timer gleichzeitig, Ton bzw. Vibration am Ende), der Bildschirm
   bleibt an (`expo-keep-awake`). Am Ende „Als gegessen abhaken“.
+  In vier Teilen (aufgeteilt am 25.12.2026, unten): erst die Logik, dann der Bildschirm, dann die Timer, zuletzt „Als
+  gegessen abhaken“.
+- [x] **V5.1 Teil 1: Logik in `lib/cooking.ts`.** Zeitangaben im Text werden Timer, mehrere Timer laufen gleichzeitig,
+  jeder Schritt kennt seine Zutaten und sonstigen Zutaten mit den Mengen, die das Rezept zeigt. – erledigt 25.12.2026:
+  `timeMentions` findet Minuten, Stunden und Sekunden in allen fünf Sprachen (auch „10–12 Minuten“, „1 Std. 30 Min.“,
+  „1 h 30“, „eine halbe Stunde“, „mezz'ora“, „media hora“, Zahlwörter und Brüche) und übersieht Temperaturen, Mengen,
+  Tage und „über Nacht“; alle Zeitangaben der Katalogrezepte auf Deutsch und Englisch werden erkannt. `startTimer`,
+  `pauseTimer`, `resumeTimer`, `addTime`, `stopTimer`, `dueTimers` und `formatTimer` („9:59“, „1:30:00“) für mehrere
+  Timer; `cookSteps` ordnet jedem Schritt die Zutaten zu, die er nennt (Einzahl und Mehrzahl, zusammengesetzte Wörter wie
+  „Vollkornbrot“ – „Brot“, Sammelwörter wie „Gemüse“), dazu Gewürze aus den sonstigen Zutaten; `stepsLanguage` (in
+  `lib/recipeText.ts`) nennt die Sprache der gezeigten Schritte. Im Katalog stehen 99,0 % der Zutaten in mindestens einem
+  Schritt (1544 von 1560, Deutsch wie Englisch). Vorläufige Entscheidungen (im PR): (1) Bei einer Spanne gilt die kürzere
+  Zeit – nachsehen geht immer, verkocht ist verkocht. (2) Mehr als 12 Stunden, Tage und „über Nacht“ werden kein Timer.
+  (3) Timer laufen über ihre Endzeit, nicht über ein Herunterzählen – so stimmen sie auch, wenn das Handy kurz gesperrt
+  war. (4) Zutaten, die kein Schritt nennt, zeigt der Kochmodus vorab in einer Übersicht (Teil 2). (5) Im Englischen ist
+  „pepper“ die Paprika, außer in Wendungen wie „salt and pepper“ oder „black pepper“; „Paprika“ neben Salz und Pfeffer
+  ist im Deutschen das Gewürz. In der App noch nicht sichtbar.
+- [ ] **V5.1 Teil 2: Bildschirm „👩‍🍳 Kochen“.** Knopf im Rezept, Route `/recipe/cook` mit Rezept und – aus dem Plan –
+  Platz (`slot` wie V4.3 Teil 3b): vorab eine Übersicht aller Zutaten mit den Mengen des Rezepts (für alle am Platz bzw.
+  eine Portion), dann ein Schritt je Bildschirm in großer Schrift, Wischen und Knöpfe vor und zurück, Zutaten des Schritts
+  mit Mengen, Bildschirm bleibt an (`expo-keep-awake`; vorher Expo-Doku zu SDK 58 und zum Browser prüfen). Fünf Sprachen,
+  hell und dunkel, Web-Rauchtest, Screenshots.
+- [ ] **V5.1 Teil 3: Timer.** Taste „⏱ 10:00“ bei jeder Zeitangabe, mehrere Timer gleichzeitig in einer Leiste über allen
+  Schritten (Pause, „+1 Min.“, Beenden), Ton und Vibration am Ende (Expo Go: Vibration aus `react-native`, Ton z. B.
+  `expo-audio` – vorher prüfen, was Expo Go für SDK 58 enthält; im Browser Web Audio und `navigator.vibrate`), Hinweis,
+  dass der Timer nur bei offener App klingelt.
+- [ ] **V5.1 Teil 4: „Als gegessen abhaken“.** Am Ende des Kochmodus: aus dem Plan geöffnet wie „Gegessen“ im Plan
+  (Tagebuch und Vorrat), sonst eine Portion ins Tagebuch; README, Screenshots für den Tagesbericht. Danach ist V5.1
+  fertig.
 - [ ] **V5.2 Reste verwerten.** Unter Vorrat bzw. Rezepte „Was kann ich damit kochen?“: Rezepte nach Anteil der Zutaten,
   die schon im Vorrat sind, bald Ablaufendes zuerst (der Vorrat kennt „hält noch ca. X Tage“); Essgewohnheiten,
   Allergien und Ernährungsweise gelten weiter. Fehlende Zutaten mit einem Tipp auf die Einkaufsliste, Rezept mit einem
@@ -2517,6 +2548,15 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Kochmodus: Timer bei gesperrtem Handy:** In Expo Go und im Browser klingelt ein Timer nur, solange die App offen
+  ist; die Restzeit stimmt zwar nach dem Entsperren (die Timer laufen über ihre Endzeit), aber der Ton kommt dann zu
+  spät. Mit V5.7 (lokale Benachrichtigungen über `expo-notifications`) könnte der Kochmodus zum Timer-Ende eine
+  Benachrichtigung planen und sie beim Beenden des Timers wieder löschen. Gesehen bei V5.1 Teil 1. (25.12.2026)
+- **Englische Rezepttexte: „pepper“ für Paprika und Pfeffer:** In den englischen Schritten heißt die Gemüsepaprika
+  meist „pepper“ wie das Gewürz („sweat the diced pepper“ neben „salt and pepper“). Der Kochmodus unterscheidet das an
+  Wendungen wie „salt and pepper“, „black pepper“ und „season with pepper“; eindeutiger wäre „bell pepper“ in den
+  Katalogtexten (rund 20 Rezepte; auch Übersetzungen von Claude hätten es dann leichter). Gesehen bei V5.1 Teil 1.
+  (25.12.2026)
 - ✅ **Plan merkt sich nicht, für wie viele Personen er geplant wurde:** Ändert man im Fragebogen die Personenzahl und
   speichert ohne neuen Plan, bleiben die Portionen im Plan für die alte Zahl; der Tagesdialog rechnet aber mit der neuen
   (`settings.people`): Ein ersetztes Gericht bekäme Portionen für die neue Zahl, Gäste (V4.3) teilten die Portionen durch
