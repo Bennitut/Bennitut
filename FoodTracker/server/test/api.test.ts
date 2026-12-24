@@ -66,6 +66,28 @@ describe("Planung", () => {
     expect(meals.find((m: { day: number; mealType: string }) => m.day === 15 && m.mealType === "lunch").recipeId).toBe("eigen_1");
   });
 
+  it("plant im Tagesdialog entfernte Mahlzeiten nicht und hinzugefügte mit (V4.2)", async () => {
+    const res = await post("/api/plan", {
+      ...basePlan,
+      skipped: ["2:lunch"],
+      locked: [{ day: 4, mealType: "breakfast", recipeId: "porridge_beeren" }],
+    });
+    expect(res.status).toBe(200);
+    const { plan } = await res.json();
+    const keys = plan.weeks.flatMap((w: { meals: { day: number; mealType: string }[] }) => w.meals).map((m: { day: number; mealType: string }) => `${m.day}:${m.mealType}`);
+    expect(keys).not.toContain("2:lunch");
+    expect(keys).toContain("4:breakfast");
+    expect(keys).toHaveLength(60);
+    expect(plan.skipped).toEqual(["2:lunch"]);
+    expect(plan.mealTypes).toEqual(["lunch", "dinner"]);
+  });
+
+  it("lehnt entfernte Plätze außerhalb des Monats oder mit unbekannter Mahlzeit ab", async () => {
+    expect((await post("/api/plan", { ...basePlan, skipped: ["30:lunch"] })).status).toBe(400);
+    expect((await post("/api/plan", { ...basePlan, skipped: ["2:brunch"] })).status).toBe(400);
+    expect((await post("/api/plan", { ...basePlan, skipped: [2] })).status).toBe(400);
+  });
+
   it("akzeptiert eigene Rezepte mit Foto und Videolink", async () => {
     const withMedia = {
       ...ownRecipe,

@@ -125,6 +125,11 @@ const PlanBody = Preferences.extend({
   /** Durchschnittliche Sterne je Rezept; gut bewertete werden öfter eingeplant. */
   recipeRatings: z.record(z.string().max(200), z.number().min(1).max(5)).default({}),
   locked: z.array(z.object({ day: z.number().int().min(0).max(MONTH_DAYS - 1), mealType: MealType, recipeId: z.string() })).default([]),
+  /** Im Tagesdialog entfernte Plätze („Tag:Mahlzeit“, Tag ab Monatsbeginn): dort plant der Server nichts. */
+  skipped: z
+    .array(z.string().regex(/^\d{1,2}:(breakfast|lunch|dinner)$/).refine((key) => Number(key.split(":")[0]) < MONTH_DAYS))
+    .max(MONTH_DAYS * 3)
+    .default([]),
   maxRepeats: z.number().int().min(1).default(3),
   /** Eigene, importierte und favorisierte Community-Rezepte des Nutzers. */
   recipes: z.array(RecipeBody).max(500).default([]),

@@ -1,4 +1,4 @@
-import type { Ingredient, LockedMeal, MealPlan, MonthPlan, PantryItem, PlanRequest, Recipe, WeekPlan } from "../types.js";
+import type { Ingredient, LockedMeal, MealPlan, MealType, MonthPlan, PantryItem, PlanRequest, Recipe, WeekPlan } from "../types.js";
 import { planMeals } from "./zeroWastePlanner.js";
 
 /**
@@ -11,7 +11,7 @@ export const MONTH_WEEKS = [7, 7, 8, 8];
 export const MONTH_DAYS = MONTH_WEEKS.reduce((a, b) => a + b, 0);
 
 export interface MonthPlanInput {
-  /** Wie PlanRequest, `locked` aber mit Tagen ab Monatsbeginn. */
+  /** Wie PlanRequest, `locked` und `skipped` aber mit Tagen ab Monatsbeginn. */
   request: Omit<PlanRequest, "days">;
   recipes: Recipe[];
   ingredients: Map<string, Ingredient>;
@@ -32,12 +32,17 @@ export function planMonth({ request, recipes, ingredients, startDate, keepWeeks 
     const locked: LockedMeal[] = request.locked
       .filter((l) => l.day >= startDay && l.day < startDay + days)
       .map((l) => ({ ...l, day: l.day - startDay }));
+    const skipped = (request.skipped ?? []).flatMap((key) => {
+      const slot = parseSlot(key);
+      return slot && slot.day >= startDay && slot.day < startDay + days ? [`${slot.day - startDay}:${slot.mealType}`] : [];
+    });
     const plan = planMeals({
       request: {
         ...request,
         days,
         pantry,
         locked,
+        skipped,
         // Abwechslung über die Wochen: was letzte Woche dran war, kommt seltener.
         recentRecipeIds: [...(request.recentRecipeIds ?? []), ...(weeks.at(-1)?.meals.map((m) => m.recipeId) ?? [])],
         seed: (request.seed ?? 42) + index,
@@ -57,8 +62,27 @@ export function planMonth({ request, recipes, ingredients, startDate, keepWeeks 
     pantry = endPantry;
     startDay += days;
   }
-  return { startDate, weeks };
+  // Entfernte Plätze bleiben im Plan („… entfällt“), soweit dort kein Gericht steht; dazu die Mahlzeiten des Fragebogens,
+  // damit die App beim nächsten Neuplanen erkennt, was im Tagesdialog hinzugefügt war (Backlog V4.2 Teil 3).
+  const planned = new Set(weeks.flatMap((w) => w.meals.map((m) => `${m.day}:${m.mealType}`)));
+  const skipped = [...new Set(request.skipped ?? [])]
+    .filter((key) => {
+      const slot = parseSlot(key);
+      return slot !== null && slot.day < MONTH_DAYS && !planned.has(key);
+    })
+    .sort((a, b) => slotOrder(parseSlot(a)!) - slotOrder(parseSlot(b)!));
+  return { startDate, weeks, mealTypes: request.mealTypes, ...(skipped.length > 0 ? { skipped } : {}) };
 }
+
+const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner"];
+
+/** „Tag:Mahlzeit“ wie in `MonthPlan.skipped`. */
+function parseSlot(key: string): { day: number; mealType: MealType } | null {
+  const match = /^(\d{1,2}):(breakfast|lunch|dinner)$/.exec(key);
+  return match ? { day: Number(match[1]), mealType: match[2] as MealType } : null;
+}
+
+const slotOrder = (slot: { day: number; mealType: MealType }) => slot.day * MEAL_TYPES.length + MEAL_TYPES.indexOf(slot.mealType);
 
 /** Index der Woche, in der ein Tag (ab Monatsbeginn) liegt. */
 export function weekOfDay(day: number): number {

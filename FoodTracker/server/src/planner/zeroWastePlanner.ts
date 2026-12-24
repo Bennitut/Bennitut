@@ -129,11 +129,26 @@ export function recipeDiet(recipe: Recipe, ingredients: Map<string, Ingredient>)
   return "vegan";
 }
 
+/** Reihenfolge der Mahlzeiten eines Tages. */
+const MEAL_ORDER: MealType[] = ["breakfast", "lunch", "dinner"];
+
 interface Slot {
   day: number;
   mealType: MealType;
   candidates: number[]; // Indizes in recipes
   locked: boolean;
+  /** Mahlzeit, die der Fragebogen nicht plant (im Tagesdialog hinzugefügt): zählt nicht zum Kalorienziel des Tages. */
+  extra: boolean;
+}
+
+/** Wie die Plätze über die Tage verteilt sind; ohne Tagesänderungen hat jeder Tag die Mahlzeiten des Fragebogens. */
+interface Layout {
+  /** Kalorienziel je Person und Tag für die Mahlzeiten des Fragebogens, die der Tag hat. */
+  targets: number[];
+  /** Je Platz der Platz derselben Mahlzeit am Vortag (-1: gibt es nicht). */
+  previous: number[];
+  /** Je Tag die Plätze [von, bis). */
+  days: [number, number][];
 }
 
 interface Evaluation {
@@ -176,11 +191,12 @@ export function planMeals({ request, recipes, ingredients }: PlannerInput): Meal
     return bonus;
   });
   const slots = buildSlots(request, usable, ingredients);
+  const layout = buildLayout(slots, request);
   const pantry = aggregatePantry(request.pantry);
   const rng = mulberry32(request.seed ?? 42);
 
   const evaluate = (assignment: number[]): Evaluation =>
-    evaluateAssignment(assignment, slots, usable, recipeKcal, isFavorite, slotBonus, ingredients, pantry, request);
+    evaluateAssignment(assignment, slots, layout, usable, recipeKcal, isFavorite, slotBonus, ingredients, pantry, request);
 
   let best: number[] = slots.map((s) => s.candidates[0]!);
   let bestEval: Evaluation | undefined = evaluate(best);
@@ -221,33 +237,67 @@ export function planMeals({ request, recipes, ingredients }: PlannerInput): Meal
     }
   }
 
-  return buildPlan(best, bestEval!, slots, usable, ingredients, pantry, request);
+  return buildPlan(best, bestEval!, slots, layout, usable, ingredients, pantry, request);
 }
 
+/**
+ * Plätze je Tag: die Mahlzeiten des Fragebogens ohne die entfernten (`skipped`), dazu fixierte Gerichte anderer
+ * Mahlzeiten (im Tagesdialog hinzugefügt) – ohne Tagesänderungen genau wie bisher. Ein fixiertes Gericht auf einem
+ * entfernten Platz bleibt.
+ */
 function buildSlots(request: PlanRequest, recipes: Recipe[], ingredients: Map<string, Ingredient>): Slot[] {
+  const skipped = new Set(request.skipped ?? []);
   const slots: Slot[] = [];
   for (let day = 0; day < request.days; day++) {
-    for (const mealType of request.mealTypes) {
-      const lock = request.locked.find((l) => l.day === day && l.mealType === mealType);
+    const lockedToday = request.locked.filter((l) => l.day === day);
+    const added = lockedToday.filter((l) => !request.mealTypes.includes(l.mealType)).map((l) => l.mealType);
+    const mealTypes = added.length === 0 ? request.mealTypes : MEAL_ORDER.filter((t) => request.mealTypes.includes(t) || added.includes(t));
+    for (const mealType of mealTypes) {
+      const lock = lockedToday.find((l) => l.mealType === mealType);
+      const extra = !request.mealTypes.includes(mealType);
       if (lock) {
         const index = recipes.findIndex((r) => r.id === lock.recipeId);
         if (index < 0) throw new PlanError("unknown_locked_recipe", lock.recipeId);
-        slots.push({ day, mealType, candidates: [index], locked: true });
+        slots.push({ day, mealType, candidates: [index], locked: true, extra });
         continue;
       }
+      if (skipped.has(`${day}:${mealType}`)) continue;
       const candidates = recipes.flatMap((r, i) =>
         r.mealTypes.includes(mealType) && matchesPreferences(r, request, ingredients) ? [i] : [],
       );
       if (candidates.length === 0) throw new PlanError("no_recipe_for_meal", mealType);
-      slots.push({ day, mealType, candidates, locked: false });
+      slots.push({ day, mealType, candidates, locked: false, extra });
     }
   }
   return slots;
 }
 
+/**
+ * Kalorienziel je Tag: anteilig für die Mahlzeiten des Fragebogens, die der Tag hat – ist eine entfernt, bekommen die
+ * übrigen dafür keine größeren Portionen (wie beim Entfernen im Tagesdialog); hinzugefügte kommen mit derselben Portion
+ * je Person obendrauf. Dazu für die Abwechslung dieselbe Mahlzeit am Vortag und die Plätze jedes Tages.
+ */
+function buildLayout(slots: Slot[], request: PlanRequest): Layout {
+  const planned = new Array<number>(request.days).fill(0);
+  for (const slot of slots) if (!slot.extra) planned[slot.day]!++;
+  const perDay = request.mealTypes.length;
+  const targets = planned.map((n) => (n === perDay ? request.kcalPerPersonPerDay : (request.kcalPerPersonPerDay * n) / perDay));
+  const previous = slots.map((s) => slots.findIndex((p) => p.day === s.day - 1 && p.mealType === s.mealType));
+  const days: [number, number][] = [];
+  let start = 0;
+  for (let day = 0; day < request.days; day++) {
+    let end = start;
+    while (end < slots.length && slots[end]!.day === day) end++;
+    days.push([start, end]);
+    start = end;
+  }
+  return { targets, previous, days };
+}
+
 function evaluateAssignment(
   assignment: number[],
   slots: Slot[],
+  layout: Layout,
   recipes: Recipe[],
   recipeKcal: number[],
   isFavorite: boolean[],
@@ -259,15 +309,22 @@ function evaluateAssignment(
   let cost = 0;
   const priceWeight = WEIGHTS.price * (request.priceFocus ?? 1);
 
-  // Portionsgröße pro Tag so wählen, dass der Kalorienbedarf getroffen wird.
+  // Portionsgröße pro Tag so wählen, dass das Kalorienziel des Tages getroffen wird. Hinzugefügte Mahlzeiten zählen
+  // nicht mit, sie bekommen dieselbe Portion; ein Tag nur mit solchen (Ziel 0) normale Portionen.
   const dayKcal = new Array<number>(request.days).fill(0);
-  assignment.forEach((r, i) => (dayKcal[slots[i]!.day]! += recipeKcal[r]!));
-  const portions = dayKcal.map((kcal) => {
-    const factor = clamp(request.kcalPerPersonPerDay / Math.max(kcal, 1), MIN_PORTION, MAX_PORTION);
+  assignment.forEach((r, i) => {
+    if (!slots[i]!.extra) dayKcal[slots[i]!.day]! += recipeKcal[r]!;
+  });
+  const portions = dayKcal.map((kcal, day) => {
+    const target = layout.targets[day]!;
+    if (target <= 0) return 1;
+    const factor = clamp(target / Math.max(kcal, 1), MIN_PORTION, MAX_PORTION);
     return Math.round(factor * 20) / 20;
   });
   dayKcal.forEach((kcal, day) => {
-    const deviation = Math.abs(kcal * portions[day]! - request.kcalPerPersonPerDay) / request.kcalPerPersonPerDay;
+    const target = layout.targets[day]!;
+    if (target <= 0) return;
+    const deviation = Math.abs(kcal * portions[day]! - target) / target;
     cost += WEIGHTS.kcalDeviation * deviation;
   });
 
@@ -289,14 +346,14 @@ function evaluateAssignment(
     if (isFavorite[r]) cost -= WEIGHTS.favoriteFirst + WEIGHTS.favoriteRepeat * (Math.min(count, request.maxRepeats) - 1);
   }
   // Nicht zweimal hintereinander dasselbe zur selben Mahlzeit.
-  const perDay = request.mealTypes.length;
-  for (let i = perDay; i < assignment.length; i++) {
-    if (assignment[i] === assignment[i - perDay]) cost += WEIGHTS.sameAsYesterday;
+  for (let i = 0; i < assignment.length; i++) {
+    const previous = layout.previous[i]!;
+    if (previous >= 0 && assignment[i] === assignment[previous]) cost += WEIGHTS.sameAsYesterday;
   }
-  // Slots sind nach Tagen sortiert: Doppelte innerhalb eines Tages vermeiden.
-  for (let start = 0; start < assignment.length; start += perDay) {
-    for (let a = start; a < start + perDay; a++) {
-      for (let b = a + 1; b < start + perDay; b++) if (assignment[a] === assignment[b]) cost += WEIGHTS.sameDay;
+  // Doppelte innerhalb eines Tages vermeiden.
+  for (const [start, end] of layout.days) {
+    for (let a = start; a < end; a++) {
+      for (let b = a + 1; b < end; b++) if (assignment[a] === assignment[b]) cost += WEIGHTS.sameDay;
     }
   }
 
@@ -326,6 +383,7 @@ function buildPlan(
   assignment: number[],
   evaluation: Evaluation,
   slots: Slot[],
+  layout: Layout,
   recipes: Recipe[],
   ingredients: Map<string, Ingredient>,
   pantry: Map<string, number>,
@@ -365,7 +423,7 @@ function buildPlan(
     let leftover = packs * ingredient.packSize - toBuy;
     const durable = keepsAfterPlan(ingredient, request.days);
     if (!durable && leftover > 0) {
-      leftover -= absorbLeftover(ingredient, leftover, meals, recipes, assignment, request);
+      leftover -= absorbLeftover(ingredient, leftover, meals, recipes, assignment, slots, layout, request);
     }
     if (!durable) {
       boughtPerishable += packs * ingredient.packSize;
@@ -392,7 +450,7 @@ function buildPlan(
     let unused = amount - (evaluation.needed.get(id) ?? 0);
     const ingredient = ingredients.get(id);
     if (ingredient && !keepsAfterPlan(ingredient, request.days) && unused > 0) {
-      unused -= absorbLeftover(ingredient, unused, meals, recipes, assignment, request);
+      unused -= absorbLeftover(ingredient, unused, meals, recipes, assignment, slots, layout, request);
     }
     if (unused > 1e-6) unusedPantry.push({ ingredientId: id, amount: round1(unused) });
   }
@@ -417,7 +475,8 @@ function buildPlan(
 /**
  * Verteilt den Rest einer angebrochenen Packung auf Gerichte, die die Zutat ohnehin
  * enthalten – von hinten nach vorne, damit nichts nach Ablauf eingeplant wird.
- * Gibt die verwertete Menge zurück.
+ * Hinzugefügte Gerichte (z. B. für Gäste) bleiben, wie sie sind; die Grenze für die
+ * Kalorien gilt für die Mahlzeiten des Fragebogens. Gibt die verwertete Menge zurück.
  */
 function absorbLeftover(
   ingredient: Ingredient,
@@ -425,18 +484,19 @@ function absorbLeftover(
   meals: PlannedMeal[],
   recipes: Recipe[],
   assignment: number[],
+  slots: Slot[],
+  layout: Layout,
   request: PlanRequest,
 ): number {
-  const kcalLimit = request.kcalPerPersonPerDay * MAX_DAY_KCAL_WITH_EXTRAS;
   const kcalPerUnit = nutrientsFor(ingredient, 1).kcal / request.people;
   let remaining = leftover;
   for (let i = meals.length - 1; i >= 0 && remaining > 1e-9; i--) {
     const meal = meals[i]!;
-    if (meal.day >= ingredient.shelfLifeDays) continue;
+    if (slots[i]!.extra || meal.day >= ingredient.shelfLifeDays) continue;
     const base = recipes[assignment[i]!]!.ingredients.find((ri) => ri.ingredientId === ingredient.id);
     if (!base) continue;
-    const dayKcal = meals.reduce((sum, m) => (m.day === meal.day ? sum + m.nutrientsPerPortion.kcal : sum), 0);
-    const kcalRoom = Math.max(0, kcalLimit - dayKcal);
+    const dayKcal = meals.reduce((sum, m, j) => (m.day === meal.day && !slots[j]!.extra ? sum + m.nutrientsPerPortion.kcal : sum), 0);
+    const kcalRoom = Math.max(0, layout.targets[meal.day]! * MAX_DAY_KCAL_WITH_EXTRAS - dayKcal);
     const capacity = Math.min(
       base.amount * meal.portions * MAX_EXTRA_SHARE,
       kcalPerUnit > 0 ? kcalRoom / kcalPerUnit : Infinity,

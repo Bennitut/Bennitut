@@ -3,7 +3,7 @@ import { RECIPES, ingredientById } from "../src/data/catalog.js";
 import { RECIPE_VIDEOS, VIDEO_LANGUAGES } from "../src/data/recipeVideos.js";
 import { MONTH_DAYS, planMonth, weekOfDay } from "../src/planner/monthPlanner.js";
 import { matchesPreferences, recipeDiet } from "../src/planner/zeroWastePlanner.js";
-import type { PlanRequest } from "../src/types.js";
+import type { MonthPlan, PlanRequest } from "../src/types.js";
 
 const request: Omit<PlanRequest, "days"> = {
   people: 2,
@@ -86,6 +86,84 @@ describe("planMonth", () => {
     const geschnetzeltes = RECIPES.find((r) => r.id === "zuercher_geschnetzeltes")!;
     expect(matchesPreferences(geschnetzeltes, { ...request, rules: ["koscher"] }, ingredientById)).toBe(false);
     expect(matchesPreferences(geschnetzeltes, { ...request, rules: ["halal"] }, ingredientById)).toBe(true);
+  });
+});
+
+// Backlog V4.2 Teil 3: Was im Tagesdialog entfernt (`skipped`) oder hinzugefügt wurde (fixiert, auch Mahlzeiten, die der
+// Fragebogen nicht plant), plant der Planer mit – je Tag die Mahlzeiten des Fragebogens plus fixierte, minus entfernte.
+describe("Tagesänderungen beim Planen", () => {
+  const breakfast = "porridge_beeren";
+  const mealsOf = (p: MonthPlan) => p.weeks.flatMap((w) => w.meals);
+  const at = (p: MonthPlan, day: number) => mealsOf(p).filter((m) => m.day === day);
+  const kcalOf = (p: MonthPlan, day: number) => {
+    const week = p.weeks[weekOfDay(day)]!;
+    return week.dailyKcalPerPerson[day - week.startDay]!;
+  };
+  const plain = month();
+  const skipped = ["3:lunch", "10:dinner", "12:dinner", "25:breakfast"];
+  const withSkipped = month({ skipped });
+  const withAdded = month({ mealTypes: ["lunch", "dinner"], locked: [{ day: 5, mealType: "breakfast", recipeId: breakfast }] });
+
+  it("plant entfernte Plätze nicht und gibt sie mit dem Plan zurück", () => {
+    expect(withSkipped.skipped).toEqual(skipped);
+    expect(mealsOf(withSkipped)).toHaveLength(MONTH_DAYS * 3 - skipped.length);
+    const keys = mealsOf(withSkipped).map((m) => `${m.day}:${m.mealType}`);
+    for (const key of skipped) expect(keys, key).not.toContain(key);
+    expect(at(withSkipped, 3).map((m) => m.mealType)).toEqual(["breakfast", "dinner"]);
+    expect(plain.skipped).toBeUndefined();
+  });
+
+  it("plant hinzugefügte Gerichte an ihrem Tag mit, auch Mahlzeiten, die der Fragebogen nicht plant", () => {
+    expect(mealsOf(withAdded)).toHaveLength(MONTH_DAYS * 2 + 1);
+    expect(at(withAdded, 5).map((m) => m.mealType)).toEqual(["breakfast", "lunch", "dinner"]);
+    expect(at(withAdded, 5)[0]).toMatchObject({ recipeId: breakfast, locked: true });
+    expect(mealsOf(withAdded).filter((m) => m.mealType === "breakfast")).toHaveLength(1);
+    // Damit die App beim nächsten Neuplanen erkennt, was hinzugefügt war.
+    expect(withAdded.mealTypes).toEqual(["lunch", "dinner"]);
+    expect(plain.mealTypes).toEqual(["breakfast", "lunch", "dinner"]);
+  });
+
+  it("Ein fixiertes Gericht auf einem entfernten Platz bleibt", () => {
+    const result = month({ skipped: ["4:lunch"], locked: [{ day: 4, mealType: "lunch", recipeId: "kaesespaetzle" }] });
+    expect(at(result, 4).find((m) => m.mealType === "lunch")?.recipeId).toBe("kaesespaetzle");
+    expect(result.skipped).toBeUndefined();
+  });
+
+  it("Tage ohne Änderungen plant er wie bisher", () => {
+    expect(month({ skipped: [] })).toEqual(plain);
+    // Änderungen nur in der letzten Woche: Die Wochen davor sind genau dieselben wie ohne Änderungen.
+    const late = month({ skipped: ["24:lunch"], locked: [{ day: 26, mealType: "dinner", recipeId: "kaesespaetzle" }] });
+    expect(late.weeks.slice(0, 3)).toEqual(plain.weeks.slice(0, 3));
+  }, 30_000);
+
+  it("Mahlzeit entfernt: Die übrigen Gerichte des Tages bekommen dafür keine größeren Portionen", () => {
+    // Zwei von drei Mahlzeiten: etwa zwei Drittel des Tagesziels, nicht das ganze (wie beim Entfernen im Tagesdialog).
+    for (const day of [3, 10, 12, 25]) {
+      expect(kcalOf(withSkipped, day), `Tag ${day}`).toBeGreaterThan(((2000 * 2) / 3) * 0.85);
+      expect(kcalOf(withSkipped, day), `Tag ${day}`).toBeLessThanOrEqual(((2000 * 2) / 3) * 1.15 + 1);
+    }
+  });
+
+  it("Mahlzeit hinzugefügt: kommt obendrauf, die übrigen Gerichte behalten ihre Portion", () => {
+    const [added, ...others] = at(withAdded, 5);
+    const othersKcal = others.reduce((sum, m) => sum + m.nutrientsPerPortion.kcal, 0);
+    expect(othersKcal).toBeGreaterThan(1700);
+    expect(othersKcal).toBeLessThanOrEqual(2000 * 1.15 + 1);
+    expect(added!.portions).toBe(others[0]!.portions);
+    // Der Tag zählt das hinzugefügte Gericht mit (je Gericht gerundet, deshalb ±2 kcal).
+    expect(Math.abs(kcalOf(withAdded, 5) - (othersKcal + added!.nutrientsPerPortion.kcal))).toBeLessThanOrEqual(2);
+  });
+
+  it("Tag ohne Mahlzeiten des Fragebogens: kein Fehler, Hinzugefügtes mit normaler Portion", () => {
+    const result = month({
+      mealTypes: ["lunch", "dinner"],
+      skipped: ["8:lunch", "8:dinner", "9:lunch", "9:dinner"],
+      locked: [{ day: 9, mealType: "breakfast", recipeId: breakfast }],
+    });
+    expect(at(result, 8)).toEqual([]);
+    expect(kcalOf(result, 8)).toBe(0);
+    expect(at(result, 9).map((m) => [m.mealType, m.portions])).toEqual([["breakfast", request.people]]);
+    expect(result.skipped).toEqual(["8:lunch", "8:dinner", "9:lunch", "9:dinner"]);
   });
 });
 

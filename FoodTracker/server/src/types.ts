@@ -162,8 +162,16 @@ export interface PlanRequest {
   maxCookMinutes: number;
   /** Lieblingsrezepte, die bevorzugt eingeplant werden. */
   favoriteRecipeIds: string[];
-  /** Vom Nutzer festgelegte Gerichte; der Planer plant den Rest drumherum. */
+  /**
+   * Vom Nutzer festgelegte Gerichte; der Planer plant den Rest drumherum. Auch Mahlzeiten, die `mealTypes` nicht nennt
+   * (im Tagesdialog hinzugefügt): Sie kommen an ihrem Tag dazu und zählen nicht zum Kalorienziel des Tages.
+   */
   locked: LockedMeal[];
+  /**
+   * Plätze, die jemand im Tagesdialog entfernt hat („Tag:Mahlzeit“, Tag wie bei `locked`): Dort plant der Planer nichts,
+   * und die übrigen Gerichte des Tages bekommen dafür keine größeren Portionen.
+   */
+  skipped?: string[];
   /** Gleiches Rezept höchstens so oft im Plan. */
   maxRepeats: number;
   /** Religiöse Speiseregeln (z. B. kein Schweinefleisch). */
@@ -247,4 +255,9 @@ export interface MonthPlan {
    * lib/dayEdit.ts). Fehlt, solange nichts entfernt ist.
    */
   skipped?: string[];
+  /**
+   * Mahlzeiten des Fragebogens, mit denen der Plan geplant wurde: Ein fixiertes Gericht einer anderen Mahlzeit ist im
+   * Tagesdialog hinzugefügt und bleibt beim Neuplanen (in der App lib/replan.ts). Fehlt bei Plänen von vor dem 24.12.2026.
+   */
+  mealTypes?: MealType[];
 }
