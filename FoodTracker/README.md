@@ -707,6 +707,15 @@ geplant, auf einem anderen Gerät geändert) oder liegt der Tag nicht mehr im Pl
 je Portion. Der Link nennt den Kalendertag statt des Tags ab Planbeginn, weil „Neu planen“ den Plan an einem anderen Tag
 beginnen lässt – im Browser bleibt der Link in der Adresse und im Verlauf. Aus dem Verlauf vergangener Plan-Tage öffnet
 sich das Rezept wie bisher je Portion.
+**Kochmodus** (V5.1 – bisher die Logik in `app/src/lib/cooking.ts`, der Bildschirm kommt mit Teil 2): `timeMentions`
+findet die Zeitangaben eines Schritts in allen fünf Sprachen – „5 Minuten“, „10–12 minutes“ (der Timer nimmt die kürzere
+Zeit), „1 Std. 30 Min.“, „1 h 30“, „eine halbe Stunde“, „mezz'ora“, „media hora“ –, aber keine Temperaturen, Mengen, Tage
+oder „über Nacht“ und nichts über 12 Stunden. Mehrere Timer laufen gleichzeitig über ihre Endzeit (`startTimer`,
+`pauseTimer`, `addTime`; `dueTimers` meldet jeden abgelaufenen genau einmal), so stimmt die Restzeit auch nach dem
+Sperren des Handys. `cookSteps` ordnet jedem Schritt die Zutaten zu, die er nennt, mit den Mengen, die das Rezept gerade
+zeigt (für alle am Platz im Plan oder eine Portion): über die Namen in der Sprache der Schritte (`stepsLanguage`),
+Einzahl und Mehrzahl, zusammengesetzte Wörter („Brot“ für Vollkornbrot, „Kartoffelwürfel“), Sammelwörter („Gemüse“) und
+Gewürze aus den sonstigen Zutaten. Im Katalog stehen so 99 % der Zutaten in mindestens einem Schritt.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
