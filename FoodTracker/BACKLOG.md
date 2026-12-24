@@ -157,9 +157,11 @@ Gerichte; mit Konto auf allen Geräten). Seit 25.12.2026, 1 Uhr ist **V4.3 Teil 
 Mahlzeit oder ein ganzer Tag für mehr oder weniger Personen – dieselbe Portion je Person, die Einkaufsliste rechnet
 nach, die Kalorien je Person bleiben; in der App noch nicht sichtbar). Seit 25.12.2026, 3 Uhr ist **V4.3 Teil 2 fertig**
 (der Planer plant Plätze mit Gästen für deren Personen, `POST /api/plan` prüft sie, „Neu planen“, Tauschen und „Rest der
-Woche neu berechnen“ behalten sie an ihrem Kalendertag; ohne Gäste genau wie bisher). **Jetzt** weiter mit **V4.3 Teil
-3** (Gäste im Tagesdialog), dann der Reihe nach Vorrang 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“,
-unter „Aufgaben“);
+Woche neu berechnen“ behalten sie an ihrem Kalendertag; ohne Gäste genau wie bisher). Seit 25.12.2026, 5 Uhr ist **V4.3
+Teil 3a fertig** (Gäste im Tagesdialog – „👥 2“ je Gericht und „Personen am Tag“, Auswahl 1 bis 20 mit Hinweis zu
+Allergien der Gäste – und im Plan „· 👥 6“ mit „👥 Zurück auf …“; jede Woche merkt sich, für wie viele Personen sie
+geplant ist). **Jetzt** weiter mit **V4.3 Teil 3b** (das Rezept aus dem Plan zeigt die Mengen für alle), dann der Reihe
+nach Vorrang 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -1028,7 +1030,8 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   zurückzusetzen. Optional beim Ändern fragen, ob für Gäste ein anderes Gericht passt (Allergien der Gäste sind nicht
   bekannt – nur ein Hinweis, keine Abfrage). Mit Konto abgeglichen; mit V4.2 zusammen im selben Tagesdialog.
   In drei Teilen (aufgeteilt am 25.12.2026, unten): erst die ganze Logik (Teile 1 und 2), dann der Tagesdialog (Teil 3)
-  – so zeigt die App Gäste erst, wenn auch „Neu planen“, Tauschen und „Rest der Woche neu berechnen“ sie behalten.
+  – so zeigt die App Gäste erst, wenn auch „Neu planen“, Tauschen und „Rest der Woche neu berechnen“ sie behalten. Teil 3
+  am 25.12.2026 geteilt: 3a Tagesdialog und Plan, 3b das Rezept mit den Mengen für alle und der Abgleich mit zwei Browsern.
 - [x] **V4.3 Teil 1: Logik in `lib/dayEdit.ts`.** Personen je Mahlzeit bzw. Tag setzen und zurücksetzen; Portionen und
   Einkaufsliste rechnen nach, die Kalorien je Person bleiben; Ersetzen und Hinzufügen kennen die Personen des Platzes; der
   Abgleich prüft sie. – erledigt 25.12.2026: `setMealPeople` und `setDayPeople` (auch als `kind: "people"` bzw.
@@ -1072,11 +1075,36 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   Fragebogens, Zahl des Fragebogens als Gast, nicht je Woche umgerechnet, nicht an den Kalendertag verschoben, vergangene
   Gäste verworfen, Zahlen ungeprüft), die alle auffallen. Web-Rauchtest und Bundles für iOS und Android grün; in der App
   noch nicht sichtbar (Teil 3).
-- [ ] **V4.3 Teil 3: Gäste im Tagesdialog.** Je Gericht und für den ganzen Tag „👥 2“ mit Auswahl (1 bis 20), im Plan
-  „👥 6“ an Gerichten mit anderer Zahl, leicht zurückzusetzen; das Rezept aus dem Plan zeigt die Mengen für die geplanten
-  Personen; Hinweis, dass die App Allergien der Gäste nicht kennt (keine Abfrage); bei gelöschtem Rezept keine Auswahl
-  (`unknown`). Fünf Sprachen, README, Web-Rauchtest, `web:account` mit zwei Browsern, hell und dunkel, Screenshots für
-  den Tagesbericht. Danach ist V4.3 fertig.
+- [x] **V4.3 Teil 3a: Gäste im Tagesdialog und im Plan.** Je Gericht und für den ganzen Tag „👥 2“ mit Auswahl (1 bis 20),
+  im Plan „👥 6“ an Gerichten mit anderer Zahl, leicht zurückzusetzen; Hinweis, dass die App Allergien der Gäste nicht
+  kennt (keine Abfrage); bei gelöschtem Rezept keine Auswahl (`unknown`). Dazu die Idee „Plan merkt sich nicht, für wie
+  viele Personen er geplant wurde“, die mit der Auswahl sichtbar würde. Fünf Sprachen, README, Web-Rauchtest, hell und
+  dunkel, Screenshots. – erledigt 25.12.2026: Im Tagesdialog hat jedes Gericht (heute und später, nicht gegessen, Rezept
+  vorhanden) „👥 2“, oben steht „👥 Personen am Tag: 2“ (bei verschiedenen Zahlen „1–6“); beides öffnet die Auswahl 1 bis
+  20 mit „↺ Zurück auf …“, einem Satz zu Portion, Einkaufsliste und Tagebuch und „⚠️ Allergien und Vorlieben deiner Gäste
+  kennt die App nicht – frag am besten vorher nach.“ Im Plan „Abendessen · 👥 6“ und der Chip „👥 Zurück auf 2“; Gegessenes,
+  Vergangenes und Gerichte mit gelöschtem Rezept zeigen die Zahl nur (`DaySlot.people`, `peopleEditable`, `peopleRange`
+  in `lib/dayDialog.ts`). Vorläufige Entscheidungen (im PR): (1) Die Personenzahl merkt sich **jede Woche**
+  (`WeekPlan.people`, vom Planer gesetzt), nicht der ganze Plan wie in der Idee vorgeschlagen – Tauschen und „Rest der
+  Woche neu berechnen“ planen nur einen Teil des Monats neu, und zwar mit der Zahl im Fragebogen; so stimmt jede Woche
+  für sich. Gäste zählen gegen die Zahl ihrer Woche (Planer und `setMealPeople`), „Rest der Woche“ nimmt die Gäste der
+  Wochen danach aus dem bisherigen Plan (`keepLaterWeeks`), der Abgleich nimmt nur ganze Zahlen von 1 bis 20, ältere
+  Pläne ohne die Angabe die Zahl des Fragebogens. Steht im Fragebogen eine andere Zahl, sagt der Tagesdialog „Diese Woche
+  ist für 2 Person(en) geplant, im Fragebogen steht 3. „Neu planen“ übernimmt die neue Zahl.“ (2) Zurücksetzen im Plan
+  mit einem Tipp, ohne Rückfrage – im Tagesdialog leicht wieder zu setzen. (3) Kein Vorschlag „anderes Gericht für
+  Gäste“ (im Backlog optional), nur der Hinweis. (4) Die Auswahl als Zahlen 1 bis 20 statt Plus und Minus: ein Tipp auch
+  für zwölf Personen, mit den Bausteinen der App, ohne neues Paket. 2 Server-Tests (734), 11 App-Tests (612): Personen
+  je Woche im Planer und mit behaltenen Wochen, Gäste, Ersetzen und Zurücksetzen mit der Zahl der Woche bei geänderter
+  Zahl im Fragebogen, ältere Pläne, „Rest der Woche“ mit neuer Zahl, Abgleich, Tagesdialog (Zahlen je Mahlzeit, Spanne,
+  wann sich nichts ändern lässt). Web-Rauchtest einen Tag später: ein Frühstück für 6 statt 1 (6,3 Portionen, gleiche
+  Kalorien je Person, nur die Einkaufsliste wächst, andere Gerichte unverändert), „· 👥 6“ und „👥 Zurück auf 1“ im Plan,
+  der ganze Tag für 4 und zurück, „Neu planen“ behält die Gäste am Kalendertag, Kontrast hell und dunkel; Screenshots
+  16–18 für den Tagesbericht. Bundles für iOS und Android grün.
+- [ ] **V4.3 Teil 3b: Das Rezept aus dem Plan zeigt die Mengen für alle.** Ein Tipp aufs Gericht im Plan (und im
+  Tagesdialog) öffnet das Rezept mit dem Platz (z. B. `/recipe/<id>?slot=4:dinner`): Zutaten für die Portionen des Plans
+  samt Resteverwertung („für 6 Personen, 6,6 Portionen“), umschaltbar auf eine Portion; steht dort inzwischen ein anderes
+  Gericht, wie bisher je Portion. `web:account` mit zwei Browsern (Gäste auf einem Gerät kommen samt Zahl der Woche auf
+  dem anderen an), hell und dunkel, Screenshots für den Tagesbericht. Danach ist V4.3 fertig.
 
 ## Vorrang 5: Benjamins Auswahl vom 09.12.2026, 13:58 Uhr (im Chat per Auswahlmenü)
 
@@ -2460,12 +2488,14 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
-- **Plan merkt sich nicht, für wie viele Personen er geplant wurde:** Ändert man im Fragebogen die Personenzahl und
+- ✅ **Plan merkt sich nicht, für wie viele Personen er geplant wurde:** Ändert man im Fragebogen die Personenzahl und
   speichert ohne neuen Plan, bleiben die Portionen im Plan für die alte Zahl; der Tagesdialog rechnet aber mit der neuen
   (`settings.people`): Ein ersetztes Gericht bekäme Portionen für die neue Zahl, Gäste (V4.3) teilten die Portionen durch
   die falsche Zahl. Besser: `MonthPlan.people` beim Planen speichern und in `lib/dayEdit.ts` vor dem Fragebogen nehmen
   (ältere Pläne ohne die Angabe wie bisher). Nach V4.3 Teil 2 weiter offen (der Plan gibt jetzt die Gäste zurück, aber
   nicht `people`); spürbar erst, wenn der Tagesdialog Gäste zeigt (Teil 3). Gesehen bei V4.3 Teil 1. (25.12.2026)
+  Erledigt 25.12.2026: je Woche statt je Plan (`WeekPlan.people`), weil Tauschen und „Rest der Woche neu berechnen“ nur
+  einen Teil des Monats mit der neuen Zahl planen; Einzelheiten bei V4.3 Teil 3a.
 - **Tauschen in der ersten Woche rechnet mit dem heutigen Vorrat:** Tauscht man ein Gericht, nachdem die erste Woche
   begonnen hat, plant der Planer die ganze Woche mit dem Vorrat von heute – so, als würde erst jetzt eingekauft. Die
   vergangenen Tage der Woche zählt er dabei mit, obwohl ihre Zutaten schon gekauft und verbraucht sind; die Liste kann
