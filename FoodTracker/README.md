@@ -674,6 +674,17 @@ Vorrat, mit dem sie geplant wurde (aus ihrer Einkaufsliste, `weekStartPantry`), 
 schon, was an den vergangenen Tagen gekocht wurde. KI-Wünsche gelten dabei nicht (die gibt es nur für den ganzen Monat);
 der Plan-Tab zeigt den Fortschritt, der Dialog danach „✓ Woche 2 ist neu berechnet.“. Anders als Tauschen (ab der Woche
 bis zum Monatsende) bleiben so die übrigen Wochen, wie sie sind.
+**Gäste** (Backlog V4.3, bisher nur die Logik – im Tagesdialog kommt es mit Teil 3): Für eine Mahlzeit oder einen ganzen
+Tag lässt sich eine andere Zahl von Personen eintragen als im Fragebogen (1 bis 20, `setMealPeople` bzw. `setDayPeople`
+in `app/src/lib/dayEdit.ts`). Jede Person bekommt dieselbe Portion wie bisher: Die Portionen des Gerichts wachsen bzw.
+schrumpfen mit, die Einkaufsliste rechnet seine Zutaten nach wie nach einer Änderung im Tagesdialog, die Kalorien je
+Person – und damit, was „Gegessen“ ins Tagebuch bucht – bleiben. Die Resteverwertung des Gerichts entfällt dabei (sie
+war für die alte Menge gerechnet und könnte sonst eine Packung nur für die Reste kaufen lassen). Der Plan merkt sich die
+Zahl je Platz (`slotPeople`, „Tag:Mahlzeit“ → Personen), auch über Ersetzen, Entfernen und Hinzufügen hinweg: Ein neues
+Gericht an dem Platz ist wieder für alle; ein ganzer Tag gilt auch für Mahlzeiten, die erst dazukommen. Gegessenes,
+vergangene Tage und Gerichte, deren Rezept gelöscht ist, behalten ihre Zahl. Mit Konto gleicht sie sich mit dem Plan ab
+(die App nimmt nur ganze Zahlen an Plätzen innerhalb des Plans). „Neu planen“, Tauschen und „Rest der Woche neu
+berechnen“ kennen sie noch nicht (V4.3 Teil 2).
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
