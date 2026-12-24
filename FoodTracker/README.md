@@ -697,6 +697,16 @@ Teil 3a): Steht danach eine andere Zahl im Fragebogen, ohne dass neu geplant wur
 auf …“ weiter mit der Zahl der Woche, und der Tagesdialog sagt, dass „Neu planen“ die neue übernimmt. Tauschen und „Rest
 der Woche neu berechnen“ planen ihre Wochen für die neue Zahl, die übrigen behalten ihre samt Gästen. Pläne von vor dem
 25.12.2026 ohne die Angabe nehmen die Zahl aus dem Fragebogen.
+**Das Rezept aus dem Plan** (V4.3 Teil 3b): Ein Tipp aufs Gericht im Plan, unter „Heute“ oder im Tagesdialog öffnet das
+Rezept mit seinem Platz (`/recipe/<id>?slot=2026-12-27:dinner`, Kalendertag und Mahlzeit; `plannedRecipeHref` in
+`app/src/lib/recipeAmounts.ts`). Die Zutaten stehen dann für alle, die dort essen: „Zutaten für 6 Person(en)“, darüber
+„📅 Sa., 27.12., Abendessen · 6,6 Portion(en) laut Plan“ – Rezeptmengen × Portionen des Plans plus die Resteverwertung
+des Gerichts („♻️ davon 50 g Reste“), genau das, was „Gegessen“ aus dem Vorrat bucht (`plannedAmounts`). Der Umschalter
+„1 Portion“ zeigt die Mengen des Rezepts wie bisher. Steht an dem Platz inzwischen ein anderes Gericht (getauscht, neu
+geplant, auf einem anderen Gerät geändert) oder liegt der Tag nicht mehr im Plan, zeigt das Rezept wie bisher die Mengen
+je Portion. Der Link nennt den Kalendertag statt des Tags ab Planbeginn, weil „Neu planen“ den Plan an einem anderen Tag
+beginnen lässt – im Browser bleibt der Link in der Adresse und im Verlauf. Aus dem Verlauf vergangener Plan-Tage öffnet
+sich das Rezept wie bisher je Portion.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
