@@ -148,9 +148,12 @@ Testteam“ fertig**. Seit 5 Uhr ist **V4.2 Teil 1 fertig** (Logik `lib/dayEdit.
 entfernen oder hinzufügen, ohne dass sich andere Tage ändern; die Einkaufsliste rechnet nur die betroffenen Zutaten nach,
 auch in den Folgewochen). Seit 7 Uhr ist **V4.2 Teil 2 fertig** (Tagesdialog im Plan: Kopfzeile „✏️ Ändern“ für heute und
 später, je Gericht „Ersetzen“ aus allen Rezepten mit Suche und Hinweis bei unpassenden, „Entfernen“ mit Rückfrage und
-„… entfällt“ im Plan, „Hinzufügen“, Kalorien des Tages neben dem Ziel). **Jetzt** weiter mit **V4.2 Teil 3** („Neu
-planen“ behält Tagesänderungen, „Rest der Woche neu berechnen“), dann der Reihe nach Vorrang 4, 5 und 6, danach
-Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+„… entfällt“ im Plan, „Hinzufügen“, Kalorien des Tages neben dem Ziel). Nach fünf Tagen ohne Lauf ist seit 24.12.2026,
+22 Uhr **V4.2 Teil 3a fertig** („Neu planen“ und Tauschen behalten entfernte Mahlzeiten und hinzugefügte Gerichte, auch
+Mahlzeiten, die der Fragebogen nicht plant; fehlt eine Mahlzeit, bekommen die übrigen keine größeren Portionen; der Plan
+merkt sich seine Mahlzeiten in `mealTypes`). **Jetzt** weiter mit **V4.2 Teil 3b** („Rest der Woche neu berechnen“ im
+Tagesdialog), dann der Reihe nach Vorrang 4, 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter
+„Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -963,7 +966,30 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   Fragebogens plus fixierte, minus entfernte – ohne Unterschied für Pläne ohne Änderungen); `prepareReplan` überträgt
   `skipped` und hinzugefügte Gerichte, auch wenn deren Mahlzeit nicht im Fragebogen steht. Im Tagesdialog „Rest der Woche
   neu berechnen“ (plant wie Tauschen ab dieser Woche um den Tag herum neu). Server- und App-Tests, `web:account` mit
-  zwei Browsern. Danach ist V4.2 fertig.
+  zwei Browsern. Danach ist V4.2 fertig. In zwei Teilen (aufgeteilt am 24.12.2026, unten).
+- [x] **V4.2 Teil 3a: Planer und Neuplanen kennen die Tagesänderungen.** – erledigt 24.12.2026: Der Planer plant je Tag
+  die Mahlzeiten des Fragebogens ohne entfernte (`PlanRequest.skipped`, im Monat je Woche umgerechnet, auch in `POST
+  /api/plan` mit Prüfung) plus fixierte Gerichte anderer Mahlzeiten; ein fixiertes Gericht auf einem entfernten Platz
+  bleibt. Abwechslung (gleiches Gericht am Vortag bzw. am selben Tag) jetzt je Mahlzeit und Tag statt über feste
+  Abstände. Vorläufige Entscheidungen (im PR): Fehlt eine Mahlzeit, zielt der Tag auf den Anteil des Kalorienziels (zwei
+  von drei Mahlzeiten: zwei Drittel), die übrigen Gerichte bekommen dafür keine größeren Portionen – wie beim Entfernen
+  im Tagesdialog; ein hinzugefügtes Gericht kommt mit derselben Portion je Person obendrauf, zählt nicht zum Ziel und
+  bekommt keine Reste aus der Resteverwertung; ein Tag nur mit Hinzugefügtem plant normale Portionen. Der Plan merkt sich
+  die Mahlzeiten, mit denen er geplant wurde (`MonthPlan.mealTypes`, vom Abgleich nur ganz oder gar nicht übernommen);
+  `prepareReplan` behält daran erkannt hinzugefügte Gerichte (fixiert, andere Mahlzeit) und überträgt `skipped` an den
+  Kalendertag, auch vergangene, außer die Mahlzeit fällt aus dem Fragebogen; ein hinzugefügtes Gericht ohne 🔒 behandelt
+  er wie jedes andere, ältere Pläne ohne `mealTypes` nehmen die des Fragebogens. 7 Server-Tests im Planer und 2 für
+  `/api/plan` (725), 6 App-Tests (572); zwei bestehende angepasst: „ohne Plan“ (neues Feld `skipped`) und „Fixierte
+  Gerichte von Mahlzeiten, die nicht mehr geplant werden“ (braucht jetzt einen Plan, der weiß, dass er mit Frühstück
+  geplant wurde); gegengeprüft: sieben Pläne ohne
+  Änderungen (auch fixiert, Vorrat, zwei bzw. eine Mahlzeit, ungewohnte Reihenfolge) sind genau wie vorher, zwei
+  absichtlich eingebaute Fehler (volles Tagesziel trotz entfernter Mahlzeit, Hinzugefügtes zählt zum Ziel) fallen auf.
+  Web-Rauchtest: einen Tag später entfernen, „Neu planen“ – „… entfällt“ und das ersetzte Gericht 🔒 bleiben am
+  Kalendertag.
+- [ ] **V4.2 Teil 3b: „Rest der Woche neu berechnen“ im Tagesdialog.** Knopf im Dialog (heute und später): plant wie
+  Tauschen ab der Woche des Tages um die Änderungen herum neu, das Startdatum bleibt (`prepareReplan` braucht dafür eine
+  Angabe wie beim Tauschen); Fortschritt im Plan, fünf Sprachen, README, Web-Rauchtest, `web:account` mit zwei Browsern
+  (die Änderungen eines Tages kommen nach dem Neuberechnen auf dem zweiten Gerät an). Danach ist V4.2 fertig.
 - [ ] **V4.3 Einzelne Tage für mehr Personen planen (Gäste einladen).** Lädt Benjamin Leute ein, soll er für einen Tag
   (oder eine einzelne Mahlzeit) eine andere Personenzahl angeben können als in den Einstellungen (`settings.people`),
   z. B. „Samstag Abend: 6 Personen“. Daraus folgen Portionen bzw. Mengen im Rezept dieses Tages und die Einkaufsliste;
@@ -2353,6 +2379,11 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Hinzugefügtes wieder entfernen zeigt „… entfällt“:** Entfernt man im Tagesdialog ein Gericht einer Mahlzeit, die
+  der Fragebogen nicht plant (z. B. ein Frühstück für Gäste), merkt sich der Plan den Platz unter `skipped`, und dort
+  steht „Frühstück entfällt“, obwohl nie eines geplant war. `lib/dayEdit.ts` könnte mit `MonthPlan.mealTypes` erkennen,
+  dass die Mahlzeit nicht geplant wird, und den Platz dann wieder als „nicht geplant“ zeigen; „Neu planen“ räumt solche
+  Plätze schon auf. Gesehen bei V4.2 Teil 3a. (24.12.2026)
 - **Zwei Wege zum Austauschen:** Im Plan gibt es jetzt „⇄ Tauschen“ am Gericht (plant ab dieser Woche neu) und im
   Tagesdialog „⇄ Ersetzen“ (nur dieses Gericht, die anderen Tage bleiben). Beim Testen beobachten, ob das verwirrt; dann
   „Tauschen“ in den Tagesdialog verlegen bzw. beides als ein Knopf mit der Wahl „nur dieses Gericht“ oder „Woche neu
