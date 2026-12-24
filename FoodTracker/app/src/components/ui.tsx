@@ -126,11 +126,25 @@ export function NutrientRow({ nutrients }: { nutrients: Nutrients }) {
   );
 }
 
-export function Chip({ label, selected = false, onPress, disabled }: { label: string; selected?: boolean; onPress: () => void; disabled?: boolean }) {
+export function Chip({
+  label,
+  selected = false,
+  onPress,
+  disabled,
+  accessibilityLabel,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress: () => void;
+  disabled?: boolean;
+  /** Für Screenreader, wenn die Beschriftung allein nicht reicht (z. B. „👥 6“ → „Personen: 6 – ändern“). */
+  accessibilityLabel?: string;
+}) {
   const { colors, styles } = useAppTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       // Zustand für Screenreader. react-native-web 0.21 übergeht accessibilityState, und aria-selected gibt es für
       // Schaltflächen im Browser nicht – dort heißt es „gedrückt“ (aria-pressed). In der App „ausgewählt“.
       // aria-disabled setzt Pressable im Browser selbst.

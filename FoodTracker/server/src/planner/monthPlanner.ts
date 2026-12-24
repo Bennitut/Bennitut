@@ -68,6 +68,7 @@ export function planMonth({ request, recipes, ingredients, startDate, keepWeeks 
       startDay,
       days,
       endPantry,
+      people: request.people,
     });
     pantry = endPantry;
     startDay += days;
@@ -82,9 +83,11 @@ export function planMonth({ request, recipes, ingredients, startDate, keepWeeks 
   const bySlot = (a: string, b: string) => slotOrder(parseSlot(a)!) - slotOrder(parseSlot(b)!);
   const skipped = [...new Set(request.skipped ?? [])].filter((key) => inMonth(key) && !planned.has(key)).sort(bySlot);
   // Gäste bleiben mit dem Plan, auch an entfernten Plätzen und für Mahlzeiten, die erst dazukommen (Backlog V4.3); die
-  // Zahl aus dem Fragebogen ist kein Gast.
+  // Zahl, für die ihre Woche geplant ist, ist kein Gast – in behaltenen Wochen kann das eine andere sein als die des
+  // Fragebogens, in noch nicht geplanten gilt die des Fragebogens.
+  const weekPeople = (key: string) => weeks[weekOfDay(parseSlot(key)!.day)]?.people ?? request.people;
   const guests = Object.entries(request.slotPeople ?? {})
-    .filter(([key, people]) => inMonth(key) && people !== request.people)
+    .filter(([key, people]) => inMonth(key) && people !== weekPeople(key))
     .sort(([a], [b]) => bySlot(a, b));
   return {
     startDate,

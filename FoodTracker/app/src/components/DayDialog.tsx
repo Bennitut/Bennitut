@@ -3,25 +3,28 @@ import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { weekOfDay } from "../lib/catalog";
 import { confirmAction } from "../lib/confirmDialog";
 import { addDays, daysBetween, formatDay } from "../lib/dates";
-import { dayOverview, preferenceConflicts, recipeChoices, type DaySlot, type PreferenceConflicts } from "../lib/dayDialog";
+import { dayOverview, peopleRange, preferenceConflicts, recipeChoices, type DaySlot, type PreferenceConflicts } from "../lib/dayDialog";
 import type { DayEdit, DayEditRefusal } from "../lib/dayEdit";
 import { useI18n } from "../lib/i18n";
 import { today } from "../lib/pantry";
 import { planOptions } from "../lib/profile";
 import { PAGE_SIZE, firstPage } from "../lib/recipeLists";
 import { useStore } from "../lib/store";
-import type { MealType, Recipe } from "../lib/types";
+import { MAX_MEAL_PEOPLE, type MealType, type Recipe } from "../lib/types";
 import { RecipeThumb } from "./RecipeThumb";
 import { Button, Chip, ChipRow, ErrorText, Input, Muted, ShowMore, useAppTheme } from "./ui";
 
 /** Welches Gericht gerade ausgewählt wird: ersetzen (mit dem bisherigen Rezept) oder an einem leeren Platz hinzufügen. */
 type Picking = { mealType: MealType; kind: "replace"; current: string } | { mealType: MealType; kind: "add" };
+/** Wofür gerade die Personen gewählt werden (V4.3): eine Mahlzeit oder der ganze Tag (`null`). */
+type PeoplePick = { mealType: MealType | null };
 
 /**
  * Tagesdialog im Plan (Backlog V4.2 Teil 2): die Mahlzeiten eines Tages – je Gericht „Ersetzen“ und „Entfernen“, für
  * entfernte und nicht geplante Mahlzeiten „Hinzufügen“ –, dazu die Kalorien des Tages neben dem Ziel. Die anderen Tage
  * bleiben, die Einkaufsliste rechnet nach (lib/dayEdit.ts); vergangene Tage und Gegessenes nur ansehen. Darunter
  * „Rest der Woche neu berechnen“ (Teil 3b): Der Plan-Tab plant die Woche des Tages um die Änderungen herum neu.
+ * Gäste (V4.3 Teil 3a): je Gericht „👥 2“ und oben „Personen am Tag“ – Auswahl von 1 bis 20, zurück auf die Zahl der Woche.
  */
 export function DayDialog({
   day,
@@ -42,6 +45,7 @@ export function DayDialog({
   const i18n = useI18n();
   const { t } = i18n;
   const [picking, setPicking] = useState<Picking | null>(null);
+  const [peoplePick, setPeoplePick] = useState<PeoplePick | null>(null);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [error, setError] = useState<string | null>(null);
@@ -53,13 +57,17 @@ export function DayDialog({
     openDay.current = day;
   });
 
-  const view = plan && day !== null ? dayOverview(plan, day, { todayIndex: daysBetween(plan.startDate, today()), eaten: eatenMeals }) : null;
+  const view =
+    plan && day !== null
+      ? dayOverview(plan, day, { todayIndex: daysBetween(plan.startDate, today()), eaten: eatenMeals, people: settings.people, hasRecipe: (id) => recipes.has(id) })
+      : null;
   const dayLabel = plan && day !== null ? formatDay(addDays(plan.startDate, day), i18n.language) : "";
   const options = planOptions(settings);
   const week = day !== null ? weekOfDay(day) + 1 : 0;
 
   const close = () => {
     setPicking(null);
+    setPeoplePick(null);
     setQuery("");
     setError(null);
     setReplanned(null);
@@ -76,6 +84,7 @@ export function DayDialog({
   const apply = (edit: DayEdit) => {
     const refused: DayEditRefusal | null = store.editPlanDay(edit);
     setPicking(null);
+    setPeoplePick(null);
     if (!refused) setError(null);
     else setError(t(refused === "past" || refused === "eaten" ? `plan.dayRefused_${refused}` : "plan.dayRefused_changed"));
   };
@@ -108,6 +117,18 @@ export function DayDialog({
     apply(picking.kind === "replace" ? { kind: "replace", slot, recipe } : { kind: "add", slot, recipe });
   };
 
+  const pickPeople = (next: PeoplePick) => {
+    setError(null);
+    setReplanned(null);
+    setPeoplePick(next);
+  };
+
+  /** Personen für die gewählte Mahlzeit bzw. den ganzen Tag; die Zahl der Woche setzt zurück (lib/dayEdit.ts). */
+  const choosePeople = (people: number) => {
+    if (day === null || !peoplePick) return;
+    apply(peoplePick.mealType ? { kind: "people", slot: { day, mealType: peoplePick.mealType }, people } : { kind: "dayPeople", day, people });
+  };
+
   /** „⚠️ Passt nicht zu deinen Angaben: Vegetarisch · Gluten · Champignons · Halal“ – die Begriffe wie im Fragebogen. */
   const conflictText = (c: PreferenceConflicts) =>
     t("plan.dayConflict", {
@@ -124,7 +145,10 @@ export function DayDialog({
     if (!meal) {
       return (
         <View key={slot.mealType} style={[styles.card, { gap: 8 }]}>
-          <Muted>{t(slot.skipped ? "plan.daySkipped" : "plan.dayNotPlanned", { meal: i18n.mealType(slot.mealType) })}</Muted>
+          <Muted>
+            {t(slot.skipped ? "plan.daySkipped" : "plan.dayNotPlanned", { meal: i18n.mealType(slot.mealType) })}
+            {view && slot.people !== view.people ? ` · 👥 ${slot.people}` : ""}
+          </Muted>
           {slot.editable ? (
             <ChipRow>
               <Chip label={`＋ ${t("plan.dayAdd")}`} onPress={() => pick({ mealType: slot.mealType, kind: "add" })} disabled={replanning} />
@@ -143,6 +167,8 @@ export function DayDialog({
               {i18n.mealType(meal.mealType)}
               {meal.locked ? " · 🔒" : ""}
               {favoriteIds.includes(meal.recipeId) ? " · ♥" : ""}
+              {/* Gäste: auch dort sichtbar, wo sich die Zahl nicht mehr ändern lässt (gegessen, vergangen). */}
+              {view && slot.people !== view.people && !slot.peopleEditable ? ` · 👥 ${slot.people}` : ""}
             </Muted>
             <Text style={[styles.text, { fontWeight: "600" }]}>{recipe ? i18n.recipe(recipe).name : meal.recipeName}</Text>
             <Muted>
@@ -159,6 +185,16 @@ export function DayDialog({
               disabled={replanning}
             />
             <Chip label={`🗑️ ${t("plan.dayRemove")}`} onPress={() => remove(slot)} disabled={replanning} />
+            {/* Gäste (V4.3): nicht bei einem Gericht, dessen Rezept es nicht mehr gibt – die Liste ließe sich nicht nachrechnen. */}
+            {slot.peopleEditable ? (
+              <Chip
+                label={`👥 ${slot.people}`}
+                accessibilityLabel={t("plan.peopleA11y", { n: slot.people })}
+                selected={view !== null && slot.people !== view.people}
+                onPress={() => pickPeople({ mealType: slot.mealType })}
+                disabled={replanning}
+              />
+            ) : null}
           </ChipRow>
         ) : null}
       </View>
@@ -226,13 +262,58 @@ export function DayDialog({
     );
   };
 
+  /**
+   * Personen wählen (V4.3): 1 bis 20, die gewählte Zahl hervorgehoben (beim ganzen Tag nur, wenn alle Gerichte gleich
+   * sind), dazu „Zurück auf …“ zur Zahl der Woche und der Hinweis, dass die App Allergien der Gäste nicht kennt – ohne
+   * Abfrage.
+   */
+  const renderPeoplePicker = (current: PeoplePick) => {
+    if (!view) return null;
+    const range = peopleRange(view);
+    const chosen = current.mealType ? view.slots.find((s) => s.mealType === current.mealType)?.people : range.min === range.max ? range.min : undefined;
+    return (
+      <>
+        <View style={styles.row}>
+          <Text style={[styles.cardTitle, { flex: 1 }]} accessibilityRole="header">
+            {current.mealType ? t("plan.peopleTitle", { meal: i18n.mealType(current.mealType), day: dayLabel }) : t("plan.peopleDayTitle", { day: dayLabel })}
+          </Text>
+          <Button label={t("common.back")} variant="secondary" onPress={() => setPeoplePick(null)} />
+        </View>
+        <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 40 }}>
+          <Text style={[styles.text, { fontWeight: "600" }]}>{t("plan.peopleQuestion")}</Text>
+          <ChipRow>
+            {Array.from({ length: MAX_MEAL_PEOPLE }, (_, i) => i + 1).map((n) => (
+              <Chip key={n} label={String(n)} selected={n === chosen} onPress={() => choosePeople(n)} disabled={replanning} />
+            ))}
+          </ChipRow>
+          {chosen !== view.people ? (
+            <ChipRow>
+              <Chip label={`↺ ${t("plan.peopleReset", { n: view.people })}`} onPress={() => choosePeople(view.people)} disabled={replanning} />
+            </ChipRow>
+          ) : null}
+          <Muted>{t("plan.peopleHint")}</Muted>
+          {current.mealType ? null : <Muted>{t("plan.peopleDayHint")}</Muted>}
+          <Text style={styles.warning}>{t("plan.peopleAllergies")}</Text>
+        </ScrollView>
+      </>
+    );
+  };
+
   // Vergangene Tage: nur, was geplant war oder entfallen ist.
   const slots = view ? (view.past ? view.slots.filter((s) => s.meal || s.skipped) : view.slots) : [];
+  const range = view ? peopleRange(view) : null;
   return (
-    <Modal visible={view !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => (picking ? setPicking(null) : close())}>
+    <Modal
+      visible={view !== null}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={() => (picking ? setPicking(null) : peoplePick ? setPeoplePick(null) : close())}
+    >
       <View style={[styles.screen, { padding: 16, gap: 12 }]}>
         {view && picking ? (
           renderPicker(picking)
+        ) : view && peoplePick ? (
+          renderPeoplePicker(peoplePick)
         ) : view ? (
           <>
             <View style={styles.row}>
@@ -243,6 +324,19 @@ export function DayDialog({
             </View>
             <Text style={[styles.text, { fontWeight: "600" }]}>🔥 {t("plan.dayKcal", { kcal: view.kcal, target: settings.kcalPerPersonPerDay })}</Text>
             <Muted>{t(view.past ? "plan.dayPast" : "plan.dayHint")}</Muted>
+            {/* Gäste für den ganzen Tag (V4.3); hervorgehoben, sobald ein Gericht für andere als die Zahl der Woche ist. */}
+            {!view.past && range ? (
+              <ChipRow>
+                <Chip
+                  label={t("plan.dayPeople", { n: range.min === range.max ? String(range.min) : `${range.min}–${range.max}` })}
+                  selected={range.min !== view.people || range.max !== view.people}
+                  onPress={() => pickPeople({ mealType: null })}
+                  disabled={replanning}
+                />
+              </ChipRow>
+            ) : null}
+            {/* Fragebogen geändert, ohne neu zu planen: Die Woche bleibt für ihre Zahl, bis „Neu planen“. */}
+            {view.people !== settings.people ? <Muted>{t("plan.peoplePlanned", { n: view.people, m: settings.people })}</Muted> : null}
             <ErrorText message={error} />
             <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 40 }}>
               {slots.map(renderSlot)}

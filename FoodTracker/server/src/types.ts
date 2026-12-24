@@ -248,6 +248,13 @@ export interface WeekPlan extends MealPlan {
   days: number;
   /** Was nach dieser Woche voraussichtlich im Vorrat bleibt (Startvorrat der nächsten Woche). */
   endPantry: PantryItem[];
+  /**
+   * Für so viele Personen ist die Woche geplant (`PlanRequest.people`); Plätze mit Gästen stehen in
+   * `MonthPlan.slotPeople`. Wochen können verschieden sein, wenn sich die Zahl im Fragebogen ändert und nur ein Teil des
+   * Monats neu geplant wird (Tauschen, „Rest der Woche neu berechnen“). Fehlt bei Plänen von vor dem 25.12.2026 – dann
+   * gilt die Zahl aus den Einstellungen.
+   */
+  people?: number;
 }
 
 /** Ein Monat, geplant und eingekauft in Wochenblöcken, damit Frisches frisch bleibt. */
@@ -266,9 +273,9 @@ export interface MonthPlan {
    */
   mealTypes?: MealType[];
   /**
-   * Personen je Platz („Tag:Mahlzeit“, Tag ab `startDate`), wo sie von den Einstellungen abweichen – Gäste (in der App
-   * lib/dayEdit.ts, Backlog V4.3): Die Portionen des Gerichts dort sind für so viele Personen, die Kalorien je Person
-   * bleiben. Fehlt, solange es keine gibt.
+   * Personen je Platz („Tag:Mahlzeit“, Tag ab `startDate`), wo sie von der Zahl ihrer Woche (`WeekPlan.people`, sonst
+   * den Einstellungen) abweichen – Gäste (in der App lib/dayEdit.ts, Backlog V4.3): Die Portionen des Gerichts dort sind
+   * für so viele Personen, die Kalorien je Person bleiben. Fehlt, solange es keine gibt.
    */
   slotPeople?: Record<string, number>;
 }

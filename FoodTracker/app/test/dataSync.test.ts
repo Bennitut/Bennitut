@@ -453,6 +453,22 @@ describe("Abgleich: was vom Server kommt", () => {
     }
   });
 
+  it("übernimmt, für wie viele Personen eine Woche geplant ist (V4.3 Teil 3a), nur als ganze Zahl von 1 bis MAX_MEAL_PEOPLE", () => {
+    const s = base();
+    const record = (people: unknown) => {
+      const plan = monthPlan("2026-11-27");
+      return [{ id: "plan", updatedAt: at(6000), data: { plan: { ...plan, weeks: plan.weeks.map((w) => ({ ...w, people })) }, recipes: [] } }];
+    };
+    for (const people of [1, 3, MAX_MEAL_PEOPLE]) assert.equal(applyRemote(s, "plan", record(people)).plan?.weeks[0]?.people, people);
+    // Sonst rechneten Tagesdialog und Gäste mit einer unsinnigen Zahl (lib/dayEdit.ts); ohne Angabe gilt der Fragebogen.
+    for (const people of [0, -2, MAX_MEAL_PEOPLE + 1, 2.5, "2", null, [2]]) {
+      const next = applyRemote(s, "plan", record(people));
+      assert.equal(next.plan?.startDate, "2026-11-27", JSON.stringify(people));
+      assert.equal(next.plan?.weeks.length, 1, JSON.stringify(people));
+      assert.ok(!("people" in next.plan!.weeks[0]!), JSON.stringify(people));
+    }
+  });
+
   it("prüft Einstellungen Feld für Feld", () => {
     const current = settings({ people: 2, language: "de", region: "AT" });
     const read = readSettings({ people: "viele", language: "kl", region: "AT", diet: "vegan", allergens: ["nuesse", 3], body: { sex: "w" }, neu: true }, current);

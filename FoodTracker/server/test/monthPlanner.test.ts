@@ -249,6 +249,33 @@ describe("Gäste beim Planen", () => {
   }, 30_000);
 });
 
+// V4.3 Teil 3a: Jede Woche merkt sich, für wie viele Personen sie geplant ist. Ändert sich die Zahl im Fragebogen und
+// plant man nur einen Teil des Monats neu (Tauschen, „Rest der Woche neu berechnen“), bleiben die übrigen Wochen für
+// ihre Zahl; Gäste gelten je Woche gegen deren Zahl.
+describe("Personen je Woche", () => {
+  it("merkt sich je Woche die Personen, für die sie geplant ist", () => {
+    expect(month().weeks.map((w) => w.people)).toEqual([2, 2, 2, 2]);
+    expect(month({ people: 3 }).weeks.map((w) => w.people)).toEqual([3, 3, 3, 3]);
+  }, 30_000);
+
+  it("behaltene Wochen bleiben für ihre Zahl; ein Gast zählt gegen die Zahl seiner Woche, nicht gegen die des Fragebogens", () => {
+    // Geplant für zwei, mittags an Tag 4 für drei; danach stehen drei Personen im Fragebogen, ab Woche 3 neu geplant.
+    const before = month({ slotPeople: { "3:dinner": 6, "4:lunch": 3 } });
+    const result = planMonth({
+      request: { ...request, people: 3, slotPeople: { ...before.slotPeople, "5:lunch": 2, "20:dinner": 2, "25:lunch": 3 } },
+      recipes: RECIPES,
+      ingredients: ingredientById,
+      startDate: "2026-11-01",
+      keepWeeks: before.weeks.slice(0, 2),
+    });
+    expect(result.weeks.map((w) => w.people)).toEqual([2, 2, 3, 3]);
+    expect(result.weeks.slice(0, 2)).toEqual(before.weeks.slice(0, 2));
+    // „4:lunch“ ist in Woche 1 ein Gast (drei statt zwei), auch wenn jetzt drei im Fragebogen stehen; „5:lunch“ mit
+    // zwei ist dort keiner, „20:dinner“ mit zwei in Woche 3 schon, „25:lunch“ mit drei nicht.
+    expect(result.slotPeople).toEqual({ "3:dinner": 6, "4:lunch": 3, "20:dinner": 2 });
+  }, 30_000);
+});
+
 describe("Katalog-Medien", () => {
   it("hat zu jedem Rezept eine Küche und gültige Links zu Foto und Video", () => {
     for (const r of RECIPES) {

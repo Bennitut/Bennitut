@@ -10,7 +10,8 @@
 //                                     # Plan-Tage nach „Neu planen“ zwei Tage später, den Tagesdialog (Ersetzen mit
 //                                     # Suche und Hinweis bei unpassenden Rezepten, Entfernen mit Rückfrage, „… entfällt“,
 //                                     # Hinzufügen; andere Tage bleiben, wie sie waren; „Rest der Woche neu berechnen“
-//                                     # plant nur diese Woche um die Änderungen herum neu), zuletzt „Bald verfügbar“
+//                                     # plant nur diese Woche um die Änderungen herum neu; Gäste je Gericht und für den
+//                                     # ganzen Tag, „👥 Zurück auf …“ im Plan, „Neu planen“ behält sie), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
@@ -767,6 +768,98 @@ async function main() {
     const otherWeeks = meals(weekDone).filter((m) => m.day >= week.days).length;
     console.log(`Tagesdialog: „Rest der Woche neu berechnen“ plant Woche 1 um die Änderungen herum neu – beide geänderten Gerichte bleiben 🔒, der vergangene Tag, die ${otherWeeks} Gerichte der anderen Wochen und das Startdatum bleiben, Kontrast hell und dunkel.`);
 
+    // Gäste (V4.3 Teil 3a): Am Tag danach ein Gericht für sechs Personen – die Portionen wachsen im selben Verhältnis, die
+    // Einkaufsliste kauft mehr, die Kalorien je Person bleiben; im Plan „· 👥 6“ und „👥 Zurück auf …“. Dann der ganze Tag
+    // für vier und über die Auswahl zurück auf die Zahl der Woche; der Hinweis zu Allergien der Gäste (ohne Abfrage),
+    // Kontrast hell und dunkel. Zuletzt wieder sechs, damit „Neu planen“ unten zeigt, dass die Gäste bleiben.
+    const gday = day + 1;
+    const guestStart = await saved();
+    const people = guestStart.settings.people;
+    if (guestStart.plan.weeks.some((w) => w.people !== people)) throw new Error(`Gäste: Wochen für ${JSON.stringify(guestStart.plan.weeks.map((w) => w.people))} statt ${people} Personen geplant`);
+    const gmeals = meals(guestStart).filter((m) => m.day === gday).sort((a, b) => mealOrder.indexOf(a.mealType) - mealOrder.indexOf(b.mealType));
+    const gIndex = gmeals.findIndex((m) => m.extras.length === 0);
+    if (gmeals.length < 2 || gIndex < 0) throw new Error(`Gäste: Tag ${gday + 1} hat ${gmeals.length} Gerichte, ${gIndex < 0 ? "alle" : "nicht alle"} mit Resteverwertung`);
+    const guest = gmeals[gIndex];
+    const neededOf = (state) => new Map(state.plan.weeks[0].shoppingList.map((i) => [i.ingredientId, i.needed]));
+    await edits.nth(gday - 1).click();
+    await dialog.getByRole("button", { name: `👥 Personen am Tag: ${people}`, exact: true }).waitFor({ timeout: 5_000 });
+    const peopleChips = dialog.getByRole("button", { name: `Personen: ${people} – ändern`, exact: true });
+    if ((await peopleChips.count()) !== gmeals.length) throw new Error(`Gäste: ${await peopleChips.count()}× „👥 ${people}“ statt ${gmeals.length}`);
+    await peopleChips.nth(gIndex).click();
+    await dialog.getByText("Für wie viele Personen kochst du?", { exact: true }).waitFor({ timeout: 5_000 });
+    await dialog.getByText(/^⚠️ Allergien und Vorlieben deiner Gäste kennt die App nicht/).waitFor({ timeout: 5_000 });
+    if ((await dialog.getByRole("button", { name: /^\d+$/ }).count()) !== 20) throw new Error("Gäste: Auswahl nicht von 1 bis 20");
+    if (await dialog.getByRole("button", { name: /^↺ Zurück auf/ }).count()) throw new Error("Gäste: „Zurück auf …“ ohne Gäste");
+    // Screenshots für den Tagesbericht: die Auswahl hell, der Tagesdialog mit Gästen dunkel, der Plan mit „👥 6“ hell.
+    for (const scheme of ["light", "dark"]) {
+      await dpage.emulateMedia({ colorScheme: scheme });
+      await dpage.waitForTimeout(400);
+      for (const low of (await dpage.evaluate(contrastScan)).low) failures.push(`Gäste ${scheme}: Kontrast ${low}`);
+      if (screens && scheme === "light") await dpage.screenshot({ path: path.join(screens, "16-gaeste-auswahl-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    await dpage.emulateMedia({ colorScheme: "light" });
+    await dialog.getByRole("button", { name: "6", exact: true }).click();
+    await dpage.waitForFunction((k) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.slotPeople?.[k] === 6, key(guest), { timeout: 10_000 });
+    const six = await saved();
+    const sixMeal = meals(six).find((m) => key(m) === key(guest));
+    if (Math.abs(sixMeal.portions - (guest.portions * 6) / people) > 0.002) throw new Error(`Gäste: ${sixMeal.portions} Portionen statt ${(guest.portions * 6) / people}`);
+    if (sixMeal.nutrientsPerPortion.kcal !== guest.nutrientsPerPortion.kcal) throw new Error(`Gäste: ${sixMeal.nutrientsPerPortion.kcal} statt ${guest.nutrientsPerPortion.kcal} kcal je Person`);
+    const others = (state) => JSON.stringify(meals(state).filter((m) => key(m) !== key(guest)));
+    if (others(six) !== others(guestStart)) throw new Error("Gäste: andere Gerichte haben sich geändert");
+    const [neededBefore, neededSix] = [neededOf(guestStart), neededOf(six)];
+    const more = [...neededSix].filter(([id, n]) => n > (neededBefore.get(id) ?? 0) + 1e-9);
+    const less = [...neededSix].filter(([id, n]) => n < (neededBefore.get(id) ?? 0) - 1e-9);
+    if (more.length === 0 || less.length > 0) throw new Error(`Gäste: Einkaufsliste ${more.length} Zeilen mehr, ${less.length} weniger`);
+    await dialog.getByRole("button", { name: "Personen: 6 – ändern", exact: true }).waitFor({ timeout: 5_000 });
+    await dialog.getByRole("button", { name: `👥 Personen am Tag: ${people}–6`, exact: true }).waitFor({ timeout: 5_000 });
+    for (const scheme of ["light", "dark"]) {
+      await dpage.emulateMedia({ colorScheme: scheme });
+      await dpage.waitForTimeout(400);
+      for (const low of (await dpage.evaluate(contrastScan)).low) failures.push(`Gäste im Tagesdialog ${scheme}: Kontrast ${low}`);
+      if (screens && scheme === "dark") await dpage.screenshot({ path: path.join(screens, "17-gaeste-tag-dunkel.jpg"), type: "jpeg", quality: 75 });
+    }
+    await dpage.emulateMedia({ colorScheme: "light" });
+    await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+    // Im Plan: „· 👥 6“ am Gericht und „👥 Zurück auf …“ – ein Tipp setzt zurück, wie vorher.
+    const mealLabel = { breakfast: "Frühstück", lunch: "Mittagessen", dinner: "Abendessen" }[guest.mealType];
+    await dialog.waitFor({ state: "hidden", timeout: 5_000 });
+    await dpage.getByText(new RegExp(`^${mealLabel}.* · 👥 6$`)).first().waitFor({ timeout: 5_000 });
+    for (const low of (await dpage.evaluate(contrastScan)).low) failures.push(`Gäste im Plan light: Kontrast ${low}`);
+    if (screens) {
+      await dpage.getByText(new RegExp(`^${mealLabel}.* · 👥 6$`)).first().scrollIntoViewIfNeeded();
+      await dpage.waitForTimeout(500);
+      await dpage.screenshot({ path: path.join(screens, "18-gaeste-plan-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    await dpage.getByRole("button", { name: `👥 Zurück auf ${people}`, exact: true }).click();
+    await dpage.waitForFunction((k) => !(k in (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.slotPeople ?? {})), key(guest), { timeout: 10_000 });
+    const reset = await saved();
+    if (Math.abs(meals(reset).find((m) => key(m) === key(guest)).portions - guest.portions) > 0.002) throw new Error("Gäste: nach „Zurück auf …“ andere Portionen als vorher");
+    if (await dpage.getByText(/ · 👥 \d+$/).count()) throw new Error("Gäste: „👥“ steht nach dem Zurücksetzen noch im Plan");
+    // Der ganze Tag für vier: jede Mahlzeit des Tages, auch die nicht geplante; über die Auswahl zurück auf die Zahl der Woche.
+    await edits.nth(gday - 1).click();
+    await dialog.getByRole("button", { name: `👥 Personen am Tag: ${people}`, exact: true }).click();
+    await dialog.getByText(/^Gilt für alle Mahlzeiten des Tages/).waitFor({ timeout: 5_000 });
+    await dialog.getByRole("button", { name: "4", exact: true }).click();
+    await dpage.waitForFunction(
+      (d) => ["breakfast", "lunch", "dinner"].every((t) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.slotPeople?.[`${d}:${t}`] === 4),
+      gday,
+      { timeout: 10_000 },
+    );
+    const four = await saved();
+    for (const m of gmeals) {
+      const now4 = meals(four).find((x) => key(x) === key(m));
+      if (Math.abs(now4.portions - (m.portions * 4) / people) > 0.002) throw new Error(`Gäste: ganzer Tag, ${key(m)} ${now4.portions} statt ${(m.portions * 4) / people} Portionen`);
+    }
+    await dialog.getByRole("button", { name: "👥 Personen am Tag: 4", exact: true }).click();
+    await dialog.getByRole("button", { name: `↺ Zurück auf ${people}`, exact: true }).click();
+    await dpage.waitForFunction(() => !JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.slotPeople, null, { timeout: 10_000 });
+    // Wieder sechs für „Neu planen“ unten.
+    await dialog.getByRole("button", { name: `Personen: ${people} – ändern`, exact: true }).nth(gIndex).click();
+    await dialog.getByRole("button", { name: "6", exact: true }).click();
+    await dpage.waitForFunction((k) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.slotPeople?.[k] === 6, key(guest), { timeout: 10_000 });
+    await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+    console.log(`Gäste: ${mealLabel} an Tag ${gday + 1} für 6 statt ${people} – ${sixMeal.portions} Portionen, gleiche Kalorien je Person, ${more.length} Zeilen der Einkaufsliste mit mehr; „· 👥 6“ und „👥 Zurück auf ${people}“ im Plan; der ganze Tag für 4 und zurück; Hinweis zu Allergien, Kontrast hell und dunkel.`);
+
     // „Neu planen“ (V4.2 Teil 3): Die entfernte Mahlzeit bleibt entfernt, das ersetzte Gericht fixiert an seinem
     // Kalendertag – vorher füllte „Neu planen“ entfernte Mahlzeiten wieder auf. Der neue Plan beginnt heute (einen Tag
     // nach dem alten), die Tage zählen deshalb einen weniger.
@@ -791,7 +884,9 @@ async function main() {
     if (kept?.recipeId !== now.recipeId || !kept.locked) throw new Error(`nach „Neu planen“ steht an ${moved(key(first))} ${kept?.recipeId} (${kept?.locked ? "🔒" : "ohne 🔒"}) statt ${now.recipeId} 🔒`);
     if (JSON.stringify(replanned.plan.mealTypes) !== JSON.stringify(replanned.settings.mealTypes)) throw new Error(`Plan ohne die Mahlzeiten des Fragebogens: ${JSON.stringify(replanned.plan.mealTypes)}`);
     await dpage.getByText(`${mealName} entfällt`, { exact: true }).first().waitFor({ timeout: 5_000 });
-    console.log(`Tagesdialog: „Neu planen“ einen Tag später behält „${mealName} entfällt“ und das ersetzte Gericht 🔒 an ihrem Kalendertag; der Plan kennt seine Mahlzeiten (${replanned.plan.mealTypes.join(", ")}).`);
+    if (JSON.stringify(replanned.plan.slotPeople) !== JSON.stringify({ [moved(key(guest))]: 6 })) throw new Error(`nach „Neu planen“ Gäste ${JSON.stringify(replanned.plan.slotPeople)} statt an ${moved(key(guest))}`);
+    await dpage.getByText(new RegExp(`^${mealLabel}.* · 👥 6$`)).first().waitFor({ timeout: 5_000 });
+    console.log(`Tagesdialog: „Neu planen“ einen Tag später behält „${mealName} entfällt“, das ersetzte Gericht 🔒 und die Gäste (👥 6) an ihrem Kalendertag; der Plan kennt seine Mahlzeiten (${replanned.plan.mealTypes.join(", ")}).`);
     await later.close();
   } catch (e) {
     failures.push(`Tagesdialog: ${e.message.split("\n")[0]}`);

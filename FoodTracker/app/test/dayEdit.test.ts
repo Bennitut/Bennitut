@@ -926,3 +926,89 @@ describe("Gäste beim Neuplanen (V4.3 Teil 2)", () => {
     assertCookable(month, []);
   });
 });
+
+// V4.3 Teil 3a: Der Plan merkt sich je Woche, für wie viele Personen sie geplant ist (`WeekPlan.people`). Steht danach
+// eine andere Zahl im Fragebogen, ohne dass neu geplant wurde, rechnen Gäste, Ersetzen und Zurücksetzen weiter mit der
+// Zahl der Woche – vorher teilten sie die Portionen durch die neue Zahl.
+describe("Personen je Woche (V4.3 Teil 3a)", () => {
+  const answers = settings({ people: 2 });
+  /** Im Fragebogen stehen jetzt drei Personen, der Plan ist noch für zwei. */
+  const changed = () => context({ people: 3 });
+  const near = (actual: number, expected: number, what: string) => assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} statt ${expected}`);
+  const plainMeal = (p: MonthPlan, from: number) => allMeals(p).find((m) => m.day >= from && m.extras.length === 0)!;
+  let plan: MonthPlan;
+
+  before(() => {
+    plan = planFor(answers);
+  });
+
+  it("der Plan kennt je Woche die Personen, für die er geplant ist", () => {
+    assert.deepEqual(
+      plan.weeks.map((w) => w.people),
+      plan.weeks.map(() => 2),
+    );
+  });
+
+  it("Gäste: dieselbe Portion je Person wie in der Woche geplant, auch wenn im Fragebogen inzwischen eine andere Zahl steht", () => {
+    const old = plainMeal(plan, 5);
+    const slot = { day: old.day, mealType: old.mealType };
+    const six = edited(setMealPeople(plan, slot, 6, changed()));
+    near(at(six, slot.day, slot.mealType)!.portions, old.portions * 3, "Portionen für sechs");
+    assert.deepEqual(six.slotPeople, { [mealKey(slot)]: 6 });
+    // Drei ist hier ein Gast (die Woche ist für zwei); zwei setzt zurück.
+    const three = edited(setMealPeople(plan, slot, 3, changed()));
+    near(at(three, slot.day, slot.mealType)!.portions, old.portions * 1.5, "Portionen für drei");
+    assert.deepEqual(three.slotPeople, { [mealKey(slot)]: 3 });
+    const back = edited(setMealPeople(six, slot, 2, changed()));
+    assert.ok(!("slotPeople" in back), "zurück auf die Zahl der Woche");
+    assert.deepEqual(at(back, slot.day, slot.mealType), old);
+    assertConsistent(six, []);
+    assertCookable(six, []);
+  });
+
+  it("Ersetzen rechnet mit der Zahl der Woche", () => {
+    const old = plainMeal(plan, 4);
+    const slot = { day: old.day, mealType: old.mealType };
+    const choice = RECIPES.find((r) => r.mealTypes.includes(slot.mealType) && r.id !== old.recipeId)!;
+    const replaced = edited(replaceMeal(plan, slot, choice, changed()));
+    const factor = Math.round(Math.min(1.5, Math.max(0.7, old.nutrientsPerPortion.kcal / recipeKcal(choice))) * 20) / 20;
+    near(at(replaced, slot.day, slot.mealType)!.portions, factor * 2, "Portionen");
+    assert.ok(!("slotPeople" in replaced));
+    assertConsistent(replaced, []);
+  });
+
+  it("Pläne von vor dem 25.12.2026 ohne die Angabe: wie bisher die Zahl aus den Einstellungen", () => {
+    const old = { ...plan, weeks: plan.weeks.map(({ people: _, ...w }) => w) };
+    const meal = plainMeal(old, 5);
+    const slot = { day: meal.day, mealType: meal.mealType };
+    const next = edited(setMealPeople(old, slot, 6, context({ people: 2 })));
+    near(at(next, slot.day, slot.mealType)!.portions, meal.portions * 3, "Portionen");
+    assert.ok(!("slotPeople" in edited(setMealPeople(next, slot, 2, context({ people: 2 })))));
+  });
+
+  it("„Rest der Woche neu berechnen“ mit einer neuen Zahl im Fragebogen: die Woche ist für die neue, die Wochen danach behalten ihre Zahl und ihre Gäste", () => {
+    // Gäste in Woche 3: drei statt zwei – derselbe Wert, der jetzt im Fragebogen steht.
+    const guests = edited(setMealPeople(plan, { day: 20, mealType: "dinner" }, 3, context()));
+    const result = replanWeek({
+      plan: guests,
+      day: 3,
+      request: requestFor(settings({ people: 3 }), []),
+      recipes: RECIPES,
+      ingredients: catalogIngredients,
+      today: START,
+      eaten: [],
+      recipe: (id) => catalogRecipes.get(id),
+    });
+    assert.deepEqual(
+      result.weeks.map((w) => w.people),
+      [3, ...guests.weeks.slice(1).map(() => 2)],
+    );
+    assert.deepEqual(result.slotPeople, { "20:dinner": 3 });
+    assert.deepEqual(
+      result.weeks.slice(1).map((w) => w.meals),
+      guests.weeks.slice(1).map((w) => w.meals),
+    );
+    assertConsistent(result, []);
+    assertCookable(result, []);
+  });
+});

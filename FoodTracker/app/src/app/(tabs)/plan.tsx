@@ -11,7 +11,7 @@ import { ApiError, hasServer, api } from "../../lib/api";
 import { MONTH_WEEKS, PlanError, matchesPreferences, planMonth, weekOfDay } from "../../lib/catalog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
 import { dayOverview } from "../../lib/dayDialog";
-import { replanWeek } from "../../lib/dayEdit";
+import { basePeople, peopleAt, replanWeek, type DayEditRefusal } from "../../lib/dayEdit";
 import { useI18n } from "../../lib/i18n";
 import { aggregatePantry, today } from "../../lib/pantry";
 import { pastPlanDays, type PastMeal } from "../../lib/planHistory";
@@ -215,11 +215,20 @@ export default function PlanScreen() {
   const thisYear = today().slice(0, 4);
   const historyPage = firstPage(showHistory ? pastPlanDays(store.planHistory, plan, eatenMeals, today()) : [], historyLimit);
 
+  /** Gäste an einem Gericht zurück auf die Zahl seiner Woche (V4.3) – ein Tipp, ändern lässt es sich im Tagesdialog. */
+  const resetPeople = (meal: PlannedMeal, people: number) => {
+    const refused: DayEditRefusal | null = store.editPlanDay({ kind: "people", slot: { day: meal.day, mealType: meal.mealType }, people });
+    setError(refused ? t(refused === "past" || refused === "eaten" ? `plan.dayRefused_${refused}` : "plan.dayRefused_changed") : null);
+  };
+
   const renderMeal = (meal: PlannedMeal) => {
     const recipe = recipes.get(meal.recipeId);
     const name = recipe ? i18n.recipe(recipe).name : meal.recipeName;
     const eaten = eatenMeals.includes(mealKey(meal));
     const image = recipe ? store.imageFor(recipe) : undefined;
+    // Gäste (V4.3): „👥 6“ an Gerichten für andere als die Zahl ihrer Woche.
+    const people = peopleAt(plan!, meal, settings.people);
+    const base = basePeople(plan!, meal.day, settings.people);
     return (
       <View key={mealKey(meal)} style={{ gap: 4, paddingVertical: 6, borderTopWidth: 1, borderColor: colors.border }}>
         <Pressable onPress={() => router.push(`/recipe/${encodeURIComponent(meal.recipeId)}`)} style={[styles.row, { justifyContent: "flex-start" }]}>
@@ -229,6 +238,7 @@ export default function PlanScreen() {
               {i18n.mealType(meal.mealType)}
               {meal.locked ? " · 🔒" : ""}
               {favoriteIds.includes(meal.recipeId) ? " · ♥" : ""}
+              {people !== base ? ` · 👥 ${people}` : ""}
             </Muted>
             <Text style={[styles.text, { fontWeight: "600" }]}>{name}</Text>
             <Muted>
@@ -246,6 +256,9 @@ export default function PlanScreen() {
           <Chip label={meal.locked ? `🔒 ${t("plan.unlock")}` : t("plan.lock")} selected={meal.locked} onPress={() => toggleLock(meal)} />
           {/* Gegessenes ist im Tagebuch und aus dem Vorrat gebucht: nicht mehr tauschen. */}
           <Chip label={`⇄ ${t("plan.swap")}`} onPress={() => openSwap(meal)} disabled={loading || eaten} />
+          {people !== base && !eaten && meal.day >= todayIndex && recipe ? (
+            <Chip label={`👥 ${t("plan.peopleReset", { n: base })}`} onPress={() => resetPeople(meal, base)} disabled={loading} />
+          ) : null}
         </ChipRow>
       </View>
     );
@@ -392,7 +405,7 @@ export default function PlanScreen() {
         const isToday = day === todayIndex;
         // Heute und später: Kopfzeile antippen öffnet den Tagesdialog (Gerichte ersetzen, entfernen, hinzufügen).
         const editable = day >= todayIndex;
-        const skipped = dayOverview(plan!, day, { todayIndex, eaten: eatenMeals })?.slots.filter((s) => s.skipped) ?? [];
+        const skipped = dayOverview(plan!, day, { todayIndex, eaten: eatenMeals, people: settings.people })?.slots.filter((s) => s.skipped) ?? [];
         const headerText = isToday ? colors.primaryText : colors.primary;
         return (
           <Card key={day} style={{ paddingTop: 0, overflow: "hidden" }}>

@@ -40,7 +40,10 @@ export interface DayEditContext {
   todayIndex: number;
   /** Gegessenes (`mealKey`, wie `eatenMeals` im Store): bleibt, wie es war. */
   eaten: readonly string[];
-  /** Personen, für die gekocht wird (`settings.people`) – wo der Plan für den Platz keine andere Zahl hat (Gäste). */
+  /**
+   * Personen aus den Einstellungen (`settings.people`) – nur für Wochen, die nicht wissen, für wie viele sie geplant
+   * sind (`WeekPlan.people` fehlt bei Plänen von vor dem 25.12.2026), und Plätze ohne andere Zahl (Gäste).
+   */
   people: number;
   ingredients: Map<string, Ingredient>;
   /** Rezept nach ID (Katalog, eigene und KI-Rezepte); gelöschte fehlen. */
@@ -55,11 +58,20 @@ export type DayEditRefusal = "outside" | "past" | "eaten" | "missing" | "occupie
 export type DayEditResult = { plan: MonthPlan } | { refused: DayEditRefusal };
 
 /**
+ * Für wie viele Personen die Woche eines Tages geplant ist (`WeekPlan.people`, Backlog V4.3 Teil 3a) – ohne die Angabe
+ * (Pläne von vor dem 25.12.2026) die aus den Einstellungen. Wer davon abweicht, ist Gast.
+ */
+export function basePeople(plan: MonthPlan, day: number, people: number): number {
+  const w = weekIndex(plan, day);
+  return (w >= 0 ? plan.weeks[w]!.people : undefined) ?? people;
+}
+
+/**
  * Für wie viele Personen an einem Platz gekocht wird: die Zahl, die der Plan für den Platz hat (Gäste,
- * `MonthPlan.slotPeople`), sonst die aus den Einstellungen.
+ * `MonthPlan.slotPeople`), sonst die seiner Woche (`basePeople`).
  */
 export function peopleAt(plan: MonthPlan, slot: MealSlot, people: number): number {
-  return plan.slotPeople?.[mealKey(slot)] ?? people;
+  return plan.slotPeople?.[mealKey(slot)] ?? basePeople(plan, slot.day, people);
 }
 
 /**
@@ -90,7 +102,8 @@ export function addMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: Da
  * ins Tagebuch kommt – bleiben. Die Einkaufsliste rechnet die Zutaten des Gerichts nach wie nach einer Änderung im
  * Tagesdialog. Die Resteverwertung des Gerichts entfällt dabei: Sie war für die bisherige Menge gerechnet und könnte mit
  * der neuen eine Packung nur für die Reste kaufen lassen. Ohne Gericht am Platz (entfernt oder nicht geplant) merkt sich
- * der Plan die Zahl für eines, das dort hinzukommt. Die Zahl aus den Einstellungen nimmt den Platz wieder heraus.
+ * der Plan die Zahl für eines, das dort hinzukommt. Die Zahl, für die die Woche geplant ist (`basePeople`), nimmt den
+ * Platz wieder heraus.
  */
 export function setMealPeople(plan: MonthPlan, slot: MealSlot, people: number, ctx: DayEditContext): DayEditResult {
   const w = weekIndex(plan, slot.day);
@@ -124,7 +137,7 @@ export function setMealPeople(plan: MonthPlan, slot: MealSlot, people: number, c
   }
 
   const slotPeople = { ...plan.slotPeople };
-  if (people === ctx.people) delete slotPeople[key];
+  if (people === basePeople(plan, slot.day, ctx.people)) delete slotPeople[key];
   else slotPeople[key] = people;
   const { slotPeople: _, ...rest } = plan;
   const keys = Object.keys(slotPeople).sort(bySlot);
@@ -424,14 +437,23 @@ export function replanWeek({ plan, day, request, recipes, ingredients, today, ea
 /**
  * Hängt an die (neu) geplanten Wochen von `month` die folgenden Wochen des bisherigen Plans an: Gerichte und Portionen
  * bleiben, nachgerechnet werden wie nach einer Änderung im Tagesdialog nur die Zutaten, deren Vorrat zu Beginn einer
- * Woche sich dadurch ändert.
+ * Woche sich dadurch ändert. Die Gäste dieser Wochen kommen mit aus dem bisherigen Plan – der Planer hat sie gegen die
+ * Zahl im Fragebogen geprüft, die Wochen sind aber für ihre eigene Zahl geplant (`WeekPlan.people`). Beide Pläne
+ * beginnen am selben Tag.
  */
 export function keepLaterWeeks(month: MonthPlan, before: MonthPlan, ctx: Pick<DayEditContext, "ingredients" | "recipe">): MonthPlan {
   const last = month.weeks.length - 1;
   if (last < 0 || last + 1 >= before.weeks.length) return month;
   const weeks = [...month.weeks, ...before.weeks.slice(last + 1)];
   carryForward(weeks, last, before.weeks[last]!.endPantry, ctx.recipe, ctx.ingredients);
-  return { ...month, weeks };
+  const later = weeks[last + 1]!.startDay;
+  const day = (key: string) => Number(key.split(":")[0]);
+  const guests = [
+    ...Object.entries(month.slotPeople ?? {}).filter(([key]) => day(key) < later),
+    ...Object.entries(before.slotPeople ?? {}).filter(([key]) => day(key) >= later),
+  ].sort(([a], [b]) => bySlot(a, b));
+  const { slotPeople: _, ...rest } = month;
+  return guests.length > 0 ? { ...rest, weeks, slotPeople: Object.fromEntries(guests) } : { ...rest, weeks };
 }
 
 /**

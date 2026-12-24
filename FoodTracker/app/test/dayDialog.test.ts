@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { INGREDIENTS, RECIPES, matchesPreferences, planMonth, type PlanRequest } from "../src/lib/catalog";
-import { dayOverview, preferenceConflicts, recipeChoices, type PreferenceOptions } from "../src/lib/dayDialog";
-import { addMeal, applyDayEdit, removeMeal, replaceMeal, type DayEditContext, type DayEditResult, type MealSlot } from "../src/lib/dayEdit";
+import { dayOverview, peopleRange, preferenceConflicts, recipeChoices, type PreferenceOptions } from "../src/lib/dayDialog";
+import {
+  addMeal,
+  applyDayEdit,
+  removeMeal,
+  replaceMeal,
+  setDayPeople,
+  setMealPeople,
+  type DayEditContext,
+  type DayEditResult,
+  type MealSlot,
+} from "../src/lib/dayEdit";
 import { planOptions } from "../src/lib/profile";
 import type { MealType, MonthPlan, Recipe, Settings } from "../src/lib/types";
 import { ingredient, recipe, settings } from "./fixtures";
@@ -51,7 +61,7 @@ describe("Tagesdialog: Mahlzeiten eines Tages", () => {
   const dinner = at(plan, 2, "dinner")!;
 
   it("zeigt alle drei Mahlzeiten: geplante mit Gericht, nicht geplante zum Hinzufügen; Kalorien des Tages je Person", () => {
-    const view = dayOverview(plan, 2, { todayIndex: 0, eaten: [] });
+    const view = dayOverview(plan, 2, { todayIndex: 0, eaten: [], people: 2 });
     assert.ok(view);
     assert.equal(view.past, false);
     assert.deepEqual(
@@ -68,33 +78,33 @@ describe("Tagesdialog: Mahlzeiten eines Tages", () => {
   it("eine entfernte Mahlzeit „entfällt“ und lässt sich wieder hinzufügen; die Kalorien zählen sie nicht mehr", () => {
     const ctx = context();
     const removed = edited(removeMeal(plan, { day: 2, mealType: "lunch" }, ctx));
-    const view = dayOverview(removed, 2, { todayIndex: 0, eaten: [] })!;
+    const view = dayOverview(removed, 2, { todayIndex: 0, eaten: [], people: 2 })!;
     const slot = view.slots.find((s) => s.mealType === "lunch")!;
     assert.equal(slot.meal, undefined);
     assert.equal(slot.skipped, true);
     assert.equal(slot.editable, true);
     assert.equal(view.kcal, dinner.nutrientsPerPortion.kcal);
     // Andere Tage zeigen nichts als entfallen.
-    assert.ok(dayOverview(removed, 3, { todayIndex: 0, eaten: [] })!.slots.every((s) => !s.skipped));
+    assert.ok(dayOverview(removed, 3, { todayIndex: 0, eaten: [], people: 2 })!.slots.every((s) => !s.skipped));
 
     const back = RECIPES.find((r) => r.mealTypes.includes("lunch") && r.id !== lunch.recipeId)!;
     const added = edited(addMeal(removed, { day: 2, mealType: "lunch" }, back, ctx));
-    const again = dayOverview(added, 2, { todayIndex: 0, eaten: [] })!.slots.find((s) => s.mealType === "lunch")!;
+    const again = dayOverview(added, 2, { todayIndex: 0, eaten: [], people: 2 })!.slots.find((s) => s.mealType === "lunch")!;
     assert.equal(again.skipped, false);
     assert.equal(again.meal?.recipeId, back.id);
   });
 
   it("vergangene Tage nur ansehen, heute lässt sich ändern", () => {
-    const past = dayOverview(plan, 2, { todayIndex: 3, eaten: [] })!;
+    const past = dayOverview(plan, 2, { todayIndex: 3, eaten: [], people: 2 })!;
     assert.equal(past.past, true);
     assert.ok(past.slots.every((s) => !s.editable));
-    const today = dayOverview(plan, 2, { todayIndex: 2, eaten: [] })!;
+    const today = dayOverview(plan, 2, { todayIndex: 2, eaten: [], people: 2 })!;
     assert.equal(today.past, false);
     assert.ok(today.slots.every((s) => s.editable));
   });
 
   it("Gegessenes nur ansehen, die anderen Mahlzeiten des Tages bleiben änderbar", () => {
-    const view = dayOverview(plan, 2, { todayIndex: 0, eaten: ["2:lunch"] })!;
+    const view = dayOverview(plan, 2, { todayIndex: 0, eaten: ["2:lunch"], people: 2 })!;
     const [breakfast, eatenLunch, open] = view.slots;
     assert.deepEqual([eatenLunch!.eaten, eatenLunch!.editable], [true, false]);
     assert.deepEqual([open!.eaten, open!.editable], [false, true]);
@@ -102,10 +112,76 @@ describe("Tagesdialog: Mahlzeiten eines Tages", () => {
   });
 
   it("Tage außerhalb des Plans haben keinen Dialog", () => {
-    assert.equal(dayOverview(plan, -1, { todayIndex: 0, eaten: [] }), null);
+    assert.equal(dayOverview(plan, -1, { todayIndex: 0, eaten: [], people: 2 }), null);
     const days = plan.weeks.reduce((n, w) => n + w.days, 0);
-    assert.equal(dayOverview(plan, days, { todayIndex: 0, eaten: [] }), null);
-    assert.ok(dayOverview(plan, days - 1, { todayIndex: 0, eaten: [] }));
+    assert.equal(dayOverview(plan, days, { todayIndex: 0, eaten: [], people: 2 }), null);
+    assert.ok(dayOverview(plan, days - 1, { todayIndex: 0, eaten: [], people: 2 }));
+  });
+});
+
+// V4.3 Teil 3a: Gäste im Tagesdialog – je Mahlzeit die Personen, dazu die Zahl, für die die Woche geplant ist.
+describe("Tagesdialog: Gäste (V4.3 Teil 3a)", () => {
+  const plan = planFor(settings({ mealTypes: ["lunch", "dinner"], people: 2 }));
+  const lunch = at(plan, 2, "lunch")!;
+  const dinner = at(plan, 2, "dinner")!;
+  const guests = edited(setMealPeople(plan, { day: 2, mealType: "lunch" }, 6, context()));
+
+  it("zeigt je Mahlzeit die Personen und die Zahl, für die die Woche geplant ist – auch wenn im Fragebogen eine andere steht", () => {
+    const view = dayOverview(guests, 2, { todayIndex: 0, eaten: [], people: 3 })!;
+    assert.equal(view.people, 2);
+    assert.deepEqual(
+      view.slots.map((s) => [s.mealType, s.people, s.peopleEditable]),
+      [
+        ["breakfast", 2, true],
+        ["lunch", 6, true],
+        ["dinner", 2, true],
+      ],
+    );
+    assert.deepEqual(peopleRange(view), { min: 2, max: 6 });
+    assert.deepEqual(peopleRange(dayOverview(plan, 2, { todayIndex: 0, eaten: [], people: 2 })!), { min: 2, max: 2 });
+  });
+
+  it("ein ganzer Tag für Gäste: überall dieselbe Zahl, auch an der Mahlzeit, die noch nicht geplant ist", () => {
+    const view = dayOverview(edited(setDayPeople(plan, 2, 5, context())), 2, { todayIndex: 0, eaten: [], people: 2 })!;
+    assert.deepEqual(
+      view.slots.map((s) => s.people),
+      [5, 5, 5],
+    );
+    assert.deepEqual(peopleRange(view), { min: 5, max: 5 });
+  });
+
+  it("die Spanne zählt nur geplante Gerichte; ohne Gericht die Zahl der Woche", () => {
+    // Beide Gerichte für sechs, das Frühstück ist nicht geplant und hat keine eigene Zahl.
+    const both = edited(setMealPeople(guests, { day: 2, mealType: "dinner" }, 6, context()));
+    assert.deepEqual(peopleRange(dayOverview(both, 2, { todayIndex: 0, eaten: [], people: 2 })!), { min: 6, max: 6 });
+    const empty = edited(removeMeal(edited(removeMeal(plan, { day: 2, mealType: "lunch" }, context())), { day: 2, mealType: "dinner" }, context()));
+    assert.deepEqual(peopleRange(dayOverview(empty, 2, { todayIndex: 0, eaten: [], people: 2 })!), { min: 2, max: 2 });
+  });
+
+  it("die Personen ändern geht nicht bei Gegessenem, vergangenen Tagen und Gerichten, deren Rezept es nicht mehr gibt", () => {
+    const eaten = dayOverview(guests, 2, { todayIndex: 0, eaten: ["2:lunch"], people: 2 })!;
+    assert.deepEqual(
+      eaten.slots.map((s) => s.peopleEditable),
+      [true, false, true],
+    );
+    const deleted = dayOverview(guests, 2, { todayIndex: 0, eaten: [], people: 2, hasRecipe: (id) => id !== dinner.recipeId })!;
+    assert.deepEqual(
+      deleted.slots.map((s) => s.peopleEditable),
+      [true, lunch.recipeId !== dinner.recipeId, false],
+    );
+    const past = dayOverview(guests, 2, { todayIndex: 3, eaten: [], people: 2 })!;
+    assert.ok(past.slots.every((s) => !s.peopleEditable));
+    assert.equal(past.slots[1]!.people, 6);
+  });
+
+  it("ältere Pläne ohne Personen je Woche: die Zahl aus den Einstellungen", () => {
+    const old = { ...guests, weeks: guests.weeks.map(({ people: _, ...w }) => w) };
+    const view = dayOverview(old, 2, { todayIndex: 0, eaten: [], people: 3 })!;
+    assert.equal(view.people, 3);
+    assert.deepEqual(
+      view.slots.map((s) => s.people),
+      [3, 6, 3],
+    );
   });
 });
 

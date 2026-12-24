@@ -450,12 +450,18 @@ function readPlanRecord(raw: unknown): { plan: MonthPlan; recipes: Recipe[] } | 
   const planned =
     Array.isArray(mealTypes) && mealTypes.length > 0 && mealTypes.every((t) => MEAL_TYPES.includes(t as MealType)) ? (mealTypes as MealType[]) : null;
   // Personen je Platz (Gäste, lib/dayEdit.ts): ganze Zahlen von 1 bis MAX_MEAL_PEOPLE an Plätzen innerhalb des Plans.
-  const people = Object.entries(isObject(slotPeople) ? slotPeople : {}).filter(
-    ([key, n]) => inPlan(key) && typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= MAX_MEAL_PEOPLE,
-  );
+  const validPeople = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= MAX_MEAL_PEOPLE;
+  const people = Object.entries(isObject(slotPeople) ? slotPeople : {}).filter(([key, n]) => inPlan(key) && validPeople(n));
+  // Personen je Woche (V4.3 Teil 3a): ebenso; sonst gilt dort wie bei älteren Plänen die Zahl aus dem Fragebogen.
+  const weeks = (plan.weeks as Record<string, unknown>[]).map((w) => {
+    if (!("people" in w) || validPeople(w.people)) return w;
+    const { people: _, ...week } = w;
+    return week;
+  });
   return {
     plan: {
       ...rest,
+      weeks,
       ...(slots.length > 0 ? { skipped: slots } : {}),
       ...(planned ? { mealTypes: planned } : {}),
       ...(people.length > 0 ? { slotPeople: Object.fromEntries(people) } : {}),

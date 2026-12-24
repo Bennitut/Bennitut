@@ -1,4 +1,5 @@
 import { matchesPreferences, type PlanRequest } from "./catalog";
+import { basePeople, peopleAt } from "./dayEdit";
 import { mealKey } from "./replan";
 import { MEAL_TYPES, type Allergen, type FoodRule, type Ingredient, type MealType, type MonthPlan, type PlannedMeal, type Recipe } from "./types";
 
@@ -17,6 +18,13 @@ export interface DaySlot {
   eaten: boolean;
   /** Ersetzen und Entfernen bzw. Hinzufügen gehen: Der Tag ist nicht vorbei, das Gericht nicht gegessen. */
   editable: boolean;
+  /** Für so viele Personen wird hier gekocht: Gäste (`MonthPlan.slotPeople`) oder die Zahl der Woche (V4.3). */
+  people: number;
+  /**
+   * Die Personen lassen sich ändern: wie `editable` und das Rezept des Gerichts gibt es noch – sonst ließe sich die
+   * Einkaufsliste nicht nachrechnen (lib/dayEdit.ts lehnt mit `unknown` ab).
+   */
+  peopleEditable: boolean;
 }
 
 export interface DayOverview {
@@ -26,10 +34,22 @@ export interface DayOverview {
   slots: DaySlot[];
   /** Kalorien des Tages je Person: die Gerichte des Tages, wie sie im Plan stehen. */
   kcal: number;
+  /**
+   * Für so viele Personen ist die Woche des Tages geplant (`WeekPlan.people`, bei älteren Plänen die aus den
+   * Einstellungen): Wer davon abweicht, ist Gast; diese Zahl setzt zurück.
+   */
+  people: number;
 }
 
-/** Mahlzeiten eines Tages (ab Planbeginn) für den Tagesdialog; null, wenn der Tag nicht im Plan liegt. */
-export function dayOverview(plan: MonthPlan, day: number, ctx: { todayIndex: number; eaten: readonly string[] }): DayOverview | null {
+/**
+ * Mahlzeiten eines Tages (ab Planbeginn) für den Tagesdialog; null, wenn der Tag nicht im Plan liegt. `people` aus den
+ * Einstellungen gilt nur für Pläne, die ihre Zahl nicht kennen; `hasRecipe` sagt, ob es ein Rezept noch gibt.
+ */
+export function dayOverview(
+  plan: MonthPlan,
+  day: number,
+  ctx: { todayIndex: number; eaten: readonly string[]; people: number; hasRecipe?: (recipeId: string) => boolean },
+): DayOverview | null {
   const week = plan.weeks.find((w) => day >= w.startDay && day < w.startDay + w.days);
   if (!week || !Number.isInteger(day)) return null;
   const past = day < ctx.todayIndex;
@@ -39,9 +59,21 @@ export function dayOverview(plan: MonthPlan, day: number, ctx: { todayIndex: num
     const key = mealKey({ day, mealType });
     const meal = meals.find((m) => m.mealType === mealType);
     const eaten = !!meal && ctx.eaten.includes(key);
-    return { mealType, meal, skipped: !meal && skipped.has(key), eaten, editable: !past && !eaten };
+    const editable = !past && !eaten;
+    const known = !meal || (ctx.hasRecipe?.(meal.recipeId) ?? true);
+    return { mealType, meal, skipped: !meal && skipped.has(key), eaten, editable, people: peopleAt(plan, { day, mealType }, ctx.people), peopleEditable: editable && known };
   });
-  return { past, slots, kcal: Math.round(meals.reduce((sum, m) => sum + m.nutrientsPerPortion.kcal, 0)) };
+  return { past, slots, kcal: Math.round(meals.reduce((sum, m) => sum + m.nutrientsPerPortion.kcal, 0)), people: basePeople(plan, day, ctx.people) };
+}
+
+/**
+ * Für wie viele Personen an einem Tag gekocht wird – die kleinste und größte Zahl der geplanten Gerichte (für „👥 2–6“);
+ * ohne Gericht die Zahl der Woche bzw. die der leeren Plätze.
+ */
+export function peopleRange(view: DayOverview): { min: number; max: number } {
+  const planned = view.slots.filter((s) => s.meal);
+  const counts = (planned.length > 0 ? planned : view.slots).map((s) => s.people);
+  return { min: Math.min(...counts), max: Math.max(...counts) };
 }
 
 export type PreferenceOptions = Pick<PlanRequest, "diet" | "allergens" | "excludeIngredients" | "rules">;
