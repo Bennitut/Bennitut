@@ -674,8 +674,11 @@ Vorrat, mit dem sie geplant wurde (aus ihrer Einkaufsliste, `weekStartPantry`), 
 schon, was an den vergangenen Tagen gekocht wurde. KI-Wünsche gelten dabei nicht (die gibt es nur für den ganzen Monat);
 der Plan-Tab zeigt den Fortschritt, der Dialog danach „✓ Woche 2 ist neu berechnet.“. Anders als Tauschen (ab der Woche
 bis zum Monatsende) bleiben so die übrigen Wochen, wie sie sind.
-**Gäste** (Backlog V4.3, bisher nur die Logik – im Tagesdialog kommt es mit Teil 3): Für eine Mahlzeit oder einen ganzen
-Tag lässt sich eine andere Zahl von Personen eintragen als im Fragebogen (1 bis 20, `setMealPeople` bzw. `setDayPeople`
+**Gäste** (Backlog V4.3): Im Tagesdialog hat jedes Gericht „👥 2“ und der Tag oben „👥 Personen am Tag: 2“ – ein Tipp
+öffnet die Auswahl von 1 bis 20 mit dem Hinweis, dass die App Allergien und Vorlieben der Gäste nicht kennt (keine
+Abfrage), und „↺ Zurück auf …“. Im Plan steht an solchen Gerichten „· 👥 6“, dazu „👥 Zurück auf 2“; Gegessenes,
+vergangene Tage und Gerichte, deren Rezept gelöscht ist, zeigen die Zahl nur. Für eine Mahlzeit oder einen ganzen
+Tag gilt dann eine andere Zahl von Personen als in der Woche (1 bis 20, `setMealPeople` bzw. `setDayPeople`
 in `app/src/lib/dayEdit.ts`). Jede Person bekommt dieselbe Portion wie bisher: Die Portionen des Gerichts wachsen bzw.
 schrumpfen mit, die Einkaufsliste rechnet seine Zutaten nach wie nach einer Änderung im Tagesdialog, die Kalorien je
 Person – und damit, was „Gegessen“ ins Tagebuch bucht – bleiben. Die Resteverwertung des Gerichts entfällt dabei (sie
@@ -689,7 +692,11 @@ vergangene Tage und Gerichte, deren Rezept gelöscht ist, behalten ihre Zahl. Mi
 am Tisch, und der Plan gibt die Zahlen zurück. „Neu planen“, Tauschen und „Rest der Woche neu berechnen“ behalten sie an
 ihrem Kalendertag wie entfernte Mahlzeiten (`prepareReplan`), auch an vergangenen Tagen und an Plätzen ohne Gericht.
 `POST /api/plan` nimmt `slotPeople` nur mit ganzen Zahlen von 1 bis 20 an Plätzen im Monat an, sonst 400. Ohne Gäste
-plant er genau wie bisher.
+plant er genau wie bisher. Jede Woche merkt sich, für wie viele Personen sie geplant ist (`WeekPlan.people`, V4.3
+Teil 3a): Steht danach eine andere Zahl im Fragebogen, ohne dass neu geplant wurde, rechnen Gäste, Ersetzen und „Zurück
+auf …“ weiter mit der Zahl der Woche, und der Tagesdialog sagt, dass „Neu planen“ die neue übernimmt. Tauschen und „Rest
+der Woche neu berechnen“ planen ihre Wochen für die neue Zahl, die übrigen behalten ihre samt Gästen. Pläne von vor dem
+25.12.2026 ohne die Angabe nehmen die Zahl aus dem Fragebogen.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
