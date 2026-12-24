@@ -683,8 +683,13 @@ war für die alte Menge gerechnet und könnte sonst eine Packung nur für die Re
 Zahl je Platz (`slotPeople`, „Tag:Mahlzeit“ → Personen), auch über Ersetzen, Entfernen und Hinzufügen hinweg: Ein neues
 Gericht an dem Platz ist wieder für alle; ein ganzer Tag gilt auch für Mahlzeiten, die erst dazukommen. Gegessenes,
 vergangene Tage und Gerichte, deren Rezept gelöscht ist, behalten ihre Zahl. Mit Konto gleicht sie sich mit dem Plan ab
-(die App nimmt nur ganze Zahlen an Plätzen innerhalb des Plans). „Neu planen“, Tauschen und „Rest der Woche neu
-berechnen“ kennen sie noch nicht (V4.3 Teil 2).
+(die App nimmt nur ganze Zahlen an Plätzen innerhalb des Plans). Auch der Planer kennt die Gäste (V4.3 Teil 2,
+`PlanRequest.slotPeople`): An solchen Plätzen plant er für so viele Personen, jede mit derselben Portion wie bei den
+übrigen Gerichten des Tages; die Einkaufsliste kauft für alle ein, Reste, die ein Gericht dort verwertet, teilen sich alle
+am Tisch, und der Plan gibt die Zahlen zurück. „Neu planen“, Tauschen und „Rest der Woche neu berechnen“ behalten sie an
+ihrem Kalendertag wie entfernte Mahlzeiten (`prepareReplan`), auch an vergangenen Tagen und an Plätzen ohne Gericht.
+`POST /api/plan` nimmt `slotPeople` nur mit ganzen Zahlen von 1 bis 20 an Plätzen im Monat an, sonst 400. Ohne Gäste
+plant er genau wie bisher.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
