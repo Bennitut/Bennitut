@@ -556,7 +556,8 @@ Der Web-Rauchtest öffnet jede Seite in headless Chromium und spielt Fragebogen 
 abhaken und in den Vorrat buchen) → Vorrat durch, danach „Entdecken“ und Tauschen (nicht alle Fotos auf einmal;
 Gegessenes bleibt, und mit Playwrights Uhr drei Tage später auch die vergangenen Tage; zwei Tage später „Neu planen“
 stehen die alten Tage unter „🕘 Verlauf“; einen Tag später der Tagesdialog: Ersetzen mit Suche und Hinweis bei Fleisch,
-Entfernen mit Rückfrage, „… entfällt“, Hinzufügen – die Gerichte anderer Tage bleiben, wie sie waren),
+Entfernen mit Rückfrage, „… entfällt“, Hinzufügen – die Gerichte anderer Tage bleiben, wie sie waren –, danach „Neu
+planen“: „… entfällt“ und das ersetzte Gericht 🔒 bleiben an ihrem Kalendertag),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
 vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
@@ -652,8 +653,17 @@ Gericht bekommt so viele Portionen, dass es etwa die Kalorien des alten liefert 
 Einkaufsliste rechnet nur die Zutaten des alten und des neuen Gerichts nach – wie der Planer, zuerst aus dem Vorrat zu
 Beginn der Woche – und, wo sich dadurch der Rest nach der Woche ändert, dieselben Zutaten in den folgenden Wochen; alle
 anderen Zeilen bleiben unverändert. Entfernte Mahlzeiten merkt sich der Plan unter `skipped`; mit Konto gleicht sich die
-Änderung wie jede andere am Plan ab. Noch offen (Teil 3): „Neu planen“ und Tauschen füllen entfernte Mahlzeiten wieder
-auf und kennen hinzugefügte nicht geplante Mahlzeiten (z. B. ein Frühstück) noch nicht.
+Änderung wie jede andere am Plan ab. **„Neu planen“ und Tauschen behalten die Änderungen** (V4.2 Teil 3a): Der Planer
+plant je Tag die Mahlzeiten des Fragebogens ohne die entfernten (`PlanRequest.skipped`, auch `POST /api/plan`) und
+fixierte Gerichte anderer Mahlzeiten mit – ohne Änderungen genau wie bisher. Fehlt an einem Tag eine Mahlzeit, zielt er
+für die übrigen auf den entsprechenden Anteil des Kalorienziels (zwei von drei Mahlzeiten: zwei Drittel), sie bekommen
+also keine größeren Portionen; ein hinzugefügtes Gericht kommt mit derselben Portion je Person obendrauf, und Reste
+verwertet der Planer darin nicht. Der Plan merkt sich, mit welchen Mahlzeiten er geplant wurde (`mealTypes`); daran
+erkennt `app/src/lib/replan.ts` beim nächsten Neuplanen ein hinzugefügtes Gericht (fixiert, andere Mahlzeit) und behält
+es, auch wenn der Fragebogen die Mahlzeit nicht plant. Entfernte Plätze wandern an ihrem Kalendertag mit, auch vergangene
+(sonst füllte Tauschen sie wieder auf); fällt eine Mahlzeit aus dem Fragebogen, fallen ihre entfernten Plätze und ihre
+fixierten Gerichte weg. Ältere Pläne ohne `mealTypes` nehmen die Mahlzeiten des Fragebogens. Noch offen (Teil 3b): „Rest
+der Woche neu berechnen“ im Tagesdialog.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
