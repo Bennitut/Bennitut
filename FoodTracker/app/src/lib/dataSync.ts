@@ -28,7 +28,7 @@ import { readPhotoQuota, type PhotoQuotaReport } from "./photoSpace";
 import { isPastDate, keepPastDays, readPastDay, withPastDay, type PlanHistory } from "./planHistory";
 import { SERVER_IMAGE_PATH } from "./serverImages";
 import { isThemePreference } from "./theme";
-import { MEAL_TYPES, type MealType, type MonthPlan, type MyPhoto, type Recipe, type RecipeText, type Settings } from "./types";
+import { MAX_MEAL_PEOPLE, MEAL_TYPES, type MealType, type MonthPlan, type MyPhoto, type Recipe, type RecipeText, type Settings } from "./types";
 
 export const DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history"] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
@@ -439,17 +439,27 @@ function readPlanRecord(raw: unknown): { plan: MonthPlan; recipes: Recipe[] } | 
     (r): r is Recipe => isObject(r) && typeof r.id === "string" && typeof r.name === "string" && Array.isArray(r.ingredients) && Array.isArray(r.mealTypes),
   );
   // Entfernte Mahlzeiten (lib/dayEdit.ts): nur Plätze („Tag:Mahlzeit“) innerhalb des Plans.
-  const { skipped, mealTypes, ...rest } = plan;
+  const { skipped, mealTypes, slotPeople, ...rest } = plan;
   const days = (plan.weeks as { days: number }[]).reduce((sum, w) => sum + w.days, 0);
-  const slots = (Array.isArray(skipped) ? skipped : []).filter((key): key is string => {
+  const inPlan = (key: unknown): key is string => {
     const match = typeof key === "string" ? /^(\d{1,2}):(breakfast|lunch|dinner)$/.exec(key) : null;
     return match !== null && Number(match[1]) < days;
-  });
+  };
+  const slots = (Array.isArray(skipped) ? skipped : []).filter(inPlan);
   // Mahlzeiten, mit denen der Plan geplant wurde (lib/replan.ts erkennt daran Hinzugefügtes): nur ganz oder gar nicht.
   const planned =
     Array.isArray(mealTypes) && mealTypes.length > 0 && mealTypes.every((t) => MEAL_TYPES.includes(t as MealType)) ? (mealTypes as MealType[]) : null;
+  // Personen je Platz (Gäste, lib/dayEdit.ts): ganze Zahlen von 1 bis MAX_MEAL_PEOPLE an Plätzen innerhalb des Plans.
+  const people = Object.entries(isObject(slotPeople) ? slotPeople : {}).filter(
+    ([key, n]) => inPlan(key) && typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= MAX_MEAL_PEOPLE,
+  );
   return {
-    plan: { ...rest, ...(slots.length > 0 ? { skipped: slots } : {}), ...(planned ? { mealTypes: planned } : {}) } as unknown as MonthPlan,
+    plan: {
+      ...rest,
+      ...(slots.length > 0 ? { skipped: slots } : {}),
+      ...(planned ? { mealTypes: planned } : {}),
+      ...(people.length > 0 ? { slotPeople: Object.fromEntries(people) } : {}),
+    } as unknown as MonthPlan,
     recipes,
   };
 }

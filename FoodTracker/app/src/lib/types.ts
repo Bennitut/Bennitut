@@ -27,6 +27,8 @@ export type {
 export const ALLERGENS: Allergen[] = ["gluten", "laktose", "ei", "nuesse", "erdnuss", "soja", "fisch", "krebstiere", "sellerie", "sesam"];
 export const DIETS: Diet[] = ["alles", "pescetarisch", "vegetarisch", "vegan"];
 export const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner"];
+/** Höchstens so viele Personen an einer Mahlzeit im Plan (Gäste, `MonthPlan.slotPeople`). */
+export const MAX_MEAL_PEOPLE = 20;
 export const FOOD_RULES: FoodRule[] = ["halal", "koscher"];
 export const CUISINES: Cuisine[] = ["dach", "italienisch", "mediterran", "orientalisch", "indisch", "asiatisch", "mexikanisch", "international"];
 

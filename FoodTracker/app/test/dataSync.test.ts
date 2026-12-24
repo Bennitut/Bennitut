@@ -34,7 +34,7 @@ import {
 import { SyncResetError } from "../src/lib/diary";
 import type { StockItem } from "../src/lib/pantry";
 import type { PastMeal } from "../src/lib/planHistory";
-import type { MealType, MonthPlan, MyPhoto, Recipe, ShoppingItem } from "../src/lib/types";
+import { MAX_MEAL_PEOPLE, type MealType, type MonthPlan, type MyPhoto, type Recipe, type ShoppingItem } from "../src/lib/types";
 import { meal, recipe, settings } from "./fixtures";
 
 // Abgleich von Einstellungen, Plan mit Einkaufsliste und Vorrat (Vorrang 1, 9.2 Teil 4), eigenen Rezepten mit Fotos,
@@ -284,6 +284,24 @@ describe("Abgleich mit dem Konto auf dem Server", () => {
     assert.deepEqual(data(browser), data(phone));
   });
 
+  it("bringt Gäste an einem Tag (V4.3) auf das andere Gerät", async () => {
+    const { run } = await server();
+    const phone = new Device({ settings: settings({ people: 2 }), plan: monthPlan("2026-11-27") }, true);
+    await run(phone);
+    const browser = new Device();
+    await run(browser);
+    // Am Handy: Abendessen an Tag 1 für sechs Personen (wie lib/dayEdit.ts: dreifache Portionen, mehr auf der Liste).
+    phone.change((s) => {
+      const week = s.plan!.weeks[0]!;
+      const meals = week.meals.map((m) => (m.day === 1 && m.mealType === "dinner" ? { ...m, portions: m.portions * 3 } : m));
+      return { plan: { ...s.plan!, weeks: [{ ...week, meals, shoppingList: [shopping("reis")] }], slotPeople: { "1:dinner": 6 } } };
+    });
+    await run(phone);
+    await run(browser);
+    assert.deepEqual(browser.state.plan?.slotPeople, { "1:dinner": 6 });
+    assert.deepEqual(data(browser), data(phone));
+  });
+
   it("übernimmt beim ersten Abgleich den Stand des ersten Geräts, Vorrat von beiden kommt zusammen", async () => {
     const { run } = await server();
     const laptop = new Device({ settings: settings({ people: 2 }), plan: monthPlan("2026-11-24"), pantry: [post("reis", 500, "2026-11-20")] }, true);
@@ -415,6 +433,23 @@ describe("Abgleich: was vom Server kommt", () => {
       const next = applyRemote(s, "plan", record(mealTypes));
       assert.equal(next.plan?.startDate, "2026-11-27", JSON.stringify(mealTypes));
       assert.ok(!("mealTypes" in next.plan!), JSON.stringify(mealTypes));
+    }
+  });
+
+  it("übernimmt die Personen je Platz eines Plans (Gäste, V4.3) und übergeht ungültige Einträge", () => {
+    const s = base();
+    const record = (slotPeople: unknown) => [{ id: "plan", updatedAt: at(6000), data: { plan: { ...monthPlan("2026-11-27"), slotPeople }, recipes: [] } }];
+    // Der Plan hier hat eine Woche (Tage 0 bis 6); höchstens MAX_MEAL_PEOPLE Personen, ganze Zahlen.
+    const valid = applyRemote(
+      s,
+      "plan",
+      record({ "2:dinner": 6, "6:lunch": 1, "0:breakfast": MAX_MEAL_PEOPLE, "7:lunch": 4, "3:brunch": 5, "x:lunch": 3, "4:dinner": 0, "5:dinner": MAX_MEAL_PEOPLE + 1, "1:lunch": 2.5, "1:dinner": "6" }),
+    );
+    assert.deepEqual(valid.plan?.slotPeople, { "2:dinner": 6, "6:lunch": 1, "0:breakfast": MAX_MEAL_PEOPLE });
+    for (const slotPeople of [["2:dinner", 6], "2:dinner", {}, { "4:dinner": 0 }, null]) {
+      const next = applyRemote(s, "plan", record(slotPeople));
+      assert.equal(next.plan?.startDate, "2026-11-27", JSON.stringify(slotPeople));
+      assert.ok(!("slotPeople" in next.plan!), JSON.stringify(slotPeople));
     }
   });
 

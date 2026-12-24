@@ -260,4 +260,10 @@ export interface MonthPlan {
    * Tagesdialog hinzugefügt und bleibt beim Neuplanen (in der App lib/replan.ts). Fehlt bei Plänen von vor dem 24.12.2026.
    */
   mealTypes?: MealType[];
+  /**
+   * Personen je Platz („Tag:Mahlzeit“, Tag ab `startDate`), wo sie von den Einstellungen abweichen – Gäste (in der App
+   * lib/dayEdit.ts, Backlog V4.3): Die Portionen des Gerichts dort sind für so viele Personen, die Kalorien je Person
+   * bleiben. Fehlt, solange es keine gibt.
+   */
+  slotPeople?: Record<string, number>;
 }

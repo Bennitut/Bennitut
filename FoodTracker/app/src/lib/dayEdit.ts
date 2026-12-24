@@ -2,6 +2,7 @@ import { MAX_PORTION, MIN_PORTION, keepsAfterPlan, planMonth, weekOfDay, type Pl
 import { recipeNutrients } from "./nutrition";
 import { finishReplan, mealKey, prepareReplan } from "./replan";
 import {
+  MAX_MEAL_PEOPLE,
   MEAL_TYPES,
   type Ingredient,
   type MealType,
@@ -39,16 +40,27 @@ export interface DayEditContext {
   todayIndex: number;
   /** Gegessenes (`mealKey`, wie `eatenMeals` im Store): bleibt, wie es war. */
   eaten: readonly string[];
-  /** Personen, für die gekocht wird (`settings.people`). */
+  /** Personen, für die gekocht wird (`settings.people`) – wo der Plan für den Platz keine andere Zahl hat (Gäste). */
   people: number;
   ingredients: Map<string, Ingredient>;
   /** Rezept nach ID (Katalog, eigene und KI-Rezepte); gelöschte fehlen. */
   recipe: (id: string) => Recipe | undefined;
 }
 
-/** Warum eine Änderung nicht geht: Tag nicht im Plan, Tag vorbei, schon gegessen, Platz leer bzw. belegt. */
-export type DayEditRefusal = "outside" | "past" | "eaten" | "missing" | "occupied";
+/**
+ * Warum eine Änderung nicht geht: Tag nicht im Plan, Tag vorbei, schon gegessen, Platz leer bzw. belegt, keine gültige
+ * Zahl von Personen, das Rezept des Gerichts gibt es nicht mehr.
+ */
+export type DayEditRefusal = "outside" | "past" | "eaten" | "missing" | "occupied" | "invalid" | "unknown";
 export type DayEditResult = { plan: MonthPlan } | { refused: DayEditRefusal };
+
+/**
+ * Für wie viele Personen an einem Platz gekocht wird: die Zahl, die der Plan für den Platz hat (Gäste,
+ * `MonthPlan.slotPeople`), sonst die aus den Einstellungen.
+ */
+export function peopleAt(plan: MonthPlan, slot: MealSlot, people: number): number {
+  return plan.slotPeople?.[mealKey(slot)] ?? people;
+}
 
 /**
  * Ersetzt das Gericht an einem Platz. Das neue bekommt so viele Portionen, dass es etwa die Kalorien des alten liefert
@@ -72,13 +84,78 @@ export function addMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: Da
   return editDay(plan, slot, recipe, ctx, true);
 }
 
-/** Eine Änderung aus dem Tagesdialog im Plan (V4.2 Teil 2). */
+/**
+ * Für wie viele Personen an einem Platz gekocht wird (Gäste, Backlog V4.3). Jede Person bekommt dieselbe Portion wie
+ * bisher: Die Portionen des Gerichts wachsen bzw. schrumpfen mit, die Kalorien je Person – und damit, was beim Abhaken
+ * ins Tagebuch kommt – bleiben. Die Einkaufsliste rechnet die Zutaten des Gerichts nach wie nach einer Änderung im
+ * Tagesdialog. Die Resteverwertung des Gerichts entfällt dabei: Sie war für die bisherige Menge gerechnet und könnte mit
+ * der neuen eine Packung nur für die Reste kaufen lassen. Ohne Gericht am Platz (entfernt oder nicht geplant) merkt sich
+ * der Plan die Zahl für eines, das dort hinzukommt. Die Zahl aus den Einstellungen nimmt den Platz wieder heraus.
+ */
+export function setMealPeople(plan: MonthPlan, slot: MealSlot, people: number, ctx: DayEditContext): DayEditResult {
+  const w = weekIndex(plan, slot.day);
+  if (w < 0) return { refused: "outside" };
+  if (slot.day < ctx.todayIndex) return { refused: "past" };
+  if (!Number.isInteger(people) || people < 1 || people > MAX_MEAL_PEOPLE) return { refused: "invalid" };
+  const week = plan.weeks[w]!;
+  const index = week.meals.findIndex((m) => m.day === slot.day && m.mealType === slot.mealType);
+  const old = index >= 0 ? week.meals[index] : undefined;
+  const key = mealKey(slot);
+  if (old && ctx.eaten.includes(key)) return { refused: "eaten" };
+  const recipe = old ? ctx.recipe(old.recipeId) : undefined;
+  if (old && !recipe) return { refused: "unknown" };
+
+  let weeks = plan.weeks;
+  const current = peopleAt(plan, slot, ctx.people);
+  if (old && recipe && people !== current) {
+    const factor = old.portions / current;
+    const meals = [...week.meals];
+    meals[index] = {
+      ...old,
+      portions: round3(factor * people),
+      // Ohne Resteverwertung bleiben die Kalorien je Person genau; sonst die des Rezepts ohne die Reste.
+      ...(old.extras.length > 0 ? { extras: [], nutrientsPerPortion: roundNutrients(recipeNutrients(recipe, ctx.ingredients), factor) } : {}),
+    };
+    const dirty = new Set([...recipe.ingredients.map((ri) => ri.ingredientId), ...old.extras.map((e) => e.ingredientId)]);
+    weeks = [...plan.weeks];
+    const start = w > 0 ? new Map(weeks[w - 1]!.endPantry.map((p) => [p.ingredientId, p.amount])) : null;
+    weeks[w] = recomputeWeek(week, meals, dirty, start, ctx.recipe, ctx.ingredients, old.extras.length > 0 ? slot.day : null);
+    carryForward(weeks, w, week.endPantry, ctx.recipe, ctx.ingredients);
+  }
+
+  const slotPeople = { ...plan.slotPeople };
+  if (people === ctx.people) delete slotPeople[key];
+  else slotPeople[key] = people;
+  const { slotPeople: _, ...rest } = plan;
+  const keys = Object.keys(slotPeople).sort(bySlot);
+  return { plan: keys.length > 0 ? { ...rest, weeks, slotPeople: Object.fromEntries(keys.map((k) => [k, slotPeople[k]!])) } : { ...rest, weeks } };
+}
+
+/**
+ * Wie `setMealPeople` für alle Mahlzeiten eines Tages – auch für die, die erst dazukommen (z. B. ein Frühstück für die
+ * Gäste). Gegessenes bleibt, wie es war, ebenso ein Gericht, dessen Rezept es nicht mehr gibt.
+ */
+export function setDayPeople(plan: MonthPlan, day: number, people: number, ctx: DayEditContext): DayEditResult {
+  if (weekIndex(plan, day) < 0) return { refused: "outside" };
+  if (day < ctx.todayIndex) return { refused: "past" };
+  if (!Number.isInteger(people) || people < 1 || people > MAX_MEAL_PEOPLE) return { refused: "invalid" };
+  let next = plan;
+  for (const mealType of MEAL_TYPES) {
+    const result = setMealPeople(next, { day, mealType }, people, ctx);
+    if ("plan" in result) next = result.plan;
+  }
+  return { plan: next };
+}
+
+/** Eine Änderung aus dem Tagesdialog im Plan (V4.2 Teil 2, Personen V4.3). */
 export type DayEdit =
   | { kind: "replace"; slot: MealSlot; recipe: Recipe }
   | { kind: "remove"; slot: MealSlot }
-  | { kind: "add"; slot: MealSlot; recipe: Recipe };
+  | { kind: "add"; slot: MealSlot; recipe: Recipe }
+  | { kind: "people"; slot: MealSlot; people: number }
+  | { kind: "dayPeople"; day: number; people: number };
 
-/** Wendet eine Änderung aus dem Tagesdialog an (Ersetzen, Entfernen oder Hinzufügen). */
+/** Wendet eine Änderung aus dem Tagesdialog an (Ersetzen, Entfernen, Hinzufügen oder Personen). */
 export function applyDayEdit(plan: MonthPlan, edit: DayEdit, ctx: DayEditContext): DayEditResult {
   switch (edit.kind) {
     case "replace":
@@ -87,12 +164,22 @@ export function applyDayEdit(plan: MonthPlan, edit: DayEdit, ctx: DayEditContext
       return removeMeal(plan, edit.slot, ctx);
     case "add":
       return addMeal(plan, edit.slot, edit.recipe, ctx);
+    case "people":
+      return setMealPeople(plan, edit.slot, edit.people, ctx);
+    case "dayPeople":
+      return setDayPeople(plan, edit.day, edit.people, ctx);
   }
 }
 
+/** Woche, in der ein Tag (ab Planbeginn) liegt; -1, wenn er nicht im Plan liegt. */
+function weekIndex(plan: MonthPlan, day: number): number {
+  if (!Number.isInteger(day)) return -1;
+  return plan.weeks.findIndex((week) => day >= week.startDay && day < week.startDay + week.days);
+}
+
 function editDay(plan: MonthPlan, slot: MealSlot, recipe: Recipe | null, ctx: DayEditContext, add = false): DayEditResult {
-  const w = plan.weeks.findIndex((week) => slot.day >= week.startDay && slot.day < week.startDay + week.days);
-  if (w < 0 || !Number.isInteger(slot.day)) return { refused: "outside" };
+  const w = weekIndex(plan, slot.day);
+  if (w < 0) return { refused: "outside" };
   if (slot.day < ctx.todayIndex) return { refused: "past" };
   const week = plan.weeks[w]!;
   const index = week.meals.findIndex((m) => m.day === slot.day && m.mealType === slot.mealType);
@@ -108,15 +195,16 @@ function editDay(plan: MonthPlan, slot: MealSlot, recipe: Recipe | null, ctx: Da
   if (recipe) {
     const kcal = recipeNutrients(recipe, ctx.ingredients).kcal;
     const sameDay = week.meals.filter((m) => m.day === slot.day);
+    // Portion je Person: Gäste (`MonthPlan.slotPeople`) bekommen dieselbe wie alle anderen.
     const factor = old
       ? portionFactor(old.nutrientsPerPortion.kcal / Math.max(kcal, 1))
-      : portionFactor(sameDay.length > 0 ? sameDay.reduce((sum, m) => sum + m.portions / ctx.people, 0) / sameDay.length : 1);
+      : portionFactor(sameDay.length > 0 ? sameDay.reduce((sum, m) => sum + m.portions / peopleAt(plan, m, ctx.people), 0) / sameDay.length : 1);
     added = {
       day: slot.day,
       mealType: slot.mealType,
       recipeId: recipe.id,
       recipeName: recipe.name,
-      portions: factor * ctx.people,
+      portions: factor * peopleAt(plan, slot, ctx.people),
       nutrientsPerPortion: roundNutrients(recipeNutrients(recipe, ctx.ingredients), factor),
       locked: true,
       extras: [],
@@ -414,3 +502,4 @@ function bySlot(a: string, b: string): number {
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const round2 = (n: number) => Math.round(n * 100) / 100;
+const round3 = (n: number) => Math.round(n * 1000) / 1000;

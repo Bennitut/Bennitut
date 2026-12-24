@@ -3,11 +3,22 @@ import { before, describe, it } from "node:test";
 import { keepsAfterPlan } from "../../server/src/planner/zeroWastePlanner";
 import { INGREDIENTS, MONTH_WEEKS, RECIPES, planMonth, type PlanRequest } from "../src/lib/catalog";
 import { addDays } from "../src/lib/dates";
-import { addMeal, removeMeal, replaceMeal, replanWeek, weekStartPantry, type DayEditContext, type DayEditResult } from "../src/lib/dayEdit";
+import {
+  addMeal,
+  applyDayEdit,
+  removeMeal,
+  replaceMeal,
+  replanWeek,
+  setDayPeople,
+  setMealPeople,
+  weekStartPantry,
+  type DayEditContext,
+  type DayEditResult,
+} from "../src/lib/dayEdit";
 import { addToPantry, aggregatePantry, consumeMeal, totalOf, type StockItem } from "../src/lib/pantry";
 import { planOptions } from "../src/lib/profile";
 import { mealKey } from "../src/lib/replan";
-import type { Ingredient, MealType, MonthPlan, PlannedMeal, Recipe, Settings, WeekPlan } from "../src/lib/types";
+import { MAX_MEAL_PEOPLE, MEAL_TYPES, type Ingredient, type MealType, type MonthPlan, type PlannedMeal, type Recipe, type Settings, type WeekPlan } from "../src/lib/types";
 import { ingredient, recipe, settings } from "./fixtures";
 
 // V4.2 Teil 1: Gerichte einzelner Tage ändern – ersetzen, entfernen, hinzufügen –, ohne dass sich andere Tage ändern.
@@ -612,5 +623,242 @@ describe("Rest der Woche neu berechnen (V4.2 Teil 3b)", () => {
     const copy = structuredClone(changed);
     weekReplan(changed, 3, 2);
     assert.deepEqual(changed, copy);
+  });
+});
+
+// V4.3 Teil 1: Gäste einladen – für eine Mahlzeit oder einen ganzen Tag mehr (oder weniger) Personen als in den
+// Einstellungen. Jede Person bekommt dieselbe Portion: Portionen und Einkaufsliste wachsen mit, die Kalorien je Person
+// (und damit, was beim Abhaken ins Tagebuch kommt) bleiben.
+
+describe("Gäste: Personen je Mahlzeit bzw. Tag (V4.3 Teil 1)", () => {
+  const answers = settings({ people: 2 });
+  let plan: MonthPlan;
+
+  before(() => {
+    plan = planFor(answers);
+  });
+
+  /** Ein Gericht ab Tag `from` ohne Resteverwertung (seine Kalorien je Person bleiben dann genau gleich). */
+  const plainMeal = (p: MonthPlan, from: number) => allMeals(p).find((m) => m.day >= from && m.extras.length === 0)!;
+  const near = (actual: number, expected: number, what: string) => assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} statt ${expected}`);
+  const neededOf = (week: WeekPlan, id: string) => week.shoppingList.find((i) => i.ingredientId === id)?.needed ?? 0;
+  const weekOf = (p: MonthPlan, day: number) => p.weeks.findIndex((w) => day >= w.startDay && day < w.startDay + w.days);
+
+  it("eine Mahlzeit für sechs statt zwei Personen: dieselbe Portion je Person, die Einkaufsliste kauft für alle ein", () => {
+    const old = plainMeal(plan, 5);
+    const slot = { day: old.day, mealType: old.mealType };
+    const next = edited(setMealPeople(plan, slot, 6, context()));
+    const meal = at(next, slot.day, slot.mealType)!;
+    near(meal.portions, old.portions * 3, "Portionen");
+    // Alles andere am Gericht bleibt – auch die Kalorien je Person, die beim Abhaken ins Tagebuch kommen.
+    assert.deepEqual({ ...meal, portions: 0 }, { ...old, portions: 0 });
+    assert.deepEqual(next.slotPeople, { [mealKey(slot)]: 6 });
+    assertOtherDaysUnchanged(plan, next, slot.day);
+    const sameDayOthers = (p: MonthPlan) => allMeals(p).filter((m) => m.day === slot.day && m.mealType !== slot.mealType);
+    assert.deepEqual(sameDayOthers(next), sameDayOthers(plan));
+    const w = weekOf(plan, slot.day);
+    assert.deepEqual(next.weeks[w]!.dailyKcalPerPerson, plan.weeks[w]!.dailyKcalPerPerson, "Kalorien je Person");
+    for (const ri of catalogRecipes.get(old.recipeId)!.ingredients) {
+      const more = neededOf(next.weeks[w]!, ri.ingredientId) - neededOf(plan.weeks[w]!, ri.ingredientId);
+      assert.ok(Math.abs(more - ri.amount * old.portions * 2) <= TOLERANCE, `${ri.ingredientId}: ${more} mehr`);
+    }
+    assertConsistent(next, []);
+    assertCookable(next, []);
+  });
+
+  it("zurück auf die Zahl aus den Einstellungen: Gericht und Einkaufsliste sind wieder wie vorher", () => {
+    const old = plainMeal(plan, 5);
+    const slot = { day: old.day, mealType: old.mealType };
+    const back = edited(setMealPeople(edited(setMealPeople(plan, slot, 6, context())), slot, 2, context()));
+    assert.ok(!("slotPeople" in back), "keine Personen je Platz mehr");
+    assert.deepEqual(at(back, slot.day, slot.mealType), old);
+    back.weeks.forEach((week, w) => {
+      const before = plan.weeks[w]!;
+      const packs = (list: WeekPlan["shoppingList"]) => list.map((i) => [i.ingredientId, i.packs]);
+      assert.deepEqual(packs(week.shoppingList), packs(before.shoppingList), `Woche ${w + 1}`);
+      for (const item of week.shoppingList) {
+        assert.ok(Math.abs(item.needed - neededOf(before, item.ingredientId)) <= TOLERANCE, `Woche ${w + 1}, ${item.ingredientId}`);
+      }
+    });
+    assertConsistent(back, []);
+  });
+
+  it("weniger Personen (nur ich): kleinere Menge für den Tisch, die Liste braucht weniger", () => {
+    const old = plainMeal(plan, 6);
+    const slot = { day: old.day, mealType: old.mealType };
+    const next = edited(setMealPeople(plan, slot, 1, context()));
+    near(at(next, slot.day, slot.mealType)!.portions, old.portions / 2, "Portionen");
+    assert.deepEqual(next.slotPeople, { [mealKey(slot)]: 1 });
+    const w = weekOf(plan, slot.day);
+    for (const ri of catalogRecipes.get(old.recipeId)!.ingredients) {
+      const less = neededOf(plan.weeks[w]!, ri.ingredientId) - neededOf(next.weeks[w]!, ri.ingredientId);
+      assert.ok(Math.abs(less - (ri.amount * old.portions) / 2) <= TOLERANCE, `${ri.ingredientId}: ${less} weniger`);
+    }
+    assertConsistent(next, []);
+    assertCookable(next, []);
+  });
+
+  it("mit Resteverwertung: das Gericht verwertet dann keine Reste mehr – die Liste kauft nichts nur dafür –, Kalorien je Person ohne die Reste", () => {
+    const old = allMeals(plan).find((m) => m.day >= 1 && m.extras.length > 0);
+    assert.ok(old, "kein Gericht mit Resteverwertung im Plan");
+    const slot = { day: old.day, mealType: old.mealType };
+    const next = edited(setMealPeople(plan, slot, 4, context()));
+    const meal = at(next, slot.day, slot.mealType)!;
+    near(meal.portions, old.portions * 2, "Portionen");
+    assert.deepEqual(meal.extras, []);
+    assert.equal(meal.nutrientsPerPortion.kcal, Math.round(recipeKcal(catalogRecipes.get(old.recipeId)!) * (old.portions / 2)));
+    const w = weekOf(plan, slot.day);
+    const kcal = allMeals(next).filter((m) => m.day === slot.day).reduce((s, m) => s + m.nutrientsPerPortion.kcal, 0);
+    assert.ok(Math.abs(next.weeks[w]!.dailyKcalPerPerson[slot.day - next.weeks[w]!.startDay]! - kcal) <= 1, "Kalorien des Tages");
+    assertOtherDaysUnchanged(plan, next, slot.day);
+    assertConsistent(next, []);
+    assertCookable(next, []);
+  });
+
+  it("ein ganzer Tag für Gäste: alle Mahlzeiten des Tages, Gegessenes bleibt, wie es war", () => {
+    const next = edited(setDayPeople(plan, 7, 5, context({ eaten: ["7:breakfast"] })));
+    assert.deepEqual(next.slotPeople, { "7:lunch": 5, "7:dinner": 5 });
+    assert.deepEqual(at(next, 7, "breakfast"), at(plan, 7, "breakfast"));
+    for (const mealType of ["lunch", "dinner"] as const) near(at(next, 7, mealType)!.portions, at(plan, 7, mealType)!.portions * 2.5, mealType);
+    assertOtherDaysUnchanged(plan, next, 7);
+    assertConsistent(next, []);
+    assertCookable(next, []);
+  });
+
+  it("ein ganzer Tag merkt sich die Personen auch für Mahlzeiten, die erst dazukommen (z. B. Frühstück für Gäste)", () => {
+    const twoMeals = planFor(settings({ people: 2, mealTypes: ["lunch", "dinner"] }));
+    const guests = edited(setDayPeople(twoMeals, 12, 6, context()));
+    assert.deepEqual(guests.slotPeople, { "12:breakfast": 6, "12:lunch": 6, "12:dinner": 6 });
+    const choice = RECIPES.find((r) => r.mealTypes.includes("breakfast"))!;
+    const next = edited(addMeal(guests, { day: 12, mealType: "breakfast" }, choice, context()));
+    const perPerson = Math.round(((at(twoMeals, 12, "lunch")!.portions + at(twoMeals, 12, "dinner")!.portions) / 2 / 2) * 20) / 20;
+    near(at(next, 12, "breakfast")!.portions, perPerson * 6, "Portionen des Frühstücks");
+    assertConsistent(next, []);
+    assertCookable(next, []);
+  });
+
+  it("Ersetzen an einem Platz mit Gästen: das neue Gericht ist auch für alle; Entfernen merkt sich die Zahl fürs Hinzufügen", () => {
+    const old = plainMeal(plan, 3);
+    const slot = { day: old.day, mealType: old.mealType };
+    const key = mealKey(slot);
+    const guests = edited(setMealPeople(plan, slot, 6, context()));
+    const choice = RECIPES.find((r) => r.mealTypes.includes(slot.mealType) && r.id !== old.recipeId)!;
+    const replaced = edited(replaceMeal(guests, slot, choice, context()));
+    const factor = Math.round(Math.min(1.5, Math.max(0.7, old.nutrientsPerPortion.kcal / recipeKcal(choice))) * 20) / 20;
+    near(at(replaced, slot.day, slot.mealType)!.portions, factor * 6, "Portionen nach dem Ersetzen");
+    assert.equal(at(replaced, slot.day, slot.mealType)!.nutrientsPerPortion.kcal, Math.round(recipeKcal(choice) * factor));
+    assert.deepEqual(replaced.slotPeople, { [key]: 6 });
+    assertConsistent(replaced, []);
+    assertCookable(replaced, []);
+    const removed = edited(removeMeal(guests, slot, context()));
+    assert.deepEqual([removed.skipped, removed.slotPeople], [[key], { [key]: 6 }]);
+    const added = edited(addMeal(removed, slot, choice, context()));
+    const others = allMeals(removed).filter((m) => m.day === slot.day);
+    const perPerson = Math.round((others.reduce((s, m) => s + m.portions / 2, 0) / others.length) * 20) / 20;
+    near(at(added, slot.day, slot.mealType)!.portions, perPerson * 6, "Portionen nach dem Hinzufügen");
+    assertConsistent(added, []);
+    assertCookable(added, []);
+  });
+
+  it("Hinzufügen an einem Tag mit Gästen: die Portion je Person wie bei den übrigen Gerichten des Tages", () => {
+    const guests = edited(setDayPeople(plan, 10, 6, context()));
+    const removed = edited(removeMeal(guests, { day: 10, mealType: "lunch" }, context()));
+    const choice = RECIPES.find((r) => r.mealTypes.includes("lunch") && r.id !== at(plan, 10, "lunch")!.recipeId)!;
+    const added = edited(addMeal(removed, { day: 10, mealType: "lunch" }, choice, context()));
+    const others = allMeals(removed).filter((m) => m.day === 10);
+    const perPerson = Math.round((others.reduce((s, m) => s + m.portions / 6, 0) / others.length) * 20) / 20;
+    near(at(added, 10, "lunch")!.portions, perPerson * 6, "Portionen");
+    assertConsistent(added, []);
+  });
+
+  it("eine Serie von Änderungen mit Gästen: jede Woche passt danach zu ihren Gerichten und ist kochbar", () => {
+    const pantry = addToPantry([], [{ ingredientId: "kartoffeln", amount: 1500 }], "2026-11-22");
+    let next = planFor(answers, pantry);
+    const rnd = random(11);
+    let guestChanges = 0;
+    for (let step = 0; step < 40; step++) {
+      const day = Math.floor(rnd() * 30);
+      const mealType = MEAL_TYPES[Math.floor(rnd() * 3)]!;
+      const people = 1 + Math.floor(rnd() * 8);
+      const choices = RECIPES.filter((r) => r.mealTypes.includes(mealType));
+      const choice = choices[Math.floor(rnd() * choices.length)]!;
+      const slot = { day, mealType };
+      const action = rnd();
+      let result: DayEditResult;
+      if (action < 0.3) result = setMealPeople(next, slot, people, context());
+      else if (action < 0.45) result = setDayPeople(next, day, people, context());
+      else if (at(next, day, mealType)) result = action < 0.8 ? replaceMeal(next, slot, choice, context()) : removeMeal(next, slot, context());
+      else result = addMeal(next, slot, choice, context());
+      if (action < 0.45) guestChanges++;
+      next = edited(result);
+      assertConsistent(next, pantry);
+      // Jedes Gericht hat eine Portion je Person, wie sie der Planer gibt – gerechnet mit den Personen seines Platzes.
+      for (const m of allMeals(next)) {
+        const perPerson = m.portions / (next.slotPeople?.[mealKey(m)] ?? 2);
+        assert.ok(perPerson >= 0.7 - 1e-9 && perPerson <= 1.5 + 1e-9, `Schritt ${step}, ${mealKey(m)}: ${perPerson} Portionen je Person`);
+      }
+      for (const [key, n] of Object.entries(next.slotPeople ?? {})) {
+        assert.ok(Number.isInteger(n) && n >= 1 && n <= MAX_MEAL_PEOPLE && n !== 2, `Schritt ${step}, ${key}: ${n} Personen`);
+      }
+    }
+    assert.ok(guestChanges >= 10, `nur ${guestChanges} Änderungen der Personen`);
+    assert.ok(Object.keys(next.slotPeople ?? {}).length > 0, "am Ende Plätze mit Gästen");
+    assertCookable(next, pantry);
+  });
+});
+
+describe("Was beim Ändern der Personen nicht geht (V4.3 Teil 1)", () => {
+  const answers = settings({ people: 2 });
+  let plan: MonthPlan;
+
+  before(() => {
+    plan = planFor(answers);
+  });
+
+  it("vergangene Tage, Gegessenes, Tage außerhalb des Plans und ungültige Zahlen", () => {
+    const ctx = context({ todayIndex: 3, eaten: ["5:lunch"] });
+    assert.deepEqual(setMealPeople(plan, { day: 2, mealType: "lunch" }, 6, ctx), { refused: "past" });
+    assert.deepEqual(setDayPeople(plan, 2, 6, ctx), { refused: "past" });
+    assert.deepEqual(setMealPeople(plan, { day: 5, mealType: "lunch" }, 6, ctx), { refused: "eaten" });
+    const days = MONTH_WEEKS.reduce((a, b) => a + b, 0);
+    assert.deepEqual(setMealPeople(plan, { day: days, mealType: "lunch" }, 6, ctx), { refused: "outside" });
+    assert.deepEqual(setDayPeople(plan, -1, 6, ctx), { refused: "outside" });
+    assert.deepEqual(setDayPeople(plan, 4.5, 6, ctx), { refused: "outside" });
+    for (const n of [0, -2, 2.5, MAX_MEAL_PEOPLE + 1, Number.NaN]) {
+      assert.deepEqual(setMealPeople(plan, { day: 4, mealType: "lunch" }, n, ctx), { refused: "invalid" }, String(n));
+      assert.deepEqual(setDayPeople(plan, 4, n, ctx), { refused: "invalid" }, String(n));
+    }
+    // Heute geht, die übrigen Mahlzeiten eines Tages mit Gegessenem auch – bis zur Höchstzahl.
+    assert.ok("plan" in setMealPeople(plan, { day: 3, mealType: "lunch" }, MAX_MEAL_PEOPLE, ctx));
+    assert.ok("plan" in setMealPeople(plan, { day: 5, mealType: "dinner" }, 6, ctx));
+  });
+
+  it("dieselbe Zahl wie bisher ändert nichts", () => {
+    assert.deepEqual(setMealPeople(plan, { day: 4, mealType: "lunch" }, 2, context()), { plan });
+    const guests = edited(setMealPeople(plan, { day: 4, mealType: "lunch" }, 6, context()));
+    assert.deepEqual(setMealPeople(guests, { day: 4, mealType: "lunch" }, 6, context()), { plan: guests });
+  });
+
+  it("ein Gericht, dessen Rezept es nicht mehr gibt, behält seine Personen – die Liste ließe sich nicht nachrechnen", () => {
+    const old = at(plan, 6, "dinner")!;
+    const ctx = context({ recipe: (id) => (id === old.recipeId ? undefined : catalogRecipes.get(id)) });
+    assert.deepEqual(setMealPeople(plan, { day: 6, mealType: "dinner" }, 6, ctx), { refused: "unknown" });
+    // Für den ganzen Tag: die übrigen Mahlzeiten schon.
+    const next = edited(setDayPeople(plan, 6, 6, ctx));
+    assert.deepEqual(at(next, 6, "dinner"), old);
+    assert.deepEqual(next.slotPeople, { "6:breakfast": 6, "6:lunch": 6 });
+  });
+
+  it("ändert den Plan nicht, den es bekommt", () => {
+    const copy = structuredClone(plan);
+    edited(setMealPeople(plan, { day: 8, mealType: "dinner" }, 6, context()));
+    edited(setDayPeople(plan, 9, 4, context()));
+    assert.deepEqual(plan, copy);
+  });
+
+  it("geht wie die übrigen Änderungen über den Tagesdialog (applyDayEdit)", () => {
+    const slot = { day: 8, mealType: "lunch" as const };
+    assert.deepEqual(applyDayEdit(plan, { kind: "people", slot, people: 6 }, context()), setMealPeople(plan, slot, 6, context()));
+    assert.deepEqual(applyDayEdit(plan, { kind: "dayPeople", day: 8, people: 6 }, context()), setDayPeople(plan, 8, 6, context()));
   });
 });
