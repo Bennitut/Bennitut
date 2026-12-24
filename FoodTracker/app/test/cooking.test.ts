@@ -1,0 +1,394 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  addTime,
+  cookSteps,
+  dueTimers,
+  formatTimer,
+  markRang,
+  pauseTimer,
+  resumeTimer,
+  startTimer,
+  stopTimer,
+  timeMentions,
+  timerLeft,
+  timerState,
+  type CookTimer,
+} from "../src/lib/cooking";
+import { INGREDIENTS, RECIPES } from "../src/lib/catalog";
+import { portionAmounts } from "../src/lib/recipeAmounts";
+import { localizeRecipe, stepsLanguage } from "../src/lib/recipeText";
+import type { Ingredient, Recipe } from "../src/lib/types";
+import { recipe } from "./fixtures";
+
+// V5.1 Teil 1: Logik für den Kochmodus – Zeitangaben in den Schritten werden zu Timern, jeder Schritt kennt seine
+// Zutaten (mit den Mengen, die das Rezept gerade zeigt), mehrere Timer laufen gleichzeitig über ihre Endzeit.
+
+const ingredients = new Map<string, Ingredient>(INGREDIENTS.map((i) => [i.id, i]));
+const catalog = (id: string): Recipe => {
+  const r = RECIPES.find((x) => x.id === id);
+  assert.ok(r, `Rezept ${id} fehlt im Katalog`);
+  return r;
+};
+
+/** Gefundene Zeitangaben als [Text, Sekunden, längere Sekunden einer Spanne]. */
+const found = (text: string) =>
+  timeMentions(text).map((m) => [text.slice(m.start, m.end), m.seconds, m.maxSeconds ?? null] as const);
+
+describe("Kochmodus: Zeitangaben im Text", () => {
+  it("findet Minuten, Stunden und Sekunden auf Deutsch", () => {
+    assert.deepEqual(found("Haferflocken mit Milch aufkochen und bei schwacher Hitze 5 Minuten köcheln lassen."), [["5 Minuten", 300, null]]);
+    assert.deepEqual(found("Teig kneten und 1 Stunde gehen lassen."), [["1 Stunde", 3600, null]]);
+    assert.deepEqual(found("knapp unter dem Siedepunkt etwa 2 Stunden weich garen"), [["2 Stunden", 7200, null]]);
+    assert.deepEqual(found("30 Sekunden rühren, dann 1 Min. ruhen lassen"), [["30 Sekunden", 30, null], ["1 Min.", 60, null]]);
+    assert.deepEqual(found("Zugedeckt 90 Minuten schmoren"), [["90 Minuten", 5400, null]]);
+    assert.deepEqual(found("1 Std. 30 Min. backen"), [["1 Std. 30 Min.", 5400, null]]);
+  });
+
+  it("findet mehrere Zeitangaben in einem Schritt, jede für sich", () => {
+    assert.deepEqual(found("Gemüse 8 Minuten darin garen, Garnelen 3 Minuten mitziehen lassen."), [
+      ["8 Minuten", 480, null],
+      ["3 Minuten", 180, null],
+    ]);
+  });
+
+  it("nimmt bei einer Spanne die kürzere Zeit und merkt sich die längere", () => {
+    assert.deepEqual(found("Bei 250 °C 10–12 Minuten knusprig backen."), [["10–12 Minuten", 600, 720]]);
+    assert.deepEqual(found("10 bis 15 Minuten ziehen lassen"), [["10 bis 15 Minuten", 600, 900]]);
+    assert.deepEqual(found("Bake at 250 °C for 10-12 minutes until crisp."), [["10-12 minutes", 600, 720]]);
+    assert.deepEqual(found("Cook for 10 to 12 minutes."), [["10 to 12 minutes", 600, 720]]);
+  });
+
+  it("versteht Kommazahlen, Brüche und Wörter", () => {
+    assert.deepEqual(found("1,5 Stunden schmoren"), [["1,5 Stunden", 5400, null]]);
+    assert.deepEqual(found("1½ Stunden schmoren"), [["1½ Stunden", 5400, null]]);
+    assert.deepEqual(found("eine halbe Stunde ruhen lassen"), [["eine halbe Stunde", 1800, null]]);
+    assert.deepEqual(found("eine Viertelstunde quellen lassen"), [["eine Viertelstunde", 900, null]]);
+    assert.deepEqual(found("nach einer halben Stunde wenden"), [["einer halben Stunde", 1800, null]]);
+    assert.deepEqual(found("zwei Minuten rühren"), [["zwei Minuten", 120, null]]);
+    assert.deepEqual(found("Leave to rest for half an hour."), [["half an hour", 1800, null]]);
+    assert.deepEqual(found("Stir for a minute."), [["a minute", 60, null]]);
+    assert.deepEqual(found("Simmer for 1.5 hours."), [["1.5 hours", 5400, null]]);
+  });
+
+  it("versteht Englisch, Französisch, Italienisch und Spanisch", () => {
+    assert.deepEqual(found("Simmer the oats in the milk for 5 minutes."), [["5 minutes", 300, null]]);
+    assert.deepEqual(found("Leave to rise for 1 hour, then bake for 25 mins."), [["1 hour", 3600, null], ["25 mins.", 1500, null]]);
+    assert.deepEqual(found("Roast for 1 hr 15 min."), [["1 hr 15 min.", 4500, null]]);
+    assert.deepEqual(found("Laisser mijoter 20 minutes, puis cuire 1 h 30 au four."), [["20 minutes", 1200, null], ["1 h 30", 5400, null]]);
+    assert.deepEqual(found("Laisser reposer une demi-heure."), [["une demi-heure", 1800, null]]);
+    assert.deepEqual(found("Cuire de 10 à 12 minutes."), [["10 à 12 minutes", 600, 720]]);
+    assert.deepEqual(found("Cuocere per 10 minuti, poi lasciar riposare 2 ore."), [["10 minuti", 600, null], ["2 ore", 7200, null]]);
+    assert.deepEqual(found("Lasciare lievitare mezz'ora."), [["mezz'ora", 1800, null]]);
+    assert.deepEqual(found("Lasciare lievitare un'ora."), [["un'ora", 3600, null]]);
+    assert.deepEqual(found("Cocer 10 minutos y dejar reposar 30 segundos."), [["10 minutos", 600, null], ["30 segundos", 30, null]]);
+    assert.deepEqual(found("Hornear media hora."), [["media hora", 1800, null]]);
+    assert.deepEqual(found("Cocinar entre 10 y 12 minutos."), [["10 y 12 minutos", 600, 720]]);
+    assert.deepEqual(found("Guisar 1 hora y 20 minutos."), [["1 hora y 20 minutos", 4800, null]]);
+  });
+
+  it("übersieht Temperaturen, Mengen, Tage, „über Nacht“ und Wörter wie „Minze“", () => {
+    assert.deepEqual(found("Mit 250 ml Wasser und 200 g Reis bei 180 °C backen."), []);
+    assert.deepEqual(found("Über Nacht quellen lassen."), []);
+    assert.deepEqual(found("Chill overnight and top with blueberries."), []);
+    assert.deepEqual(found("Hält 2–3 Tage im Kühlschrank."), []);
+    assert.deepEqual(found("Minze hacken und mit 2 Minzblättern garnieren."), []);
+    assert.deepEqual(found("Add 2 min. of your time"), [["2 min.", 120, null]]);
+    assert.deepEqual(found("Leave for a few minutes."), []);
+  });
+
+  it("macht aus mehr als 12 Stunden keinen Timer", () => {
+    assert.deepEqual(found("24 Stunden marinieren."), []);
+    assert.deepEqual(found("12 Stunden garen."), [["12 Stunden", 43200, null]]);
+  });
+
+  it("findet die Zeitangaben aller Katalogrezepte auf Deutsch und Englisch", () => {
+    let mentions = 0;
+    for (const r of RECIPES) {
+      for (const language of ["de", "en"]) {
+        for (const step of localizeRecipe(r, language).steps) {
+          const digits = step.match(/\d+(?:[–-]\d+)?\s*(?:Minuten|Stunden?|minutes|hours?)\b/g) ?? [];
+          const times = timeMentions(step);
+          assert.equal(times.length, digits.length, `${r.id} (${language}): „${step}“`);
+          mentions += times.length;
+        }
+      }
+    }
+    assert.ok(mentions > 400, `nur ${mentions} Zeitangaben`);
+  });
+});
+
+describe("Kochmodus: Anzeige der Timer", () => {
+  it("zeigt Minuten und Sekunden, ab einer Stunde auch Stunden", () => {
+    assert.equal(formatTimer(600_000), "10:00");
+    assert.equal(formatTimer(65_000), "1:05");
+    assert.equal(formatTimer(3_599_000), "59:59");
+    assert.equal(formatTimer(3_600_000), "1:00:00");
+    assert.equal(formatTimer(5_400_000), "1:30:00");
+  });
+
+  it("rundet angebrochene Sekunden auf, damit 0:00 erst am Ende steht", () => {
+    assert.equal(formatTimer(59_001), "1:00");
+    assert.equal(formatTimer(400), "0:01");
+    assert.equal(formatTimer(0), "0:00");
+    assert.equal(formatTimer(-5_000), "0:00");
+  });
+});
+
+describe("Kochmodus: mehrere Timer gleichzeitig", () => {
+  const T0 = 1_000_000;
+  const one = (timers: CookTimer[], id: string) => {
+    const timer = timers.find((t) => t.id === id);
+    assert.ok(timer, `Timer ${id} fehlt`);
+    return timer;
+  };
+
+  it("startet einen Timer über seine Endzeit – er läuft weiter, auch wenn die App kurz schläft", () => {
+    const timers = startTimer([], { id: "0:0", step: 0, seconds: 300 }, T0);
+    assert.equal(timerState(one(timers, "0:0"), T0 + 1_000), "running");
+    assert.equal(timerLeft(one(timers, "0:0"), T0 + 1_000), 299_000);
+    assert.equal(timerLeft(one(timers, "0:0"), T0 + 200_000), 100_000);
+    assert.equal(timerState(one(timers, "0:0"), T0 + 300_000), "done");
+    assert.equal(timerLeft(one(timers, "0:0"), T0 + 400_000), 0);
+  });
+
+  it("lässt mehrere Timer nebeneinander laufen; derselbe Knopf startet seinen Timer neu", () => {
+    let timers = startTimer([], { id: "0:0", step: 0, seconds: 300 }, T0);
+    timers = startTimer(timers, { id: "2:1", step: 2, seconds: 60 }, T0 + 10_000);
+    assert.deepEqual(timers.map((t) => t.id), ["0:0", "2:1"]);
+    timers = startTimer(timers, { id: "0:0", step: 0, seconds: 300 }, T0 + 50_000);
+    assert.equal(timers.length, 2);
+    assert.equal(timerLeft(one(timers, "0:0"), T0 + 50_000), 300_000);
+  });
+
+  it("pausiert und setzt fort, ohne Zeit zu verlieren", () => {
+    let timers = startTimer([], { id: "1:0", step: 1, seconds: 600 }, T0);
+    timers = pauseTimer(timers, "1:0", T0 + 100_000);
+    assert.equal(timerState(one(timers, "1:0"), T0 + 500_000), "paused");
+    assert.equal(timerLeft(one(timers, "1:0"), T0 + 500_000), 500_000);
+    timers = resumeTimer(timers, "1:0", T0 + 500_000);
+    assert.equal(timerLeft(one(timers, "1:0"), T0 + 600_000), 400_000);
+    assert.equal(timerState(one(timers, "1:0"), T0 + 1_000_000), "done");
+  });
+
+  it("gibt eine Minute dazu – auch nach dem Ablauf, dann läuft er wieder", () => {
+    let timers = startTimer([], { id: "1:0", step: 1, seconds: 120 }, T0);
+    timers = addTime(timers, "1:0", 60, T0 + 60_000);
+    assert.equal(timerLeft(one(timers, "1:0"), T0 + 60_000), 120_000);
+    timers = markRang(timers, ["1:0"]);
+    timers = addTime(timers, "1:0", 60, T0 + 500_000);
+    assert.equal(timerState(one(timers, "1:0"), T0 + 500_000), "running");
+    assert.equal(timerLeft(one(timers, "1:0"), T0 + 500_000), 60_000);
+    assert.deepEqual(dueTimers(timers, T0 + 560_000).map((t) => t.id), ["1:0"]);
+    // Pausiert: die Minute kommt zur Restzeit.
+    timers = pauseTimer(startTimer([], { id: "2:0", step: 2, seconds: 120 }, T0), "2:0", T0 + 30_000);
+    timers = addTime(timers, "2:0", 60, T0 + 90_000);
+    assert.equal(timerLeft(one(timers, "2:0"), T0 + 200_000), 150_000);
+  });
+
+  it("meldet jeden abgelaufenen Timer genau einmal", () => {
+    let timers = startTimer([], { id: "0:0", step: 0, seconds: 60 }, T0);
+    timers = startTimer(timers, { id: "1:0", step: 1, seconds: 120 }, T0);
+    assert.deepEqual(dueTimers(timers, T0 + 59_999), []);
+    assert.deepEqual(dueTimers(timers, T0 + 60_000).map((t) => t.id), ["0:0"]);
+    timers = markRang(timers, ["0:0"]);
+    assert.deepEqual(dueTimers(timers, T0 + 90_000), []);
+    assert.deepEqual(dueTimers(timers, T0 + 130_000).map((t) => t.id), ["1:0"]);
+    // Neu gestartet klingelt er wieder.
+    timers = startTimer(timers, { id: "0:0", step: 0, seconds: 60 }, T0 + 130_000);
+    assert.deepEqual(dueTimers(timers, T0 + 190_000).map((t) => t.id), ["0:0", "1:0"]);
+  });
+
+  it("beendet einen Timer; ein pausierter klingelt nie", () => {
+    let timers = startTimer([], { id: "0:0", step: 0, seconds: 60 }, T0);
+    timers = startTimer(timers, { id: "1:0", step: 1, seconds: 60 }, T0);
+    timers = stopTimer(timers, "0:0");
+    assert.deepEqual(timers.map((t) => t.id), ["1:0"]);
+    timers = pauseTimer(timers, "1:0", T0 + 30_000);
+    assert.deepEqual(dueTimers(timers, T0 + 999_000), []);
+  });
+
+  it("lässt unbekannte Timer und doppeltes Pausieren oder Fortsetzen in Ruhe", () => {
+    const timers = startTimer([], { id: "0:0", step: 0, seconds: 60 }, T0);
+    assert.deepEqual(pauseTimer(timers, "9:9", T0 + 1_000), timers);
+    assert.deepEqual(resumeTimer(timers, "0:0", T0 + 1_000), timers);
+    const paused = pauseTimer(timers, "0:0", T0 + 10_000);
+    assert.deepEqual(pauseTimer(paused, "0:0", T0 + 20_000), paused);
+  });
+});
+
+describe("Kochmodus: Sprache der Schritte", () => {
+  it("nennt die Sprache der Zubereitung, die das Rezept zeigt – mit Rückfall auf Englisch bzw. das Original", () => {
+    const r = catalog("porridge_beeren");
+    assert.equal(stepsLanguage(r, "de"), "de");
+    assert.equal(stepsLanguage(r, "en"), "en");
+    // Französisch gibt es im Katalog nur den Namen; die Schritte kommen auf Englisch.
+    assert.equal(stepsLanguage(r, "fr"), "en");
+    const translated = { ...r, translations: { ...r.translations, fr: { name: "Porridge", steps: ["Faire cuire."] } } };
+    assert.equal(stepsLanguage(translated, "fr"), "fr");
+    const own = recipe({ id: "x", language: "it", ingredients: [], steps: ["Cuocere."] });
+    assert.equal(stepsLanguage(own, "de"), "it");
+  });
+});
+
+/** Zutaten je Schritt: [Zutaten-IDs, sonstige Zutaten] für jeden Schritt des Rezepts in der Sprache. */
+const stepsOf = (r: Recipe, language: string, lines = portionAmounts(r)) =>
+  cookSteps(localizeRecipe(r, language), stepsLanguage(r, language), lines, ingredients);
+const perStep = (r: Recipe, language: string) => stepsOf(r, language).map((s) => [s.ingredients.map((l) => l.ingredientId), s.other] as const);
+
+describe("Kochmodus: Zutaten je Schritt", () => {
+  it("ordnet die Zutaten den Schritten zu, in denen sie vorkommen – auch in der Einzahl", () => {
+    assert.deepEqual(perStep(catalog("porridge_beeren"), "de"), [
+      [["haferflocken", "milch"], []],
+      [["beeren"], ["1 Prise Zimt"]],
+    ]);
+    assert.deepEqual(perStep(catalog("joghurt_bowl"), "de"), [
+      [["apfel"], []],
+      [["joghurt", "haferflocken", "apfel"], []],
+    ]);
+  });
+
+  it("erkennt zusammengesetzte Namen wie „Vollkornbrot“ als „Brot“ und „Cherrytomaten“ als „Tomaten“", () => {
+    assert.deepEqual(perStep(catalog("avocado_brot"), "de"), [
+      [["eier"], []],
+      [["vollkornbrot", "avocado"], []],
+      [["vollkornbrot", "eier", "kirschtomaten"], []],
+    ]);
+    assert.deepEqual(perStep(catalog("avocado_brot"), "en"), [
+      [["eier"], []],
+      [["vollkornbrot", "avocado"], []],
+      [["vollkornbrot", "eier", "kirschtomaten"], []],
+    ]);
+  });
+
+  it("findet „Öl“ für Olivenöl, „Brot“ für Vollkornbrot und „Spinat“ für Babyspinat", () => {
+    assert.deepEqual(perStep(catalog("ruehrei_brot"), "de"), [
+      [["spinat", "olivenoel"], []],
+      [["eier"], []],
+      [["vollkornbrot"], []],
+    ]);
+  });
+
+  it("findet „Hähnchenwürfel“ und „des Öls“, aber nicht „1 grüne Chili“ in „Koriandergrün“", () => {
+    const r = recipe({
+      id: "test",
+      ingredients: [
+        { ingredientId: "haehnchen", amount: 150 },
+        { ingredientId: "olivenoel", amount: 10 },
+      ],
+      steps: ["Hähnchenwürfel mit der Hälfte des Öls marinieren.", "Mit Koriandergrün bestreuen.", "Chili hacken."],
+      otherIngredients: ["1 grüne Chili (optional)"],
+    });
+    assert.deepEqual(perStep(r, "de"), [
+      [["haehnchen", "olivenoel"], []],
+      [[], []],
+      [[], ["1 grüne Chili (optional)"]],
+    ]);
+  });
+
+  it("ordnet sonstige Zutaten wie Gewürze dem Schritt zu, der sie nennt", () => {
+    const r = recipe({
+      id: "test",
+      ingredients: [{ ingredientId: "linsen", amount: 80 }],
+      steps: ["Linsen mit dem Lorbeerblatt in Salzwasser kochen.", "Mit Kreuzkümmel, Salz und Pfeffer abschmecken."],
+      otherIngredients: ["2 Lorbeerblätter", "1 TL Kreuzkümmel", "Salz, Pfeffer", "1 Prise Zucker"],
+    });
+    assert.deepEqual(perStep(r, "de"), [
+      [["linsen"], ["2 Lorbeerblätter", "Salz, Pfeffer"]],
+      [[], ["1 TL Kreuzkümmel", "Salz, Pfeffer"]],
+    ]);
+  });
+
+  it("ordnet die Zutaten in Reihenfolge des Rezepts, jede einmal je Schritt, mit der Menge, die das Rezept zeigt", () => {
+    const r = recipe({
+      id: "test",
+      ingredients: [
+        { ingredientId: "zwiebel", amount: 1 },
+        { ingredientId: "tomaten", amount: 200 },
+        { ingredientId: "nudeln", amount: 100 },
+      ],
+      steps: ["Tomaten und Zwiebel würfeln, die Zwiebel in Öl anbraten.", "Nudeln kochen."],
+    });
+    const lines = [
+      { ingredientId: "zwiebel", amount: 6, extra: 0 },
+      { ingredientId: "tomaten", amount: 1200, extra: 50 },
+      { ingredientId: "nudeln", amount: 600, extra: 0 },
+    ];
+    const steps = stepsOf(r, "de", lines);
+    assert.deepEqual(steps[0]?.ingredients, [lines[0], lines[1]]);
+    assert.deepEqual(steps[1]?.ingredients, [lines[2]]);
+    assert.deepEqual(steps[0]?.text, "Tomaten und Zwiebel würfeln, die Zwiebel in Öl anbraten.");
+  });
+
+  it("verwechselt Milch nicht mit Kokosmilch und Pfeffer nicht mit Paprika", () => {
+    const r = recipe({
+      id: "test",
+      language: "en",
+      ingredients: [
+        { ingredientId: "milch", amount: 100 },
+        { ingredientId: "kokosmilch", amount: 100 },
+        { ingredientId: "paprika", amount: 1 },
+      ],
+      steps: [
+        "Warm the milk.",
+        "Stir in the coconut milk.",
+        "Slice the peppers.",
+        "Season with salt and pepper.",
+        "Chop the onion and pepper.",
+        "Toast plenty of black pepper in the butter, season with pepper.",
+      ],
+      otherIngredients: ["Salt, pepper"],
+    });
+    assert.deepEqual(perStep(r, "en"), [
+      [["milch"], []],
+      [["kokosmilch"], []],
+      [["paprika"], []],
+      [[], ["Salt, pepper"]],
+      [["paprika"], []],
+      [[], ["Salt, pepper"]],
+    ]);
+    const de = {
+      ...r,
+      language: "de",
+      steps: ["Milch erwärmen.", "Kokosmilch einrühren.", "Paprika in Streifen schneiden.", "Mit Paprikapulver würzen.", "Mit Salz, Pfeffer und Paprika abschmecken."],
+      otherIngredients: ["1 TL Paprikapulver"],
+    };
+    assert.deepEqual(perStep(de, "de"), [
+      [["milch"], []],
+      [["kokosmilch"], []],
+      [["paprika"], []],
+      [[], ["1 TL Paprikapulver"]],
+      [[], ["1 TL Paprikapulver"]],
+    ]);
+  });
+
+  it("nimmt bei Schritten in einer anderen Sprache deren Namen – hier Französisch", () => {
+    const r = recipe({
+      id: "test",
+      language: "fr",
+      ingredients: [
+        { ingredientId: "kartoffeln", amount: 200 },
+        { ingredientId: "apfel", amount: 1 },
+        { ingredientId: "kokosmilch", amount: 100 },
+      ],
+      steps: ["Éplucher les pommes de terre.", "Couper les pommes en quartiers.", "Ajouter le lait de coco et laisser mijoter 10 minutes."],
+    });
+    const steps = stepsOf(r, "fr");
+    assert.deepEqual(steps.map((s) => s.ingredients.map((l) => l.ingredientId)), [["kartoffeln"], ["apfel"], ["kokosmilch"]]);
+    assert.deepEqual(steps[2]?.timers.map((t) => t.seconds), [600]);
+  });
+
+  it("trifft in den Katalogrezepten fast alle Zutaten in mindestens einem Schritt, auf Deutsch und Englisch", () => {
+    for (const language of ["de", "en"]) {
+      let total = 0;
+      let hit = 0;
+      for (const r of RECIPES) {
+        const steps = stepsOf(r, language);
+        const seen = new Set(steps.flatMap((s) => s.ingredients.map((l) => l.ingredientId)));
+        total += r.ingredients.length;
+        hit += r.ingredients.filter((ri) => seen.has(ri.ingredientId)).length;
+      }
+      assert.ok(hit / total >= 0.9, `${language}: nur ${hit} von ${total} Zutaten in einem Schritt`);
+    }
+  });
+});
