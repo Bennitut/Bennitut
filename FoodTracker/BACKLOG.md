@@ -160,8 +160,11 @@ nach, die Kalorien je Person bleiben; in der App noch nicht sichtbar). Seit 25.1
 Woche neu berechnen“ behalten sie an ihrem Kalendertag; ohne Gäste genau wie bisher). Seit 25.12.2026, 5 Uhr ist **V4.3
 Teil 3a fertig** (Gäste im Tagesdialog – „👥 2“ je Gericht und „Personen am Tag“, Auswahl 1 bis 20 mit Hinweis zu
 Allergien der Gäste – und im Plan „· 👥 6“ mit „👥 Zurück auf …“; jede Woche merkt sich, für wie viele Personen sie
-geplant ist). **Jetzt** weiter mit **V4.3 Teil 3b** (das Rezept aus dem Plan zeigt die Mengen für alle), dann der Reihe
-nach Vorrang 5 und 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+geplant ist). Seit 25.12.2026, 7 Uhr ist **V4.3 fertig** (Teil 3b: ein Tipp aufs Gericht im Plan, unter „Heute“ oder im
+Tagesdialog öffnet das Rezept mit den Mengen für alle am Platz samt Resteverwertung, umschaltbar auf eine Portion; Gäste
+kommen mit Konto samt der Zahl jeder Woche auf dem anderen Gerät an) – **damit ist Vorrang 4 fertig**. **Jetzt** weiter
+mit **Vorrang 5** (zuerst V5.1 Kochmodus), dann Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter
+„Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -1023,7 +1026,7 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   alten Stand rot, jetzt grün; `web:account`: einen Tag später ein Gericht entfernt und die Woche neu berechnet, im Konto
   und im frischen Browser derselbe Plan mit „Frühstück entfällt“; Screenshots 14 und 15 für den Tagesbericht. Bundles für
   iOS und Android grün.
-- [ ] **V4.3 Einzelne Tage für mehr Personen planen (Gäste einladen).** Lädt Benjamin Leute ein, soll er für einen Tag
+- [x] **V4.3 Einzelne Tage für mehr Personen planen (Gäste einladen).** Lädt Benjamin Leute ein, soll er für einen Tag
   (oder eine einzelne Mahlzeit) eine andere Personenzahl angeben können als in den Einstellungen (`settings.people`),
   z. B. „Samstag Abend: 6 Personen“. Daraus folgen Portionen bzw. Mengen im Rezept dieses Tages und die Einkaufsliste;
   die Kalorien im Tagebuch zählen weiter nur Benjamins Portion. Im Plan sichtbar markieren (z. B. „👥 6“), leicht
@@ -1031,7 +1034,10 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   bekannt – nur ein Hinweis, keine Abfrage). Mit Konto abgeglichen; mit V4.2 zusammen im selben Tagesdialog.
   In drei Teilen (aufgeteilt am 25.12.2026, unten): erst die ganze Logik (Teile 1 und 2), dann der Tagesdialog (Teil 3)
   – so zeigt die App Gäste erst, wenn auch „Neu planen“, Tauschen und „Rest der Woche neu berechnen“ sie behalten. Teil 3
-  am 25.12.2026 geteilt: 3a Tagesdialog und Plan, 3b das Rezept mit den Mengen für alle und der Abgleich mit zwei Browsern.
+  am 25.12.2026 geteilt: 3a Tagesdialog und Plan, 3b das Rezept mit den Mengen für alle und der Abgleich mit zwei Browsern
+  – erledigt 25.12.2026: Alle Teile fertig – Gäste je Mahlzeit oder Tag im Tagesdialog und im Plan, Planer und Neuplanen
+  behalten sie, jede Woche kennt ihre Personenzahl, das Rezept aus dem Plan zeigt die Mengen für alle; mit Konto auf
+  allen Geräten.
 - [x] **V4.3 Teil 1: Logik in `lib/dayEdit.ts`.** Personen je Mahlzeit bzw. Tag setzen und zurücksetzen; Portionen und
   Einkaufsliste rechnen nach, die Kalorien je Person bleiben; Ersetzen und Hinzufügen kennen die Personen des Platzes; der
   Abgleich prüft sie. – erledigt 25.12.2026: `setMealPeople` und `setDayPeople` (auch als `kind: "people"` bzw.
@@ -1100,11 +1106,34 @@ Teilschritt, in dieser Reihenfolge. Fünf Sprachen, Abgleich mit Konto, Tests, W
   Kalorien je Person, nur die Einkaufsliste wächst, andere Gerichte unverändert), „· 👥 6“ und „👥 Zurück auf 1“ im Plan,
   der ganze Tag für 4 und zurück, „Neu planen“ behält die Gäste am Kalendertag, Kontrast hell und dunkel; Screenshots
   16–18 für den Tagesbericht. Bundles für iOS und Android grün.
-- [ ] **V4.3 Teil 3b: Das Rezept aus dem Plan zeigt die Mengen für alle.** Ein Tipp aufs Gericht im Plan (und im
+- [x] **V4.3 Teil 3b: Das Rezept aus dem Plan zeigt die Mengen für alle.** Ein Tipp aufs Gericht im Plan (und im
   Tagesdialog) öffnet das Rezept mit dem Platz (z. B. `/recipe/<id>?slot=4:dinner`): Zutaten für die Portionen des Plans
   samt Resteverwertung („für 6 Personen, 6,6 Portionen“), umschaltbar auf eine Portion; steht dort inzwischen ein anderes
   Gericht, wie bisher je Portion. `web:account` mit zwei Browsern (Gäste auf einem Gerät kommen samt Zahl der Woche auf
-  dem anderen an), hell und dunkel, Screenshots für den Tagesbericht. Danach ist V4.3 fertig.
+  dem anderen an), hell und dunkel, Screenshots für den Tagesbericht. Danach ist V4.3 fertig. – erledigt 25.12.2026: Ein
+  Tipp aufs Gericht im Plan, unter „Heute“ oder im Tagesdialog öffnet das Rezept mit seinem Platz
+  (`/recipe/<id>?slot=2026-12-29:breakfast`, `plannedRecipeHref` in `lib/recipeAmounts.ts`). Die Karte heißt dann
+  „Zutaten für 6 Person(en)“, darunter „📅 Di., 29.12., Frühstück · 6,3 Portion(en) laut Plan“ und der Umschalter
+  „👥 6 Person(en)“ / „1 Portion“; jede Zeile ist Rezeptmenge × Portionen plus die Resteverwertung des Gerichts
+  („♻️ davon 50 g Reste“) – genau das, was „Gegessen“ aus dem Vorrat bucht (`plannedAmounts`). Ein anderes Gericht am
+  Platz, ein leerer Platz oder ein Tag außerhalb des Plans: wie bisher je Portion. Vorläufige Entscheidungen (im PR):
+  (1) Der Link nennt den Kalendertag statt des Tags ab Planbeginn – „Neu planen“ lässt den Plan an einem anderen Tag
+  beginnen, im Browser bleibt der Link aber in der Adresse und im Verlauf. (2) Auch „Heute“ öffnet das Rezept mit dem
+  Platz (dieselben Gerichte). (3) Der Tagesdialog schließt vor dem Öffnen des Rezepts, sonst läge er darüber; „Zurück“
+  führt in den Plan (Idee unten). (4) Die Nährwerte oben im Rezept bleiben je Portion; was „Gegessen“ ins Tagebuch
+  bucht, steht wie bisher am Gericht im Plan („kcal p. P.“). (5) Der Verlauf vergangener Plan-Tage öffnet das Rezept
+  weiter je Portion (die Tage gehören oft zu einem älteren Plan). 10 App-Tests in `test/recipeAmounts.test.ts` (Link
+  schreiben und lesen, ungültige Angaben, Sonderzeichen in der Rezept-ID, Mengen mit Gästen und Resten, Personen der
+  Woche bzw. aus den Einstellungen, Reste einer Zutat, die das Rezept nicht mehr hat, anderes Gericht, leerer Platz und
+  Tage außerhalb, Kalendertag nach „Neu planen“, eine Portion, ein echter Plan mit Gästen: jede Zeile ist das, was
+  `consumeMeal` bucht) – zusammen 622; gegengeprüft mit zehn absichtlich eingebauten Fehlern (ohne Reste, Personen aus
+  den Einstellungen, anderes Gericht nicht erkannt, Tag ab festem Start, ungerundet, Reste fremder Zutaten fehlen,
+  30. Februar, Liste statt erstem Wert, Rezept-ID nicht kodiert, Wochenende), die alle auffallen. Web-Rauchtest: das
+  Frühstück mit Gästen aus dem Plan und aus dem Tagesdialog (4 Zutaten, je Zeile × 6,3 gegenüber „1 Portion“), ein
+  Gericht mit Resteverwertung („♻️ davon … Reste“, bei „1 Portion“ nicht), ein anderes Gericht am Platz je Portion,
+  Kontrast hell und dunkel; Screenshots 19 und 20 für den Tagesbericht. `web:account`: ein Gericht für sechs auf einem
+  Gerät – im Konto und im frischen Browser derselbe Plan samt Gästen und der Zahl jeder Woche, „· 👥 6“ im Plan, das
+  Rezept dort mit den Mengen für alle. Server-Tests (734) und Bundles für iOS und Android grün.
 
 ## Vorrang 5: Benjamins Auswahl vom 09.12.2026, 13:58 Uhr (im Chat per Auswahlmenü)
 
@@ -2496,6 +2525,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   nicht `people`); spürbar erst, wenn der Tagesdialog Gäste zeigt (Teil 3). Gesehen bei V4.3 Teil 1. (25.12.2026)
   Erledigt 25.12.2026: je Woche statt je Plan (`WeekPlan.people`), weil Tauschen und „Rest der Woche neu berechnen“ nur
   einen Teil des Monats mit der neuen Zahl planen; Einzelheiten bei V4.3 Teil 3a.
+- **Große Mengen lesbarer:** Im Rezept aus dem Plan stehen für viele Personen Mengen wie „1.575 ml Milch“ oder „6,3 Stk.
+  Äpfel“. Besser ab 1000 g bzw. ml in kg bzw. l („1,6 l“) und Stück auf halbe gerundet („6½ Äpfel“) – dann auch in
+  Einkaufsliste und Vorrat, damit überall dieselbe Schreibweise steht. Gesehen bei V4.3 Teil 3b. (25.12.2026)
+- **Vom Rezept zurück in den Tagesdialog:** Ein Tipp aufs Gericht im Tagesdialog schließt ihn und öffnet das Rezept;
+  „Zurück“ führt in den Plan, nicht in den Dialog. Wer für Gäste mehrere Gerichte eines Tages ansieht, öffnet den Tag
+  jedes Mal neu. Idee: den offenen Tag merken und beim Zurückkommen wieder öffnen. Gesehen bei V4.3 Teil 3b. (25.12.2026)
 - **Tauschen in der ersten Woche rechnet mit dem heutigen Vorrat:** Tauscht man ein Gericht, nachdem die erste Woche
   begonnen hat, plant der Planer die ganze Woche mit dem Vorrat von heute – so, als würde erst jetzt eingekauft. Die
   vergangenen Tage der Woche zählt er dabei mit, obwohl ihre Zutaten schon gekauft und verbraucht sind; die Liste kann
