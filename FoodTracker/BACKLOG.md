@@ -2464,8 +2464,8 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   speichert ohne neuen Plan, bleiben die Portionen im Plan für die alte Zahl; der Tagesdialog rechnet aber mit der neuen
   (`settings.people`): Ein ersetztes Gericht bekäme Portionen für die neue Zahl, Gäste (V4.3) teilten die Portionen durch
   die falsche Zahl. Besser: `MonthPlan.people` beim Planen speichern und in `lib/dayEdit.ts` vor dem Fragebogen nehmen
-  (ältere Pläne ohne die Angabe wie bisher). Mit V4.3 Teil 2 noch offen (der Plan gibt jetzt die Gäste zurück, aber nicht
-  `people`); am besten vor Teil 3, sobald der Tagesdialog Gäste zeigt. Gesehen bei V4.3 Teil 1. (25.12.2026)
+  (ältere Pläne ohne die Angabe wie bisher). Nach V4.3 Teil 2 weiter offen (der Plan gibt jetzt die Gäste zurück, aber
+  nicht `people`); spürbar erst, wenn der Tagesdialog Gäste zeigt (Teil 3). Gesehen bei V4.3 Teil 1. (25.12.2026)
 - **Tauschen in der ersten Woche rechnet mit dem heutigen Vorrat:** Tauscht man ein Gericht, nachdem die erste Woche
   begonnen hat, plant der Planer die ganze Woche mit dem Vorrat von heute – so, als würde erst jetzt eingekauft. Die
   vergangenen Tage der Woche zählt er dabei mit, obwohl ihre Zutaten schon gekauft und verbraucht sind; die Liste kann
