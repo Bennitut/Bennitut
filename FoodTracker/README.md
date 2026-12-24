@@ -556,8 +556,9 @@ Der Web-Rauchtest öffnet jede Seite in headless Chromium und spielt Fragebogen 
 abhaken und in den Vorrat buchen) → Vorrat durch, danach „Entdecken“ und Tauschen (nicht alle Fotos auf einmal;
 Gegessenes bleibt, und mit Playwrights Uhr drei Tage später auch die vergangenen Tage; zwei Tage später „Neu planen“
 stehen die alten Tage unter „🕘 Verlauf“; einen Tag später der Tagesdialog: Ersetzen mit Suche und Hinweis bei Fleisch,
-Entfernen mit Rückfrage, „… entfällt“, Hinzufügen – die Gerichte anderer Tage bleiben, wie sie waren –, danach „Neu
-planen“: „… entfällt“ und das ersetzte Gericht 🔒 bleiben an ihrem Kalendertag),
+Entfernen mit Rückfrage, „… entfällt“, Hinzufügen – die Gerichte anderer Tage bleiben, wie sie waren –, „Rest der
+Woche neu berechnen“ – beide geänderten Gerichte 🔒, der vergangene Tag, die anderen Wochen und das Startdatum bleiben –,
+danach „Neu planen“: „… entfällt“ und das ersetzte Gericht 🔒 bleiben an ihrem Kalendertag),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
 vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
@@ -582,7 +583,8 @@ danach geht nichts mehr hoch; wieder eingeschaltet gleicht die App von vorn ab),
 Einwilligung, fragt sie neu) und Konto löschen (danach ist auch das Tagebuch des Kontos weg); dazwischen Fragebogen,
 Monatsplan und zwei
 gebuchte Zeilen, die in einem frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurückkommen, und eine dort
-abgehakte Zeile, die im ersten Browser ankommt; ein älterer Server ohne `photos` (nachgestellt: lehnt ab wie bis
+abgehakte Zeile, die im ersten Browser ankommt; „Rest der Woche neu berechnen“ einen Tag später (ein Gericht entfernt,
+die Woche neu berechnet: im Konto und in einem frischen Browser derselbe Plan samt „… entfällt“); ein älterer Server ohne `photos` (nachgestellt: lehnt ab wie bis
 03.12.2026) – ein Favorit kommt an, ein neues Foto wartet, keine Anfragen in Schleife, Hinweis im Profil, nach dem
 Update des Servers kommt das Foto beim nächsten Öffnen des Profils an; danach die Einwilligung vor der KI („Nicht jetzt“ schickt nichts, „Einverstanden“
 schickt mit Einwilligung, danach keine Frage mehr, der Server lehnt Anfragen ohne ab, Widerruf im Profil, Abschnitt
@@ -662,8 +664,16 @@ verwertet der Planer darin nicht. Der Plan merkt sich, mit welchen Mahlzeiten er
 erkennt `app/src/lib/replan.ts` beim nächsten Neuplanen ein hinzugefügtes Gericht (fixiert, andere Mahlzeit) und behält
 es, auch wenn der Fragebogen die Mahlzeit nicht plant. Entfernte Plätze wandern an ihrem Kalendertag mit, auch vergangene
 (sonst füllte Tauschen sie wieder auf); fällt eine Mahlzeit aus dem Fragebogen, fallen ihre entfernten Plätze und ihre
-fixierten Gerichte weg. Ältere Pläne ohne `mealTypes` nehmen die Mahlzeiten des Fragebogens. Noch offen (Teil 3b): „Rest
-der Woche neu berechnen“ im Tagesdialog.
+fixierten Gerichte weg. Ältere Pläne ohne `mealTypes` nehmen die Mahlzeiten des Fragebogens. **„🔄 Rest der Woche neu
+berechnen“** unten im Tagesdialog (V4.2 Teil 3b, heute und später) lässt den Planer nur die Woche des Tages neu planen,
+um die Änderungen herum: Ersetztes und Hinzugefügtes bleibt fixiert, entfernte Mahlzeiten bleiben frei, Vergangenes und
+Gegessenes bleibt, und das Startdatum bleibt auch in der ersten Woche (`replanWeek` in `app/src/lib/dayEdit.ts`). Die
+Wochen davor bleiben ganz; die Wochen danach behalten ihre Gerichte und Portionen und rechnen wie nach einer Änderung im
+Tagesdialog nur die Zutaten nach, deren Vorrat zu Wochenbeginn sich geändert hat. Die erste Woche startet mit dem
+Vorrat, mit dem sie geplant wurde (aus ihrer Einkaufsliste, `weekStartPantry`), nicht mit dem heutigen – darin fehlt
+schon, was an den vergangenen Tagen gekocht wurde. KI-Wünsche gelten dabei nicht (die gibt es nur für den ganzen Monat);
+der Plan-Tab zeigt den Fortschritt, der Dialog danach „✓ Woche 2 ist neu berechnet.“. Anders als Tauschen (ab der Woche
+bis zum Monatsende) bleiben so die übrigen Wochen, wie sie sind.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
