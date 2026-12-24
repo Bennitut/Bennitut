@@ -10,6 +10,7 @@ import { Card, Chip, HeroCard, Muted, ProgressBar, Screen, useAppTheme } from ".
 import { daysBetween } from "../../lib/dates";
 import { useI18n } from "../../lib/i18n";
 import { sumNutrients, today } from "../../lib/pantry";
+import { plannedRecipeHref } from "../../lib/recipeAmounts";
 import { mealKey } from "../../lib/replan";
 import { useStore } from "../../lib/store";
 
@@ -63,7 +64,8 @@ export default function TodayScreen() {
             return (
               <View key={mealKey(meal)} style={[styles.row, { paddingVertical: 4 }]}>
                 <RecipeThumb image={image} />
-                <Pressable style={{ flex: 1, gap: 2 }} onPress={() => router.push(`/recipe/${encodeURIComponent(meal.recipeId)}`)}>
+                {/* Mit dem Platz im Plan: das Rezept zeigt die Mengen für alle, die heute mitessen (V4.3 Teil 3b). */}
+                <Pressable style={{ flex: 1, gap: 2 }} onPress={() => router.push(plannedRecipeHref(plan!.startDate, meal))}>
                   <Muted>{i18n.mealType(meal.mealType)}</Muted>
                   <Text style={styles.text}>{name}</Text>
                 </Pressable>

@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { weekOfDay } from "../lib/catalog";
@@ -8,9 +9,10 @@ import type { DayEdit, DayEditRefusal } from "../lib/dayEdit";
 import { useI18n } from "../lib/i18n";
 import { today } from "../lib/pantry";
 import { planOptions } from "../lib/profile";
+import { plannedRecipeHref } from "../lib/recipeAmounts";
 import { PAGE_SIZE, firstPage } from "../lib/recipeLists";
 import { useStore } from "../lib/store";
-import { MAX_MEAL_PEOPLE, type MealType, type Recipe } from "../lib/types";
+import { MAX_MEAL_PEOPLE, type MealType, type PlannedMeal, type Recipe } from "../lib/types";
 import { RecipeThumb } from "./RecipeThumb";
 import { Button, Chip, ChipRow, ErrorText, Input, Muted, ShowMore, useAppTheme } from "./ui";
 
@@ -25,6 +27,7 @@ type PeoplePick = { mealType: MealType | null };
  * bleiben, die Einkaufsliste rechnet nach (lib/dayEdit.ts); vergangene Tage und Gegessenes nur ansehen. Darunter
  * „Rest der Woche neu berechnen“ (Teil 3b): Der Plan-Tab plant die Woche des Tages um die Änderungen herum neu.
  * Gäste (V4.3 Teil 3a): je Gericht „👥 2“ und oben „Personen am Tag“ – Auswahl von 1 bis 20, zurück auf die Zahl der Woche.
+ * Ein Tipp aufs Gericht schließt den Dialog und öffnet das Rezept mit den Mengen für alle am Platz (Teil 3b).
  */
 export function DayDialog({
   day,
@@ -117,6 +120,14 @@ export function DayDialog({
     apply(picking.kind === "replace" ? { kind: "replace", slot, recipe } : { kind: "add", slot, recipe });
   };
 
+  /** Das Rezept mit dem Platz (lib/recipeAmounts.ts); der Dialog schließt vorher, sonst läge er über dem Rezept. */
+  const openRecipe = (meal: PlannedMeal) => {
+    if (!plan) return;
+    const href = plannedRecipeHref(plan.startDate, meal);
+    close();
+    router.push(href);
+  };
+
   const pickPeople = (next: PeoplePick) => {
     setError(null);
     setReplanned(null);
@@ -160,7 +171,12 @@ export function DayDialog({
     const recipe = recipes.get(meal.recipeId);
     return (
       <View key={slot.mealType} style={[styles.card, { gap: 8 }]}>
-        <View style={[styles.row, { justifyContent: "flex-start" }]}>
+        <Pressable
+          onPress={() => openRecipe(meal)}
+          disabled={!recipe || replanning}
+          accessibilityRole={recipe ? "button" : undefined}
+          style={[styles.row, { justifyContent: "flex-start" }]}
+        >
           <RecipeThumb image={recipe ? store.imageFor(recipe) : undefined} />
           <View style={{ flex: 1, gap: 2 }}>
             <Muted>
@@ -176,7 +192,7 @@ export function DayDialog({
             </Muted>
             {slot.eaten ? <Text style={[styles.muted, { color: colors.primary, fontWeight: "600" }]}>{t("plan.historyEaten")}</Text> : null}
           </View>
-        </View>
+        </Pressable>
         {slot.editable ? (
           <ChipRow>
             <Chip

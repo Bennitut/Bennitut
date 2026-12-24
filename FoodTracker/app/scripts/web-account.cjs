@@ -33,7 +33,9 @@
 //                                     # exportieren“ (mit Plan, Vorrat, Rezept samt Foto, Favorit und „Nur ich“-
 //                                     # Foto), „Rest der Woche neu berechnen“ (einen Tag später ein Gericht entfernt
 //                                     # und die Woche neu berechnet: im Konto und in einem frischen Browser derselbe
-//                                     # Plan), Verlauf vergangener Plan-Tage (zwei Tage später neu geplant: im
+//                                     # Plan), Gäste (ein Gericht für sechs: im Konto und im frischen Browser samt der
+//                                     # Zahl jeder Woche, „· 👥 6“, das Rezept mit den Mengen für alle), Verlauf
+//                                     # vergangener Plan-Tage (zwei Tage später neu geplant: im
 //                                     # Konto, in einem frischen Browser und im Export), „Abgleich ausschalten“ (der
 //                                     # Server löscht alles Abgeglichene samt Fotos, wieder einschalten gleicht von
 //                                     # vorn ab), Widerruf auf einem anderen Gerät (der nächste Abgleich bekommt
@@ -1206,6 +1208,60 @@ async function main() {
       if (!(await secondPage.getByText(`${mealName} entfällt`, { exact: true }).count())) failures.push(`Rest der Woche: Im frischen Browser fehlt „${mealName} entfällt“`);
       await secondContext.close();
       step(`„Rest der Woche neu berechnen“ einen Tag später: „${mealName} entfällt“ und die neu berechnete Woche im Konto und im frischen Browser, gleiches Startdatum`);
+    }
+
+    // Gäste mit dem Konto (V4.3 Teil 3b): In einer Kopie dieses Browsers einen Tag später im Tagesdialog des fünften Tages
+    // das erste Gericht für sechs Personen. Ein frischer Browser, ebenfalls einen Tag später, bekommt nach dem Anmelden
+    // denselben Plan – mit den Gästen am Platz und der Zahl, für die jede Woche geplant ist –, zeigt „· 👥 6“, und ein Tipp
+    // aufs Gericht öffnet das Rezept mit den Mengen für alle sechs.
+    {
+      const tomorrow = new Date(Date.now() + 86_400_000);
+      const planIn = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan);
+      const planOnServer = (k) => (k.plan?.changes ?? []).find((r) => r.id === "plan")?.data?.plan;
+      const guests = (plan) => JSON.stringify([plan?.slotPeople ?? null, (plan?.weeks ?? []).map((w) => w.people ?? null)]);
+      const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+      const guestPage = await guestContext.newPage();
+      guestPage.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Gäste): ${e.message}`));
+      await guestPage.clock.setFixedTime(tomorrow);
+      await guestPage.goto(`${site}/plan`, { waitUntil: "networkidle" });
+      await guestPage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+      const dialog = guestPage.getByRole("dialog");
+      // Der erste Tag ist vorbei und hat kein „✏️ Ändern“: der vierte Knopf gehört zum fünften Tag (Tag 4).
+      await guestPage.getByRole("button", { name: /✏️ Ändern$/ }).nth(3).click();
+      await dialog.getByRole("button", { name: /^Personen: \d+ – ändern$/ }).first().click();
+      await dialog.getByRole("button", { name: "6", exact: true }).click();
+      await guestPage.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.slotPeople ?? {}).includes(6), null, { timeout: 10_000 });
+      const withGuests = await planIn(guestPage);
+      const slotKey = Object.keys(withGuests.slotPeople ?? {}).find((k) => withGuests.slotPeople[k] === 6);
+      if (!slotKey?.startsWith("4:") || withGuests.weeks.some((w) => !Number.isInteger(w.people))) {
+        failures.push(`Gäste: Platz ${slotKey}, Wochen für ${JSON.stringify(withGuests.weeks.map((w) => w.people))} Personen`);
+      }
+      const stored = planOnServer(await waitForServer((k) => guests(planOnServer(k)) === guests(withGuests)));
+      if (guests(stored) !== guests(withGuests)) failures.push(`Gäste: im Konto ${guests(stored)} statt ${guests(withGuests)}`);
+      await guestContext.close();
+
+      const freshContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+      const freshPage = await freshContext.newPage();
+      freshPage.on("pageerror", (e) => failures.push(`JavaScript-Fehler (frischer Browser, Gäste): ${e.message}`));
+      await freshPage.clock.setFixedTime(tomorrow);
+      await freshPage.goto(`${site}/plan`, { waitUntil: "networkidle" });
+      await freshPage.getByText("Du nutzt FoodTracker schon auf einem anderen Gerät?", { exact: false }).first().waitFor({ timeout: 10_000 });
+      await freshPage.getByRole("button", { name: "Anmelden", exact: true }).click();
+      await freshPage.waitForURL(/\/login$/);
+      await freshPage.getByLabel("E-Mail", { exact: true }).fill(email);
+      await freshPage.getByLabel("Passwort", { exact: true }).fill(second);
+      await freshPage.getByRole("button", { name: "Anmelden", exact: true }).last().click();
+      await freshPage.getByText(/^Woche 1/).first().waitFor({ timeout: 15_000 });
+      const sixAtDish = freshPage.getByText(/ · 👥 6$/).first();
+      await sixAtDish.waitFor({ timeout: 10_000 }).catch(() => failures.push("Gäste: Im frischen Browser fehlt „· 👥 6“ im Plan"));
+      const arrived = await planIn(freshPage);
+      if (guests(arrived) !== guests(withGuests)) failures.push(`Gäste: im frischen Browser ${guests(arrived)} statt ${guests(withGuests)}`);
+      if (await sixAtDish.count()) {
+        await sixAtDish.click();
+        await freshPage.getByText("Zutaten für 6 Person(en)", { exact: true }).waitFor({ timeout: 10_000 }).catch(() => failures.push("Gäste: Im frischen Browser zeigt das Rezept nicht die Mengen für 6"));
+      }
+      await freshContext.close();
+      step(`Gäste mit dem Konto: ${slotKey} für 6 auf einem Gerät – im Konto und im frischen Browser derselbe Plan mit den Gästen und der Zahl jeder Woche, „· 👥 6“ im Plan, das Rezept mit den Mengen für alle`);
     }
 
     // Verlauf vergangener Plan-Tage mit dem Konto (V4.1 Teil 3): In einer Kopie dieses Browsers zwei Tage später

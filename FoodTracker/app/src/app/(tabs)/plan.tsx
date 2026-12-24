@@ -16,6 +16,7 @@ import { useI18n } from "../../lib/i18n";
 import { aggregatePantry, today } from "../../lib/pantry";
 import { pastPlanDays, type PastMeal } from "../../lib/planHistory";
 import { planOptions } from "../../lib/profile";
+import { plannedRecipeHref } from "../../lib/recipeAmounts";
 import { PAGE_SIZE, firstPage } from "../../lib/recipeLists";
 import { finishReplan, mealKey, prepareReplan } from "../../lib/replan";
 import { useStore } from "../../lib/store";
@@ -231,7 +232,8 @@ export default function PlanScreen() {
     const base = basePeople(plan!, meal.day, settings.people);
     return (
       <View key={mealKey(meal)} style={{ gap: 4, paddingVertical: 6, borderTopWidth: 1, borderColor: colors.border }}>
-        <Pressable onPress={() => router.push(`/recipe/${encodeURIComponent(meal.recipeId)}`)} style={[styles.row, { justifyContent: "flex-start" }]}>
+        {/* Das Rezept mit dem Platz: Zutaten für alle, die dort essen, samt Resteverwertung (V4.3 Teil 3b). */}
+        <Pressable onPress={() => router.push(plannedRecipeHref(plan!.startDate, meal))} style={[styles.row, { justifyContent: "flex-start" }]}>
           <RecipeThumb image={image} />
           <View style={{ flex: 1, gap: 2 }}>
             <Muted>

@@ -11,7 +11,9 @@
 //                                     # Suche und Hinweis bei unpassenden Rezepten, Entfernen mit Rückfrage, „… entfällt“,
 //                                     # Hinzufügen; andere Tage bleiben, wie sie waren; „Rest der Woche neu berechnen“
 //                                     # plant nur diese Woche um die Änderungen herum neu; Gäste je Gericht und für den
-//                                     # ganzen Tag, „👥 Zurück auf …“ im Plan, „Neu planen“ behält sie), zuletzt „Bald verfügbar“
+//                                     # ganzen Tag, „👥 Zurück auf …“ im Plan, „Neu planen“ behält sie; das Rezept aus
+//                                     # Plan und Tagesdialog mit den Mengen für alle, umschaltbar auf eine Portion,
+//                                     # samt Resteverwertung, ein anderes Gericht am Platz je Portion), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
@@ -859,6 +861,84 @@ async function main() {
     await dpage.waitForFunction((k) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.slotPeople?.[k] === 6, key(guest), { timeout: 10_000 });
     await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
     console.log(`Gäste: ${mealLabel} an Tag ${gday + 1} für 6 statt ${people} – ${sixMeal.portions} Portionen, gleiche Kalorien je Person, ${more.length} Zeilen der Einkaufsliste mit mehr; „· 👥 6“ und „👥 Zurück auf ${people}“ im Plan; der ganze Tag für 4 und zurück; Hinweis zu Allergien, Kontrast hell und dunkel.`);
+
+    // Das Rezept aus dem Plan (V4.3 Teil 3b): Ein Tipp aufs Gericht mit Gästen öffnet das Rezept mit seinem Platz
+    // (`?slot=<Kalendertag>:<Mahlzeit>`) – die Zutaten für alle sechs, Rezeptmengen × Portionen des Plans, umschaltbar auf
+    // eine Portion; aus dem Tagesdialog genauso. Ein Gericht mit Resteverwertung zeigt „♻️ davon … Reste“, ein anderes
+    // Gericht am Platz wie bisher je Portion. Vorher zeigte das Rezept immer die Mengen für eine Portion.
+    {
+      const state = await saved();
+      const gm = meals(state).find((m) => key(m) === key(guest));
+      const dateOf = (d) => {
+        const [y, m, n] = state.plan.startDate.split("-").map(Number);
+        const x = new Date(y, m - 1, n + d);
+        return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+      };
+      const num = (n) => new Intl.NumberFormat("de", { maximumFractionDigits: 1 }).format(n);
+      const atSlot = (m) => (url) => url.pathname === `${base}/recipe/${encodeURIComponent(m.recipeId)}` && url.searchParams.get("slot") === `${dateOf(m.day)}:${m.mealType}`;
+      // Mengen der Zutatenliste in ihrer Reihenfolge („1.234,5 g“ → 1234.5); die Karte ist der Großvater des Titels.
+      const amountsUnder = async (title) =>
+        (await dpage.getByText(title, { exact: true }).locator("xpath=../..").getByText(/^\d[\d.,]* (g|ml|Stk\.)$/).allInnerTexts()).map((text) =>
+          Number(text.replace(/ (g|ml|Stk\.)$/, "").replace(/\./g, "").replace(",", ".")),
+        );
+      const pressed = (name) => dpage.getByRole("button", { name, exact: true }).getAttribute("aria-pressed");
+      const forSix = "Zutaten für 6 Person(en)";
+      await dpage.getByText(new RegExp(`^${mealLabel}.* · 👥 6$`)).first().click();
+      await dpage.waitForURL(atSlot(gm), { timeout: 10_000 });
+      await dpage.getByText(forSix, { exact: true }).waitFor({ timeout: 10_000 });
+      await dpage.getByText(new RegExp(`^📅 .+, ${mealLabel} · ${num(gm.portions).replace(/[.]/g, "\\.")} Portion\\(en\\) laut Plan$`)).waitFor({ timeout: 5_000 });
+      if ((await pressed("👥 6 Person(en)")) !== "true" || (await pressed("1 Portion")) !== "false") throw new Error("Rezept aus dem Plan: „👥 6 Person(en)“ nicht gewählt");
+      const all = await amountsUnder(forSix);
+      await dpage.getByRole("button", { name: "1 Portion", exact: true }).click();
+      await dpage.getByText("Zutaten pro Portion", { exact: true }).waitFor({ timeout: 5_000 });
+      const one = await amountsUnder("Zutaten pro Portion");
+      const off = one.filter((amount, i) => Math.abs(all[i] - amount * gm.portions) > 0.06 * gm.portions + 0.1);
+      if (one.length === 0 || all.length !== one.length || off.length) throw new Error(`Rezept aus dem Plan: ${JSON.stringify(all)} für 6 statt ${JSON.stringify(one)} × ${gm.portions}`);
+      await dpage.getByRole("button", { name: "👥 6 Person(en)", exact: true }).click();
+      await dpage.getByText(forSix, { exact: true }).waitFor({ timeout: 5_000 });
+      // Hell und dunkel keine Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS je ein Screenshot für den Tagesbericht.
+      for (const [n, scheme] of [[19, "light"], [20, "dark"]]) {
+        await dpage.emulateMedia({ colorScheme: scheme });
+        await dpage.waitForTimeout(400);
+        for (const low of (await dpage.evaluate(contrastScan)).low) failures.push(`Rezept aus dem Plan ${scheme}: Kontrast ${low}`);
+        if (screens) {
+          await dpage.getByText(forSix, { exact: true }).locator("xpath=../..").evaluate((card) => card.scrollIntoView({ block: "start" }));
+          await dpage.waitForTimeout(300);
+          await dpage.screenshot({ path: path.join(screens, `${n}-rezept-gaeste-${scheme === "dark" ? "dunkel" : "hell"}.jpg`), type: "jpeg", quality: 75 });
+        }
+      }
+      await dpage.emulateMedia({ colorScheme: "light" });
+
+      // Resteverwertung: „♻️ davon … Reste“ je Zutat, die das Gericht zusätzlich verwertet – in der Menge enthalten.
+      const leftovers = meals(state).find((m) => m.extras.length > 0);
+      if (!leftovers) throw new Error("Rezept aus dem Plan: kein Gericht mit Resteverwertung im Plan");
+      await dpage.goto(`${site}/recipe/${encodeURIComponent(leftovers.recipeId)}?slot=${dateOf(leftovers.day)}:${leftovers.mealType}`, { waitUntil: "networkidle" });
+      await dpage.getByText(/^♻️ davon /).first().waitFor({ timeout: 10_000 });
+      const shownExtras = await dpage.getByText(/^♻️ davon /).allInnerTexts();
+      const units = { g: "g", ml: "ml", stk: "Stk." };
+      const wanted = leftovers.extras.map((e) => `♻️ davon ${num(e.amount)} ${units[e.unit]} Reste`);
+      if (JSON.stringify([...shownExtras].sort()) !== JSON.stringify([...wanted].sort())) throw new Error(`Rezept aus dem Plan: Reste ${JSON.stringify(shownExtras)} statt ${JSON.stringify(wanted)}`);
+      await dpage.getByRole("button", { name: "1 Portion", exact: true }).click();
+      if (await dpage.getByText(/^♻️ davon /).count()) throw new Error("Rezept aus dem Plan: „♻️ davon … Reste“ auch bei einer Portion");
+
+      // Steht am Platz ein anderes Gericht (z. B. nach dem Tauschen auf einem anderen Gerät): wie bisher je Portion.
+      const other = meals(state).find((m) => m.recipeId !== gm.recipeId);
+      await dpage.goto(`${site}/recipe/${encodeURIComponent(other.recipeId)}?slot=${dateOf(gm.day)}:${gm.mealType}`, { waitUntil: "networkidle" });
+      await dpage.getByText("Zutaten pro Portion", { exact: true }).waitFor({ timeout: 10_000 });
+      if (await dpage.getByRole("button", { name: "1 Portion", exact: true }).count()) throw new Error("Rezept aus dem Plan: Umschalter bei einem anderen Gericht am Platz");
+
+      // Aus dem Tagesdialog: Ein Tipp aufs Gericht schließt den Dialog und öffnet das Rezept mit dem Platz.
+      await dpage.goto(`${site}/plan`, { waitUntil: "networkidle" });
+      await dpage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+      await edits.nth(gday - 1).click();
+      await dialog.getByText(new RegExp(`^${num(gm.portions).replace(/[.]/g, "\\.")} Portion\\(en\\) · `)).click();
+      await dpage.waitForURL(atSlot(gm), { timeout: 10_000 });
+      await dpage.getByText(forSix, { exact: true }).waitFor({ timeout: 10_000 });
+      if (await dialog.count()) throw new Error("Rezept aus dem Tagesdialog: der Dialog ist noch offen");
+      await dpage.goBack({ waitUntil: "networkidle" });
+      await dpage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+      console.log(`Rezept aus dem Plan: ${mealLabel} mit Gästen zeigt ${all.length} Zutaten für 6 (${num(gm.portions)} Portionen, je Zeile × ${num(gm.portions)} gegenüber „1 Portion“), aus dem Plan und aus dem Tagesdialog; Resteverwertung mit ${wanted.length}× „♻️ davon … Reste“, ein anderes Gericht am Platz je Portion; Kontrast hell und dunkel.`);
+    }
 
     // „Neu planen“ (V4.2 Teil 3): Die entfernte Mahlzeit bleibt entfernt, das ersetzte Gericht fixiert an seinem
     // Kalendertag – vorher füllte „Neu planen“ entfernte Mahlzeiten wieder auf. Der neue Plan beginnt heute (einen Tag

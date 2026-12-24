@@ -1,0 +1,89 @@
+import { addDays, daysBetween } from "./dates";
+import { peopleAt } from "./dayEdit";
+import { MEAL_TYPES, type MealType, type MonthPlan, type PlannedMeal, type Recipe } from "./types";
+
+/*
+ * Mengen im Rezept, wenn man es aus dem Plan öffnet (Backlog V4.3 Teil 3b): Der Link nennt den Platz im Plan, das Rezept
+ * zeigt die Zutaten für alle, die dort essen – Gäste eingeschlossen –, samt Resteverwertung, umschaltbar auf eine
+ * Portion. Steht an dem Platz inzwischen ein anderes Gericht, zeigt es wie bisher die Mengen je Portion.
+ */
+
+/**
+ * Platz im Plan, wie ihn der Link zum Rezept nennt: Kalendertag und Mahlzeit („2026-12-27:dinner“). Der Kalendertag
+ * statt des Tags ab Planbeginn, weil „Neu planen“ den Plan an einem anderen Tag beginnen lässt – im Browser bleibt der
+ * Link aber in der Adresse und im Verlauf.
+ */
+export interface PlanSlotRef {
+  date: string;
+  mealType: MealType;
+}
+
+/** Eine Zeile der Zutatenliste: Menge in der Einheit der Zutat, davon `extra` aus der Resteverwertung. */
+export interface AmountLine {
+  ingredientId: string;
+  amount: number;
+  extra: number;
+}
+
+export interface PlannedAmounts {
+  date: string;
+  /** Tag ab Planbeginn. */
+  day: number;
+  mealType: MealType;
+  /** Für so viele wird dort gekocht (Gäste bzw. die Zahl der Woche). */
+  people: number;
+  /** Portionen des Rezepts für alle zusammen, wie im Plan. */
+  portions: number;
+  lines: AmountLine[];
+}
+
+/** Wert für `?slot=` im Link zum Rezept. */
+export const slotParam = (date: string, mealType: MealType): string => `${date}:${mealType}`;
+
+/** Liest `?slot=`; null bei allem, was kein gültiger Kalendertag mit Mahlzeit ist. */
+export function parseSlotParam(value: string | string[] | undefined): PlanSlotRef | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const match = /^(\d{4}-\d{2}-\d{2}):([a-z]+)$/.exec(raw ?? "");
+  if (!match) return null;
+  const [, date, mealType] = match as unknown as [string, string, string];
+  // Ungültige Tage wie der 30. Februar rollen beim Rechnen weiter und kämen anders zurück.
+  if (addDays(date, 0) !== date || !(MEAL_TYPES as string[]).includes(mealType)) return null;
+  return { date, mealType: mealType as MealType };
+}
+
+/** Link vom Gericht im Plan zum Rezept, mit seinem Platz. */
+export function plannedRecipeHref(startDate: string, meal: Pick<PlannedMeal, "recipeId" | "day" | "mealType">): string {
+  return `/recipe/${encodeURIComponent(meal.recipeId)}?slot=${encodeURIComponent(slotParam(addDays(startDate, meal.day), meal.mealType))}`;
+}
+
+/**
+ * Zutaten für alle am Platz: Rezeptmengen × Portionen des Plans plus die Resteverwertung dort – genau das, was
+ * „Gegessen“ aus dem Vorrat bucht (lib/pantry.ts). `people` aus den Einstellungen gilt nur für Pläne, die ihre Zahl
+ * nicht kennen. null, wenn es den Platz nicht gibt oder dort ein anderes Gericht steht – dann wie bisher je Portion.
+ */
+export function plannedAmounts(plan: MonthPlan | null, ref: PlanSlotRef | null, recipe: Recipe, people: number): PlannedAmounts | null {
+  if (!plan || !ref) return null;
+  const day = daysBetween(plan.startDate, ref.date);
+  const week = plan.weeks.find((w) => day >= w.startDay && day < w.startDay + w.days);
+  const meal = week?.meals.find((m) => m.day === day && m.mealType === ref.mealType);
+  if (!meal || meal.recipeId !== recipe.id || !(meal.portions > 0)) return null;
+
+  const extras = new Map<string, number>();
+  for (const e of meal.extras) extras.set(e.ingredientId, (extras.get(e.ingredientId) ?? 0) + e.amount);
+  const lines: AmountLine[] = recipe.ingredients.map((ri) => {
+    const extra = extras.get(ri.ingredientId) ?? 0;
+    extras.delete(ri.ingredientId);
+    return { ingredientId: ri.ingredientId, amount: round1(ri.amount * meal.portions + extra), extra: round1(extra) };
+  });
+  // Reste einer Zutat, die das Rezept seit dem Planen nicht mehr hat (eigenes Rezept geändert), bleiben sichtbar.
+  for (const [ingredientId, extra] of extras) lines.push({ ingredientId, amount: round1(extra), extra: round1(extra) });
+
+  return { date: ref.date, day, mealType: ref.mealType, people: peopleAt(plan, { day, mealType: ref.mealType }, people), portions: meal.portions, lines };
+}
+
+/** Eine Portion: die Mengen des Rezepts. */
+export function portionAmounts(recipe: Recipe): AmountLine[] {
+  return recipe.ingredients.map((ri) => ({ ingredientId: ri.ingredientId, amount: ri.amount, extra: 0 }));
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
