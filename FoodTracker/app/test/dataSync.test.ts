@@ -406,6 +406,18 @@ describe("Abgleich: was vom Server kommt", () => {
     }
   });
 
+  it("übernimmt die Mahlzeiten, mit denen ein Plan geplant wurde (V4.2 Teil 3), nur wenn sie stimmen", () => {
+    const s = base();
+    const record = (mealTypes: unknown) => [{ id: "plan", updatedAt: at(6000), data: { plan: { ...monthPlan("2026-11-27"), mealTypes }, recipes: [] } }];
+    assert.deepEqual(applyRemote(s, "plan", record(["lunch", "dinner"])).plan?.mealTypes, ["lunch", "dinner"]);
+    // Sonst hielte die App beim nächsten Neuplanen Falsches für hinzugefügt (lib/replan.ts) oder stürzte ab.
+    for (const mealTypes of ["lunch", ["lunch", "brunch"], ["lunch", 3], [], { 0: "lunch" }, null]) {
+      const next = applyRemote(s, "plan", record(mealTypes));
+      assert.equal(next.plan?.startDate, "2026-11-27", JSON.stringify(mealTypes));
+      assert.ok(!("mealTypes" in next.plan!), JSON.stringify(mealTypes));
+    }
+  });
+
   it("prüft Einstellungen Feld für Feld", () => {
     const current = settings({ people: 2, language: "de", region: "AT" });
     const read = readSettings({ people: "viele", language: "kl", region: "AT", diet: "vegan", allergens: ["nuesse", 3], body: { sex: "w" }, neu: true }, current);

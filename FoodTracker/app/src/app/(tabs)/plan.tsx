@@ -76,7 +76,7 @@ export default function PlanScreen() {
       eaten: eatenMeals,
       hasRecipe: (id) => recipes.has(id),
     });
-    const { startDate, keepWeeks, locked } = replan;
+    const { startDate, keepWeeks, locked, skipped } = replan;
     const request = {
       ...options,
       people: settings.people,
@@ -85,7 +85,9 @@ export default function PlanScreen() {
       pantry: aggregatePantry(pantry),
       favoriteRecipeIds: favoriteIds,
       recipeRatings: store.ratingAverages(),
+      // Was im Tagesdialog geändert wurde: hinzugefügte Gerichte sind fixiert, entfernte Mahlzeiten plant er nicht.
       locked,
+      skipped,
       effort: DEVICE_EFFORT,
     };
 

@@ -39,6 +39,7 @@ describe("Neu planen und Tauschen (Plan-Tab)", () => {
       keepWeeks: [],
       locked: [],
       kept: [],
+      skipped: [],
     });
   });
 
@@ -109,9 +110,68 @@ describe("Neu planen und Tauschen (Plan-Tab)", () => {
   });
 
   it("Fixierte Gerichte von Mahlzeiten, die nicht mehr geplant werden, fallen weg", () => {
-    const replan = prepareReplan({ plan, fromWeek: 0, mealTypes: ["lunch", "dinner"], today: START, eaten: [], hasRecipe: known });
+    // Der Plan wurde mit Frühstück geplant (`mealTypes`), der Fragebogen nennt es nicht mehr.
+    const replan = prepareReplan({ plan: { ...plan, mealTypes: MEALS }, fromWeek: 0, mealTypes: ["lunch", "dinner"], today: START, eaten: [], hasRecipe: known });
     assert.ok(!replan.locked.some((l) => l.mealType === "breakfast"));
     assert.equal(replan.locked.length, 4);
+  });
+});
+
+// Backlog V4.2 Teil 3: Was im Tagesdialog entfernt („… entfällt“, `skipped`) oder hinzugefügt wurde (fixiert, auch
+// Mahlzeiten, die der Fragebogen nicht plant), bleibt beim Neuplanen und Tauschen. Vorher füllten beide entfernte
+// Mahlzeiten wieder auf und verwarfen hinzugefügte Frühstücke.
+describe("Tagesänderungen bleiben beim Neuplanen und Tauschen", () => {
+  const TWO: MealType[] = ["lunch", "dinner"];
+  const removed = ["1:lunch", "4:lunch", "12:lunch"];
+  const meals = Array.from({ length: MONTH_DAYS }, (_, day) => TWO.map((mealType) => meal({ day, mealType, recipeId: `${mealType}-${day}` })))
+    .flat()
+    .filter((m) => !removed.includes(mealKey(m)));
+  /** Mit Mittag- und Abendessen geplant; Frühstück an Tag 1 und 5 hinzugefügt, drei Mittagessen entfernt. */
+  const edited: MonthPlan = {
+    ...monthPlan([...meals, locked(1, "breakfast", "porridge"), locked(5, "breakfast", "pancakes")]),
+    skipped: removed,
+    mealTypes: TWO,
+  };
+  const breakfasts = (replan: { locked: LockedMeal[] }) => replan.locked.filter((l) => l.mealType === "breakfast");
+
+  it("„Neu planen“ drei Tage später: Entferntes und Hinzugefügtes bleibt an seinem Kalendertag", () => {
+    const today = addDays(START, 3);
+    const replan = prepareReplan({ plan: edited, fromWeek: 0, mealTypes: TWO, today, eaten: [], hasRecipe: known });
+    assert.equal(replan.startDate, today);
+    // Tag 4 und 12 des alten Plans sind Tag 1 und 9 des neuen; Tag 1 ist vorbei.
+    assert.deepEqual(replan.skipped, ["1:lunch", "9:lunch"]);
+    assert.deepEqual(breakfasts(replan), [{ day: 2, mealType: "breakfast", recipeId: "pancakes" }]);
+    assert.deepEqual(replan.kept, [], "Hinzugefügtes ist fixiert und behält sein 🔒");
+  });
+
+  it("Tauschen: entfernte Mahlzeiten bleiben, auch an vergangenen Tagen – sonst füllte der Planer sie wieder auf", () => {
+    const swapped = { day: 6, mealType: "dinner" as const, recipeId: "shakshuka" };
+    const replan = prepareReplan({ plan: edited, fromWeek: 0, swapped, mealTypes: TWO, today: addDays(START, 3), eaten: [], hasRecipe: known });
+    assert.equal(replan.startDate, START);
+    assert.deepEqual(replan.skipped, removed);
+    assert.deepEqual(breakfasts(replan), [
+      { day: 1, mealType: "breakfast", recipeId: "porridge" },
+      { day: 5, mealType: "breakfast", recipeId: "pancakes" },
+    ]);
+  });
+
+  it("Entfernte Plätze von Mahlzeiten, die der Fragebogen nicht mehr plant, fallen weg", () => {
+    const replan = prepareReplan({ plan: edited, fromWeek: 0, mealTypes: ["dinner"], today: START, eaten: [], hasRecipe: known });
+    assert.deepEqual(replan.skipped, []);
+    assert.equal(breakfasts(replan).length, 2, "hinzugefügte Frühstücke bleiben");
+  });
+
+  it("Ein hinzugefügtes Gericht ohne 🔒 behandelt der Planer wie jedes andere", () => {
+    const unlocked: MonthPlan = { ...edited, weeks: edited.weeks.map((w) => ({ ...w, meals: w.meals.map((m) => (m.day === 5 ? { ...m, locked: false } : m)) })) };
+    const replan = prepareReplan({ plan: unlocked, fromWeek: 0, mealTypes: TWO, today: START, eaten: [], hasRecipe: known });
+    assert.deepEqual(breakfasts(replan), [{ day: 1, mealType: "breakfast", recipeId: "porridge" }]);
+  });
+
+  it("Ältere Pläne ohne `mealTypes`: fixierte Gerichte anderer Mahlzeiten gelten als hinzugefügt", () => {
+    const { mealTypes: _, ...older } = edited;
+    const replan = prepareReplan({ plan: older, fromWeek: 0, mealTypes: TWO, today: START, eaten: [], hasRecipe: known });
+    assert.equal(breakfasts(replan).length, 2);
+    assert.deepEqual(replan.skipped, removed);
   });
 });
 

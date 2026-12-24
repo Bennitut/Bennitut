@@ -735,6 +735,32 @@ async function main() {
     await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
     if (await dpage.getByText(`${mealName} entfällt`, { exact: true }).count()) throw new Error(`„${mealName} entfällt“ steht nach dem Hinzufügen noch im Plan`);
     console.log(`Tagesdialog: der vergangene Tag ohne „✏️ Ändern“, am Tag ${day + 1} Kalorien neben dem Ziel, Ersetzen mit Suche (${chicken.length}× Hähnchen mit Hinweis „Vegetarisch“), Entfernen mit Rückfrage („${mealName} entfällt“) und Hinzufügen – die übrigen ${meals(before).length - 2} Gerichte unverändert, Kontrast hell und dunkel.`);
+
+    // „Neu planen“ (V4.2 Teil 3): Die entfernte Mahlzeit bleibt entfernt, das ersetzte Gericht fixiert an seinem
+    // Kalendertag – vorher füllte „Neu planen“ entfernte Mahlzeiten wieder auf. Der neue Plan beginnt heute (einen Tag
+    // nach dem alten), die Tage zählen deshalb einen weniger.
+    await edits.nth(day - 1).click();
+    dpage.once("dialog", (d) => d.accept());
+    await dialog.getByRole("button", { name: "🗑️ Entfernen", exact: true }).nth(1).click();
+    await dpage.waitForFunction((k) => (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.skipped ?? []).includes(k), key(second), { timeout: 10_000 });
+    await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+    const edited = await saved();
+    await dpage.getByText("Neu planen", { exact: true }).last().click();
+    await dpage.waitForFunction((start) => {
+      const plan = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan;
+      return plan && plan.startDate !== start && plan.weeks.length === 4;
+    }, edited.plan.startDate, { timeout: 90_000 });
+    await dpage.getByText("Neu planen", { exact: true }).last().waitFor({ timeout: 60_000 });
+    const replanned = await saved();
+    const shift = Math.round((Date.parse(replanned.plan.startDate) - Date.parse(edited.plan.startDate)) / 86_400_000);
+    const moved = (k) => `${Number(k.split(":")[0]) - shift}:${k.split(":")[1]}`;
+    if ((replanned.plan.skipped ?? []).join() !== moved(key(second))) throw new Error(`nach „Neu planen“ entfernt: ${JSON.stringify(replanned.plan.skipped)} statt ["${moved(key(second))}"]`);
+    if (meals(replanned).some((m) => key(m) === moved(key(second)))) throw new Error(`„Neu planen“ hat ${moved(key(second))} wieder aufgefüllt`);
+    const kept = meals(replanned).find((m) => key(m) === moved(key(first)));
+    if (kept?.recipeId !== now.recipeId || !kept.locked) throw new Error(`nach „Neu planen“ steht an ${moved(key(first))} ${kept?.recipeId} (${kept?.locked ? "🔒" : "ohne 🔒"}) statt ${now.recipeId} 🔒`);
+    if (JSON.stringify(replanned.plan.mealTypes) !== JSON.stringify(replanned.settings.mealTypes)) throw new Error(`Plan ohne die Mahlzeiten des Fragebogens: ${JSON.stringify(replanned.plan.mealTypes)}`);
+    await dpage.getByText(`${mealName} entfällt`, { exact: true }).first().waitFor({ timeout: 5_000 });
+    console.log(`Tagesdialog: „Neu planen“ einen Tag später behält „${mealName} entfällt“ und das ersetzte Gericht 🔒 an ihrem Kalendertag; der Plan kennt seine Mahlzeiten (${replanned.plan.mealTypes.join(", ")}).`);
     await later.close();
   } catch (e) {
     failures.push(`Tagesdialog: ${e.message.split("\n")[0]}`);

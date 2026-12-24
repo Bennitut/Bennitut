@@ -14,6 +14,8 @@ export interface Replan {
   locked: LockedMeal[];
   /** Plätze (`mealKey`, Tage ab `startDate`), die nur bleiben, weil sie vergangen oder gegessen sind: ohne 🔒. */
   kept: string[];
+  /** Im Tagesdialog entfernte Plätze (`mealKey`, Tage ab `startDate`): Dort plant der Planer nichts (`PlanRequest.skipped`). */
+  skipped: string[];
 }
 
 /**
@@ -28,6 +30,10 @@ export interface Replan {
  *   es plötzlich als gegessen markiert. Ausnahme ist das getauschte Gericht selbst; gibt es ein Rezept nicht mehr,
  *   plant der Planer den Platz neu, statt „Ein fixiertes Gericht gibt es nicht mehr“ zu melden.
  * - Fixierte Gerichte von Mahlzeiten, die nicht mehr geplant werden (Fragebogen geändert), fallen weg.
+ * - Was im Tagesdialog geändert wurde, bleibt (Backlog V4.2 Teil 3): entfernte Mahlzeiten an ihrem Kalendertag, auch
+ *   vergangene, damit der Planer sie nicht wieder auffüllt – außer der Fragebogen plant die Mahlzeit nicht mehr –, und
+ *   hinzugefügte Gerichte: fixierte einer Mahlzeit, mit der der Plan nicht geplant wurde (`MonthPlan.mealTypes`; ältere
+ *   Pläne ohne die Angabe: die des Fragebogens), auch wenn der Fragebogen sie nicht nennt.
  */
 export function prepareReplan({
   plan,
@@ -50,7 +56,7 @@ export function prepareReplan({
   /** Ob es das Rezept noch gibt (Katalog, eigene und KI-Rezepte). */
   hasRecipe: (recipeId: string) => boolean;
 }): Replan {
-  if (!plan) return { startDate: today, keepWeeks: [], locked: swapped ? [swapped] : [], kept: [] };
+  if (!plan) return { startDate: today, keepWeeks: [], locked: swapped ? [swapped] : [], kept: [], skipped: [] };
   const startDate = fromWeek > 0 || swapped || plan.startDate === today ? plan.startDate : today;
   const shift = daysBetween(plan.startDate, startDate);
   const todayIndex = daysBetween(plan.startDate, today);
@@ -58,16 +64,25 @@ export function prepareReplan({
   // Ab hier plant der Planer neu; davor bleiben die Wochen ganz.
   const fromDay = keepWeeks.reduce((sum, w) => sum + w.days, 0);
   const isKept = (m: PlannedMeal) => !m.locked && m.day >= fromDay && (m.day < todayIndex || eaten.includes(mealKey(m))) && hasRecipe(m.recipeId);
+  const planned = plan.mealTypes ?? mealTypes;
+  const isAdded = (m: PlannedMeal) => m.locked && !planned.includes(m.mealType);
+  const inMonth = (day: number) => day >= 0 && day < MONTH_DAYS;
   const fixed = plan.weeks
     .flatMap((w) => w.meals)
-    .filter((m) => mealTypes.includes(m.mealType))
+    .filter((m) => mealTypes.includes(m.mealType) || isAdded(m))
     .filter((m) => !(swapped && m.day === swapped.day && m.mealType === swapped.mealType))
     .filter((m) => m.locked || isKept(m))
     .map((m) => ({ meal: { day: m.day - shift, mealType: m.mealType, recipeId: m.recipeId }, kept: !m.locked }))
-    .filter(({ meal }) => meal.day >= 0 && meal.day < MONTH_DAYS);
+    .filter(({ meal }) => inMonth(meal.day));
   const locked = fixed.map(({ meal }) => meal);
   if (swapped) locked.push(swapped);
-  return { startDate, keepWeeks, locked, kept: fixed.filter((f) => f.kept).map(({ meal }) => mealKey(meal)) };
+  const skipped = (plan.skipped ?? []).flatMap((key) => {
+    const match = /^(\d+):(breakfast|lunch|dinner)$/.exec(key);
+    if (!match) return [];
+    const slot = { day: Number(match[1]) - shift, mealType: match[2] as MealType };
+    return inMonth(slot.day) && mealTypes.includes(slot.mealType) ? [mealKey(slot)] : [];
+  });
+  return { startDate, keepWeeks, locked, kept: fixed.filter((f) => f.kept).map(({ meal }) => mealKey(meal)), skipped };
 }
 
 /** Nach dem Planen: Was nur geblieben ist, weil es vergangen oder gegessen war, zeigt kein 🔒 (der Planer setzt es). */

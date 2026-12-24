@@ -28,7 +28,7 @@ import { readPhotoQuota, type PhotoQuotaReport } from "./photoSpace";
 import { isPastDate, keepPastDays, readPastDay, withPastDay, type PlanHistory } from "./planHistory";
 import { SERVER_IMAGE_PATH } from "./serverImages";
 import { isThemePreference } from "./theme";
-import type { MonthPlan, MyPhoto, Recipe, RecipeText, Settings } from "./types";
+import { MEAL_TYPES, type MealType, type MonthPlan, type MyPhoto, type Recipe, type RecipeText, type Settings } from "./types";
 
 export const DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history"] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
@@ -439,13 +439,19 @@ function readPlanRecord(raw: unknown): { plan: MonthPlan; recipes: Recipe[] } | 
     (r): r is Recipe => isObject(r) && typeof r.id === "string" && typeof r.name === "string" && Array.isArray(r.ingredients) && Array.isArray(r.mealTypes),
   );
   // Entfernte Mahlzeiten (lib/dayEdit.ts): nur Plätze („Tag:Mahlzeit“) innerhalb des Plans.
-  const { skipped, ...rest } = plan;
+  const { skipped, mealTypes, ...rest } = plan;
   const days = (plan.weeks as { days: number }[]).reduce((sum, w) => sum + w.days, 0);
   const slots = (Array.isArray(skipped) ? skipped : []).filter((key): key is string => {
     const match = typeof key === "string" ? /^(\d{1,2}):(breakfast|lunch|dinner)$/.exec(key) : null;
     return match !== null && Number(match[1]) < days;
   });
-  return { plan: (slots.length > 0 ? { ...rest, skipped: slots } : rest) as unknown as MonthPlan, recipes };
+  // Mahlzeiten, mit denen der Plan geplant wurde (lib/replan.ts erkennt daran Hinzugefügtes): nur ganz oder gar nicht.
+  const planned =
+    Array.isArray(mealTypes) && mealTypes.length > 0 && mealTypes.every((t) => MEAL_TYPES.includes(t as MealType)) ? (mealTypes as MealType[]) : null;
+  return {
+    plan: { ...rest, ...(slots.length > 0 ? { skipped: slots } : {}), ...(planned ? { mealTypes: planned } : {}) } as unknown as MonthPlan,
+    recipes,
+  };
 }
 
 /** Häkchen und ihre Abgleich-Daten vergessen, die nicht zum Plan mit Startdatum `start` gehören (null: alle). */
