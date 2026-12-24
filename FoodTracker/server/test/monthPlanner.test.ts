@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RECIPES, ingredientById } from "../src/data/catalog.js";
 import { RECIPE_VIDEOS, VIDEO_LANGUAGES } from "../src/data/recipeVideos.js";
 import { MONTH_DAYS, planMonth, weekOfDay } from "../src/planner/monthPlanner.js";
+import { nutrientsFor, recipeNutrients } from "../src/planner/nutrition.js";
 import { matchesPreferences, recipeDiet } from "../src/planner/zeroWastePlanner.js";
 import type { MonthPlan, PlanRequest } from "../src/types.js";
 
@@ -165,6 +166,87 @@ describe("Tagesänderungen beim Planen", () => {
     expect(at(result, 9).map((m) => [m.mealType, m.portions])).toEqual([["breakfast", request.people]]);
     expect(result.skipped).toEqual(["8:lunch", "8:dinner", "9:lunch", "9:dinner"]);
   });
+});
+
+// V4.3 Teil 2: Gäste – an einzelnen Plätzen mehr (oder weniger) Personen als im Fragebogen. Jede Person bekommt dieselbe
+// Portion wie die übrigen Gerichte des Tages, die Einkaufsliste kauft für alle ein, die Kalorien je Person bleiben.
+describe("Gäste beim Planen", () => {
+  const mealsOf = (p: MonthPlan) => p.weeks.flatMap((w) => w.meals);
+  const at = (p: MonthPlan, day: number, mealType: string) => mealsOf(p).find((m) => m.day === day && m.mealType === mealType);
+  const recipeById = new Map(RECIPES.map((r) => [r.id, r]));
+  const peopleAt = (p: MonthPlan, day: number, mealType: string) => p.slotPeople?.[`${day}:${mealType}`] ?? request.people;
+  const plain = month();
+  const guests = { "3:dinner": 6, "10:lunch": 1, "17:breakfast": 4 };
+  const withGuests = month({ slotPeople: guests });
+
+  it("plant Plätze mit Gästen für deren Personen: dieselbe Portion je Person wie die übrigen Gerichte des Tages", () => {
+    expect(withGuests.slotPeople).toEqual(guests);
+    for (const [key, people] of Object.entries(guests)) {
+      const [day, mealType] = [Number(key.split(":")[0]), key.split(":")[1]!];
+      const perPerson = at(withGuests, day, mealType)!.portions / people;
+      expect(perPerson, key).toBeGreaterThanOrEqual(0.7);
+      expect(perPerson, key).toBeLessThanOrEqual(1.5);
+      for (const other of mealsOf(withGuests).filter((m) => m.day === day && m.mealType !== mealType)) {
+        expect(other.portions / request.people, `${key} und ${other.mealType}`).toBeCloseTo(perPerson, 9);
+      }
+    }
+  });
+
+  it("die Einkaufsliste kauft für alle ein: jede Woche braucht, was ihre Gerichte für ihre Personen brauchen", () => {
+    for (const [w, week] of withGuests.weeks.entries()) {
+      const needed = new Map<string, number>();
+      for (const m of week.meals) {
+        for (const ri of recipeById.get(m.recipeId)!.ingredients) needed.set(ri.ingredientId, (needed.get(ri.ingredientId) ?? 0) + ri.amount * m.portions);
+      }
+      expect(week.shoppingList.map((i) => i.ingredientId).sort(), `Woche ${w + 1}`).toEqual([...needed.keys()].sort());
+      for (const item of week.shoppingList) {
+        expect(Math.abs(item.needed - needed.get(item.ingredientId)!), `Woche ${w + 1}, ${item.ingredientId}`).toBeLessThanOrEqual(0.15);
+      }
+    }
+  });
+
+  it("Resteverwertung an Plätzen mit Gästen verteilt sich auf alle: die Kalorien je Person stimmen", () => {
+    // Jeden Abend Gäste, damit die Resteverwertung auch dort landet.
+    const result = month({ slotPeople: Object.fromEntries(Array.from({ length: MONTH_DAYS }, (_, day) => [`${day}:dinner`, 6])) });
+    expect(mealsOf(result).filter((m) => m.mealType === "dinner" && m.extras.length > 0).length).toBeGreaterThan(0);
+    for (const m of mealsOf(result)) {
+      const people = peopleAt(result, m.day, m.mealType);
+      const extras = m.extras.reduce((sum, e) => sum + nutrientsFor(ingredientById.get(e.ingredientId)!, e.amount).kcal, 0);
+      const kcal = (recipeNutrients(recipeById.get(m.recipeId)!, ingredientById).kcal * m.portions + extras) / people;
+      expect(Math.abs(m.nutrientsPerPortion.kcal - kcal), `${m.day}:${m.mealType}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("gibt die Personen mit dem Plan zurück, auch für entfernte und hinzugefügte Mahlzeiten – nach Tag und Mahlzeit", () => {
+    const result = month({
+      mealTypes: ["lunch", "dinner"],
+      skipped: ["4:lunch"],
+      locked: [{ day: 12, mealType: "breakfast", recipeId: "porridge_beeren" }],
+      slotPeople: { "12:dinner": 6, "4:lunch": 3, "12:breakfast": 6, "12:lunch": 6, "29:lunch": 5 },
+    });
+    expect(Object.entries(result.slotPeople ?? {})).toEqual([
+      ["4:lunch", 3],
+      ["12:breakfast", 6],
+      ["12:lunch", 6],
+      ["12:dinner", 6],
+      ["29:lunch", 5],
+    ]);
+    expect(at(result, 4, "lunch")).toBeUndefined();
+    // Das hinzugefügte Frühstück ist auch für die Gäste – alle Gerichte des Tages mit derselben Portion je Person.
+    const day12 = mealsOf(result).filter((m) => m.day === 12);
+    expect(day12.map((m) => m.mealType)).toEqual(["breakfast", "lunch", "dinner"]);
+    expect(new Set(day12.map((m) => m.portions)).size).toBe(1);
+    expect(day12[0]!.portions / 6).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it("ohne Gäste plant er genau wie bisher; Gäste in der letzten Woche ändern die Wochen davor nicht", () => {
+    expect(month({ slotPeople: {} })).toEqual(plain);
+    // Die Zahl aus dem Fragebogen ist kein Gast: kein Unterschied, nichts im Plan.
+    expect(month({ slotPeople: { "5:lunch": request.people } })).toEqual(plain);
+    const late = month({ slotPeople: { "25:dinner": 8 } });
+    expect(late.weeks.slice(0, 3)).toEqual(plain.weeks.slice(0, 3));
+    expect(late.slotPeople).toEqual({ "25:dinner": 8 });
+  }, 30_000);
 });
 
 describe("Katalog-Medien", () => {

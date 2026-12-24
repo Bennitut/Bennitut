@@ -172,6 +172,11 @@ export interface PlanRequest {
    * und die übrigen Gerichte des Tages bekommen dafür keine größeren Portionen.
    */
   skipped?: string[];
+  /**
+   * Personen je Platz („Tag:Mahlzeit“, Tag wie bei `locked`), wo sie von `people` abweichen – Gäste (Backlog V4.3): Das
+   * Gericht dort ist für so viele Personen, jede bekommt dieselbe Portion wie bei den übrigen Gerichten des Tages.
+   */
+  slotPeople?: Record<string, number>;
   /** Gleiches Rezept höchstens so oft im Plan. */
   maxRepeats: number;
   /** Religiöse Speiseregeln (z. B. kein Schweinefleisch). */

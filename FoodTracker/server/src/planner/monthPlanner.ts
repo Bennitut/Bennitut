@@ -9,9 +9,11 @@ import { planMeals } from "./zeroWastePlanner.js";
  */
 export const MONTH_WEEKS = [7, 7, 8, 8];
 export const MONTH_DAYS = MONTH_WEEKS.reduce((a, b) => a + b, 0);
+/** Höchstens so viele Personen an einer Mahlzeit (Gäste, `PlanRequest.slotPeople`; in der App `MAX_MEAL_PEOPLE`). */
+export const MAX_MEAL_PEOPLE = 20;
 
 export interface MonthPlanInput {
-  /** Wie PlanRequest, `locked` und `skipped` aber mit Tagen ab Monatsbeginn. */
+  /** Wie PlanRequest, `locked`, `skipped` und `slotPeople` aber mit Tagen ab Monatsbeginn. */
   request: Omit<PlanRequest, "days">;
   recipes: Recipe[];
   ingredients: Map<string, Ingredient>;
@@ -32,10 +34,17 @@ export function planMonth({ request, recipes, ingredients, startDate, keepWeeks 
     const locked: LockedMeal[] = request.locked
       .filter((l) => l.day >= startDay && l.day < startDay + days)
       .map((l) => ({ ...l, day: l.day - startDay }));
-    const skipped = (request.skipped ?? []).flatMap((key) => {
+    const inWeek = (key: string) => {
       const slot = parseSlot(key);
-      return slot && slot.day >= startDay && slot.day < startDay + days ? [`${slot.day - startDay}:${slot.mealType}`] : [];
-    });
+      return slot && slot.day >= startDay && slot.day < startDay + days ? `${slot.day - startDay}:${slot.mealType}` : null;
+    };
+    const skipped = (request.skipped ?? []).flatMap((key) => inWeek(key) ?? []);
+    const slotPeople = Object.fromEntries(
+      Object.entries(request.slotPeople ?? {}).flatMap(([key, people]) => {
+        const at = inWeek(key);
+        return at ? [[at, people]] : [];
+      }),
+    );
     const plan = planMeals({
       request: {
         ...request,
@@ -43,6 +52,7 @@ export function planMonth({ request, recipes, ingredients, startDate, keepWeeks 
         pantry,
         locked,
         skipped,
+        slotPeople,
         // Abwechslung über die Wochen: was letzte Woche dran war, kommt seltener.
         recentRecipeIds: [...(request.recentRecipeIds ?? []), ...(weeks.at(-1)?.meals.map((m) => m.recipeId) ?? [])],
         seed: (request.seed ?? 42) + index,
@@ -65,13 +75,24 @@ export function planMonth({ request, recipes, ingredients, startDate, keepWeeks 
   // Entfernte Plätze bleiben im Plan („… entfällt“), soweit dort kein Gericht steht; dazu die Mahlzeiten des Fragebogens,
   // damit die App beim nächsten Neuplanen erkennt, was im Tagesdialog hinzugefügt war (Backlog V4.2 Teil 3).
   const planned = new Set(weeks.flatMap((w) => w.meals.map((m) => `${m.day}:${m.mealType}`)));
-  const skipped = [...new Set(request.skipped ?? [])]
-    .filter((key) => {
-      const slot = parseSlot(key);
-      return slot !== null && slot.day < MONTH_DAYS && !planned.has(key);
-    })
-    .sort((a, b) => slotOrder(parseSlot(a)!) - slotOrder(parseSlot(b)!));
-  return { startDate, weeks, mealTypes: request.mealTypes, ...(skipped.length > 0 ? { skipped } : {}) };
+  const inMonth = (key: string) => {
+    const slot = parseSlot(key);
+    return slot !== null && slot.day < MONTH_DAYS;
+  };
+  const bySlot = (a: string, b: string) => slotOrder(parseSlot(a)!) - slotOrder(parseSlot(b)!);
+  const skipped = [...new Set(request.skipped ?? [])].filter((key) => inMonth(key) && !planned.has(key)).sort(bySlot);
+  // Gäste bleiben mit dem Plan, auch an entfernten Plätzen und für Mahlzeiten, die erst dazukommen (Backlog V4.3); die
+  // Zahl aus dem Fragebogen ist kein Gast.
+  const guests = Object.entries(request.slotPeople ?? {})
+    .filter(([key, people]) => inMonth(key) && people !== request.people)
+    .sort(([a], [b]) => bySlot(a, b));
+  return {
+    startDate,
+    weeks,
+    mealTypes: request.mealTypes,
+    ...(skipped.length > 0 ? { skipped } : {}),
+    ...(guests.length > 0 ? { slotPeople: Object.fromEntries(guests) } : {}),
+  };
 }
 
 const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner"];

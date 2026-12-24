@@ -88,6 +88,24 @@ describe("Planung", () => {
     expect((await post("/api/plan", { ...basePlan, skipped: [2] })).status).toBe(400);
   });
 
+  it("plant Gäste an einzelnen Plätzen für so viele Personen wie angegeben (V4.3)", async () => {
+    const res = await post("/api/plan", { ...basePlan, slotPeople: { "2:lunch": 6, "9:dinner": 20 } });
+    expect(res.status).toBe(200);
+    const { plan } = await res.json();
+    const meals: { day: number; mealType: string; portions: number }[] = plan.weeks.flatMap((w: { meals: unknown[] }) => w.meals);
+    const portions = (day: number, mealType: string) => meals.find((m) => m.day === day && m.mealType === mealType)!.portions;
+    // Dieselbe Portion je Person wie beim anderen Gericht des Tages.
+    expect(portions(2, "lunch") / 6).toBeCloseTo(portions(2, "dinner") / 2, 9);
+    expect(portions(9, "dinner") / 20).toBeCloseTo(portions(9, "lunch") / 2, 9);
+    expect(plan.slotPeople).toEqual({ "2:lunch": 6, "9:dinner": 20 });
+  });
+
+  it("lehnt Gäste außerhalb des Monats, mit unbekannter Mahlzeit oder ungültiger Personenzahl ab", async () => {
+    for (const slotPeople of [{ "30:lunch": 4 }, { "2:brunch": 4 }, { "x:lunch": 4 }, { "2:lunch": 0 }, { "2:lunch": 21 }, { "2:lunch": 2.5 }, { "2:lunch": "6" }, [["2:lunch", 6]]]) {
+      expect((await post("/api/plan", { ...basePlan, slotPeople })).status, JSON.stringify(slotPeople)).toBe(400);
+    }
+  });
+
   it("akzeptiert eigene Rezepte mit Foto und Videolink", async () => {
     const withMedia = {
       ...ownRecipe,

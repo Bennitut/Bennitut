@@ -17,7 +17,7 @@ import {
 } from "../src/lib/dayEdit";
 import { addToPantry, aggregatePantry, consumeMeal, totalOf, type StockItem } from "../src/lib/pantry";
 import { planOptions } from "../src/lib/profile";
-import { mealKey } from "../src/lib/replan";
+import { finishReplan, mealKey, prepareReplan } from "../src/lib/replan";
 import { MAX_MEAL_PEOPLE, MEAL_TYPES, type Ingredient, type MealType, type MonthPlan, type PlannedMeal, type Recipe, type Settings, type WeekPlan } from "../src/lib/types";
 import { ingredient, recipe, settings } from "./fixtures";
 
@@ -860,5 +860,69 @@ describe("Was beim Ändern der Personen nicht geht (V4.3 Teil 1)", () => {
     const slot = { day: 8, mealType: "lunch" as const };
     assert.deepEqual(applyDayEdit(plan, { kind: "people", slot, people: 6 }, context()), setMealPeople(plan, slot, 6, context()));
     assert.deepEqual(applyDayEdit(plan, { kind: "dayPeople", day: 8, people: 6 }, context()), setDayPeople(plan, 8, 6, context()));
+  });
+});
+
+// V4.3 Teil 2: Der Planer kennt die Gäste – „Neu planen“, Tauschen und „Rest der Woche neu berechnen“ behalten sie und
+// planen ihre Plätze für ihre Personen, mit derselben Portion je Person wie die übrigen Gerichte des Tages.
+
+describe("Gäste beim Neuplanen (V4.3 Teil 2)", () => {
+  const answers = settings({ people: 2 });
+  const near = (actual: number, expected: number, what: string) => assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} statt ${expected}`);
+  /** Portion je Person: die Portionen des Gerichts durch die Personen seines Platzes. */
+  const perPerson = (p: MonthPlan, m: PlannedMeal) => m.portions / (p.slotPeople?.[mealKey(m)] ?? answers.people);
+  /** So plant der Planer: Alle Gerichte eines Tages haben dieselbe Portion je Person. */
+  const assertSamePortion = (p: MonthPlan, day: number) => {
+    const meals = allMeals(p).filter((m) => m.day === day);
+    for (const m of meals) near(perPerson(p, m), perPerson(p, meals[0]!), `Tag ${day}, ${m.mealType}`);
+  };
+  let plan: MonthPlan;
+  /** Gäste an Tag 1 mittags (6), an Tag 3 abends (6) und den ganzen Tag 12 (5 Personen). */
+  let guests: MonthPlan;
+
+  before(() => {
+    plan = planFor(answers);
+    const ctx = context();
+    const lunch = edited(setMealPeople(plan, { day: 1, mealType: "lunch" }, 6, ctx));
+    guests = edited(setDayPeople(edited(setMealPeople(lunch, { day: 3, mealType: "dinner" }, 6, ctx)), 12, 5, ctx));
+  });
+
+  it("„Rest der Woche neu berechnen“: Die Gäste bleiben, ihre Plätze plant der Planer für ihre Personen", () => {
+    // Heute ist Tag 2: Tag 1 ist vorbei, Tag 12 liegt in Woche 2, die ihre Gerichte behält.
+    const result = replanWeek({
+      plan: guests,
+      day: 3,
+      request: requestFor(answers, []),
+      recipes: RECIPES,
+      ingredients: catalogIngredients,
+      today: addDays(START, 2),
+      eaten: [],
+      recipe: (id) => catalogRecipes.get(id),
+    });
+    assert.deepEqual(result.slotPeople, guests.slotPeople);
+    for (let day = 0; day < 7; day++) assertSamePortion(result, day);
+    // Vergangenes bleibt mit seinen Portionen – auch das Mittagessen für die Gäste.
+    near(at(result, 1, "lunch")!.portions, at(guests, 1, "lunch")!.portions, "Tag 1 mittags");
+    assert.deepEqual(result.weeks.slice(1).map((w) => w.meals), guests.weeks.slice(1).map((w) => w.meals));
+    assertConsistent(result, []);
+    assertCookable(result, []);
+  });
+
+  it("„Neu planen“ zwei Tage später wie im Plan-Tab: Die Gäste kommen mit an ihren Kalendertag", () => {
+    const replan = prepareReplan({ plan: guests, fromWeek: 0, mealTypes: answers.mealTypes, today: addDays(START, 2), eaten: [], hasRecipe: (id) => catalogRecipes.has(id) });
+    const request = { ...requestFor(answers, []), locked: replan.locked, skipped: replan.skipped, slotPeople: replan.slotPeople };
+    const month = finishReplan(
+      planMonth({ request, recipes: RECIPES, ingredients: catalogIngredients, startDate: replan.startDate, keepWeeks: replan.keepWeeks }),
+      replan,
+    );
+    // Der neue Plan beginnt heute: Tag 3 ist jetzt Tag 1, Tag 12 ist Tag 10; das Mittagessen an Tag 1 ist vorbei.
+    assert.deepEqual(month.slotPeople, { "1:dinner": 6, "10:breakfast": 5, "10:lunch": 5, "10:dinner": 5 });
+    for (const day of [1, 10]) assertSamePortion(month, day);
+    // Am Tag nur mit Gästen ist jede Portion je Person eine, wie sie der Planer gibt (0,7 bis 1,5) – für fünf Personen.
+    for (const m of allMeals(month).filter((m) => m.day === 10)) {
+      assert.ok(perPerson(month, m) >= 0.7 - 1e-9 && perPerson(month, m) <= 1.5 + 1e-9, `Tag 10, ${m.mealType}: ${perPerson(month, m)} je Person`);
+    }
+    assertConsistent(month, []);
+    assertCookable(month, []);
   });
 });

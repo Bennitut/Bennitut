@@ -28,7 +28,7 @@ import { ACCOUNT_ONLY_CONSENTS, CONSENT_KINDS, ConsentStore, type ConsentKind } 
 import { DiaryFullError, DiaryStore } from "./diary/store.js";
 import { INGREDIENTS, RECIPES, ingredientById } from "./data/catalog.js";
 import { linesFromShoppingList, pantryFromOrder, type DeliveryProvider } from "./delivery/providers.js";
-import { MONTH_DAYS, planMonth } from "./planner/monthPlanner.js";
+import { MAX_MEAL_PEOPLE, MONTH_DAYS, planMonth } from "./planner/monthPlanner.js";
 import { PlanError, matchesPreferences, recipeDiet } from "./planner/zeroWastePlanner.js";
 import { corsMiddleware } from "./http/cors.js";
 import { LIVE_PATH } from "./http/health.js";
@@ -112,6 +112,12 @@ const Preferences = z.object({
   rules: z.array(z.enum(FOOD_RULES)).default([]),
 });
 
+/** Platz im Monatsplan („Tag:Mahlzeit“, Tag ab Monatsbeginn) wie in `MonthPlan.skipped`. */
+const PlanSlot = z
+  .string()
+  .regex(/^\d{1,2}:(breakfast|lunch|dinner)$/)
+  .refine((key) => Number(key.split(":")[0]) < MONTH_DAYS);
+
 const PlanBody = Preferences.extend({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   preferredTags: z.array(z.enum(CUISINES)).default([]),
@@ -126,10 +132,9 @@ const PlanBody = Preferences.extend({
   recipeRatings: z.record(z.string().max(200), z.number().min(1).max(5)).default({}),
   locked: z.array(z.object({ day: z.number().int().min(0).max(MONTH_DAYS - 1), mealType: MealType, recipeId: z.string() })).default([]),
   /** Im Tagesdialog entfernte Plätze („Tag:Mahlzeit“, Tag ab Monatsbeginn): dort plant der Server nichts. */
-  skipped: z
-    .array(z.string().regex(/^\d{1,2}:(breakfast|lunch|dinner)$/).refine((key) => Number(key.split(":")[0]) < MONTH_DAYS))
-    .max(MONTH_DAYS * 3)
-    .default([]),
+  skipped: z.array(PlanSlot).max(MONTH_DAYS * 3).default([]),
+  /** Gäste: Personen je Platz („Tag:Mahlzeit“ wie bei `skipped`), dort plant der Server für so viele (Backlog V4.3). */
+  slotPeople: z.record(PlanSlot, z.number().int().min(1).max(MAX_MEAL_PEOPLE)).default({}),
   maxRepeats: z.number().int().min(1).default(3),
   /** Eigene, importierte und favorisierte Community-Rezepte des Nutzers. */
   recipes: z.array(RecipeBody).max(500).default([]),

@@ -369,8 +369,8 @@ export interface WeekReplanInput {
   plan: MonthPlan;
   /** Tag ab Planbeginn, dessen Tagesdialog offen ist: Neu geplant wird seine Woche. */
   day: number;
-  /** Wie beim Planen im Plan-Tab (Fragebogen, Favoriten, Bewertungen); fixierte und entfernte Plätze kommen aus dem Plan. */
-  request: Omit<PlanRequest, "days" | "locked" | "skipped">;
+  /** Wie beim Planen im Plan-Tab (Fragebogen, Favoriten, Bewertungen); fixierte und entfernte Plätze und Gäste kommen aus dem Plan. */
+  request: Omit<PlanRequest, "days" | "locked" | "skipped" | "slotPeople">;
   /** Rezepte für den Planer (Katalog, eigene und KI-Rezepte). */
   recipes: Recipe[];
   ingredients: Map<string, Ingredient>;
@@ -385,8 +385,9 @@ export interface WeekReplanInput {
 /**
  * „Rest der Woche neu berechnen“ im Tagesdialog (Backlog V4.2 Teil 3b): Der Planer plant die Woche des Tages neu, um die
  * Änderungen herum – ersetzte und hinzugefügte Gerichte sind fixiert, entfernte Mahlzeiten bleiben frei, Vergangenes und
- * Gegessenes bleibt (lib/replan.ts, wie beim Tauschen; das Startdatum auch in der ersten Woche). Die Wochen davor
- * bleiben ganz, die danach behalten ihre Gerichte (`keepLaterWeeks`).
+ * Gegessenes bleibt (lib/replan.ts, wie beim Tauschen; das Startdatum auch in der ersten Woche), Plätze mit Gästen plant
+ * er für deren Personen (V4.3). Die Wochen davor bleiben ganz, die danach behalten ihre Gerichte (`keepLaterWeeks`) und
+ * mit dem Plan ihre Gäste.
  *
  * Die erste Woche kauft zu ihrem Beginn ein: Sie startet mit dem Vorrat, mit dem sie geplant wurde (`weekStartPantry`),
  * nicht mit dem von heute – darin fehlt schon, was an den vergangenen Tagen gekocht wurde, und der Planer würde es ein
@@ -409,6 +410,7 @@ export function replanWeek({ plan, day, request, recipes, ingredients, today, ea
       ...(fromWeek === 0 && plan.weeks[0] ? { pantry: weekStartPantry(plan.weeks[0]) } : {}),
       locked: replan.locked,
       skipped: replan.skipped,
+      slotPeople: replan.slotPeople,
     },
     recipes,
     ingredients,

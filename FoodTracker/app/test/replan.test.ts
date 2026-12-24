@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { MAX_MEAL_PEOPLE as SERVER_MAX_MEAL_PEOPLE } from "../../server/src/planner/monthPlanner";
 import { MONTH_DAYS } from "../src/lib/catalog";
 import { addDays } from "../src/lib/dates";
 import { carryEaten, finishReplan, mealKey, prepareReplan } from "../src/lib/replan";
-import type { LockedMeal, MealType, MonthPlan, PlannedMeal, WeekPlan } from "../src/lib/types";
+import { MAX_MEAL_PEOPLE, type LockedMeal, type MealType, type MonthPlan, type PlannedMeal, type WeekPlan } from "../src/lib/types";
 import { meal } from "./fixtures";
 
 const MEALS: MealType[] = ["breakfast", "lunch", "dinner"];
@@ -40,6 +41,7 @@ describe("Neu planen und Tauschen (Plan-Tab)", () => {
       locked: [],
       kept: [],
       skipped: [],
+      slotPeople: {},
     });
   });
 
@@ -187,6 +189,38 @@ describe("Tagesänderungen bleiben beim Neuplanen und Tauschen", () => {
     const replan = prepareReplan({ plan: older, fromWeek: 0, mealTypes: TWO, today: START, eaten: [], hasRecipe: known });
     assert.equal(breakfasts(replan).length, 2);
     assert.deepEqual(replan.skipped, removed);
+  });
+
+  // V4.3 Teil 2: Gäste (`MonthPlan.slotPeople`) bleiben wie entfernte Mahlzeiten an ihrem Kalendertag.
+  const guests: MonthPlan = { ...edited, slotPeople: { "1:dinner": 6, "4:lunch": 3, "5:breakfast": 6, "12:breakfast": 4, "29:dinner": 8 } };
+
+  it("„Neu planen“ drei Tage später: Gäste bleiben an ihrem Kalendertag, vergangene fallen weg", () => {
+    const replan = prepareReplan({ plan: guests, fromWeek: 0, mealTypes: TWO, today: addDays(START, 3), eaten: [], hasRecipe: known });
+    // Auch für entfernte Mahlzeiten (Tag 4 mittags) und Mahlzeiten, die der Fragebogen nicht plant (Frühstück): Kommt dort
+    // ein Gericht dazu, ist es für die Gäste.
+    assert.deepEqual(replan.slotPeople, { "1:lunch": 3, "2:breakfast": 6, "9:breakfast": 4, "26:dinner": 8 });
+    assert.deepEqual(prepareReplan({ plan: edited, fromWeek: 0, mealTypes: TWO, today: addDays(START, 3), eaten: [], hasRecipe: known }).slotPeople, {});
+  });
+
+  it("Tauschen, „Rest der Woche neu berechnen“ und Neuplanen ab einer späteren Woche: alle Gäste bleiben, wo sie sind", () => {
+    // Auch an vergangenen Tagen und in Wochen, die bleiben: Der Planer rechnet deren Gerichte mit ihren Personen.
+    const today = addDays(START, 3);
+    const swapped = { day: 6, mealType: "dinner" as const, recipeId: "shakshuka" };
+    for (const replan of [
+      prepareReplan({ plan: guests, fromWeek: 0, swapped, mealTypes: TWO, today, eaten: [], hasRecipe: known }),
+      prepareReplan({ plan: guests, fromWeek: 0, keepStart: true, mealTypes: TWO, today, eaten: [], hasRecipe: known }),
+      prepareReplan({ plan: guests, fromWeek: 2, mealTypes: TWO, today: addDays(START, 15), eaten: [], hasRecipe: known }),
+    ]) {
+      assert.equal(replan.startDate, START);
+      assert.deepEqual(replan.slotPeople, guests.slotPeople);
+    }
+  });
+
+  it("Ungültige Personenzahlen übernimmt es nicht; die Höchstzahl ist dieselbe wie im Server", () => {
+    assert.equal(MAX_MEAL_PEOPLE, SERVER_MAX_MEAL_PEOPLE);
+    const slotPeople = { "2:lunch": 0, "3:lunch": 2.5, "4:lunch": MAX_MEAL_PEOPLE + 1, "5:brunch": 4, "x:dinner": 3, "6:dinner": "6", "7:dinner": MAX_MEAL_PEOPLE };
+    const odd = { ...edited, slotPeople } as unknown as MonthPlan;
+    assert.deepEqual(prepareReplan({ plan: odd, fromWeek: 0, mealTypes: TWO, today: START, eaten: [], hasRecipe: known }).slotPeople, { "7:dinner": MAX_MEAL_PEOPLE });
   });
 });
 

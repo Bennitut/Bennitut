@@ -89,9 +89,10 @@ export default function PlanScreen() {
       eaten: eatenMeals,
       hasRecipe: (id) => recipes.has(id),
     });
-    const { startDate, keepWeeks, locked, skipped } = replan;
-    // Was im Tagesdialog geändert wurde: hinzugefügte Gerichte sind fixiert, entfernte Mahlzeiten plant er nicht.
-    const request = { ...plannerRequest(), locked, skipped };
+    const { startDate, keepWeeks, locked, skipped, slotPeople } = replan;
+    // Was im Tagesdialog geändert wurde: hinzugefügte Gerichte sind fixiert, entfernte Mahlzeiten plant er nicht, Plätze
+    // mit Gästen für deren Personen.
+    const request = { ...plannerRequest(), locked, skipped, slotPeople };
 
     if (useWishes) {
       try {

@@ -1,6 +1,6 @@
 import { MONTH_DAYS } from "./catalog";
 import { daysBetween } from "./dates";
-import type { LockedMeal, MealType, MonthPlan, PlannedMeal, WeekPlan } from "./types";
+import { MAX_MEAL_PEOPLE, type LockedMeal, type MealType, type MonthPlan, type PlannedMeal, type WeekPlan } from "./types";
 
 /** Platz eines Gerichts im Plan („Tag:Mahlzeit“, Tag ab Planbeginn) – so stehen Gegessenes und Fixiertes im Store. */
 export const mealKey = (meal: Pick<PlannedMeal, "day" | "mealType">) => `${meal.day}:${meal.mealType}`;
@@ -16,6 +16,8 @@ export interface Replan {
   kept: string[];
   /** Im Tagesdialog entfernte Plätze (`mealKey`, Tage ab `startDate`): Dort plant der Planer nichts (`PlanRequest.skipped`). */
   skipped: string[];
+  /** Gäste: Personen je Platz (`mealKey`, Tage ab `startDate`), dort plant der Planer für so viele (`PlanRequest.slotPeople`). */
+  slotPeople: Record<string, number>;
 }
 
 /**
@@ -36,6 +38,9 @@ export interface Replan {
  *   Pläne ohne die Angabe: die des Fragebogens), auch wenn der Fragebogen sie nicht nennt.
  * - „Rest der Woche neu berechnen“ im Tagesdialog (`keepStart`) behält das Startdatum wie das Tauschen, auch in der
  *   ersten Woche: Die übrigen Wochen bleiben dort, wo sie sind (`replanWeek` in lib/dayEdit.ts).
+ * - Gäste (`MonthPlan.slotPeople`, Backlog V4.3) bleiben an ihrem Kalendertag, auch an vergangenen Tagen – deren
+ *   Gerichte plant der Planer mit, für ihre Personen – und an Plätzen ohne Gericht: Kommt dort eines dazu, ist es für
+ *   die Gäste (wie im Tagesdialog).
  */
 export function prepareReplan({
   plan,
@@ -61,7 +66,7 @@ export function prepareReplan({
   /** Ob es das Rezept noch gibt (Katalog, eigene und KI-Rezepte). */
   hasRecipe: (recipeId: string) => boolean;
 }): Replan {
-  if (!plan) return { startDate: today, keepWeeks: [], locked: swapped ? [swapped] : [], kept: [], skipped: [] };
+  if (!plan) return { startDate: today, keepWeeks: [], locked: swapped ? [swapped] : [], kept: [], skipped: [], slotPeople: {} };
   const startDate = fromWeek > 0 || swapped || keepStart || plan.startDate === today ? plan.startDate : today;
   const shift = daysBetween(plan.startDate, startDate);
   const todayIndex = daysBetween(plan.startDate, today);
@@ -81,13 +86,24 @@ export function prepareReplan({
     .filter(({ meal }) => inMonth(meal.day));
   const locked = fixed.map(({ meal }) => meal);
   if (swapped) locked.push(swapped);
-  const skipped = (plan.skipped ?? []).flatMap((key) => {
+  /** Ein Platz („Tag:Mahlzeit“) des bisherigen Plans im neuen, sofern er im Monat liegt. */
+  const moved = (key: string) => {
     const match = /^(\d+):(breakfast|lunch|dinner)$/.exec(key);
-    if (!match) return [];
+    if (!match) return null;
     const slot = { day: Number(match[1]) - shift, mealType: match[2] as MealType };
-    return inMonth(slot.day) && mealTypes.includes(slot.mealType) ? [mealKey(slot)] : [];
+    return inMonth(slot.day) ? slot : null;
+  };
+  const skipped = (plan.skipped ?? []).flatMap((key) => {
+    const slot = moved(key);
+    return slot && mealTypes.includes(slot.mealType) ? [mealKey(slot)] : [];
   });
-  return { startDate, keepWeeks, locked, kept: fixed.filter((f) => f.kept).map(({ meal }) => mealKey(meal)), skipped };
+  const slotPeople = Object.fromEntries(
+    Object.entries(plan.slotPeople ?? {}).flatMap(([key, people]) => {
+      const slot = moved(key);
+      return slot && Number.isInteger(people) && people >= 1 && people <= MAX_MEAL_PEOPLE ? [[mealKey(slot), people]] : [];
+    }),
+  );
+  return { startDate, keepWeeks, locked, kept: fixed.filter((f) => f.kept).map(({ meal }) => mealKey(meal)), skipped, slotPeople };
 }
 
 /** Nach dem Planen: Was nur geblieben ist, weil es vergangen oder gegessen war, zeigt kein 🔒 (der Planer setzt es). */

@@ -139,6 +139,8 @@ interface Slot {
   locked: boolean;
   /** Mahlzeit, die der Fragebogen nicht plant (im Tagesdialog hinzugefügt): zählt nicht zum Kalorienziel des Tages. */
   extra: boolean;
+  /** Für so viele Personen wird hier gekocht – `people` oder die Zahl aus `slotPeople` (Gäste). */
+  people: number;
 }
 
 /** Wie die Plätze über die Tage verteilt sind; ohne Tagesänderungen hat jeder Tag die Mahlzeiten des Fragebogens. */
@@ -243,7 +245,7 @@ export function planMeals({ request, recipes, ingredients }: PlannerInput): Meal
 /**
  * Plätze je Tag: die Mahlzeiten des Fragebogens ohne die entfernten (`skipped`), dazu fixierte Gerichte anderer
  * Mahlzeiten (im Tagesdialog hinzugefügt) – ohne Tagesänderungen genau wie bisher. Ein fixiertes Gericht auf einem
- * entfernten Platz bleibt.
+ * entfernten Platz bleibt. Jeder Platz kennt seine Personen (Gäste: `slotPeople`).
  */
 function buildSlots(request: PlanRequest, recipes: Recipe[], ingredients: Map<string, Ingredient>): Slot[] {
   const skipped = new Set(request.skipped ?? []);
@@ -255,10 +257,11 @@ function buildSlots(request: PlanRequest, recipes: Recipe[], ingredients: Map<st
     for (const mealType of mealTypes) {
       const lock = lockedToday.find((l) => l.mealType === mealType);
       const extra = !request.mealTypes.includes(mealType);
+      const people = request.slotPeople?.[`${day}:${mealType}`] ?? request.people;
       if (lock) {
         const index = recipes.findIndex((r) => r.id === lock.recipeId);
         if (index < 0) throw new PlanError("unknown_locked_recipe", lock.recipeId);
-        slots.push({ day, mealType, candidates: [index], locked: true, extra });
+        slots.push({ day, mealType, candidates: [index], locked: true, extra, people });
         continue;
       }
       if (skipped.has(`${day}:${mealType}`)) continue;
@@ -266,7 +269,7 @@ function buildSlots(request: PlanRequest, recipes: Recipe[], ingredients: Map<st
         r.mealTypes.includes(mealType) && matchesPreferences(r, request, ingredients) ? [i] : [],
       );
       if (candidates.length === 0) throw new PlanError("no_recipe_for_meal", mealType);
-      slots.push({ day, mealType, candidates, locked: false, extra });
+      slots.push({ day, mealType, candidates, locked: false, extra, people });
     }
   }
   return slots;
@@ -336,7 +339,7 @@ function evaluateAssignment(
     counts.set(r, (counts.get(r) ?? 0) + 1);
     cost -= slotBonus[r]!;
     for (const ri of recipes[r]!.ingredients) {
-      needed.set(ri.ingredientId, (needed.get(ri.ingredientId) ?? 0) + ri.amount * request.people * portions[slot.day]!);
+      needed.set(ri.ingredientId, (needed.get(ri.ingredientId) ?? 0) + ri.amount * slot.people * portions[slot.day]!);
       lastUseDay.set(ri.ingredientId, Math.max(lastUseDay.get(ri.ingredientId) ?? 0, slot.day));
     }
   });
@@ -399,7 +402,7 @@ function buildPlan(
       mealType: slot.mealType,
       recipeId: recipe.id,
       recipeName: recipe.name,
-      portions: portion * request.people,
+      portions: portion * slot.people,
       locked: slot.locked,
       nutrientsPerPortion: {
         kcal: n.kcal * portion,
@@ -423,7 +426,7 @@ function buildPlan(
     let leftover = packs * ingredient.packSize - toBuy;
     const durable = keepsAfterPlan(ingredient, request.days);
     if (!durable && leftover > 0) {
-      leftover -= absorbLeftover(ingredient, leftover, meals, recipes, assignment, slots, layout, request);
+      leftover -= absorbLeftover(ingredient, leftover, meals, recipes, assignment, slots, layout);
     }
     if (!durable) {
       boughtPerishable += packs * ingredient.packSize;
@@ -450,7 +453,7 @@ function buildPlan(
     let unused = amount - (evaluation.needed.get(id) ?? 0);
     const ingredient = ingredients.get(id);
     if (ingredient && !keepsAfterPlan(ingredient, request.days) && unused > 0) {
-      unused -= absorbLeftover(ingredient, unused, meals, recipes, assignment, slots, layout, request);
+      unused -= absorbLeftover(ingredient, unused, meals, recipes, assignment, slots, layout);
     }
     if (unused > 1e-6) unusedPantry.push({ ingredientId: id, amount: round1(unused) });
   }
@@ -475,8 +478,10 @@ function buildPlan(
 /**
  * Verteilt den Rest einer angebrochenen Packung auf Gerichte, die die Zutat ohnehin
  * enthalten – von hinten nach vorne, damit nichts nach Ablauf eingeplant wird.
- * Hinzugefügte Gerichte (z. B. für Gäste) bleiben, wie sie sind; die Grenze für die
- * Kalorien gilt für die Mahlzeiten des Fragebogens. Gibt die verwertete Menge zurück.
+ * Mahlzeiten, die der Fragebogen nicht plant (im Tagesdialog hinzugefügt), bleiben, wie
+ * sie sind; die Grenze für die Kalorien gilt für die Mahlzeiten des Fragebogens. Was ein
+ * Gericht dazubekommt, teilen sich alle Personen seines Platzes (Gäste). Gibt die
+ * verwertete Menge zurück.
  */
 function absorbLeftover(
   ingredient: Ingredient,
@@ -486,15 +491,15 @@ function absorbLeftover(
   assignment: number[],
   slots: Slot[],
   layout: Layout,
-  request: PlanRequest,
 ): number {
-  const kcalPerUnit = nutrientsFor(ingredient, 1).kcal / request.people;
   let remaining = leftover;
   for (let i = meals.length - 1; i >= 0 && remaining > 1e-9; i--) {
     const meal = meals[i]!;
-    if (slots[i]!.extra || meal.day >= ingredient.shelfLifeDays) continue;
+    const slot = slots[i]!;
+    if (slot.extra || meal.day >= ingredient.shelfLifeDays) continue;
     const base = recipes[assignment[i]!]!.ingredients.find((ri) => ri.ingredientId === ingredient.id);
     if (!base) continue;
+    const kcalPerUnit = nutrientsFor(ingredient, 1).kcal / slot.people;
     const dayKcal = meals.reduce((sum, m, j) => (m.day === meal.day && !slots[j]!.extra ? sum + m.nutrientsPerPortion.kcal : sum), 0);
     const kcalRoom = Math.max(0, layout.targets[meal.day]! * MAX_DAY_KCAL_WITH_EXTRAS - dayKcal);
     const capacity = Math.min(
@@ -506,7 +511,7 @@ function absorbLeftover(
     if (extra <= 0) continue;
     remaining -= extra;
     meal.extras.push({ ingredientId: ingredient.id, unit: ingredient.unit, amount: extra });
-    meal.nutrientsPerPortion = addNutrients(meal.nutrientsPerPortion, nutrientsFor(ingredient, extra / request.people));
+    meal.nutrientsPerPortion = addNutrients(meal.nutrientsPerPortion, nutrientsFor(ingredient, extra / slot.people));
   }
   return leftover - remaining;
 }
