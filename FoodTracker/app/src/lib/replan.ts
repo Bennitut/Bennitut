@@ -34,11 +34,14 @@ export interface Replan {
  *   vergangene, damit der Planer sie nicht wieder auffüllt – außer der Fragebogen plant die Mahlzeit nicht mehr –, und
  *   hinzugefügte Gerichte: fixierte einer Mahlzeit, mit der der Plan nicht geplant wurde (`MonthPlan.mealTypes`; ältere
  *   Pläne ohne die Angabe: die des Fragebogens), auch wenn der Fragebogen sie nicht nennt.
+ * - „Rest der Woche neu berechnen“ im Tagesdialog (`keepStart`) behält das Startdatum wie das Tauschen, auch in der
+ *   ersten Woche: Die übrigen Wochen bleiben dort, wo sie sind (`replanWeek` in lib/dayEdit.ts).
  */
 export function prepareReplan({
   plan,
   fromWeek,
   swapped,
+  keepStart = false,
   mealTypes,
   today,
   eaten,
@@ -48,6 +51,8 @@ export function prepareReplan({
   fromWeek: number;
   /** Beim Tauschen: das gewählte Rezept an seinem Platz (Tag ab Beginn des bisherigen Plans). */
   swapped?: LockedMeal;
+  /** Das Startdatum bleibt, auch wenn nichts getauscht wird und ab der ersten Woche geplant wird. */
+  keepStart?: boolean;
   mealTypes: MealType[];
   /** Heutiges Datum (YYYY-MM-DD). */
   today: string;
@@ -57,7 +62,7 @@ export function prepareReplan({
   hasRecipe: (recipeId: string) => boolean;
 }): Replan {
   if (!plan) return { startDate: today, keepWeeks: [], locked: swapped ? [swapped] : [], kept: [], skipped: [] };
-  const startDate = fromWeek > 0 || swapped || plan.startDate === today ? plan.startDate : today;
+  const startDate = fromWeek > 0 || swapped || keepStart || plan.startDate === today ? plan.startDate : today;
   const shift = daysBetween(plan.startDate, startDate);
   const todayIndex = daysBetween(plan.startDate, today);
   const keepWeeks = fromWeek > 0 ? plan.weeks.slice(0, fromWeek) : [];

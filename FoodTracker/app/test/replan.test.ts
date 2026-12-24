@@ -161,6 +161,21 @@ describe("Tagesänderungen bleiben beim Neuplanen und Tauschen", () => {
     assert.equal(breakfasts(replan).length, 2, "hinzugefügte Frühstücke bleiben");
   });
 
+  it("„Rest der Woche neu berechnen“ (Teil 3b): Das Startdatum bleibt auch in der ersten Woche, Änderungen an ihrem Tag", () => {
+    // Ohne `keepStart` begänne der Plan heute – die Wochen danach, die bleiben sollen, lägen dann drei Tage verschoben.
+    const today = addDays(START, 3);
+    const replan = prepareReplan({ plan: edited, fromWeek: 0, keepStart: true, mealTypes: TWO, today, eaten: [], hasRecipe: known });
+    assert.equal(replan.startDate, START);
+    assert.deepEqual(replan.keepWeeks, []);
+    assert.deepEqual(replan.skipped, removed);
+    assert.deepEqual(breakfasts(replan), [
+      { day: 1, mealType: "breakfast", recipeId: "porridge" },
+      { day: 5, mealType: "breakfast", recipeId: "pancakes" },
+    ]);
+    // Die drei vergangenen Tage bleiben für den Planer fixiert, zeigen danach aber kein 🔒.
+    assert.deepEqual(replan.kept, ["0:lunch", "0:dinner", "1:dinner", "2:lunch", "2:dinner"]);
+  });
+
   it("Ein hinzugefügtes Gericht ohne 🔒 behandelt der Planer wie jedes andere", () => {
     const unlocked: MonthPlan = { ...edited, weeks: edited.weeks.map((w) => ({ ...w, meals: w.meals.map((m) => (m.day === 5 ? { ...m, locked: false } : m)) })) };
     const replan = prepareReplan({ plan: unlocked, fromWeek: 0, mealTypes: TWO, today: START, eaten: [], hasRecipe: known });

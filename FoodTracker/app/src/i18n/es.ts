@@ -226,6 +226,10 @@ export const es: Dictionary = {
     dayRefused_past: "Este día ya pasó.",
     dayRefused_eaten: "Este plato ya se comió.",
     dayRefused_changed: "El plan ha cambiado mientras tanto: inténtalo de nuevo.",
+    dayReplanWeek: "Recalcular el resto de la semana",
+    dayReplanWeekHint: "Vuelve a planificar las demás comidas de esta semana en torno a tus cambios, para que sobre lo menos posible y las calorías se ajusten a tu objetivo. Lo que cambiaste o fijaste 🔒 se mantiene, igual que los días pasados y lo ya comido. Las demás semanas conservan sus platos.",
+    dayReplanWeekBusy: "Recalculando la semana {n} …",
+    dayReplanWeekDone: "✓ Semana {n} recalculada.",
   },
   recipes: {
     watchVideo: "▶ Ver vídeo",

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { weekOfDay } from "../lib/catalog";
 import { confirmAction } from "../lib/confirmDialog";
 import { addDays, daysBetween, formatDay } from "../lib/dates";
 import { dayOverview, preferenceConflicts, recipeChoices, type DaySlot, type PreferenceConflicts } from "../lib/dayDialog";
@@ -19,9 +20,22 @@ type Picking = { mealType: MealType; kind: "replace"; current: string } | { meal
 /**
  * Tagesdialog im Plan (Backlog V4.2 Teil 2): die Mahlzeiten eines Tages – je Gericht „Ersetzen“ und „Entfernen“, für
  * entfernte und nicht geplante Mahlzeiten „Hinzufügen“ –, dazu die Kalorien des Tages neben dem Ziel. Die anderen Tage
- * bleiben, die Einkaufsliste rechnet nach (lib/dayEdit.ts); vergangene Tage und Gegessenes nur ansehen.
+ * bleiben, die Einkaufsliste rechnet nach (lib/dayEdit.ts); vergangene Tage und Gegessenes nur ansehen. Darunter
+ * „Rest der Woche neu berechnen“ (Teil 3b): Der Plan-Tab plant die Woche des Tages um die Änderungen herum neu.
  */
-export function DayDialog({ day, onClose }: { day: number | null; onClose: () => void }) {
+export function DayDialog({
+  day,
+  onClose,
+  onReplanWeek,
+  replanning,
+}: {
+  day: number | null;
+  onClose: () => void;
+  /** Plant die Woche des Tages neu (`replanWeek` in lib/dayEdit.ts); gibt die Fehlermeldung zurück oder null. */
+  onReplanWeek: (day: number) => Promise<string | null>;
+  /** Der Plan wird gerade berechnet: Solange ändert der Dialog nichts, der Knopf zeigt den Fortschritt. */
+  replanning: boolean;
+}) {
   const { colors, styles } = useAppTheme();
   const store = useStore();
   const { plan, settings, eatenMeals, recipes, favoriteIds, ingredients } = store;
@@ -31,21 +45,31 @@ export function DayDialog({ day, onClose }: { day: number | null; onClose: () =>
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [error, setError] = useState<string | null>(null);
+  // Woche (ab 1), die gerade neu berechnet wurde – für „✓ Woche 2 ist neu berechnet.“
+  const [replanned, setReplanned] = useState<number | null>(null);
+  // Der Tag, der gerade offen ist: Kommt das Neuberechnen erst nach dem Schließen zurück, zeigt der Dialog nichts mehr an.
+  const openDay = useRef(day);
+  useEffect(() => {
+    openDay.current = day;
+  });
 
   const view = plan && day !== null ? dayOverview(plan, day, { todayIndex: daysBetween(plan.startDate, today()), eaten: eatenMeals }) : null;
   const dayLabel = plan && day !== null ? formatDay(addDays(plan.startDate, day), i18n.language) : "";
   const options = planOptions(settings);
+  const week = day !== null ? weekOfDay(day) + 1 : 0;
 
   const close = () => {
     setPicking(null);
     setQuery("");
     setError(null);
+    setReplanned(null);
     onClose();
   };
   const pick = (next: Picking) => {
     setQuery("");
     setLimit(PAGE_SIZE);
     setError(null);
+    setReplanned(null);
     setPicking(next);
   };
 
@@ -54,6 +78,16 @@ export function DayDialog({ day, onClose }: { day: number | null; onClose: () =>
     setPicking(null);
     if (!refused) setError(null);
     else setError(t(refused === "past" || refused === "eaten" ? `plan.dayRefused_${refused}` : "plan.dayRefused_changed"));
+  };
+
+  const replanWeek = async () => {
+    if (day === null || replanning) return;
+    setError(null);
+    setReplanned(null);
+    const failed = await onReplanWeek(day);
+    if (openDay.current !== day) return;
+    if (failed) setError(failed);
+    else setReplanned(weekOfDay(day) + 1);
   };
 
   const remove = async (slot: DaySlot) => {
@@ -93,7 +127,7 @@ export function DayDialog({ day, onClose }: { day: number | null; onClose: () =>
           <Muted>{t(slot.skipped ? "plan.daySkipped" : "plan.dayNotPlanned", { meal: i18n.mealType(slot.mealType) })}</Muted>
           {slot.editable ? (
             <ChipRow>
-              <Chip label={`＋ ${t("plan.dayAdd")}`} onPress={() => pick({ mealType: slot.mealType, kind: "add" })} />
+              <Chip label={`＋ ${t("plan.dayAdd")}`} onPress={() => pick({ mealType: slot.mealType, kind: "add" })} disabled={replanning} />
             </ChipRow>
           ) : null}
         </View>
@@ -119,8 +153,12 @@ export function DayDialog({ day, onClose }: { day: number | null; onClose: () =>
         </View>
         {slot.editable ? (
           <ChipRow>
-            <Chip label={`⇄ ${t("plan.dayReplace")}`} onPress={() => pick({ mealType: slot.mealType, kind: "replace", current: meal.recipeId })} />
-            <Chip label={`🗑️ ${t("plan.dayRemove")}`} onPress={() => remove(slot)} />
+            <Chip
+              label={`⇄ ${t("plan.dayReplace")}`}
+              onPress={() => pick({ mealType: slot.mealType, kind: "replace", current: meal.recipeId })}
+              disabled={replanning}
+            />
+            <Chip label={`🗑️ ${t("plan.dayRemove")}`} onPress={() => remove(slot)} disabled={replanning} />
           </ChipRow>
         ) : null}
       </View>
@@ -206,7 +244,21 @@ export function DayDialog({ day, onClose }: { day: number | null; onClose: () =>
             <Text style={[styles.text, { fontWeight: "600" }]}>🔥 {t("plan.dayKcal", { kcal: view.kcal, target: settings.kcalPerPersonPerDay })}</Text>
             <Muted>{t(view.past ? "plan.dayPast" : "plan.dayHint")}</Muted>
             <ErrorText message={error} />
-            <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 40 }}>{slots.map(renderSlot)}</ScrollView>
+            <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 40 }}>
+              {slots.map(renderSlot)}
+              {/* Heute und später: die übrigen Gerichte der Woche um die Änderungen herum neu planen lassen. */}
+              {view.past ? null : (
+                <View style={{ gap: 6, marginTop: 4 }}>
+                  <Button label={`🔄 ${t("plan.dayReplanWeek")}`} variant="secondary" onPress={replanWeek} loading={replanning} />
+                  <Muted>{replanning ? t("plan.dayReplanWeekBusy", { n: week }) : t("plan.dayReplanWeekHint")}</Muted>
+                  {replanned !== null && !replanning ? (
+                    <Text style={[styles.text, { color: colors.primary, fontWeight: "600" }]} accessibilityLiveRegion="polite">
+                      {t("plan.dayReplanWeekDone", { n: replanned })}
+                    </Text>
+                  ) : null}
+                </View>
+              )}
+            </ScrollView>
           </>
         ) : null}
       </View>

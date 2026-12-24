@@ -31,7 +31,9 @@
 //                                     # Hinweis im Profil – nach dem Update des Servers kommt das Foto beim
 //                                     # nächsten Öffnen des Profils an; „Meine Daten
 //                                     # exportieren“ (mit Plan, Vorrat, Rezept samt Foto, Favorit und „Nur ich“-
-//                                     # Foto), Verlauf vergangener Plan-Tage (zwei Tage später neu geplant: im
+//                                     # Foto), „Rest der Woche neu berechnen“ (einen Tag später ein Gericht entfernt
+//                                     # und die Woche neu berechnet: im Konto und in einem frischen Browser derselbe
+//                                     # Plan), Verlauf vergangener Plan-Tage (zwei Tage später neu geplant: im
 //                                     # Konto, in einem frischen Browser und im Export), „Abgleich ausschalten“ (der
 //                                     # Server löscht alles Abgeglichene samt Fotos, wieder einschalten gleicht von
 //                                     # vorn ab), Widerruf auf einem anderen Gerät (der nächste Abgleich bekommt
@@ -1151,6 +1153,60 @@ async function main() {
     if (exportedPhoto?.public !== false || !exportedPhoto.uri?.startsWith("data:image/")) failures.push(`Export ohne „Nur ich“-Foto: ${JSON.stringify(exportedPhoto && { ...exportedPhoto, uri: exportedPhoto.uri?.slice(0, 30) })}`);
     await see("gespeichert (Downloads)", "Export");
     step("„Meine Daten exportieren“ als JSON ohne Passwort-Hash, mit Tagebuch, Essgewohnheiten, Plan, Vorrat, eigenem Rezept samt Foto, Favorit und „Nur ich“-Foto");
+
+    // „Rest der Woche neu berechnen“ mit dem Konto (V4.2 Teil 3b): In einer Kopie dieses Browsers einen Tag später
+    // (Playwrights Uhr) im Tagesdialog des vierten Tages ein Gericht entfernen und den Rest der Woche neu berechnen. Das
+    // Konto und ein frischer Browser, ebenfalls einen Tag später, haben danach genau diesen Plan: die entfernte Mahlzeit,
+    // die neu berechnete erste Woche, die übrigen Wochen und dasselbe Startdatum.
+    {
+      const tomorrow = new Date(Date.now() + 86_400_000);
+      const planIn = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan);
+      const dishes = (plan) => JSON.stringify((plan?.weeks ?? []).flatMap((w) => w.meals).map((m) => [m.day, m.mealType, m.recipeId, m.portions, m.locked]));
+      const planOnServer = (k) => (k.plan?.changes ?? []).find((r) => r.id === "plan")?.data?.plan;
+      const weekContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+      const weekPage = await weekContext.newPage();
+      weekPage.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Rest der Woche): ${e.message}`));
+      await weekPage.clock.setFixedTime(tomorrow);
+      await weekPage.goto(`${site}/plan`, { waitUntil: "networkidle" });
+      await weekPage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+      const before = await planIn(weekPage);
+      const dialog = weekPage.getByRole("dialog");
+      // Der erste Tag ist vorbei und hat kein „✏️ Ändern“: der dritte Knopf gehört zum vierten Tag (Tag 3).
+      await weekPage.getByRole("button", { name: /✏️ Ändern$/ }).nth(2).click();
+      weekPage.once("dialog", (d) => d.accept());
+      await dialog.getByRole("button", { name: "🗑️ Entfernen", exact: true }).first().click();
+      await weekPage.waitForFunction(() => (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.skipped ?? []).some((k) => k.startsWith("3:")), null, { timeout: 10_000 });
+      await dialog.getByRole("button", { name: "🔄 Rest der Woche neu berechnen", exact: true }).click();
+      await dialog.getByText("✓ Woche 1 ist neu berechnet.", { exact: true }).waitFor({ timeout: 60_000 });
+      const replanned = await planIn(weekPage);
+      const removed = (replanned.skipped ?? []).find((k) => k.startsWith("3:"));
+      if (replanned.startDate !== before.startDate || !removed) failures.push(`Rest der Woche: Start ${replanned.startDate} statt ${before.startDate}, entfernt ${JSON.stringify(replanned.skipped)}`);
+      const stored = planOnServer(await waitForServer((k) => dishes(planOnServer(k)) === dishes(replanned)));
+      if (dishes(stored) !== dishes(replanned) || !(stored?.skipped ?? []).includes(removed)) failures.push(`Rest der Woche: Plan im Konto ${stored ? `anders (entfernt: ${JSON.stringify(stored.skipped)})` : "fehlt"}`);
+      await weekContext.close();
+
+      const secondContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+      const secondPage = await secondContext.newPage();
+      secondPage.on("pageerror", (e) => failures.push(`JavaScript-Fehler (frischer Browser, Rest der Woche): ${e.message}`));
+      await secondPage.clock.setFixedTime(tomorrow);
+      await secondPage.goto(`${site}/plan`, { waitUntil: "networkidle" });
+      await secondPage.getByText("Du nutzt FoodTracker schon auf einem anderen Gerät?", { exact: false }).first().waitFor({ timeout: 10_000 });
+      await secondPage.getByRole("button", { name: "Anmelden", exact: true }).click();
+      await secondPage.waitForURL(/\/login$/);
+      await secondPage.getByLabel("E-Mail", { exact: true }).fill(email);
+      await secondPage.getByLabel("Passwort", { exact: true }).fill(second);
+      await secondPage.getByRole("button", { name: "Anmelden", exact: true }).last().click();
+      await secondPage.getByText(/^Woche 1/).first().waitFor({ timeout: 15_000 });
+      const mealName = { breakfast: "Frühstück", lunch: "Mittagessen", dinner: "Abendessen" }[removed?.split(":")[1]];
+      await secondPage.getByText(`${mealName} entfällt`, { exact: true }).first().waitFor({ timeout: 10_000 }).catch(() => {});
+      const arrived = await planIn(secondPage);
+      if (arrived?.startDate !== replanned.startDate || dishes(arrived) !== dishes(replanned) || !(arrived?.skipped ?? []).includes(removed)) {
+        failures.push(`Rest der Woche: Im frischen Browser ${arrived ? "ein anderer Plan" : "kein Plan"} (Start ${arrived?.startDate}, entfernt ${JSON.stringify(arrived?.skipped)})`);
+      }
+      if (!(await secondPage.getByText(`${mealName} entfällt`, { exact: true }).count())) failures.push(`Rest der Woche: Im frischen Browser fehlt „${mealName} entfällt“`);
+      await secondContext.close();
+      step(`„Rest der Woche neu berechnen“ einen Tag später: „${mealName} entfällt“ und die neu berechnete Woche im Konto und im frischen Browser, gleiches Startdatum`);
+    }
 
     // Verlauf vergangener Plan-Tage mit dem Konto (V4.1 Teil 3): In einer Kopie dieses Browsers zwei Tage später
     // (Playwrights Uhr) „Neu planen“ – die beiden vergangenen Tage des alten Plans kommen in den Verlauf und ins Konto.

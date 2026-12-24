@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import { keepsAfterPlan } from "../../server/src/planner/zeroWastePlanner";
 import { INGREDIENTS, MONTH_WEEKS, RECIPES, planMonth, type PlanRequest } from "../src/lib/catalog";
-import { addMeal, removeMeal, replaceMeal, type DayEditContext, type DayEditResult } from "../src/lib/dayEdit";
+import { addDays } from "../src/lib/dates";
+import { addMeal, removeMeal, replaceMeal, replanWeek, weekStartPantry, type DayEditContext, type DayEditResult } from "../src/lib/dayEdit";
 import { addToPantry, aggregatePantry, consumeMeal, totalOf, type StockItem } from "../src/lib/pantry";
 import { planOptions } from "../src/lib/profile";
 import { mealKey } from "../src/lib/replan";
@@ -469,5 +470,147 @@ describe("Kalorien des ersetzten Gerichts", () => {
     assert.equal(portions(50), 0.7 * 3);
     const meal = at(edited(replaceMeal(plan(250), { day: 0, mealType: "lunch" }, r, ctx)), 0, "lunch")!;
     assert.deepEqual(meal.nutrientsPerPortion, { kcal: 250, protein: 5, carbs: 50, fat: 0 });
+  });
+});
+
+// V4.2 Teil 3b: „Rest der Woche neu berechnen“ im Tagesdialog. Der Planer plant nur die Woche des Tages neu – um die
+// Änderungen herum; Vergangenes, Gegessenes und Fixiertes bleibt. Die Wochen davor bleiben ganz, die danach behalten
+// ihre Gerichte und rechnen nur nach, was sich am Vorrat zu ihrem Beginn ändert.
+
+describe("Vorrat zu Beginn der ersten Woche aus dem Plan (V4.2 Teil 3b)", () => {
+  // Haltbares (Kartoffeln, Reis, Haferflocken) und Verderbliches (Milch, Zucchini, Sahne), das der Planer teils
+  // aufbraucht, teils über die Resteverwertung verteilt und teils übrig lässt.
+  const answers = settings({ people: 2 });
+  const pantry = addToPantry([], [
+    { ingredientId: "kartoffeln", amount: 2000 },
+    { ingredientId: "reis", amount: 500 },
+    { ingredientId: "haferflocken", amount: 500 },
+    { ingredientId: "milch", amount: 600 },
+    { ingredientId: "zucchini", amount: 1 },
+    { ingredientId: "sahne", amount: 150 },
+  ], "2026-11-22");
+  const start = new Map(aggregatePantry(pantry).map((p) => [p.ingredientId, p.amount]));
+
+  it("ergibt den Vorrat, mit dem der Planer die Woche geplant hat – den speichert der Plan nicht", () => {
+    assertSameAmounts(weekStartPantry(planFor(answers, pantry).weeks[0]!), start, "Vorrat zu Beginn");
+    assertSameAmounts(weekStartPantry(planFor(answers).weeks[0]!), new Map(), "ohne Vorrat");
+  });
+
+  it("auch nach Änderungen einzelner Tage der Woche", () => {
+    let plan = planFor(answers, pantry);
+    const rnd = random(3);
+    for (const slot of plan.weeks[0]!.meals.slice(0, 10)) {
+      const choices = RECIPES.filter((r) => r.mealTypes.includes(slot.mealType) && r.id !== slot.recipeId);
+      const choice = choices[Math.floor(rnd() * choices.length)]!;
+      plan = edited(rnd() < 0.7 ? replaceMeal(plan, slot, choice, context()) : removeMeal(plan, slot, context()));
+      assertSameAmounts(weekStartPantry(plan.weeks[0]!), start, `Vorrat zu Beginn nach Änderung an ${mealKey(slot)}`);
+    }
+  });
+});
+
+describe("Rest der Woche neu berechnen (V4.2 Teil 3b)", () => {
+  const answers = settings({ people: 2 });
+  const pantry = addToPantry([], [
+    { ingredientId: "kartoffeln", amount: 1500 },
+    { ingredientId: "milch", amount: 600 },
+  ], "2026-11-22");
+  const lookup = (id: string) => catalogRecipes.get(id);
+  /** Wie der Plan-Tab: der Fragebogen und – fürs Planen ab heute – der Vorrat, wie er heute ist. */
+  const weekReplan = (plan: MonthPlan, day: number, todayIndex: number, eaten: string[] = [], current: StockItem[] = pantry) =>
+    replanWeek({
+      plan,
+      day,
+      request: requestFor(answers, current),
+      recipes: RECIPES,
+      ingredients: catalogIngredients,
+      today: addDays(START, todayIndex),
+      eaten,
+      recipe: lookup,
+    });
+  const portionsOf = (plan: MonthPlan, day: number) => [...new Set(allMeals(plan).filter((m) => m.day === day).map((m) => m.portions))];
+  let plan: MonthPlan;
+  /** Tag 3: Abendessen ersetzt (mit eigenen Portionen, wie im Tagesdialog), Mittagessen entfernt; heute ist Tag 2. */
+  let changed: MonthPlan;
+
+  before(() => {
+    plan = planFor(answers, pantry);
+    const ctx = context({ todayIndex: 2 });
+    // Ein Abendessen, dessen Portionen sich von denen des Planers für Tag 3 unterscheiden – so zeigt sich, ob der Planer
+    // den Tag wirklich neu rechnet (er gibt allen Gerichten eines Tages dieselbe Portion).
+    const dinner = RECIPES.filter((r) => r.mealTypes.includes("dinner") && !allMeals(plan).some((m) => m.recipeId === r.id))
+      .map((r) => edited(replaceMeal(plan, { day: 3, mealType: "dinner" }, r, ctx)))
+      .find((next) => portionsOf(next, 3).length > 1);
+    assert.ok(dinner, "kein passendes Abendessen im Katalog");
+    changed = edited(removeMeal(dinner, { day: 3, mealType: "lunch" }, ctx));
+  });
+
+  it("plant die Woche des Tages um die Änderungen herum neu, die anderen Wochen behalten ihre Gerichte", () => {
+    const result = weekReplan(changed, 3, 2, ["2:breakfast"]);
+    assert.equal(result.startDate, START);
+    // Die Änderungen des Tages bleiben: das ersetzte Abendessen fixiert, das Mittagessen entfällt.
+    const dinner = at(changed, 3, "dinner")!;
+    assert.deepEqual([at(result, 3, "dinner")?.recipeId, at(result, 3, "dinner")?.locked], [dinner.recipeId, true]);
+    assert.equal(at(result, 3, "lunch"), undefined);
+    assert.deepEqual(result.skipped, ["3:lunch"]);
+    // Neu gerechnet: Alle Gerichte des Tages haben wieder die Portion des Planers.
+    assert.equal(portionsOf(result, 3).length, 1, `Portionen an Tag 3: ${portionsOf(result, 3).join(", ")}`);
+    // Vergangenes (Tag 0 und 1) und Gegessenes bleibt, ohne 🔒. Die Portionen vergangener Tage bleiben gleich; Gegessenes
+    // von heute bekommt wie beim Tauschen die Portion, die der Planer dem Tag gibt.
+    for (const m of allMeals(changed).filter((m) => m.day < 2 || mealKey(m) === "2:breakfast")) {
+      const now = at(result, m.day, m.mealType);
+      assert.deepEqual([now?.recipeId, now?.locked], [m.recipeId, false], mealKey(m));
+      if (m.day < 2) assert.equal(now?.portions, m.portions, mealKey(m));
+    }
+    // Die Wochen danach: dieselben Gerichte mit denselben Portionen und Resten.
+    assert.deepEqual(result.weeks.slice(1).map((w) => w.meals), changed.weeks.slice(1).map((w) => w.meals));
+    assert.deepEqual(result.mealTypes, answers.mealTypes);
+    // Jede Woche passt zu ihren Gerichten und ist kochbar – mit dem Vorrat, mit dem der Plan begann.
+    assertConsistent(result, pantry);
+    assertCookable(result, pantry);
+  });
+
+  it("Zeilen der folgenden Wochen, deren Vorrat zu Beginn gleich bleibt, bleiben genau, wie sie waren", () => {
+    const result = weekReplan(changed, 3, 2);
+    const amounts = (items: { ingredientId: string; amount: number }[]) => new Map(items.map((p) => [p.ingredientId, p.amount]));
+    for (let w = 1; w < result.weeks.length; w++) {
+      const before = amounts(changed.weeks[w - 1]!.endPantry);
+      const after = amounts(result.weeks[w - 1]!.endPantry);
+      const carried = new Set([...before.keys(), ...after.keys()].filter((id) => before.get(id) !== after.get(id)));
+      const untouched = (list: WeekPlan["shoppingList"]) => list.filter((i) => !carried.has(i.ingredientId));
+      assert.deepEqual(untouched(result.weeks[w]!.shoppingList), untouched(changed.weeks[w]!.shoppingList), `Woche ${w + 1}`);
+    }
+  });
+
+  it("in einer späteren Woche: die Wochen davor bleiben ganz", () => {
+    const ctx = context({ todayIndex: 8 });
+    const lunch = RECIPES.filter((r) => r.mealTypes.includes("lunch") && r.id !== at(changed, 9, "lunch")!.recipeId).find(
+      (r) => portionsOf(edited(replaceMeal(changed, { day: 9, mealType: "lunch" }, r, ctx)), 9).length > 1,
+    )!;
+    const later = edited(replaceMeal(changed, { day: 9, mealType: "lunch" }, lunch, ctx));
+    const result = weekReplan(later, 9, 8);
+    assert.equal(result.startDate, START);
+    assert.deepEqual(result.weeks[0], later.weeks[0]);
+    assert.deepEqual([at(result, 9, "lunch")?.recipeId, at(result, 9, "lunch")?.locked], [lunch.id, true]);
+    assert.equal(portionsOf(result, 9).length, 1, `Portionen an Tag 9: ${portionsOf(result, 9).join(", ")}`);
+    const dish = (m: PlannedMeal) => [mealKey(m), m.recipeId, m.portions, m.locked];
+    assert.deepEqual(allMeals(result).filter((m) => m.day === 7).map(dish), allMeals(later).filter((m) => m.day === 7).map(dish), "Tag 7 ist vorbei");
+    assert.deepEqual(result.weeks.slice(2).map((w) => w.meals), later.weeks.slice(2).map((w) => w.meals));
+    assert.deepEqual(result.skipped, ["3:lunch"]);
+    assertConsistent(result, pantry);
+    assertCookable(result, pantry);
+  });
+
+  it("die erste Woche beginnt mit dem Vorrat des Plans, nicht mit dem von heute", () => {
+    // Was seit dem Planen gekocht, gekauft und gebucht wurde, steckt im heutigen Vorrat; die Woche kauft aber zu ihrem
+    // Beginn ein. Mit dem heutigen Vorrat stünden die vergangenen Tage ein zweites Mal auf der Liste.
+    const result = weekReplan(changed, 3, 2, [], addToPantry([], [{ ingredientId: "reis", amount: 1000 }], "2026-11-25"));
+    assertConsistent(result, pantry);
+    assertCookable(result, pantry);
+  });
+
+  it("ändert den Plan nicht, den es bekommt", () => {
+    const copy = structuredClone(changed);
+    weekReplan(changed, 3, 2);
+    assert.deepEqual(changed, copy);
   });
 });

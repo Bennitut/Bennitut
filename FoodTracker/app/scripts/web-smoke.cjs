@@ -9,7 +9,8 @@
 //                                     # ohne 🔒, wenn ein anderes Gericht getauscht wird), den „🕘 Verlauf“ vergangener
 //                                     # Plan-Tage nach „Neu planen“ zwei Tage später, den Tagesdialog (Ersetzen mit
 //                                     # Suche und Hinweis bei unpassenden Rezepten, Entfernen mit Rückfrage, „… entfällt“,
-//                                     # Hinzufügen; andere Tage bleiben, wie sie waren), zuletzt „Bald verfügbar“
+//                                     # Hinzufügen; andere Tage bleiben, wie sie waren; „Rest der Woche neu berechnen“
+//                                     # plant nur diese Woche um die Änderungen herum neu), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
@@ -735,6 +736,36 @@ async function main() {
     await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
     if (await dpage.getByText(`${mealName} entfällt`, { exact: true }).count()) throw new Error(`„${mealName} entfällt“ steht nach dem Hinzufügen noch im Plan`);
     console.log(`Tagesdialog: der vergangene Tag ohne „✏️ Ändern“, am Tag ${day + 1} Kalorien neben dem Ziel, Ersetzen mit Suche (${chicken.length}× Hähnchen mit Hinweis „Vegetarisch“), Entfernen mit Rückfrage („${mealName} entfällt“) und Hinzufügen – die übrigen ${meals(before).length - 2} Gerichte unverändert, Kontrast hell und dunkel.`);
+
+    // „Rest der Woche neu berechnen“ (V4.2 Teil 3b): Der Planer plant Woche 1 um die Änderungen herum neu – das ersetzte
+    // und das hinzugefügte Gericht bleiben 🔒 an ihrem Platz, der vergangene Tag bleibt, die anderen Wochen behalten ihre
+    // Gerichte, das Startdatum bleibt. Vorher gab es nur „Neu planen“ (ab heute) und „Tauschen“ (bis zum Monatsende).
+    await edits.nth(day - 1).click();
+    const replanButton = dialog.getByRole("button", { name: "🔄 Rest der Woche neu berechnen", exact: true });
+    await replanButton.waitFor({ timeout: 5_000 });
+    await dialog.getByText(/^Plant die übrigen Mahlzeiten dieser Woche um deine Änderungen herum neu/).waitFor({ timeout: 5_000 });
+    await replanButton.click();
+    await dialog.getByText("✓ Woche 1 ist neu berechnet.", { exact: true }).waitFor({ timeout: 60_000 });
+    const weekDone = await saved();
+    if (weekDone.plan.startDate !== added.plan.startDate) throw new Error(`Rest der Woche: Startdatum ${weekDone.plan.startDate} statt ${added.plan.startDate}`);
+    for (const k of [key(first), key(second)]) {
+      const was = meals(added).find((m) => key(m) === k);
+      const is = meals(weekDone).find((m) => key(m) === k);
+      if (is?.recipeId !== was.recipeId || !is.locked) throw new Error(`Rest der Woche: an ${k} ${is?.recipeId} (${is?.locked ? "🔒" : "ohne 🔒"}) statt ${was.recipeId} 🔒`);
+    }
+    const dishes = (state, from, to) => JSON.stringify(meals(state).filter((m) => m.day >= from && m.day < to).map((m) => [key(m), m.recipeId, m.portions, m.locked]));
+    if (dishes(weekDone, 0, 1) !== dishes(added, 0, 1)) throw new Error("Rest der Woche: Der vergangene Tag hat sich geändert");
+    if (dishes(weekDone, week.days, 99) !== dishes(added, week.days, 99)) throw new Error("Rest der Woche: Die anderen Wochen haben sich geändert");
+    for (const [n, scheme] of [[14, "light"], [15, "dark"]]) {
+      await dpage.emulateMedia({ colorScheme: scheme });
+      await dpage.waitForTimeout(400);
+      for (const low of (await dpage.evaluate(contrastScan)).low) failures.push(`Tagesdialog „Rest der Woche“ ${scheme}: Kontrast ${low}`);
+      if (screens) await dpage.screenshot({ path: path.join(screens, `${n}-rest-der-woche-${scheme === "dark" ? "dunkel" : "hell"}.jpg`), type: "jpeg", quality: 75 });
+    }
+    await dpage.emulateMedia({ colorScheme: "light" });
+    await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+    const otherWeeks = meals(weekDone).filter((m) => m.day >= week.days).length;
+    console.log(`Tagesdialog: „Rest der Woche neu berechnen“ plant Woche 1 um die Änderungen herum neu – beide geänderten Gerichte bleiben 🔒, der vergangene Tag, die ${otherWeeks} Gerichte der anderen Wochen und das Startdatum bleiben, Kontrast hell und dunkel.`);
 
     // „Neu planen“ (V4.2 Teil 3): Die entfernte Mahlzeit bleibt entfernt, das ersetzte Gericht fixiert an seinem
     // Kalendertag – vorher füllte „Neu planen“ entfernte Mahlzeiten wieder auf. Der neue Plan beginnt heute (einen Tag

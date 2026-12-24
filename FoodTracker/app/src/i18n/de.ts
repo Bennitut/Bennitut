@@ -226,6 +226,10 @@ export const de = {
     dayRefused_past: "Der Tag ist inzwischen vorbei.",
     dayRefused_eaten: "Das Gericht ist schon gegessen.",
     dayRefused_changed: "Der Plan hat sich inzwischen geändert – bitte noch einmal versuchen.",
+    dayReplanWeek: "Rest der Woche neu berechnen",
+    dayReplanWeekHint: "Plant die übrigen Mahlzeiten dieser Woche um deine Änderungen herum neu, damit möglichst wenig übrig bleibt und die Kalorien zu deinem Ziel passen. Was du geändert oder fixiert 🔒 hast, bleibt, ebenso Vergangenes und Gegessenes. Die anderen Wochen behalten ihre Gerichte.",
+    dayReplanWeekBusy: "Woche {n} wird neu berechnet …",
+    dayReplanWeekDone: "✓ Woche {n} ist neu berechnet.",
   },
   recipes: {
     watchVideo: "▶ Video ansehen",

@@ -11,6 +11,7 @@ import { ApiError, hasServer, api } from "../../lib/api";
 import { MONTH_WEEKS, PlanError, matchesPreferences, planMonth, weekOfDay } from "../../lib/catalog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
 import { dayOverview } from "../../lib/dayDialog";
+import { replanWeek } from "../../lib/dayEdit";
 import { useI18n } from "../../lib/i18n";
 import { aggregatePantry, today } from "../../lib/pantry";
 import { pastPlanDays, type PastMeal } from "../../lib/planHistory";
@@ -49,6 +50,18 @@ export default function PlanScreen() {
 
   const options = planOptions(settings);
 
+  /** Was der Planer auf dem Handy bekommt; fixierte und entfernte Plätze kommen je nach Anlass dazu. */
+  const plannerRequest = () => ({
+    ...options,
+    people: settings.people,
+    kcalPerPersonPerDay: settings.kcalPerPersonPerDay,
+    mealTypes: settings.mealTypes,
+    pantry: aggregatePantry(pantry),
+    favoriteRecipeIds: favoriteIds,
+    recipeRatings: store.ratingAverages(),
+    effort: DEVICE_EFFORT,
+  });
+
   /**
    * Plant den Monat ab Woche `fromWeek` (frühere Wochen bleiben, wie sie sind).
    * Mit Wünschen schlägt Claude über den Server neue Rezepte vor; sonst rechnet das Handy selbst.
@@ -77,19 +90,8 @@ export default function PlanScreen() {
       hasRecipe: (id) => recipes.has(id),
     });
     const { startDate, keepWeeks, locked, skipped } = replan;
-    const request = {
-      ...options,
-      people: settings.people,
-      kcalPerPersonPerDay: settings.kcalPerPersonPerDay,
-      mealTypes: settings.mealTypes,
-      pantry: aggregatePantry(pantry),
-      favoriteRecipeIds: favoriteIds,
-      recipeRatings: store.ratingAverages(),
-      // Was im Tagesdialog geändert wurde: hinzugefügte Gerichte sind fixiert, entfernte Mahlzeiten plant er nicht.
-      locked,
-      skipped,
-      effort: DEVICE_EFFORT,
-    };
+    // Was im Tagesdialog geändert wurde: hinzugefügte Gerichte sind fixiert, entfernte Mahlzeiten plant er nicht.
+    const request = { ...plannerRequest(), locked, skipped };
 
     if (useWishes) {
       try {
@@ -127,6 +129,37 @@ export default function PlanScreen() {
       setShowHistory(false);
     } catch (e) {
       setError(e instanceof PlanError ? t(`errors.plan_${e.code}`) : i18n.error(e));
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  /**
+   * „Rest der Woche neu berechnen“ im Tagesdialog (V4.2 Teil 3b): nur die Woche des Tages, um die Änderungen herum; die
+   * anderen Wochen behalten ihre Gerichte (lib/dayEdit.ts). Ohne KI-Wünsche – die gelten nur für den ganzen Monat.
+   * Gibt die Fehlermeldung für den Dialog zurück oder null.
+   */
+  const replanRestOfWeek = async (day: number): Promise<string | null> => {
+    if (!plan) return null;
+    setNotice(null);
+    setProgress(weekOfDay(day) + 1);
+    // Kurz Luft holen, damit der Fortschritt erscheint.
+    await wait(30);
+    try {
+      const month = replanWeek({
+        plan,
+        day,
+        request: plannerRequest(),
+        recipes: [...catalog.recipes, ...userRecipes],
+        ingredients,
+        today: today(),
+        eaten: eatenMeals,
+        recipe: (id) => recipes.get(id),
+      });
+      setPlan(month, []);
+      return null;
+    } catch (e) {
+      return e instanceof PlanError ? t(`errors.plan_${e.code}`) : i18n.error(e);
     } finally {
       setProgress(null);
     }
@@ -401,7 +434,7 @@ export default function PlanScreen() {
         );
       })}
 
-      <DayDialog day={dayDialog} onClose={() => setDayDialog(null)} />
+      <DayDialog day={dayDialog} onClose={() => setDayDialog(null)} onReplanWeek={replanRestOfWeek} replanning={loading} />
 
       <Modal visible={swap !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSwap(null)}>
         <View style={[styles.screen, { padding: 16, gap: 12 }]}>

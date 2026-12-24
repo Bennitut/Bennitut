@@ -1,7 +1,18 @@
-import { MAX_PORTION, MIN_PORTION, keepsAfterPlan } from "./catalog";
+import { MAX_PORTION, MIN_PORTION, keepsAfterPlan, planMonth, weekOfDay, type PlanRequest } from "./catalog";
 import { recipeNutrients } from "./nutrition";
-import { mealKey } from "./replan";
-import { MEAL_TYPES, type Ingredient, type MealType, type MonthPlan, type Nutrients, type PlannedMeal, type Recipe, type ShoppingItem, type WeekPlan } from "./types";
+import { finishReplan, mealKey, prepareReplan } from "./replan";
+import {
+  MEAL_TYPES,
+  type Ingredient,
+  type MealType,
+  type MonthPlan,
+  type Nutrients,
+  type PantryItem,
+  type PlannedMeal,
+  type Recipe,
+  type ShoppingItem,
+  type WeekPlan,
+} from "./types";
 
 /*
  * Gerichte einzelner Tage ändern (Backlog V4.2): ersetzen, entfernen, hinzufügen – ohne dass sich andere Tage ändern.
@@ -132,14 +143,7 @@ function editDay(plan: MonthPlan, slot: MealSlot, recipe: Recipe | null, ctx: Da
   const weeks = [...plan.weeks];
   const start = w > 0 ? new Map(weeks[w - 1]!.endPantry.map((p) => [p.ingredientId, p.amount])) : null;
   weeks[w] = recomputeWeek(week, meals, dirty, start, lookup, ctx.ingredients, slot.day);
-  // Was nach der Woche im Vorrat bleibt, ist der Vorrat zu Beginn der nächsten: dort dieselben Zutaten nachrechnen.
-  let carried = changedAmounts(week.endPantry, weeks[w]!.endPantry);
-  for (let k = w + 1; k < weeks.length && carried.size > 0; k++) {
-    const before = weeks[k]!;
-    const pantry = new Map(weeks[k - 1]!.endPantry.map((p) => [p.ingredientId, p.amount]));
-    weeks[k] = recomputeWeek(before, before.meals, carried, pantry, lookup, ctx.ingredients, null);
-    carried = changedAmounts(before.endPantry, weeks[k]!.endPantry);
-  }
+  carryForward(weeks, w, week.endPantry, lookup, ctx.ingredients);
 
   const skipped = new Set(plan.skipped ?? []);
   if (recipe) skipped.delete(key);
@@ -271,6 +275,113 @@ function startAmount(item: ShoppingItem | undefined, unused: number | undefined,
   if (!item) return unused ?? 0;
   if (item.packs > 0) return item.fromPantry;
   return (unused ?? 0) + total;
+}
+
+export interface WeekReplanInput {
+  plan: MonthPlan;
+  /** Tag ab Planbeginn, dessen Tagesdialog offen ist: Neu geplant wird seine Woche. */
+  day: number;
+  /** Wie beim Planen im Plan-Tab (Fragebogen, Favoriten, Bewertungen); fixierte und entfernte Plätze kommen aus dem Plan. */
+  request: Omit<PlanRequest, "days" | "locked" | "skipped">;
+  /** Rezepte für den Planer (Katalog, eigene und KI-Rezepte). */
+  recipes: Recipe[];
+  ingredients: Map<string, Ingredient>;
+  /** Heutiges Datum (YYYY-MM-DD). */
+  today: string;
+  /** Gegessenes (`mealKey`, wie `eatenMeals` im Store). */
+  eaten: readonly string[];
+  /** Rezept nach ID (Katalog, eigene und KI-Rezepte); gelöschte fehlen. */
+  recipe: (id: string) => Recipe | undefined;
+}
+
+/**
+ * „Rest der Woche neu berechnen“ im Tagesdialog (Backlog V4.2 Teil 3b): Der Planer plant die Woche des Tages neu, um die
+ * Änderungen herum – ersetzte und hinzugefügte Gerichte sind fixiert, entfernte Mahlzeiten bleiben frei, Vergangenes und
+ * Gegessenes bleibt (lib/replan.ts, wie beim Tauschen; das Startdatum auch in der ersten Woche). Die Wochen davor
+ * bleiben ganz, die danach behalten ihre Gerichte (`keepLaterWeeks`).
+ *
+ * Die erste Woche kauft zu ihrem Beginn ein: Sie startet mit dem Vorrat, mit dem sie geplant wurde (`weekStartPantry`),
+ * nicht mit dem von heute – darin fehlt schon, was an den vergangenen Tagen gekocht wurde, und der Planer würde es ein
+ * zweites Mal einkaufen. Spätere Wochen beginnen wie beim Planen mit dem Rest der Vorwoche.
+ */
+export function replanWeek({ plan, day, request, recipes, ingredients, today, eaten, recipe }: WeekReplanInput): MonthPlan {
+  const fromWeek = weekOfDay(day);
+  const replan = prepareReplan({
+    plan,
+    fromWeek,
+    keepStart: true,
+    mealTypes: request.mealTypes,
+    today,
+    eaten,
+    hasRecipe: (id) => recipe(id) !== undefined,
+  });
+  const month = planMonth({
+    request: {
+      ...request,
+      ...(fromWeek === 0 && plan.weeks[0] ? { pantry: weekStartPantry(plan.weeks[0]) } : {}),
+      locked: replan.locked,
+      skipped: replan.skipped,
+    },
+    recipes,
+    ingredients,
+    startDate: replan.startDate,
+    keepWeeks: replan.keepWeeks,
+    untilWeek: fromWeek + 1,
+  });
+  return finishReplan(keepLaterWeeks(month, plan, { ingredients, recipe }), replan);
+}
+
+/**
+ * Hängt an die (neu) geplanten Wochen von `month` die folgenden Wochen des bisherigen Plans an: Gerichte und Portionen
+ * bleiben, nachgerechnet werden wie nach einer Änderung im Tagesdialog nur die Zutaten, deren Vorrat zu Beginn einer
+ * Woche sich dadurch ändert.
+ */
+export function keepLaterWeeks(month: MonthPlan, before: MonthPlan, ctx: Pick<DayEditContext, "ingredients" | "recipe">): MonthPlan {
+  const last = month.weeks.length - 1;
+  if (last < 0 || last + 1 >= before.weeks.length) return month;
+  const weeks = [...month.weeks, ...before.weeks.slice(last + 1)];
+  carryForward(weeks, last, before.weeks[last]!.endPantry, ctx.recipe, ctx.ingredients);
+  return { ...month, weeks };
+}
+
+/**
+ * Was nach Woche `w` im Vorrat bleibt, ist der Vorrat zu Beginn der nächsten: Wo er sich gegenüber `oldEnd` geändert hat,
+ * rechnen die folgenden Wochen dieselben Zutaten nach (sonst stünde dort z. B. noch Reis „aus dem Vorrat“, den jetzt
+ * schon die Woche davor verbraucht). Ändert `weeks` ab Woche `w + 1`.
+ */
+function carryForward(
+  weeks: WeekPlan[],
+  w: number,
+  oldEnd: PantryItem[],
+  lookup: (id: string) => Recipe | undefined,
+  ingredients: Map<string, Ingredient>,
+): void {
+  let carried = changedAmounts(oldEnd, weeks[w]!.endPantry);
+  for (let k = w + 1; k < weeks.length && carried.size > 0; k++) {
+    const before = weeks[k]!;
+    const pantry = new Map(weeks[k - 1]!.endPantry.map((p) => [p.ingredientId, p.amount]));
+    weeks[k] = recomputeWeek(before, before.meals, carried, pantry, lookup, ingredients, null);
+    carried = changedAmounts(before.endPantry, weeks[k]!.endPantry);
+  }
+}
+
+/**
+ * Vorrat zu Beginn einer Woche, wie ihn der Planer bekommen hat – der Plan speichert ihn nur für die Wochen danach
+ * (`endPantry` der Vorwoche). Aus der Liste wie bei `startAmount`: Wurde eingekauft, kam alles aus dem Vorrat, was es gab;
+ * sonst reichte er für alles samt Resteverwertung, und der Rest steht unter „ungenutzt“.
+ */
+export function weekStartPantry(week: WeekPlan): PantryItem[] {
+  const extras = new Map<string, number>();
+  for (const meal of week.meals) for (const e of meal.extras) extras.set(e.ingredientId, (extras.get(e.ingredientId) ?? 0) + e.amount);
+  const unused = new Map(week.unusedPantry.map((p) => [p.ingredientId, p.amount]));
+  const items = new Map(week.shoppingList.map((i) => [i.ingredientId, i]));
+  const start: PantryItem[] = [];
+  for (const id of new Set([...items.keys(), ...unused.keys(), ...extras.keys()])) {
+    const item = items.get(id);
+    const amount = item && item.packs > 0 ? item.fromPantry : (unused.get(id) ?? 0) + (item?.needed ?? 0) + (extras.get(id) ?? 0);
+    if (amount > 1e-6) start.push({ ingredientId: id, amount: round1(amount) });
+  }
+  return start;
 }
 
 /** Zutaten, deren Menge sich geändert hat (oder die dazugekommen bzw. weggefallen sind). */
