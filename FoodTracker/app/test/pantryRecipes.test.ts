@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { StockItem } from "../src/lib/pantry";
-import { ENOUGH_SHARE, SOON_DAYS, pantryRecipes, splitStock, type PantryRecipesInput } from "../src/lib/pantryRecipes";
+import {
+  ENOUGH_SHARE,
+  MOST_SHARE,
+  SOON_DAYS,
+  pantryRecipes,
+  pantrySections,
+  reservedMissing,
+  splitStock,
+  type PantryRecipesInput,
+} from "../src/lib/pantryRecipes";
 import type { Ingredient, MonthPlan, PlannedMeal, Recipe, WeekPlan } from "../src/lib/types";
 import { ingredient, meal, recipe } from "./fixtures";
 
@@ -328,5 +337,71 @@ describe("Reste verwerten: Was kann ich damit kochen?", () => {
     assert.equal(withPlan[0]!.recipe.id, "spinatNudeln");
     assert.equal(withPlan[0]!.coverage, 0.75);
     assert.equal(withPlan[0]!.lines[0]!.planned, 200);
+  });
+});
+
+// V5.2 Teil 2: Der Bildschirm „Was kann ich damit kochen?“ zeigt oben „⏳ Verbraucht, was bald abläuft“ und darunter
+// „🧺 Das meiste ist schon da“ – getrennt, damit ein Rezept, für das alles da ist, nicht hinter vielen mit einer einzigen
+// bald ablaufenden Zutat verschwindet.
+describe("Reste verwerten: die Abschnitte des Bildschirms", () => {
+  const spinatLachs = recipe({
+    id: "spinatLachs",
+    ingredients: [
+      { ingredientId: "lachs", amount: 125 },
+      { ingredientId: "spinat", amount: 100 },
+      { ingredientId: "feta", amount: 50 },
+      { ingredientId: "eier", amount: 2 },
+    ],
+  });
+  const nudelnFetaEier = recipe({
+    id: "nudelnFetaEier",
+    ingredients: [
+      { ingredientId: "nudeln", amount: 120 },
+      { ingredientId: "feta", amount: 50 },
+      { ingredientId: "eier", amount: 2 },
+    ],
+  });
+  const free = stock(
+    ["spinat", 100, "2026-12-22"], // hält noch 1 Tag
+    ["nudeln", 1000, "2026-12-01"],
+    ["speck", 100, "2026-12-20"],
+  );
+  const list = suggest(free, { recipes: [spinatNudeln, omelett, lachsNudeln, speckNudeln, spinatLachs, nudelnFetaEier] });
+
+  it("oben, was bald Ablaufendes verbraucht – egal, wie viel sonst da ist –, in der Reihenfolge der Vorschläge", () => {
+    // Spinat-Nudeln 2/3, Omelett 1/2, Spinat-Lachs nur 1/4: Sie alle verbrauchen den Spinat.
+    assert.deepEqual(ids(pantrySections(list).soon), ["spinatNudeln", "omelett", "spinatLachs"]);
+  });
+
+  it("darunter die übrigen, für die mindestens die Hälfte da ist – nach Anteil", () => {
+    assert.equal(MOST_SHARE, 0.5);
+    // Speck-Nudeln ganz, Lachs-Nudeln genau zur Hälfte; Nudeln mit Feta und Eiern (1/3) nicht.
+    assert.deepEqual(ids(pantrySections(list).most), ["speckNudeln", "lachsNudeln"]);
+  });
+
+  it("ohne Vorschläge zwei leere Abschnitte", () => {
+    assert.deepEqual(pantrySections([]), { soon: [], most: [] });
+  });
+});
+
+describe("Reste verwerten: Hinweis auf Verplantes", () => {
+  const reserved = [
+    { ingredientId: "nudeln", amount: 500 },
+    { ingredientId: "spinat", amount: 300 },
+  ];
+  const notes = (free: StockItem[]) => reservedMissing(suggest(free, { recipes: [spinatNudeln], reserved })[0]!);
+
+  it("nennt, was fehlt, obwohl es im Vorrat liegt – es ist für den Plan verplant, mit der verplanten Menge", () => {
+    // Spinat ist frei genug da (300 g verplant stören nicht), die Nudeln liegen nur verplant im Vorrat, Feta gar nicht.
+    assert.deepEqual(notes(stock(["spinat", 500, "2026-12-24"])), [{ ingredientId: "nudeln", amount: 500 }]);
+  });
+
+  it("auch, wenn nur ein Teil fehlt", () => {
+    assert.deepEqual(notes(stock(["spinat", 500, "2026-12-24"], ["nudeln", 60, "2026-12-01"])), [{ ingredientId: "nudeln", amount: 500 }]);
+  });
+
+  it("ohne Verplantes kein Hinweis", () => {
+    const [entry] = suggest(stock(["spinat", 500, "2026-12-24"]), { recipes: [spinatNudeln] });
+    assert.deepEqual(reservedMissing(entry!), []);
   });
 });

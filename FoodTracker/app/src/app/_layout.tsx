@@ -30,6 +30,7 @@ function RootStack() {
       <Stack.Screen name="recipe/cook" options={{ title: "" }} />
       <Stack.Screen name="recipe/edit" options={{ title: t("editor.newTitle"), presentation: "modal" }} />
       <Stack.Screen name="recipe/import" options={{ title: t("import.title"), presentation: "modal" }} />
+      <Stack.Screen name="leftovers" options={{ title: t("leftovers.title") }} />
       <Stack.Screen name="settings" options={{ title: t("profile.settings") }} />
       <Stack.Screen name="server" options={{ title: t("server.title") }} />
       <Stack.Screen name="profile" options={{ title: t("profile.title") }} />

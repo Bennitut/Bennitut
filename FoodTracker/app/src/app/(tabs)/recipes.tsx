@@ -77,6 +77,7 @@ export default function RecipesScreen() {
           <Button label={t("recipes.importRecipe")} variant="secondary" onPress={() => router.push("/recipe/import")} />
         </View>
       </View>
+      <Button label={t("leftovers.open")} variant="secondary" onPress={() => router.push("/leftovers")} />
 
       <Input placeholder={t("recipes.searchPlaceholder")} value={query} onChangeText={search} clearButtonMode="while-editing" />
 

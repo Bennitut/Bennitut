@@ -206,5 +206,35 @@ export function pantryRecipes(input: PantryRecipesInput): PantryRecipe[] {
     .map(({ position: _, ...rest }) => rest);
 }
 
+/** Ab diesem Anteil im freien Vorrat ist „das meiste schon da“ – im Bildschirm und in der Karte im Vorrat. */
+export const MOST_SHARE = 0.5;
+
+export interface PantrySections {
+  /** „⏳ Verbraucht, was bald abläuft“: Rezepte mit bald Ablaufendem aus dem freien Vorrat, egal wie viel sonst da ist. */
+  soon: PantryRecipe[];
+  /** „🧺 Das meiste ist schon da“: die übrigen, für die mindestens `MOST_SHARE` da ist. */
+  most: PantryRecipe[];
+}
+
+/**
+ * Die Abschnitte des Bildschirms „Was kann ich damit kochen?“, je in der Reihenfolge von `pantryRecipes`. Getrennt,
+ * damit ein Rezept, für das alles da ist, nicht hinter vielen mit einer einzigen bald ablaufenden Zutat verschwindet.
+ */
+export function pantrySections(list: readonly PantryRecipe[]): PantrySections {
+  return {
+    soon: list.filter((r) => r.soon.length > 0),
+    most: list.filter((r) => r.soon.length === 0 && r.coverage >= MOST_SHARE),
+  };
+}
+
+/**
+ * Was dem Rezept fehlt, obwohl es im Vorrat liegt: Es ist für den Plan verplant – mit der verplanten Menge. Verplantes,
+ * von dem frei genug da ist, nennt der Bildschirm nicht.
+ */
+export function reservedMissing(entry: PantryRecipe): { ingredientId: string; amount: number }[] {
+  const missing = new Set(entry.missing.map((m) => m.ingredientId));
+  return entry.lines.filter((l) => l.planned > 0 && missing.has(l.ingredientId)).map((l) => ({ ingredientId: l.ingredientId, amount: l.planned }));
+}
+
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const round2 = (n: number) => Math.round(n * 100) / 100;

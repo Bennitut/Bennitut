@@ -51,7 +51,7 @@ const path = require("node:path");
 
 // npm-Skripte laufen im App-Ordner; dort legt `expo export` den Ordner dist/ an.
 const DIST = path.resolve(process.argv[2] ?? "dist");
-const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/recipe/cook", "/admin", "/users", "/legal", "/contact"];
+const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/recipe/cook", "/leftovers", "/admin", "/users", "/legal", "/contact"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
 
 /** Hintergrund neben der schmalen Spalte (`frame`) je Schema aus src/components/colors.ts, als „rgb(r, g, b)“. */
@@ -1477,12 +1477,185 @@ async function main() {
       })) throw new Error(`${diet}: Vorschlag mit weniger als der Hälfte der Zutaten (${rows.join(", ")})`);
       if (diet === "alles" && (!card || rows.length === 0 || rows.length > 6)) throw new Error(`alles: ${rows.length} Vorschläge statt 1 bis 6`);
       if (diet === "vegan" && (card || rows.length > 0)) throw new Error(`vegan: ${rows.length} Vorschläge aus einem Vorrat ohne Veganes`);
+      // Der Weg zu „Was kann ich damit kochen?“ (V5.2 Teil 2): in der Karte – ohne Vorschlag auch kein Knopf.
+      const all = await p.getByRole("button", { name: "Alle Vorschläge ›", exact: true }).count();
+      const alone = await p.getByRole("button", { name: "🧺 Mit dem Vorrat kochen", exact: true }).count();
+      if (diet === "alles" && (all !== 1 || alone)) throw new Error(`alles: „Alle Vorschläge ›“ ${all}-mal, „Mit dem Vorrat kochen“ ${alone}-mal`);
+      if (diet === "vegan" && (all || alone)) throw new Error("vegan: Knopf zu „Was kann ich damit kochen?“ ohne passendes Rezept");
       shown[diet] = rows.length;
       await ctx.close();
     }
     console.log(`Vorrat „Damit kannst du kochen“: mit allem Nicht-Veganen im Vorrat ${shown.alles} Vorschläge bei „alles“, keiner bei „vegan“.`);
   } catch (e) {
     failures.push(`Vorrat-Vorschläge: ${e.message.split("\n")[0]}`);
+  }
+
+  // „Was kann ich damit kochen?“ (V5.2 Teil 2, /leftovers): oben „Verbraucht, was bald abläuft“ – jede Zeile nennt, was
+  // bald abläuft –, darunter „Das meiste ist schon da“ (mindestens die Hälfte, nichts bald Ablaufendes); je Rezept
+  // „x von y Zutaten da“ und – nur wenn etwas fehlt – „Fehlt: …“; „Mehr anzeigen“; ein Tipp öffnet das Rezept. Der Weg
+  // dorthin aus 🍳 Rezepte und aus der Karte im Vorrat; bei leerem Vorrat führt „＋ Lebensmittel hinzufügen“ zurück in den
+  // Vorrat mit offener Auswahl (ein Satz Tabs, nach dem Schließen ohne `add` in der Adresse). Mit einem Gericht im Plan
+  // der Hinweis auf Verplantes. Hell und dunkel ohne Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    // Vorrat als [Zutat, Menge, Einkaufstag relativ zu heute]; das Datum rechnet der Browser (wie die App).
+    const leftoversContext = async (what, { pantry = [], plan = null } = {}) => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+      await ctx.addInitScript(
+        ({ pantry, plan }) => {
+          if (localStorage.getItem("smoke/leftoversSeeded")) return;
+          localStorage.setItem("smoke/leftoversSeeded", "1");
+          const day = (offset) => {
+            const d = new Date();
+            d.setDate(d.getDate() + offset);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          };
+          localStorage.setItem(
+            "foodtracker/state/v2",
+            JSON.stringify({
+              deviceId: "smoke-device-leftovers",
+              settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 2 },
+              pantry: pantry.map(([ingredientId, amount, offset]) => ({ ingredientId, amount, addedAt: day(offset) })),
+              ...(plan ? { plan: { ...plan, startDate: day(0) } } : {}),
+            }),
+          );
+        },
+        { pantry, plan },
+      );
+      const p = await ctx.newPage();
+      watch(p, what);
+      return { ctx, p };
+    };
+    // Die Rezepte eines Abschnitts (Karte mit diesem Titel) als Text je Zeile, dazu „Mehr anzeigen (…)“, falls da.
+    const section = (p, title) =>
+      p.evaluate((title) => {
+        const heading = [...document.querySelectorAll("div")].find((el) => el.childElementCount === 0 && el.textContent === title);
+        let card = heading;
+        while (card && !card.querySelector('[role="button"]')) card = card.parentElement;
+        const buttons = card ? [...card.querySelectorAll('[role="button"]')].map((b) => b.innerText.trim()) : [];
+        return heading ? { rows: buttons.filter((b) => !/^Mehr anzeigen/.test(b)), more: buttons.find((b) => /^Mehr anzeigen/.test(b)) ?? null } : null;
+      }, title);
+    const coverage = (row) => (/(\d+) von (\d+) Zutaten da/.exec(row) ?? []).slice(1).map(Number);
+    const flat = (row) => row.replace(/\s*\n\s*/g, " | ");
+    const SOON = "Verbraucht, was bald abläuft";
+    const MOST = "Das meiste ist schon da";
+    const toLeftovers = async (p) => {
+      await p.goto(site + "/recipes", { waitUntil: "networkidle" });
+      await p.getByRole("button", { name: "🧺 Mit dem Vorrat kochen", exact: true }).click();
+      await p.waitForURL(/\/leftovers$/, { timeout: 10_000 });
+      await p.getByText("Was kann ich kochen?", { exact: true }).first().waitFor({ timeout: 10_000 });
+    };
+
+    const { ctx, p } = await leftoversContext("/leftovers", {
+      pantry: [
+        ["spinat", 100000, -3], // hält noch 1 Tag
+        ["feta", 100000, -7], // heute verbrauchen
+        ["tomaten", 100000, -8], // überfällig
+        ...["nudeln", "zwiebel", "knoblauch", "eier", "parmesan", "reis", "kartoffeln"].map((id) => [id, 100000, 0]),
+      ],
+    });
+    await toLeftovers(p);
+    await p.getByText(/^Rezepte mit dem, was in deinem Vorrat ist – für 2 Person\(en\)/).waitFor({ timeout: 5_000 });
+    const soon = await section(p, SOON);
+    const most = await section(p, MOST);
+    if (!soon?.rows.length || !most?.rows.length) throw new Error(`Abschnitte: „${SOON}“ ${soon?.rows.length ?? "fehlt"}, „${MOST}“ ${most?.rows.length ?? "fehlt"}`);
+    for (const row of soon.rows) if (!/(^|\n)⏳ /.test(row)) throw new Error(`„${SOON}“ ohne bald Ablaufendes: ${flat(row)}`);
+    for (const want of ["Babyspinat hält noch 1 Tag", "Feta heute verbrauchen", "Paradeiser: Haltbarkeit prüfen"]) {
+      if (!soon.rows.some((row) => row.includes(want))) throw new Error(`„${want}“ steht bei keinem Rezept`);
+    }
+    for (const row of most.rows) {
+      const [have, total] = coverage(row);
+      if (row.includes("⏳") || !(have * 2 >= total)) throw new Error(`„${MOST}“ mit ${flat(row)}`);
+    }
+    for (const row of [...soon.rows, ...most.rows]) {
+      const [have, total] = coverage(row);
+      if (!total) throw new Error(`Zeile ohne „x von y Zutaten da“: ${flat(row)}`);
+      if (have < total !== /(^|\n)Fehlt: \S/.test(row)) throw new Error(`„Fehlt:“ passt nicht zu ${have} von ${total}: ${flat(row)}`);
+    }
+    // „Mehr anzeigen“ wie in „Entdecken“: 30 je Abschnitt, dann 30 weitere.
+    const shownSoon = soon.rows.length;
+    const totalSoon = soon.more ? Number(/von (\d+)\)$/.exec(soon.more)[1]) : shownSoon;
+    if (shownSoon !== Math.min(30, totalSoon)) throw new Error(`„${SOON}“ zeigt ${shownSoon} von ${totalSoon}`);
+    if (soon.more) {
+      await p.getByRole("button", { name: soon.more, exact: true }).first().click();
+      await p.waitForTimeout(500);
+      const after = (await section(p, SOON)).rows.length;
+      if (after !== Math.min(60, totalSoon)) throw new Error(`Nach „Mehr anzeigen“ ${after} statt ${Math.min(60, totalSoon)} Rezepte`);
+    }
+    // Hell und dunkel; Screenshots oben auf der Seite.
+    await p.evaluate(() => {
+      for (const el of document.querySelectorAll("div")) if (el.scrollTop > 0) el.scrollTop = 0;
+    });
+    for (const scheme of ["light", "dark"]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Was kann ich damit kochen? ${scheme}: Kontrast ${low}`);
+      if (screens) await p.screenshot({ path: path.join(screens, scheme === "light" ? "27-reste-hell.jpg" : "28-reste-dunkel.jpg"), type: "jpeg", quality: 75 });
+    }
+    await p.emulateMedia({ colorScheme: "light" });
+    // Ein Tipp öffnet das Rezept, „zurück“ führt wieder her.
+    const name = most.rows[0].split("\n")[0].trim();
+    const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await p.getByRole("button", { name: new RegExp(`^${literal(name)}`) }).first().click();
+    await p.waitForURL(/\/recipe\/[^/?]+$/, { timeout: 10_000 });
+    // Als Überschrift: Der Name steht auch in der Zeile des verdeckten Bildschirms darunter.
+    await p.getByRole("heading", { name, exact: true }).first().waitFor({ timeout: 10_000 });
+    await p.goBack();
+    await p.waitForURL(/\/leftovers$/, { timeout: 10_000 });
+    // Aus der Karte im Vorrat.
+    await p.goto(site + "/pantry", { waitUntil: "networkidle" });
+    await p.getByRole("button", { name: "Alle Vorschläge ›", exact: true }).click();
+    await p.waitForURL(/\/leftovers$/, { timeout: 10_000 });
+    await p.getByText(SOON, { exact: true }).waitFor({ timeout: 10_000 });
+    await ctx.close();
+
+    // Leerer Vorrat: Hinweis, „＋ Lebensmittel hinzufügen“ öffnet im Vorrat gleich die Auswahl.
+    const { ctx: emptyCtx, p: e } = await leftoversContext("/leftovers (leerer Vorrat)");
+    await toLeftovers(e);
+    await e.getByText(/^Noch nichts im Vorrat\. Füge Lebensmittel hinzu – dann siehst du hier, was du damit kochen kannst\.$/).waitFor({ timeout: 5_000 });
+    if (await e.getByText(SOON, { exact: true }).count()) throw new Error("Leerer Vorrat zeigt Rezepte");
+    if (screens) await e.screenshot({ path: path.join(screens, "29-reste-leer-hell.jpg"), type: "jpeg", quality: 75 });
+    await e.getByRole("button", { name: "＋ Lebensmittel hinzufügen", exact: true }).click();
+    await e.waitForURL(/\/pantry(\?|$)/, { timeout: 10_000 });
+    const search = e.getByPlaceholder("Zutat suchen, z. B. Tomaten");
+    await search.waitFor({ timeout: 5_000 });
+    const tabs = await e.getByRole("tab", { name: /Vorrat/ }).count();
+    if (tabs > 1) throw new Error(`Nach „＋ Lebensmittel hinzufügen“ ${tabs} Tab-Leisten`);
+    await e.getByRole("button", { name: "Schließen", exact: true }).click();
+    await search.waitFor({ state: "hidden", timeout: 5_000 });
+    await e.waitForTimeout(300);
+    if (/[?&]add=/.test(e.url())) throw new Error(`Nach dem Schließen steht noch „add“ in der Adresse: ${e.url()}`);
+    await e.reload({ waitUntil: "networkidle" });
+    await e.waitForTimeout(500);
+    if (await search.count()) throw new Error("Nach dem Neuladen öffnet die Auswahl wieder");
+    await emptyCtx.close();
+
+    // Mit einem Gericht im Plan (heute Porridge für zwei): Die Haferflocken im Vorrat sind dafür verplant – die
+    // Joghurt-Bowl nennt sie unter „Fehlt“ und im Hinweis auf Verplantes.
+    const planned = await leftoversContext("/leftovers (Plan)", {
+      pantry: [["haferflocken", 140, 0], ["joghurt", 100000, 0], ["apfel", 100000, 0]],
+      plan: {
+        weeks: [
+          {
+            meals: [{ recipeId: "porridge_beeren", recipeName: "Porridge mit Beeren", day: 0, mealType: "breakfast", portions: 2, nutrientsPerPortion: { kcal: 400, protein: 15, carbs: 60, fat: 10 }, locked: false, extras: [] }],
+            shoppingList: [], totalPrice: 0, wasteRatio: 0, unusedPantry: [], dailyKcalPerPerson: [], spoilageWarnings: [], startDay: 0, days: 7, endPantry: [], people: 2,
+          },
+        ],
+      },
+    });
+    await planned.p.goto(site + "/leftovers", { waitUntil: "networkidle" });
+    await planned.p.getByText(MOST, { exact: true }).waitFor({ timeout: 10_000 });
+    const bowl = (await section(planned.p, MOST)).rows.find((row) => row.startsWith("Joghurt-Bowl mit Apfel"));
+    if (!bowl) throw new Error("Joghurt-Bowl fehlt bei Verplantem");
+    if (!bowl.includes("Fehlt: Haferflocken (80 g)") || !bowl.includes("📅 Im Vorrat, aber für den Plan verplant: Haferflocken (140 g)")) {
+      throw new Error(`Joghurt-Bowl: ${flat(bowl)}`);
+    }
+    await planned.ctx.close();
+    console.log(
+      `Was kann ich damit kochen?: aus Rezepte und aus der Karte im Vorrat; „${SOON}“ ${totalSoon} (jedes mit bald Ablaufendem, erst 30, dann mehr), „${MOST}“ ${most.rows.length}${most.more ? "+" : ""} (mindestens die Hälfte), „Fehlt“ nur bei Fehlendem, Tipp öffnet „${name}“; leerer Vorrat führt zur offenen Auswahl im Vorrat; Verplantes für den Plan genannt; Kontrast hell und dunkel.`,
+    );
+  } catch (e) {
+    failures.push(`Was kann ich damit kochen?: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“
