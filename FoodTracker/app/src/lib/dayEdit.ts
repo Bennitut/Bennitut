@@ -78,9 +78,12 @@ export function peopleAt(plan: MonthPlan, slot: MealSlot, people: number): numbe
  * Ersetzt das Gericht an einem Platz. Das neue bekommt so viele Portionen, dass es etwa die Kalorien des alten liefert
  * (wie im Planer zwischen 0,7 und 1,5 Portionen je Person); der Tag bleibt so nah am Kalorienziel. Es ist fixiert (🔒),
  * damit es ein späteres Neuplanen nicht wieder austauscht.
+ *
+ * `stock`: Vorrat, den der Plan nicht kennt (Backlog V5.2 Teil 3b, lib/planRecipe.ts `unknownStock`) – davon nimmt das
+ * Gericht je Zutat höchstens, was es braucht (`PlannedMeal.fromStock`), und die Einkaufsliste kauft dafür nichts ein.
  */
-export function replaceMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: DayEditContext): DayEditResult {
-  return editDay(plan, slot, recipe, ctx);
+export function replaceMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: DayEditContext, stock?: readonly PantryItem[]): DayEditResult {
+  return editDay(plan, slot, recipe, ctx, false, stock);
 }
 
 /** Entfernt das Gericht an einem Platz; der Plan merkt sich das unter `skipped`. */
@@ -90,10 +93,11 @@ export function removeMeal(plan: MonthPlan, slot: MealSlot, ctx: DayEditContext)
 
 /**
  * Setzt ein Rezept an einen leeren Platz – eine entfernte Mahlzeit oder eine, die sonst nicht geplant wird (z. B.
- * Frühstück für Gäste). Die Portionen je Person wie bei den übrigen Gerichten des Tages; fixiert wie beim Ersetzen.
+ * Frühstück für Gäste). Die Portionen je Person wie bei den übrigen Gerichten des Tages; fixiert wie beim Ersetzen,
+ * `stock` wie dort.
  */
-export function addMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: DayEditContext): DayEditResult {
-  return editDay(plan, slot, recipe, ctx, true);
+export function addMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: DayEditContext, stock?: readonly PantryItem[]): DayEditResult {
+  return editDay(plan, slot, recipe, ctx, true, stock);
 }
 
 /**
@@ -103,7 +107,8 @@ export function addMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: Da
  * Tagesdialog. Die Resteverwertung des Gerichts entfällt dabei: Sie war für die bisherige Menge gerechnet und könnte mit
  * der neuen eine Packung nur für die Reste kaufen lassen. Ohne Gericht am Platz (entfernt oder nicht geplant) merkt sich
  * der Plan die Zahl für eines, das dort hinzukommt. Die Zahl, für die die Woche geplant ist (`basePeople`), nimmt den
- * Platz wieder heraus.
+ * Platz wieder heraus. Was das Gericht aus Vorrat nimmt, den der Plan nicht kennt (`fromStock`), bleibt höchstens sein
+ * neuer Bedarf – mit mehr Personen kauft die Liste den Rest.
  */
 export function setMealPeople(plan: MonthPlan, slot: MealSlot, people: number, ctx: DayEditContext): DayEditResult {
   const w = weekIndex(plan, slot.day);
@@ -123,11 +128,15 @@ export function setMealPeople(plan: MonthPlan, slot: MealSlot, people: number, c
   if (old && recipe && people !== current) {
     const factor = old.portions / current;
     const meals = [...week.meals];
+    const portions = round3(factor * people);
+    const { fromStock: _, ...meal } = old;
+    const fromStock = stockFor(recipe, portions, old.fromStock);
     meals[index] = {
-      ...old,
-      portions: round3(factor * people),
+      ...meal,
+      portions,
       // Ohne Resteverwertung bleiben die Kalorien je Person genau; sonst die des Rezepts ohne die Reste.
       ...(old.extras.length > 0 ? { extras: [], nutrientsPerPortion: roundNutrients(recipeNutrients(recipe, ctx.ingredients), factor) } : {}),
+      ...(fromStock.length > 0 ? { fromStock } : {}),
     };
     const dirty = new Set([...recipe.ingredients.map((ri) => ri.ingredientId), ...old.extras.map((e) => e.ingredientId)]);
     weeks = [...plan.weeks];
@@ -160,11 +169,14 @@ export function setDayPeople(plan: MonthPlan, day: number, people: number, ctx: 
   return { plan: next };
 }
 
-/** Eine Änderung aus dem Tagesdialog im Plan (V4.2 Teil 2, Personen V4.3). */
+/**
+ * Eine Änderung aus dem Tagesdialog im Plan (V4.2 Teil 2, Personen V4.3). Ersetzen und Hinzufügen können Vorrat
+ * mitbringen, den der Plan nicht kennt (`fromStock`, V5.2 Teil 3b: „📅 Einplanen“).
+ */
 export type DayEdit =
-  | { kind: "replace"; slot: MealSlot; recipe: Recipe }
+  | { kind: "replace"; slot: MealSlot; recipe: Recipe; fromStock?: PantryItem[] }
   | { kind: "remove"; slot: MealSlot }
-  | { kind: "add"; slot: MealSlot; recipe: Recipe }
+  | { kind: "add"; slot: MealSlot; recipe: Recipe; fromStock?: PantryItem[] }
   | { kind: "people"; slot: MealSlot; people: number }
   | { kind: "dayPeople"; day: number; people: number };
 
@@ -172,11 +184,11 @@ export type DayEdit =
 export function applyDayEdit(plan: MonthPlan, edit: DayEdit, ctx: DayEditContext): DayEditResult {
   switch (edit.kind) {
     case "replace":
-      return replaceMeal(plan, edit.slot, edit.recipe, ctx);
+      return replaceMeal(plan, edit.slot, edit.recipe, ctx, edit.fromStock);
     case "remove":
       return removeMeal(plan, edit.slot, ctx);
     case "add":
-      return addMeal(plan, edit.slot, edit.recipe, ctx);
+      return addMeal(plan, edit.slot, edit.recipe, ctx, edit.fromStock);
     case "people":
       return setMealPeople(plan, edit.slot, edit.people, ctx);
     case "dayPeople":
@@ -190,7 +202,7 @@ function weekIndex(plan: MonthPlan, day: number): number {
   return plan.weeks.findIndex((week) => day >= week.startDay && day < week.startDay + week.days);
 }
 
-function editDay(plan: MonthPlan, slot: MealSlot, recipe: Recipe | null, ctx: DayEditContext, add = false): DayEditResult {
+function editDay(plan: MonthPlan, slot: MealSlot, recipe: Recipe | null, ctx: DayEditContext, add = false, stock?: readonly PantryItem[]): DayEditResult {
   const w = weekIndex(plan, slot.day);
   if (w < 0) return { refused: "outside" };
   if (slot.day < ctx.todayIndex) return { refused: "past" };
@@ -212,15 +224,18 @@ function editDay(plan: MonthPlan, slot: MealSlot, recipe: Recipe | null, ctx: Da
     const factor = old
       ? portionFactor(old.nutrientsPerPortion.kcal / Math.max(kcal, 1))
       : portionFactor(sameDay.length > 0 ? sameDay.reduce((sum, m) => sum + m.portions / peopleAt(plan, m, ctx.people), 0) / sameDay.length : 1);
+    const portions = factor * peopleAt(plan, slot, ctx.people);
+    const fromStock = stockFor(recipe, portions, stock);
     added = {
       day: slot.day,
       mealType: slot.mealType,
       recipeId: recipe.id,
       recipeName: recipe.name,
-      portions: factor * peopleAt(plan, slot, ctx.people),
+      portions,
       nutrientsPerPortion: roundNutrients(recipeNutrients(recipe, ctx.ingredients), factor),
       locked: true,
       extras: [],
+      ...(fromStock.length > 0 ? { fromStock } : {}),
     };
     if (old) meals[index] = added;
     else {
@@ -351,20 +366,50 @@ function recomputeWeek(
   };
 }
 
-/** Was die Gerichte einer Woche von einer Zutat brauchen: Rezeptmengen × Portionen, Resteverwertung, letzter Tag. */
+/**
+ * Was die Gerichte einer Woche von einer Zutat einkaufen bzw. aus dem Vorrat des Plans nehmen: Rezeptmengen × Portionen
+ * ohne das, was ein Gericht aus Vorrat nimmt, den der Plan nicht kennt (`fromStock`, höchstens sein Bedarf), dazu die
+ * Resteverwertung und der letzte Tag – wie im Planer zählt ein Gericht, das die Zutat ganz aus diesem Vorrat nimmt, dafür
+ * nicht.
+ */
 function needs(meals: PlannedMeal[], id: string, lookup: (id: string) => Recipe | undefined, startDay: number) {
   let base = 0;
   let extras = 0;
   let lastUse = -1;
   for (const meal of meals) {
+    let need = 0;
+    let uses = false;
     for (const ri of lookup(meal.recipeId)?.ingredients ?? []) {
       if (ri.ingredientId !== id) continue;
-      base += ri.amount * meal.portions;
-      lastUse = Math.max(lastUse, meal.day - startDay);
+      need += ri.amount * meal.portions;
+      uses = true;
+    }
+    if (uses) {
+      const stock = meal.fromStock?.find((s) => s.ingredientId === id)?.amount ?? 0;
+      const covered = Math.min(stock, need);
+      base += need - covered;
+      if (!(stock > 0 && need > 0 && covered >= need - 1e-9)) lastUse = Math.max(lastUse, meal.day - startDay);
     }
     for (const extra of meal.extras) if (extra.ingredientId === id) extras += extra.amount;
   }
   return { base, extras, lastUse };
+}
+
+/**
+ * Was ein Gericht aus Vorrat, den der Plan nicht kennt, nimmt (`PlannedMeal.fromStock`): je Zutat des Rezepts höchstens
+ * ihr Bedarf (Rezeptmenge × Portionen, auf eine Nachkommastelle aufgerundet – so bleibt er ganz gedeckt), in der
+ * Reihenfolge des Rezepts; andere Zutaten und leere Angaben zählen nicht.
+ */
+function stockFor(recipe: Recipe, portions: number, stock: readonly PantryItem[] | undefined): PantryItem[] {
+  const result: PantryItem[] = [];
+  for (const ri of recipe.ingredients) {
+    if (result.some((s) => s.ingredientId === ri.ingredientId)) continue;
+    const amount = stock?.find((s) => s.ingredientId === ri.ingredientId)?.amount ?? 0;
+    const need = recipe.ingredients.reduce((sum, r) => (r.ingredientId === ri.ingredientId ? sum + r.amount * portions : sum), 0);
+    if (!(amount > 0) || !(need > 0)) continue;
+    result.push({ ingredientId: ri.ingredientId, amount: amount < need ? amount : ceil1(need) });
+  }
+  return result;
 }
 
 /**
@@ -412,6 +457,8 @@ export function replanWeek({ plan, day, request, recipes, ingredients, today, ea
     plan,
     fromWeek,
     keepStart: true,
+    // Der Planer rechnet mit dem Vorrat des Plans: Was Gerichte aus anderem Vorrat nehmen, kauft er weiter nicht.
+    fromStock: true,
     mealTypes: request.mealTypes,
     today,
     eaten,
@@ -527,3 +574,5 @@ function bySlot(a: string, b: string): number {
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
+/** Auf eine Nachkommastelle aufgerundet, ohne Rechenrauschen (wie im Planer). */
+const ceil1 = (n: number) => Math.ceil(n * 10 - 1e-9) / 10;

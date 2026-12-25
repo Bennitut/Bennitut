@@ -8,6 +8,7 @@ import { dayOverview, peopleRange, preferenceConflicts, recipeChoices, type DayS
 import type { DayEdit, DayEditRefusal } from "../lib/dayEdit";
 import { useI18n } from "../lib/i18n";
 import { today } from "../lib/pantry";
+import { unknownStock } from "../lib/planRecipe";
 import { planOptions } from "../lib/profile";
 import { plannedRecipeHref } from "../lib/recipeAmounts";
 import { PAGE_SIZE, firstPage } from "../lib/recipeLists";
@@ -44,7 +45,7 @@ export function DayDialog({
 }) {
   const { colors, styles } = useAppTheme();
   const store = useStore();
-  const { plan, settings, eatenMeals, recipes, favoriteIds, ingredients } = store;
+  const { plan, settings, eatenMeals, recipes, favoriteIds, ingredients, pantry } = store;
   const i18n = useI18n();
   const { t } = i18n;
   const [picking, setPicking] = useState<Picking | null>(null);
@@ -117,7 +118,10 @@ export function DayDialog({
   const choose = (recipe: Recipe) => {
     if (day === null || !picking) return;
     const slot = { day, mealType: picking.mealType };
-    apply(picking.kind === "replace" ? { kind: "replace", slot, recipe } : { kind: "add", slot, recipe });
+    // Wie beim Einplanen (V5.2 Teil 3b): Was nach dem Planen in den Vorrat kam, kauft die Einkaufsliste nicht noch einmal.
+    const stock = plan ? unknownStock(plan, day, recipe, pantry, { today: today(), eaten: eatenMeals, recipe: (id) => recipes.get(id), ingredients }) : [];
+    const fromStock = stock.length > 0 ? { fromStock: stock } : {};
+    apply(picking.kind === "replace" ? { kind: "replace", slot, recipe, ...fromStock } : { kind: "add", slot, recipe, ...fromStock });
   };
 
   /** Das Rezept mit dem Platz (lib/recipeAmounts.ts); der Dialog schließt vorher, sonst läge er über dem Rezept. */

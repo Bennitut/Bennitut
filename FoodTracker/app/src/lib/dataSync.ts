@@ -408,6 +408,18 @@ export function readSettings(raw: unknown, current: Settings): Settings {
   return next as unknown as Settings;
 }
 
+/** `fromStock` eines Gerichts von einem anderen Gerät: nur gültige Einträge, ohne welche fällt die Angabe weg. */
+function readStock(meal: Record<string, unknown>): Record<string, unknown> {
+  if (!("fromStock" in meal)) return meal;
+  const { fromStock, ...rest } = meal;
+  const valid = (Array.isArray(fromStock) ? fromStock : []).flatMap((s: unknown) =>
+    isObject(s) && typeof s.ingredientId === "string" && s.ingredientId.length > 0 && s.ingredientId.length <= 100 && isNumber(s.amount) && s.amount > 0
+      ? [{ ingredientId: s.ingredientId, amount: s.amount }]
+      : [],
+  );
+  return valid.length > 0 ? { ...rest, fromStock: valid } : rest;
+}
+
 /** Plan von einem anderen Gerät: nur, was die Ansichten brauchen, sonst null (dann bleibt der eigene). */
 function readPlanRecord(raw: unknown): { plan: MonthPlan; recipes: Recipe[] } | null {
   if (!isObject(raw) || !isObject(raw.plan)) return null;
@@ -453,10 +465,12 @@ function readPlanRecord(raw: unknown): { plan: MonthPlan; recipes: Recipe[] } | 
   const validPeople = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= MAX_MEAL_PEOPLE;
   const people = Object.entries(isObject(slotPeople) ? slotPeople : {}).filter(([key, n]) => inPlan(key) && validPeople(n));
   // Personen je Woche (V4.3 Teil 3a): ebenso; sonst gilt dort wie bei älteren Plänen die Zahl aus dem Fragebogen.
+  // Vorrat, den der Plan nicht kennt (`PlannedMeal.fromStock`, V5.2 Teil 3b): nur Zutaten mit einer Menge über 0; ohne
+  // gültige Angabe kauft die Einkaufsliste für das Gericht alles ein, wie bei älteren Plänen.
   const weeks = (plan.weeks as Record<string, unknown>[]).map((w) => {
-    if (!("people" in w) || validPeople(w.people)) return w;
-    const { people: _, ...week } = w;
-    return week;
+    const { people, ...rest } = w;
+    const week = !("people" in w) || validPeople(people) ? w : rest;
+    return { ...week, meals: (w.meals as Record<string, unknown>[]).map(readStock) };
   });
   return {
     plan: {

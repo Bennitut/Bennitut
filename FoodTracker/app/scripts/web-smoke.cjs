@@ -21,7 +21,9 @@
 //                                     # abhaken“ am Ende: aus dem Plan wie „Gegessen“ im Plan, sonst eine Portion
 //                                     # ins Tagebuch), „Was kann ich damit kochen?“ (Abschnitte, Wege dorthin, leerer
 //                                     # Vorrat) mit „📅 Einplanen“ (Tag und Mahlzeit, Warnung bei bald Ablaufendem, die
-//                                     # Einkaufsliste rechnet nach, „Im Plan ansehen“), zuletzt „Bald verfügbar“
+//                                     # Einkaufsliste rechnet nach, „Im Plan ansehen“; Vorrat, der erst nach dem Planen
+//                                     # dazukam, kauft sie nicht noch einmal – auch nach „Rest der Woche neu
+//                                     # berechnen“), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
@@ -1852,6 +1854,145 @@ async function main() {
     );
   } catch (e) {
     failures.push(`Einplanen: ${e.message.split("\n")[0]}`);
+  }
+
+  // Vorrat, den der Plan nicht kennt (V5.2 Teil 3b): Nach dem Planen kommen 5 kg Feta in den Vorrat (vor sechs Tagen
+  // gekauft, hält noch einen Tag) – wie von Hand hinzugefügt. Ein Vorschlag mit Feta, morgen zum Frühstück eingeplant,
+  // nimmt ihn: Das Gericht merkt sich den Feta (`fromStock`), die Einkaufsliste kauft keinen dazu, und die Bestätigung
+  // nennt genau die Packungen, um die sich die Listen geändert haben (unabhängig nachgerechnet), ohne Feta. „Rest der
+  // Woche neu berechnen“ im Tagesdialog behält das Gericht samt Feta.
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    const dayOf = (offset) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    await ctx.addInitScript((today) => {
+      if (localStorage.getItem("smoke/unknownStockSeeded")) return;
+      localStorage.setItem("smoke/unknownStockSeeded", "1");
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({
+          deviceId: "smoke-device-unknown-stock",
+          settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 2, mealTypes: ["lunch", "dinner"] },
+          pantry: ["nudeln", "zwiebel", "knoblauch", "eier", "reis", "kartoffeln"].map((ingredientId) => ({ ingredientId, amount: 100000, addedAt: today })),
+        }),
+      );
+    }, dayOf(0));
+    const p = await ctx.newPage();
+    watch(p, "Vorrat nach dem Planen");
+    const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const dialog = p.getByRole("dialog");
+    const key = (m) => `${m.day}:${m.mealType}`;
+    const meals = (plan) => plan.weeks.flatMap((w) => w.meals);
+    /** Packungen je Woche und Zutat, die zwischen zwei Plänen dazukommen (+) bzw. wegfallen (−). */
+    const packDiff = (a, b) => {
+      const out = [];
+      for (let w = 0; w < Math.max(a.weeks.length, b.weeks.length); w++) {
+        const packs = (plan) => new Map((plan.weeks[w]?.shoppingList ?? []).map((i) => [i.ingredientId, i.packs]));
+        const [old, now] = [packs(a), packs(b)];
+        for (const id of new Set([...old.keys(), ...now.keys()])) {
+          const d = (now.get(id) ?? 0) - (old.get(id) ?? 0);
+          if (d !== 0) out.push({ week: w + 1, id, d });
+        }
+      }
+      return out;
+    };
+
+    await p.goto(site + "/plan", { waitUntil: "networkidle" });
+    await p.getByText("Monatsplan erstellen", { exact: true }).last().click();
+    await p.getByText(/^Woche 1/).first().waitFor({ timeout: 60_000 });
+    await p.waitForTimeout(500);
+    // Erst nach dem Planen: Feta in den Vorrat (der Plan kennt ihn nicht).
+    await p.evaluate((addedAt) => {
+      const state = JSON.parse(localStorage.getItem("foodtracker/state/v2"));
+      state.pantry.push({ ingredientId: "feta", amount: 5000, addedAt });
+      localStorage.setItem("foodtracker/state/v2", JSON.stringify(state));
+    }, dayOf(-6));
+    await p.goto(site + "/leftovers", { waitUntil: "networkidle" });
+    const SOON = "Verbraucht, was bald abläuft";
+    await p.getByText(SOON, { exact: true }).waitFor({ timeout: 10_000 });
+    const rows = await p.evaluate((title) => {
+      const heading = [...document.querySelectorAll("div")].find((el) => el.childElementCount === 0 && el.textContent === title);
+      let card = heading;
+      while (card && !card.querySelector('[role="button"]')) card = card.parentElement;
+      return card ? [...card.querySelectorAll('[role="button"]')].map((b) => b.innerText.trim()).filter((b) => !/^Mehr anzeigen/.test(b) && b !== "📅 Einplanen") : [];
+    }, SOON);
+    const row = rows.find((r) => r.includes("Feta hält noch 1 Tag"));
+    if (!row) throw new Error(`Kein Vorschlag mit „Feta hält noch 1 Tag“ (${rows.length} Vorschläge)`);
+    const name = row.split("\n")[0].trim();
+    await p.getByRole("button", { name: `${name} einplanen`, exact: true }).click();
+    await dialog.getByText(`📅 ${name} einplanen`, { exact: true }).waitFor({ timeout: 5_000 });
+    await dialog.getByRole("button", { name: "Morgen", exact: true }).click();
+    // Der Feta hält bis morgen: keine Warnung.
+    await p.waitForTimeout(300);
+    if (await dialog.getByText(/^⚠️ Hält nicht bis dahin/).count()) throw new Error("Warnung „Hält nicht bis dahin“, obwohl der Feta bis morgen hält");
+    const before = (await saved()).plan;
+    await dialog.getByRole("button", { name: "Frühstück: Hinzufügen", exact: true }).click();
+    await dialog.getByText(`✓ Eingeplant: ${name} – Frühstück, `, { exact: false }).waitFor({ timeout: 5_000 });
+    const after = (await saved()).plan;
+    const meal = meals(after).find((m) => key(m) === "1:breakfast");
+    const feta = meal?.fromStock?.find((s) => s.ingredientId === "feta");
+    if (!meal || meal.recipeName !== name || !feta || !(feta.amount > 0) || feta.amount > 5000) throw new Error(`Frühstück morgen ohne Feta aus dem Vorrat: ${JSON.stringify(meal)}`);
+    const diff = packDiff(before, after);
+    if (diff.some((c) => c.id === "feta" && c.d > 0)) throw new Error(`Die Einkaufsliste kauft Feta dazu: ${JSON.stringify(diff)}`);
+    // Die Bestätigung nennt genau diese Änderungen, ohne Feta.
+    const text = await dialog.innerText();
+    if (diff.length === 0 && !text.includes("🛒 Die Einkaufsliste bleibt gleich.")) throw new Error(`„bleibt gleich“ fehlt: ${text.replace(/\s*\n\s*/g, " | ")}`);
+    for (const week of new Set(diff.map((c) => c.week))) {
+      for (const [label, sign] of [["dazu", 1], ["nicht mehr nötig", -1]]) {
+        const want = diff.filter((c) => c.week === week && Math.sign(c.d) === sign).map((c) => Math.abs(c.d)).sort();
+        const line = text.split("\n").find((l) => l.startsWith(`🛒 Woche ${week} – ${label}: `)) ?? "";
+        const packs = [...line.matchAll(/\((\d+) × /g)].map((m) => Number(m[1])).sort();
+        if (JSON.stringify(packs) !== JSON.stringify(want)) throw new Error(`Woche ${week} „${label}“ zeigt ${JSON.stringify(packs)} statt ${JSON.stringify(want)} („${line}“)`);
+      }
+    }
+    if (/🛒 Woche \d+ – dazu: [^\n]*Feta/.test(text)) throw new Error(`Bestätigung nennt Feta unter „dazu“: ${text.replace(/\s*\n\s*/g, " | ")}`);
+
+    // „Rest der Woche neu berechnen“: Das Frühstück bleibt fixiert und nimmt weiter den Feta aus dem Vorrat.
+    await dialog.getByRole("button", { name: "📅 Im Plan ansehen", exact: true }).click();
+    await p.waitForURL((url) => url.pathname === `${base}/plan` && url.searchParams.has("date"), { timeout: 10_000 });
+    const replanButton = p.getByRole("dialog").getByRole("button", { name: "🔄 Rest der Woche neu berechnen", exact: true });
+    await replanButton.waitFor({ timeout: 10_000 });
+    await replanButton.click();
+    await p.getByRole("dialog").getByText("✓ Woche 1 ist neu berechnet.", { exact: true }).waitFor({ timeout: 60_000 });
+    const replanned = (await saved()).plan;
+    const kept = meals(replanned).find((m) => key(m) === "1:breakfast");
+    const keptFeta = kept?.fromStock?.find((s) => s.ingredientId === "feta");
+    if (kept?.recipeName !== name || !kept.locked || !(keptFeta?.amount > 0)) throw new Error(`Nach „Rest der Woche neu berechnen“: ${JSON.stringify(kept)}`);
+
+    // Der Tagesdialog macht es genauso: morgen das Abendessen durch ein Gericht mit Feta ersetzen (Suche „Feta“).
+    const dayDialog = p.getByRole("dialog");
+    const oldDinner = meals(replanned).find((m) => key(m) === "1:dinner");
+    if (!oldDinner) throw new Error("Morgen kein Abendessen im Plan");
+    await dayDialog.getByRole("button", { name: "⇄ Ersetzen", exact: true }).last().click();
+    await dayDialog.getByPlaceholder("Rezept suchen").fill("Feta");
+    const found = dayDialog.getByRole("button", { name: / Min\./ });
+    await found.first().waitFor({ timeout: 5_000 });
+    const choice = (await found.allInnerTexts()).findIndex((t) => /feta/i.test(t));
+    if (choice < 0) throw new Error(`Suche „Feta“ ohne Gericht mit Feta: ${JSON.stringify((await found.allInnerTexts()).slice(0, 3))}`);
+    await found.nth(choice).click();
+    await p.waitForFunction(
+      (was) => {
+        const m = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.weeks.flatMap((w) => w.meals).find((x) => `${x.day}:${x.mealType}` === "1:dinner");
+        return m?.locked === true && m.recipeId !== was;
+      },
+      oldDinner.recipeId,
+      { timeout: 10_000 },
+    );
+    const withDinner = (await saved()).plan;
+    const dinner = meals(withDinner).find((m) => key(m) === "1:dinner");
+    const dinnerFeta = dinner?.fromStock?.find((s) => s.ingredientId === "feta");
+    if (!(dinnerFeta?.amount > 0)) throw new Error(`Tagesdialog: Abendessen morgen ohne Feta aus dem Vorrat: ${JSON.stringify(dinner)}`);
+    const dinnerDiff = packDiff(replanned, withDinner);
+    if (dinnerDiff.some((c) => c.id === "feta" && c.d > 0)) throw new Error(`Tagesdialog: Die Einkaufsliste kauft Feta dazu: ${JSON.stringify(dinnerDiff)}`);
+    await ctx.close();
+    console.log(
+      `Vorrat nach dem Planen: „${name}“ morgen zum Frühstück nimmt ${feta.amount} g Feta aus dem Vorrat, den der Plan nicht kannte – die Einkaufsliste kauft keinen dazu (${diff.length ? diff.map((c) => `W${c.week} ${c.id} ${c.d > 0 ? "+" : ""}${c.d}`).join(", ") : "gleich"}); nach „Rest der Woche neu berechnen“ weiter ${keptFeta.amount} g; im Tagesdialog „${dinner.recipeName}“ zum Abendessen mit ${dinnerFeta.amount} g, ohne Feta auf der Liste.`,
+    );
+  } catch (e) {
+    failures.push(`Vorrat nach dem Planen: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“

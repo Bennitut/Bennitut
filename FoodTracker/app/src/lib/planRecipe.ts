@@ -1,8 +1,9 @@
 import { addDays, daysBetween } from "./dates";
 import { dayOverview } from "./dayDialog";
 import type { DayEdit } from "./dayEdit";
-import type { PantryRecipe } from "./pantryRecipes";
-import type { MealType, MonthPlan, PlannedMeal, Recipe, ShoppingItem } from "./types";
+import type { StockItem } from "./pantry";
+import { splitStock, type PantryRecipe, type SplitContext } from "./pantryRecipes";
+import type { MealType, MonthPlan, PantryItem, PlannedMeal, Recipe, ShoppingItem } from "./types";
 
 /*
  * Einen Vorschlag aus „Was kann ich damit kochen?“ einplanen (Backlog V5.2 Teil 3): Tag und Mahlzeit wählen, das Rezept
@@ -60,10 +61,41 @@ export function recipeSlots(plan: MonthPlan, day: number, recipeId: string, ctx:
   });
 }
 
-/** Die Änderung für lib/dayEdit.ts (`applyDayEdit`, im Store `editPlanDay`); null, wenn der Platz nichts zulässt. */
-export function recipeSlotEdit(day: number, slot: RecipeSlot, recipe: Recipe): DayEdit | null {
+/**
+ * Die Änderung für lib/dayEdit.ts (`applyDayEdit`, im Store `editPlanDay`); null, wenn der Platz nichts zulässt.
+ * `fromStock`: Vorrat, den der Plan nicht kennt (`unknownStock`) – den kauft die Einkaufsliste nicht noch einmal.
+ */
+export function recipeSlotEdit(day: number, slot: RecipeSlot, recipe: Recipe, fromStock: PantryItem[] = []): DayEdit | null {
   if (!slot.action) return null;
-  return { kind: slot.action, slot: { day, mealType: slot.mealType }, recipe };
+  return { kind: slot.action, slot: { day, mealType: slot.mealType }, recipe, ...(fromStock.length > 0 ? { fromStock } : {}) };
+}
+
+/**
+ * Vorrat, den der Plan nicht kennt (Backlog V5.2 Teil 3b): Was nach dem Planen in den Vorrat kam – von Hand, über den
+ * Kassenbon, Reste eines früheren Plans –, kauft die Einkaufsliste beim Einplanen sonst noch einmal; sie rechnet mit dem
+ * Vorrat, den der Plan beim Planen kannte. Je Zutat des Rezepts: was im freien Vorrat liegt (`splitStock` – was der Plan
+ * ab heute noch braucht, bleibt verplant) und bis zum Tag `day` hält (für heute alles), ohne das, was der Plan in der
+ * Woche des Tages ohnehin übrig hat (ungenutzter Vorrat, Rest der Packungen). Weiß die App nicht, ob schon eingekauft
+ * ist, zählt sie den Rest der Packungen trotzdem ab – lieber einmal zu viel einkaufen als ohne Zutat dastehen. Davon
+ * nimmt das Gericht höchstens, was es braucht (lib/dayEdit.ts, `PlannedMeal.fromStock`).
+ */
+export function unknownStock(plan: MonthPlan, day: number, recipe: Recipe, stock: readonly StockItem[], ctx: SplitContext): PantryItem[] {
+  const week = plan.weeks.find((w) => day >= w.startDay && day < w.startDay + w.days);
+  if (!week) return [];
+  const date = addDays(plan.startDate, day);
+  const { free } = splitStock(stock, plan, ctx);
+  const result: PantryItem[] = [];
+  for (const id of new Set(recipe.ingredients.map((ri) => ri.ingredientId))) {
+    const shelfLife = ctx.ingredients.get(id)?.shelfLifeDays ?? Infinity;
+    const keeps = free.filter((s) => s.ingredientId === id && (date === ctx.today || daysBetween(s.addedAt, date) <= shelfLife));
+    const have = keeps.reduce((sum, s) => sum + s.amount, 0);
+    const spare =
+      week.unusedPantry.filter((p) => p.ingredientId === id).reduce((sum, p) => sum + p.amount, 0) +
+      (week.shoppingList.find((i) => i.ingredientId === id)?.leftover ?? 0);
+    const amount = Math.round((have - spare) * 10) / 10;
+    if (amount > 0) result.push({ ingredientId: id, amount });
+  }
+  return result;
 }
 
 /** Eine Zeile der Einkaufsliste, die sich geändert hat: mehr (positiv) oder weniger Packungen in einer Woche. */

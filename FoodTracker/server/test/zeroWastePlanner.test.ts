@@ -159,6 +159,52 @@ describe("planMeals", () => {
   });
 });
 
+describe("Fixierte Gerichte mit Vorrat, den der Plan nicht kennt (V5.2 Teil 3b)", () => {
+  // Nur das fixierte Ofengemüse (100 g Feta je Portion) braucht Feta: Die übrigen Plätze schließen ihn aus. Feta gibt
+  // es in Packungen zu 200 g.
+  const lockedFeta = (fromStock?: { ingredientId: string; amount: number }[], overrides: Partial<PlanRequest> = {}) =>
+    plan({
+      excludeIngredients: ["feta"],
+      locked: [{ day: 1, mealType: "lunch", recipeId: "ofengemuese_feta", ...(fromStock ? { fromStock } : {}) }],
+      ...overrides,
+    });
+  const fetaOf = (result: ReturnType<typeof plan>) => result.shoppingList.find((s) => s.ingredientId === "feta");
+  const lunch = (result: ReturnType<typeof plan>) => result.meals.find((m) => m.day === 1 && m.mealType === "lunch")!;
+  const round1 = (n: number) => Math.round(n * 10) / 10;
+
+  it("kauft nicht ein, was das Gericht aus diesem Vorrat nimmt; das Gericht merkt sich höchstens seinen Bedarf", () => {
+    const without = lockedFeta();
+    const need = 100 * lunch(without).portions;
+    expect(fetaOf(without)).toMatchObject({ needed: round1(need), packs: Math.ceil(need / 200) });
+    expect(lunch(without).fromStock).toBeUndefined();
+
+    const result = lockedFeta([{ ingredientId: "feta", amount: 1000 }]);
+    expect(lunch(result).recipeId).toBe("ofengemuese_feta");
+    expect(fetaOf(result)).toBeUndefined();
+    expect(lunch(result).fromStock).toEqual([{ ingredientId: "feta", amount: round1(100 * lunch(result).portions) }]);
+  });
+
+  it("reicht dieser Vorrat nicht, kauft die Liste den Rest", () => {
+    const result = lockedFeta([{ ingredientId: "feta", amount: 50 }]);
+    const need = 100 * lunch(result).portions;
+    expect(lunch(result).fromStock).toEqual([{ ingredientId: "feta", amount: 50 }]);
+    expect(fetaOf(result)).toMatchObject({ needed: round1(need - 50), fromPantry: 0, packs: Math.ceil((need - 50) / 200) });
+  });
+
+  it("Vorrat, den der Plan kennt, kommt wie bisher dazu", () => {
+    const result = lockedFeta([{ ingredientId: "feta", amount: 50 }], { pantry: [{ ingredientId: "feta", amount: 60 }] });
+    const need = 100 * lunch(result).portions;
+    expect(fetaOf(result)).toMatchObject({ needed: round1(need - 50), fromPantry: 60, packs: Math.ceil((need - 110) / 200) });
+    expect(result.unusedPantry.find((p) => p.ingredientId === "feta")).toBeUndefined();
+  });
+
+  it("Angaben zu Zutaten, die das Rezept nicht hat, zählen nicht", () => {
+    const result = lockedFeta([{ ingredientId: "reis", amount: 500 }]);
+    expect(lunch(result).fromStock).toBeUndefined();
+    expect(fetaOf(result)?.packs).toBe(Math.ceil((100 * lunch(result).portions) / 200));
+  });
+});
+
 describe("Katalog", () => {
   it("hat eindeutige IDs und vollständige Namen in allen Sprachen", () => {
     expect(new Set(INGREDIENTS.map((i) => i.id)).size).toBe(INGREDIENTS.length);

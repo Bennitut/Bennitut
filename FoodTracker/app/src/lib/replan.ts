@@ -41,12 +41,17 @@ export interface Replan {
  * - Gäste (`MonthPlan.slotPeople`, Backlog V4.3) bleiben an ihrem Kalendertag, auch an vergangenen Tagen – deren
  *   Gerichte plant der Planer mit, für ihre Personen – und an Plätzen ohne Gericht: Kommt dort eines dazu, ist es für
  *   die Gäste (wie im Tagesdialog).
+ * - Was ein Gericht aus Vorrat nimmt, den der Plan nicht kennt (`PlannedMeal.fromStock`, Backlog V5.2 Teil 3b), geht mit
+ *   `fromStock` an den Planer – nur, wenn er mit dem Vorrat des Plans rechnet (ab einer späteren Woche mit dem Rest der
+ *   Vorwoche, „Rest der Woche neu berechnen“ mit `weekStartPantry`). Plant er ab der ersten Woche mit dem Vorrat von
+ *   heute, kennt er diesen Vorrat schon; mitgegeben zählte er doppelt.
  */
 export function prepareReplan({
   plan,
   fromWeek,
   swapped,
   keepStart = false,
+  fromStock = false,
   mealTypes,
   today,
   eaten,
@@ -58,6 +63,8 @@ export function prepareReplan({
   swapped?: LockedMeal;
   /** Das Startdatum bleibt, auch wenn nichts getauscht wird und ab der ersten Woche geplant wird. */
   keepStart?: boolean;
+  /** Fixierte Gerichte mit ihrem Vorrat, den der Plan nicht kennt (`LockedMeal.fromStock`); sonst ohne. */
+  fromStock?: boolean;
   mealTypes: MealType[];
   /** Heutiges Datum (YYYY-MM-DD). */
   today: string;
@@ -82,7 +89,15 @@ export function prepareReplan({
     .filter((m) => mealTypes.includes(m.mealType) || isAdded(m))
     .filter((m) => !(swapped && m.day === swapped.day && m.mealType === swapped.mealType))
     .filter((m) => m.locked || isKept(m))
-    .map((m) => ({ meal: { day: m.day - shift, mealType: m.mealType, recipeId: m.recipeId }, kept: !m.locked }))
+    .map((m) => ({
+      meal: {
+        day: m.day - shift,
+        mealType: m.mealType,
+        recipeId: m.recipeId,
+        ...(fromStock && m.fromStock && m.fromStock.length > 0 ? { fromStock: m.fromStock } : {}),
+      },
+      kept: !m.locked,
+    }))
     .filter(({ meal }) => inMonth(meal.day));
   const locked = fixed.map(({ meal }) => meal);
   if (swapped) locked.push(swapped);

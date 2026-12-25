@@ -469,6 +469,41 @@ describe("Abgleich: was vom Server kommt", () => {
     }
   });
 
+  it("übernimmt, was ein Gericht aus Vorrat nimmt, den der Plan nicht kennt (V5.2 Teil 3b), nur mit gültigen Mengen", () => {
+    const s = base();
+    const record = (fromStock: unknown) => {
+      const plan = monthPlan("2026-11-27");
+      const [first, ...rest] = plan.weeks[0]!.meals;
+      return [{ id: "plan", updatedAt: at(6000), data: { plan: { ...plan, weeks: [{ ...plan.weeks[0]!, meals: [{ ...first!, fromStock }, ...rest] }] }, recipes: [] } }];
+    };
+    const meal0 = (next: SyncedState) => next.plan!.weeks[0]!.meals[0]!;
+    const valid = applyRemote(
+      s,
+      "plan",
+      record([
+        { ingredientId: "feta", amount: 60 },
+        { ingredientId: "eier", amount: 0 },
+        { ingredientId: "", amount: 5 },
+        { ingredientId: "milch", amount: -1 },
+        { ingredientId: "reis", amount: "100" },
+        { ingredientId: "spinat", amount: Number.POSITIVE_INFINITY },
+        "feta",
+        { ingredientId: "paprika", amount: 0.5 },
+      ]),
+    );
+    assert.deepEqual(meal0(valid).fromStock, [
+      { ingredientId: "feta", amount: 60 },
+      { ingredientId: "paprika", amount: 0.5 },
+    ]);
+    // Sonst rechnete die Einkaufsliste mit Unsinn (lib/dayEdit.ts); ohne Angabe kauft sie alles ein, wie bisher.
+    for (const fromStock of [[], [{ ingredientId: "feta", amount: 0 }], "feta", { feta: 60 }, null]) {
+      const next = applyRemote(s, "plan", record(fromStock));
+      assert.equal(next.plan?.startDate, "2026-11-27", JSON.stringify(fromStock));
+      assert.equal(next.plan?.weeks[0]?.meals.length, 2, JSON.stringify(fromStock));
+      assert.ok(!("fromStock" in meal0(next)), JSON.stringify(fromStock));
+    }
+  });
+
   it("prüft Einstellungen Feld für Feld", () => {
     const current = settings({ people: 2, language: "de", region: "AT" });
     const read = readSettings({ people: "viele", language: "kl", region: "AT", diet: "vegan", allergens: ["nuesse", 3], body: { sex: "w" }, neu: true }, current);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { applyDayEdit, type DayEditContext } from "../src/lib/dayEdit";
-import { parseDayParam, planDayParams, planDays, recipeSlotEdit, recipeSlots, shoppingChanges, spoilsBefore } from "../src/lib/planRecipe";
+import { parseDayParam, planDayParams, planDays, recipeSlotEdit, recipeSlots, shoppingChanges, spoilsBefore, unknownStock } from "../src/lib/planRecipe";
 import type { MonthPlan, PlannedMeal, ShoppingItem, WeekPlan } from "../src/lib/types";
 import { ingredient, meal, recipe } from "./fixtures";
 
@@ -233,5 +233,103 @@ describe("Einplanen: „Im Plan ansehen“", () => {
       assert.equal(parseDayParam(bad, plan), null, JSON.stringify(bad));
     }
     assert.equal(parseDayParam("2026-12-27", null), null);
+  });
+});
+
+describe("Einplanen: Vorrat, den der Plan nicht kennt (V5.2 Teil 3b)", () => {
+  // Woche 1 (23.–29.12.): am 26.12. eine Reispfanne für zwei (200 g Reis, 100 g Spinat), eingekauft je eine Packung; ein
+  // halbes Dutzend Eier lag beim Planen schon da und bleibt ungenutzt – auch in Woche 2, mit dem Rest des Reises. Woche 2
+  // (30.12.–5.1.): am 1.1. ein Salat für zwei (150 g Feta), eingekauft eine Packung zu 200 g – 50 g bleiben übrig.
+  const ingredients = new Map(
+    [
+      ingredient({ id: "feta", packSize: 200, shelfLifeDays: 7 }),
+      ingredient({ id: "reis", packSize: 1000, shelfLifeDays: 365 }),
+      ingredient({ id: "spinat", packSize: 250, shelfLifeDays: 3 }),
+      ingredient({ id: "eier", unit: "stk", packSize: 10, shelfLifeDays: 28 }),
+    ].map((i) => [i.id, i]),
+  );
+  const recipes = new Map(
+    [
+      recipe({ id: "omelett", ingredients: [{ ingredientId: "eier", amount: 3 }, { ingredientId: "feta", amount: 30 }, { ingredientId: "spinat", amount: 40 }] }),
+      recipe({ id: "reispfanne", ingredients: [{ ingredientId: "reis", amount: 100 }, { ingredientId: "spinat", amount: 50 }] }),
+      recipe({ id: "salat", ingredients: [{ ingredientId: "feta", amount: 75 }] }),
+    ].map((r) => [r.id, r]),
+  );
+  const omelett = recipes.get("omelett")!;
+  const plan: MonthPlan = {
+    startDate: START,
+    weeks: [
+      week([meal({ recipeId: "reispfanne", day: 3, mealType: "lunch", portions: 2 })], {
+        shoppingList: [
+          { ...item("reis", 1, 1000), needed: 200, leftover: 800, durable: true },
+          { ...item("spinat", 1, 250), needed: 100, leftover: 150 },
+        ],
+        unusedPantry: [{ ingredientId: "eier", amount: 6 }],
+        endPantry: [
+          { ingredientId: "eier", amount: 6 },
+          { ingredientId: "reis", amount: 800 },
+        ],
+      }),
+      week([meal({ recipeId: "salat", day: 9, mealType: "dinner", portions: 2 })], {
+        startDay: 7,
+        shoppingList: [{ ...item("feta", 1, 200), needed: 150, leftover: 50 }],
+        unusedPantry: [
+          { ingredientId: "eier", amount: 6 },
+          { ingredientId: "reis", amount: 800 },
+        ],
+      }),
+    ],
+  };
+  const ctx = (today: string) => ({ today, eaten: [] as string[], recipe: (id: string) => recipes.get(id), ingredients });
+  const lot = (ingredientId: string, amount: number, addedAt: string) => ({ ingredientId, amount, addedAt });
+
+  it("was nach dem Planen dazukam und bis zu dem Tag hält, ist ganz da", () => {
+    // Der Feta von gestern wird für den Salat am 1.1. nicht mehr gut – er gehört ihm nicht.
+    const stock = [lot("feta", 200, "2026-12-24")];
+    assert.deepEqual(unknownStock(plan, 3, omelett, stock, ctx("2026-12-25")), [{ ingredientId: "feta", amount: 200 }]);
+  });
+
+  it("was der Plan in der Woche ohnehin übrig hat, zählt nicht: ungenutzter Vorrat und der Rest der Packungen", () => {
+    // Eier: 6 kannte der Plan (ungenutzt), 10 kamen dazu. Feta in Woche 2: die Packung für den Salat ist gekauft (50 g
+    // bleiben übrig), 100 g kamen dazu – frei sind 150 g, davon kennt der Plan 50 g.
+    const stock = [lot("eier", 6, "2026-12-20"), lot("eier", 10, "2026-12-30"), lot("feta", 200, "2026-12-30"), lot("feta", 100, "2026-12-31")];
+    assert.deepEqual(unknownStock(plan, 10, omelett, stock, ctx("2026-12-31")), [
+      { ingredientId: "eier", amount: 10 },
+      { ingredientId: "feta", amount: 100 },
+    ]);
+  });
+
+  it("nur, was bis zu dem Tag hält – für heute zählt alles, auch Überfälliges", () => {
+    const stock = [lot("feta", 100, "2026-12-19"), lot("feta", 50, "2026-12-15")];
+    // Heute (25.12.): beide; übermorgen der vom 19.12. noch (7 Tage), am Tag danach keiner mehr.
+    assert.deepEqual(unknownStock(plan, 2, omelett, stock, ctx("2026-12-25")), [{ ingredientId: "feta", amount: 150 }]);
+    assert.deepEqual(unknownStock(plan, 3, omelett, stock, ctx("2026-12-25")), [{ ingredientId: "feta", amount: 100 }]);
+    assert.deepEqual(unknownStock(plan, 4, omelett, stock, ctx("2026-12-25")), []);
+  });
+
+  it("was der Plan ab heute noch braucht, bleibt verplant", () => {
+    // 130 g Spinat, die Reispfanne am 26.12. nimmt 100 g (das Älteste zuerst): Frei sind 30 g – weniger, als der Plan von
+    // der Packung für die Reispfanne übrig hat (150 g). Dass die noch nicht gekauft ist, weiß die App nicht.
+    const stock = [lot("spinat", 100, "2026-12-25"), lot("spinat", 30, "2026-12-24")];
+    assert.deepEqual(unknownStock(plan, 2, omelett, stock, ctx("2026-12-25")), []);
+    const more = [...stock, lot("spinat", 120, "2026-12-25")];
+    assert.deepEqual(unknownStock(plan, 2, omelett, more, ctx("2026-12-25")), []);
+    // Erst was über den Rest der Packung hinaus frei ist, kennt der Plan nicht.
+    const plenty = [...more, lot("spinat", 70, "2026-12-25")];
+    assert.deepEqual(unknownStock(plan, 2, omelett, plenty, ctx("2026-12-25")), [{ ingredientId: "spinat", amount: 70 }]);
+  });
+
+  it("nur Zutaten des Rezepts; außerhalb des Plans nichts", () => {
+    const stock = [lot("reis", 500, "2026-12-24"), lot("feta", 200, "2026-12-24")];
+    assert.deepEqual(unknownStock(plan, 3, omelett, stock, ctx("2026-12-25")), [{ ingredientId: "feta", amount: 200 }]);
+    assert.deepEqual(unknownStock(plan, 14, omelett, stock, ctx("2026-12-25")), []);
+  });
+
+  it("geht mit der Änderung an den Tagesdialog (`fromStock`)", () => {
+    const r = recipe({ id: "spinatNudeln", ingredients: [] });
+    const [breakfast, lunch] = recipeSlots(samplePlan(), 2, "spinatNudeln", { todayIndex: 2, eaten: [] });
+    const stock = [{ ingredientId: "feta", amount: 200 }];
+    assert.deepEqual(recipeSlotEdit(2, breakfast!, r, stock), { kind: "add", slot: { day: 2, mealType: "breakfast" }, recipe: r, fromStock: stock });
+    assert.deepEqual(recipeSlotEdit(2, lunch!, r, []), { kind: "replace", slot: { day: 2, mealType: "lunch" }, recipe: r });
   });
 });

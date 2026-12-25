@@ -12,6 +12,7 @@ import {
   recipeSlots,
   shoppingChanges,
   spoilsBefore,
+  unknownStock,
   type RecipeSlot,
   type ShoppingChange,
 } from "../lib/planRecipe";
@@ -43,7 +44,7 @@ interface Planned {
 export function PlanRecipeDialog({ entry, onClose }: { entry: PantryRecipe | null; onClose: () => void }) {
   const { colors, styles } = useAppTheme();
   const store = useStore();
-  const { plan, eatenMeals, recipes } = store;
+  const { plan, eatenMeals, recipes, pantry, ingredients } = store;
   const i18n = useI18n();
   const { t } = i18n;
   const [chosenDay, setChosenDay] = useState<number | null>(null);
@@ -84,7 +85,9 @@ export function PlanRecipeDialog({ entry, onClose }: { entry: PantryRecipe | nul
 
   const choose = (slot: RecipeSlot) => {
     if (!plan || !entry || !current) return;
-    const edit = recipeSlotEdit(current.day, slot, entry.recipe);
+    // Was nach dem Planen in den Vorrat kam, kauft die Einkaufsliste nicht noch einmal (V5.2 Teil 3b).
+    const stock = unknownStock(plan, current.day, entry.recipe, pantry, { today: now, eaten: eatenMeals, recipe: (id) => recipes.get(id), ingredients });
+    const edit = recipeSlotEdit(current.day, slot, entry.recipe, stock);
     if (!edit) return;
     const refused = store.editPlanDay(edit);
     if (refused) {

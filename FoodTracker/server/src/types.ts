@@ -144,6 +144,11 @@ export interface LockedMeal {
   day: number;
   mealType: MealType;
   recipeId: string;
+  /**
+   * Was das Gericht aus Vorrat nimmt, den der Plan nicht kennt (`PlannedMeal.fromStock`): Der Planer kauft dafür nichts
+   * ein. Nur, wenn er mit dem Vorrat des Plans rechnet – mit dem Vorrat von heute kennt er ihn schon.
+   */
+  fromStock?: PantryItem[];
 }
 
 export interface PlanRequest {
@@ -206,6 +211,13 @@ export interface PlannedMeal {
   locked: boolean;
   /** Resteverwertung: zusätzliche Mengen, damit angebrochene Packungen leer werden. */
   extras: { ingredientId: string; unit: Unit; amount: number }[];
+  /**
+   * Vorrat, den der Plan nicht kennt (Backlog V5.2 Teil 3b): Was erst nach dem Planen in den Vorrat kam (von Hand, über
+   * den Kassenbon, Reste eines früheren Plans) und das Gericht beim Einplanen daraus nimmt – je Zutat höchstens, was es
+   * braucht. Die Einkaufsliste kauft dafür nichts ein, auch nach späteren Änderungen und beim Neuplanen um das Gericht
+   * herum (es ist fixiert). Fehlt bei allen anderen Gerichten.
+   */
+  fromStock?: PantryItem[];
 }
 
 export interface ShoppingItem {

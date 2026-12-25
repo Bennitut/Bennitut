@@ -100,11 +100,14 @@ export default function PlanScreen() {
     setError(null);
     setNotice(wishes && !useWishes ? t("plan.aiDeclined") : null);
     setProgress(fromWeek + 1);
-    // Vergangenes und Gegessenes bleibt, wie es war (lib/replan.ts).
+    // Vergangenes und Gegessenes bleibt, wie es war (lib/replan.ts). Ab der ersten Woche rechnet der Planer mit dem Vorrat
+    // von heute – der enthält, was Gerichte aus Vorrat nehmen, den der Plan nicht kannte (V5.2 Teil 3b); ab einer
+    // späteren Woche mit dem Rest der Vorwoche, dann bringen die Gerichte ihn mit.
     const replan = prepareReplan({
       plan,
       fromWeek,
       swapped: extraLock,
+      fromStock: fromWeek > 0,
       mealTypes: settings.mealTypes,
       today: today(),
       eaten: eatenMeals,

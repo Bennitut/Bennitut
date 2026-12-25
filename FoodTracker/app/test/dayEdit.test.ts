@@ -73,7 +73,9 @@ const recipeKcal = (r: Recipe, ingredients = catalogIngredients) =>
 
 /**
  * Rechnet eine Woche unabhängig von lib/dayEdit.ts aus ihren Gerichten nach, so wie der Planer rechnet: Rezeptmengen ×
- * Portionen und Resteverwertung, zuerst aus dem Vorrat zu Beginn der Woche, der Rest in ganzen Packungen.
+ * Portionen und Resteverwertung, zuerst aus dem Vorrat zu Beginn der Woche, der Rest in ganzen Packungen. Was ein
+ * Gericht aus Vorrat nimmt, den der Plan nicht kennt (`fromStock`, V5.2 Teil 3b), braucht es nicht einzukaufen –
+ * höchstens seinen Bedarf; kommt eine Zutat ganz daraus, zählt das Gericht für sie nicht als letzte Verwendung.
  */
 function recompute(week: WeekPlan, pantry: Map<string, number>, recipes: Map<string, Recipe>, ingredients: Map<string, Ingredient>) {
   const add = (m: Map<string, number>, id: string, n: number) => m.set(id, (m.get(id) ?? 0) + n);
@@ -81,9 +83,14 @@ function recompute(week: WeekPlan, pantry: Map<string, number>, recipes: Map<str
   const extras = new Map<string, number>();
   const lastUse = new Map<string, number>();
   for (const meal of week.meals) {
-    for (const ri of recipes.get(meal.recipeId)!.ingredients) {
-      add(base, ri.ingredientId, ri.amount * meal.portions);
-      lastUse.set(ri.ingredientId, Math.max(lastUse.get(ri.ingredientId) ?? 0, meal.day - week.startDay));
+    const need = new Map<string, number>();
+    for (const ri of recipes.get(meal.recipeId)!.ingredients) add(need, ri.ingredientId, ri.amount * meal.portions);
+    for (const [id, amount] of need) {
+      const stock = meal.fromStock?.find((s) => s.ingredientId === id)?.amount ?? 0;
+      const covered = Math.min(stock, amount);
+      add(base, id, amount - covered);
+      if (stock > 0 && covered >= amount - 1e-9) continue;
+      lastUse.set(id, Math.max(lastUse.get(id) ?? 0, meal.day - week.startDay));
     }
     for (const e of meal.extras) add(extras, e.ingredientId, e.amount);
   }
@@ -91,6 +98,7 @@ function recompute(week: WeekPlan, pantry: Map<string, number>, recipes: Map<str
   const unused = new Map<string, number>();
   const end = new Map<string, number>();
   for (const [id, needed] of base) {
+    if (needed <= 1e-9) continue;
     const i = ingredients.get(id)!;
     const total = needed + (extras.get(id) ?? 0);
     const have = pantry.get(id) ?? 0;
@@ -1010,5 +1018,223 @@ describe("Personen je Woche (V4.3 Teil 3a)", () => {
     );
     assertConsistent(result, []);
     assertCookable(result, []);
+  });
+});
+
+describe("Vorrat, den der Plan nicht kennt (V5.2 Teil 3b)", () => {
+  // Ein Plan nur für Mittag- und Abendessen ohne Feta (Abneigung im Fragebogen); danach kamen 200 g Feta in den Vorrat,
+  // die der Plan nicht kennt. Das Omelett mit Gemüse (30 g Feta je Portion) kommt morgens dazu, das Ofengemüse mit Feta
+  // (100 g je Portion) ersetzt ein Abendessen. Fixierte Gerichte darf der Planer auch gegen den Fragebogen behalten.
+  const answers = settings({ people: 2, mealTypes: ["lunch", "dinner"], excludeIngredients: ["feta"] });
+  const omelett = catalogRecipes.get("omelett_gemuese")!;
+  const ofen = catalogRecipes.get("ofengemuese_feta")!;
+  const feta = (amount: number) => [{ ingredientId: "feta", amount }];
+  /** Was physisch im Vorrat liegt: der Feta, der nach dem Planen dazukam. */
+  const later = (amount = 200): StockItem[] => addToPantry([], feta(amount), "2026-11-25");
+  const fetaItem = (plan: MonthPlan, w = 0) => plan.weeks[w]!.shoppingList.find((i) => i.ingredientId === "feta");
+  const breakfast = { day: 1, mealType: "breakfast" as const };
+  const ceil1 = (n: number) => Math.ceil(n * 10 - 1e-9) / 10;
+  const lookup = (id: string) => catalogRecipes.get(id);
+  let plan: MonthPlan;
+
+  before(() => {
+    plan = planFor(answers);
+    assert.equal(fetaItem(plan), undefined, "der Plan braucht keinen Feta");
+  });
+
+  it("Hinzufügen: das Gericht merkt sich, was es daraus nimmt – höchstens seinen Bedarf –, die Einkaufsliste kauft dafür nichts", () => {
+    // Ohne die Angabe wie bisher (V5.2 Teil 3a): eine Packung Feta.
+    assert.equal(fetaItem(edited(addMeal(plan, breakfast, omelett, context())))?.packs, 1);
+    const next = edited(addMeal(plan, breakfast, omelett, context(), feta(200)));
+    const meal = at(next, 1, "breakfast")!;
+    assert.deepEqual(meal.fromStock, feta(ceil1(30 * meal.portions)));
+    assert.equal(fetaItem(next), undefined);
+    assertConsistent(next, []);
+    assertCookable(next, later());
+  });
+
+  it("reicht er nicht, kauft die Liste nur den Rest", () => {
+    const next = edited(addMeal(plan, breakfast, omelett, context(), feta(20)));
+    const meal = at(next, 1, "breakfast")!;
+    assert.deepEqual(meal.fromStock, feta(20));
+    assert.ok(Math.abs(fetaItem(next)!.needed - (30 * meal.portions - 20)) <= TOLERANCE, `braucht ${fetaItem(next)!.needed}`);
+    assert.equal(fetaItem(next)!.packs, 1);
+    assertConsistent(next, []);
+    assertCookable(next, later(20));
+  });
+
+  it("Ersetzen nimmt ihn genauso; ersetzt man das Gericht später ohne Vorrat, kauft die Liste wieder ein", () => {
+    const dinner = { day: 3, mealType: "dinner" as const };
+    const next = edited(replaceMeal(plan, dinner, ofen, context(), feta(200)));
+    const meal = at(next, 3, "dinner")!;
+    const need = 100 * meal.portions;
+    assert.deepEqual(meal.fromStock, feta(need > 200 ? 200 : ceil1(need)));
+    assert.equal(fetaItem(next)?.packs ?? 0, Math.ceil(Math.max(0, need - 200) / 200 - 1e-9));
+    assertConsistent(next, []);
+    assertCookable(next, later());
+    const again = edited(replaceMeal(next, dinner, omelett, context()));
+    assert.equal(at(again, 3, "dinner")!.fromStock, undefined);
+    assert.equal(fetaItem(again)?.packs, 1);
+    assertConsistent(again, []);
+  });
+
+  it("geht über den Tagesdialog bzw. „Einplanen“ (applyDayEdit) wie über addMeal und replaceMeal", () => {
+    assert.deepEqual(
+      edited(applyDayEdit(plan, { kind: "add", slot: breakfast, recipe: omelett, fromStock: feta(200) }, context())),
+      edited(addMeal(plan, breakfast, omelett, context(), feta(200))),
+    );
+    const dinner = { day: 4, mealType: "dinner" as const };
+    assert.deepEqual(
+      edited(applyDayEdit(plan, { kind: "replace", slot: dinner, recipe: ofen, fromStock: feta(150) }, context())),
+      edited(replaceMeal(plan, dinner, ofen, context(), feta(150))),
+    );
+  });
+
+  it("nur Zutaten des Rezepts und nur, was da ist: andere Angaben zählen nicht", () => {
+    const next = edited(addMeal(plan, breakfast, omelett, context(), [{ ingredientId: "reis", amount: 500 }, { ingredientId: "feta", amount: 0 }]));
+    assert.equal(at(next, 1, "breakfast")!.fromStock, undefined);
+    assert.deepEqual(next, edited(addMeal(plan, breakfast, omelett, context())));
+  });
+
+  it("spätere Änderungen anderer Tage rechnen mit dem Vorrat des Gerichts weiter", () => {
+    const added = edited(addMeal(plan, breakfast, omelett, context(), feta(200)));
+    const next = edited(replaceMeal(added, { day: 2, mealType: "lunch" }, ofen, context()));
+    assert.deepEqual(at(next, 1, "breakfast"), at(added, 1, "breakfast"));
+    const ofenNeed = 100 * at(next, 2, "lunch")!.portions;
+    assert.ok(Math.abs(fetaItem(next)!.needed - ofenNeed) <= TOLERANCE, `braucht ${fetaItem(next)!.needed} statt ${ofenNeed}`);
+    assertConsistent(next, []);
+    assertCookable(next, later());
+  });
+
+  it("Entfernen: mit dem Gericht fällt sein Vorrat weg, die Liste ist wie vorher", () => {
+    const added = edited(addMeal(plan, breakfast, omelett, context(), feta(200)));
+    const removed = edited(removeMeal(added, breakfast, context()));
+    const packs = (p: MonthPlan) => p.weeks.map((w) => Object.fromEntries(w.shoppingList.map((i) => [i.ingredientId, i.packs])));
+    assert.deepEqual(packs(removed), packs(plan));
+    assertConsistent(removed, []);
+  });
+
+  it("Gäste: weniger Personen kürzen den Vorrat des Gerichts auf seinen Bedarf, mehr kaufen nur den Rest", () => {
+    const added = edited(addMeal(plan, breakfast, omelett, context(), feta(200)));
+    const one = edited(setMealPeople(added, breakfast, 1, context()));
+    const alone = at(one, 1, "breakfast")!;
+    assert.deepEqual(alone.fromStock, feta(ceil1(30 * alone.portions)));
+    assert.equal(fetaItem(one), undefined);
+    assertConsistent(one, []);
+    const many = edited(setMealPeople(one, breakfast, 12, context()));
+    const party = at(many, 1, "breakfast")!;
+    assert.deepEqual(party.fromStock, alone.fromStock);
+    const rest = 30 * party.portions - alone.fromStock![0]!.amount;
+    assert.ok(Math.abs(fetaItem(many)!.needed - rest) <= TOLERANCE, `braucht ${fetaItem(many)!.needed} statt ${rest}`);
+    assert.equal(fetaItem(many)!.packs, Math.ceil(rest / 200 - 1e-9));
+    assertConsistent(many, []);
+    assertCookable(many, later(alone.fromStock![0]!.amount));
+  });
+
+  it("„Rest der Woche neu berechnen“: das fixierte Gericht behält seinen Vorrat, die Liste kauft dafür weiter nichts", () => {
+    const added = edited(addMeal(plan, breakfast, omelett, context(), feta(200)));
+    const result = replanWeek({
+      plan: added,
+      day: 1,
+      request: requestFor(answers, []),
+      recipes: RECIPES,
+      ingredients: catalogIngredients,
+      today: START,
+      eaten: [],
+      recipe: lookup,
+    });
+    const meal = at(result, 1, "breakfast")!;
+    assert.equal(meal.recipeId, omelett.id);
+    assert.deepEqual(meal.fromStock, feta(ceil1(30 * meal.portions)));
+    assert.equal(fetaItem(result), undefined);
+    assertConsistent(result, []);
+    assertCookable(result, later());
+  });
+
+  it("Tauschen in einer späteren Woche (wie im Plan-Tab): die Gerichte ab dort behalten ihren Vorrat", () => {
+    const added = edited(addMeal(plan, { day: 9, mealType: "breakfast" }, omelett, context(), feta(200)));
+    const target = at(added, 10, "dinner")!;
+    const choice = RECIPES.find((r) => r.mealTypes.includes("dinner") && r.id !== target.recipeId && !r.ingredients.some((ri) => ri.ingredientId === "feta"))!;
+    const replan = prepareReplan({
+      plan: added,
+      fromWeek: 1,
+      swapped: { day: 10, mealType: "dinner", recipeId: choice.id },
+      fromStock: true,
+      mealTypes: answers.mealTypes,
+      today: START,
+      eaten: [],
+      hasRecipe: (id) => catalogRecipes.has(id),
+    });
+    const month = finishReplan(
+      planMonth({
+        request: { ...requestFor(answers, []), locked: replan.locked, skipped: replan.skipped, slotPeople: replan.slotPeople },
+        recipes: RECIPES,
+        ingredients: catalogIngredients,
+        startDate: replan.startDate,
+        keepWeeks: replan.keepWeeks,
+      }),
+      replan,
+    );
+    const meal = at(month, 9, "breakfast")!;
+    assert.deepEqual([meal.recipeId, at(month, 10, "dinner")!.recipeId], [omelett.id, choice.id]);
+    assert.deepEqual(meal.fromStock, feta(ceil1(30 * meal.portions)));
+    assert.equal(fetaItem(month, 1), undefined);
+    assertConsistent(month, []);
+    assertCookable(month, later());
+  });
+
+  it("Neu planen mit dem Vorrat von heute: den kennt der Planer schon – das Gericht braucht keine eigene Angabe", () => {
+    const added = edited(addMeal(plan, breakfast, omelett, context(), feta(200)));
+    const replan = prepareReplan({
+      plan: added,
+      fromWeek: 0,
+      swapped: { day: 3, mealType: "dinner", recipeId: at(added, 3, "dinner")!.recipeId === ofen.id ? omelett.id : ofen.id },
+      mealTypes: answers.mealTypes,
+      today: START,
+      eaten: [],
+      hasRecipe: (id) => catalogRecipes.has(id),
+    });
+    assert.ok(replan.locked.every((l) => !("fromStock" in l)), "ohne fromStock: true keine Angabe");
+    const month = planMonth({
+      request: { ...requestFor(answers, later()), locked: replan.locked, skipped: replan.skipped, slotPeople: replan.slotPeople },
+      recipes: RECIPES,
+      ingredients: catalogIngredients,
+      startDate: replan.startDate,
+      keepWeeks: replan.keepWeeks,
+    });
+    assert.equal(at(month, 1, "breakfast")!.fromStock, undefined);
+    const item = fetaItem(month)!;
+    assert.ok(item.fromPantry > 0, "Feta kommt aus dem Vorrat von heute");
+    assertConsistent(month, later());
+    assertCookable(month, later());
+  });
+
+  it("eine Serie von Änderungen mit Vorrat: jede Woche passt danach zu ihren Gerichten und ist mit dem Vorrat kochbar", () => {
+    const rnd = random(11);
+    let next = plan;
+    for (let step = 0; step < 40; step++) {
+      const day = Math.floor(rnd() * 30);
+      const mealType = MEAL_TYPES[Math.floor(rnd() * 3)]!;
+      const slot = { day, mealType };
+      const choices = RECIPES.filter((r) => r.mealTypes.includes(mealType));
+      const choice = choices[Math.floor(rnd() * choices.length)]!;
+      // Vorrat für eine zufällige Zutat des Rezepts, mal mehr, mal weniger als nötig.
+      const ri = choice.ingredients[Math.floor(rnd() * choice.ingredients.length)]!;
+      const stock = [{ ingredientId: ri.ingredientId, amount: Math.round(ri.amount * 4 * rnd() * 10) / 10 }];
+      const action = rnd();
+      const result = at(next, day, mealType)
+        ? action < 0.5
+          ? replaceMeal(next, slot, choice, context(), stock)
+          : action < 0.7
+            ? removeMeal(next, slot, context())
+            : setMealPeople(next, slot, 1 + Math.floor(rnd() * 6), context())
+        : addMeal(next, slot, choice, context(), stock);
+      next = edited(result);
+      assertConsistent(next, []);
+    }
+    // Physisch braucht es genau den Vorrat, den die Gerichte sich gemerkt haben.
+    const claimed = allMeals(next).flatMap((m) => m.fromStock ?? []);
+    assert.ok(claimed.length > 5, `nur ${claimed.length} Angaben`);
+    assertCookable(next, addToPantry([], claimed, "2026-11-23"));
   });
 });

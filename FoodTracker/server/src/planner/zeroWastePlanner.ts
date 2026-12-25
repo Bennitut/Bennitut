@@ -141,6 +141,26 @@ interface Slot {
   extra: boolean;
   /** Für so viele Personen wird hier gekocht – `people` oder die Zahl aus `slotPeople` (Gäste). */
   people: number;
+  /** Fixiertes Gericht mit Vorrat, den der Plan nicht kennt (`LockedMeal.fromStock`), je Zutat des Rezepts. */
+  stock?: StockShare[];
+}
+
+/** Eine Zutat aus Vorrat, den der Plan nicht kennt: so viel ist da, so viel braucht das Rezept je Person und Portion. */
+interface StockShare {
+  ingredientId: string;
+  amount: number;
+  perPortion: number;
+}
+
+/**
+ * Was ein Platz von jeder seiner Zutaten aus Vorrat nimmt, den der Plan nicht kennt: höchstens seinen Bedarf (Rezeptmenge
+ * × Personen × Portion). Dafür kauft der Planer nichts ein.
+ */
+function stockCover(slot: Slot, portion: number): { ingredientId: string; need: number; covered: number }[] {
+  return (slot.stock ?? []).map((s) => {
+    const need = s.perPortion * slot.people * portion;
+    return { ingredientId: s.ingredientId, need, covered: Math.min(s.amount, need) };
+  });
 }
 
 /** Wie die Plätze über die Tage verteilt sind; ohne Tagesänderungen hat jeder Tag die Mahlzeiten des Fragebogens. */
@@ -261,7 +281,8 @@ function buildSlots(request: PlanRequest, recipes: Recipe[], ingredients: Map<st
       if (lock) {
         const index = recipes.findIndex((r) => r.id === lock.recipeId);
         if (index < 0) throw new PlanError("unknown_locked_recipe", lock.recipeId);
-        slots.push({ day, mealType, candidates: [index], locked: true, extra, people });
+        const stock = stockShares(recipes[index]!, lock.fromStock);
+        slots.push({ day, mealType, candidates: [index], locked: true, extra, people, ...(stock.length > 0 ? { stock } : {}) });
         continue;
       }
       if (skipped.has(`${day}:${mealType}`)) continue;
@@ -273,6 +294,17 @@ function buildSlots(request: PlanRequest, recipes: Recipe[], ingredients: Map<st
     }
   }
   return slots;
+}
+
+/** Vorrat, den der Plan nicht kennt, für die Zutaten des Rezepts (`LockedMeal.fromStock`); andere Angaben zählen nicht. */
+function stockShares(recipe: Recipe, fromStock: PantryItem[] | undefined): StockShare[] {
+  const shares: StockShare[] = [];
+  for (const item of fromStock ?? []) {
+    if (!(item.amount > 0) || shares.some((s) => s.ingredientId === item.ingredientId)) continue;
+    const perPortion = recipe.ingredients.reduce((sum, ri) => (ri.ingredientId === item.ingredientId ? sum + ri.amount : sum), 0);
+    if (perPortion > 0) shares.push({ ingredientId: item.ingredientId, amount: item.amount, perPortion });
+  }
+  return shares;
 }
 
 /**
@@ -338,10 +370,15 @@ function evaluateAssignment(
     const slot = slots[i]!;
     counts.set(r, (counts.get(r) ?? 0) + 1);
     cost -= slotBonus[r]!;
+    // Vorrat, den der Plan nicht kennt (fixierte Gerichte, V5.2 Teil 3b): dafür nichts einkaufen. Kommt eine Zutat ganz
+    // daraus, zählt das Gericht für sie nicht als letzte Verwendung (der Hinweis „verdirbt“ gilt dem Eingekauften).
+    const cover = slot.stock ? stockCover(slot, portions[slot.day]!) : null;
     for (const ri of recipes[r]!.ingredients) {
       needed.set(ri.ingredientId, (needed.get(ri.ingredientId) ?? 0) + ri.amount * slot.people * portions[slot.day]!);
+      if (cover?.some((c) => c.ingredientId === ri.ingredientId && c.covered >= c.need - 1e-9)) continue;
       lastUseDay.set(ri.ingredientId, Math.max(lastUseDay.get(ri.ingredientId) ?? 0, slot.day));
     }
+    for (const c of cover ?? []) needed.set(c.ingredientId, Math.max(0, needed.get(c.ingredientId)! - c.covered));
   });
 
   for (const [r, count] of counts) {
@@ -392,11 +429,15 @@ function buildPlan(
   pantry: Map<string, number>,
   request: PlanRequest,
 ): MealPlan {
-  const meals = assignment.map((r, i) => {
+  const meals = assignment.map((r, i): PlannedMeal => {
     const slot = slots[i]!;
     const recipe = recipes[r]!;
     const portion = evaluation.portions[slot.day]!;
     const n = recipeNutrients(recipe, ingredients);
+    // Das Gericht merkt sich, was es aus Vorrat nimmt, den der Plan nicht kennt – höchstens seinen Bedarf.
+    const fromStock = stockCover(slot, portion)
+      .filter((c) => c.covered > 0)
+      .map((c) => ({ ingredientId: c.ingredientId, amount: c.covered < c.need ? c.covered : ceil1(c.need) }));
     return {
       day: slot.day,
       mealType: slot.mealType,
@@ -411,14 +452,18 @@ function buildPlan(
         fat: n.fat * portion,
       },
       extras: [] as PlannedMeal["extras"],
+      ...(fromStock.length > 0 ? { fromStock } : {}),
     };
   });
 
+  // Zutaten, die ganz aus Vorrat kommen, den der Plan nicht kennt, stehen nicht auf der Einkaufsliste.
+  const fromStockIds = new Set(slots.flatMap((s) => s.stock?.map((c) => c.ingredientId) ?? []));
   const shoppingList: ShoppingItem[] = [];
   const spoilageWarnings: SpoilageWarning[] = [];
   let boughtPerishable = 0;
   let leftoverPerishable = 0;
   for (const [id, amount] of [...evaluation.needed].sort(([a], [b]) => a.localeCompare(b))) {
+    if (amount <= 1e-9 && fromStockIds.has(id)) continue;
     const ingredient = ingredients.get(id)!;
     const fromPantry = Math.min(pantry.get(id) ?? 0, amount);
     const toBuy = amount - fromPantry;
@@ -532,6 +577,8 @@ function clamp(value: number, min: number, max: number): number {
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const round2 = (n: number) => Math.round(n * 100) / 100;
+/** Auf eine Nachkommastelle aufgerundet (ohne Rechenrauschen): Ein Bedarf aus Vorrat bleibt so ganz gedeckt. */
+const ceil1 = (n: number) => Math.ceil(n * 10 - 1e-9) / 10;
 
 /** Kleiner deterministischer Zufallszahlengenerator. */
 function mulberry32(seed: number): () => number {
