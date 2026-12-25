@@ -170,8 +170,9 @@ Zutaten in den Mengen des Rezepts – aus dem Plan für alle am Platz –, dann 
 seinen Zutaten; Wischen, Knöpfe und Pfeiltasten; der Bildschirm bleibt an). Seit 25.12.2026, 13 Uhr ist **V5.1 Teil 3
 fertig** (Timer: „⏱ 5:00“ bei jeder Zeitangabe, Leiste über allen Schritten mit Anhalten, „+1 Min.“ und Beenden, Ton und
 Vibration am Ende – am Handy über `expo-audio`, im Browser über Web Audio –, Hinweis, dass Timer nur bei offener App
-klingeln; die Timer laufen weiter, wenn man den Kochmodus verlässt). **Jetzt** weiter mit **Vorrang 5** (V5.1 Teil 4:
-„Als gegessen abhaken“), dann Vorrang 6, danach
+klingeln; die Timer laufen weiter, wenn man den Kochmodus verlässt). Seit 25.12.2026, 15 Uhr ist **V5.1 fertig** (Teil 4:
+„✓ Als gegessen abhaken“ unter dem letzten Schritt – aus dem Plan wie „Gegessen“ im Plan, sonst eine Portion ins
+Tagebuch). **Jetzt** weiter mit **Vorrang 5** (V5.2 „Reste verwerten“), dann Vorrang 6, danach
 Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1150,12 +1151,14 @@ Reihenfolge (kleine, rein lokale Funktionen zuerst, das Teilen mit dem Server zu
 mit Konto, Logik in `app/src/lib` mit Tests, Web-Rauchtest, dunkler Modus und Kontrast, Screenshots in den Tagesbericht,
 nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte selbst in Teile aufteilen.
 
-- [ ] **V5.1 Kochmodus.** Im Rezept „👩‍🍳 Kochen“: ein Schritt pro Bildschirm in großer Schrift, Wischen bzw. Knöpfe vor
+- [x] **V5.1 Kochmodus.** Im Rezept „👩‍🍳 Kochen“: ein Schritt pro Bildschirm in großer Schrift, Wischen bzw. Knöpfe vor
   und zurück, Zutaten des Schritts mit Mengen für die geplante Personenzahl (V4.3), Timer bei Zeitangaben im Text
   („10 Minuten köcheln“ → Knopf „⏱ 10:00“, mehrere Timer gleichzeitig, Ton bzw. Vibration am Ende), der Bildschirm
   bleibt an (`expo-keep-awake`). Am Ende „Als gegessen abhaken“.
   In vier Teilen (aufgeteilt am 25.12.2026, unten): erst die Logik, dann der Bildschirm, dann die Timer, zuletzt „Als
-  gegessen abhaken“.
+  gegessen abhaken“ – erledigt 25.12.2026: Alle vier Teile fertig – ein Schritt je Seite in großer Schrift mit seinen
+  Zutaten in den Mengen des Rezepts (aus dem Plan für alle am Platz), Timer mit Ton und Vibration, der Bildschirm bleibt
+  an, am Ende „✓ Als gegessen abhaken“.
 - [x] **V5.1 Teil 1: Logik in `lib/cooking.ts`.** Zeitangaben im Text werden Timer, mehrere Timer laufen gleichzeitig,
   jeder Schritt kennt seine Zutaten und sonstigen Zutaten mit den Mengen, die das Rezept zeigt. – erledigt 25.12.2026:
   `timeMentions` findet Minuten, Stunden und Sekunden in allen fünf Sprachen (auch „10–12 Minuten“, „1 Std. 30 Min.“,
@@ -1213,9 +1216,23 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   auf einen klingelnden Timer beendet ihn, statt ihn neu zu starten – wer es klingeln hört, will meist Ruhe. (4) Der Ton
   klingt auch im Lautlos-Modus (wie ein Wecker) und macht Musik nur kurz leiser. (5) Im Browser schaltet der erste Tipp auf
   eine Timer-Taste den Ton frei; ohne diesen Tipp erlauben Browser keinen Ton.
-- [ ] **V5.1 Teil 4: „Als gegessen abhaken“.** Am Ende des Kochmodus: aus dem Plan geöffnet wie „Gegessen“ im Plan
+- [x] **V5.1 Teil 4: „Als gegessen abhaken“.** Am Ende des Kochmodus: aus dem Plan geöffnet wie „Gegessen“ im Plan
   (Tagebuch und Vorrat), sonst eine Portion ins Tagebuch; README, Screenshots für den Tagesbericht. Danach ist V5.1
-  fertig.
+  fertig. – erledigt 25.12.2026: Unter dem letzten Schritt (bei einem Rezept ohne Schritte unter der Übersicht) steht
+  „Guten Appetit!“ mit „✓ Als gegessen abhaken“. Aus dem Plan geöffnet – am Platz steht noch dieses Rezept
+  (`plannedMealAt` in `lib/recipeAmounts.ts`) – bucht der Knopf wie „Gegessen“ im Plan (`markMealEaten`): eine Portion
+  mit den Nährwerten des Plans ins Tagebuch, die Zutaten für alle am Platz aus dem Vorrat, „✓“ im Plan. Sonst kommt eine
+  Portion mit den Nährwerten des Rezepts ins Tagebuch, gerundet wie im Plan (`cookEaten` in `lib/cooking.ts`); Vorrat und
+  Plan bleiben. Danach steht dort, was gebucht ist („✓ Im Plan abgehakt …“ bzw. „✓ Eine Portion steht im Tagebuch …“),
+  und ein zweiter Tipp bucht nichts doppelt. Fünf Sprachen, hell und dunkel ohne Schrift unter 4,5 : 1, 7 neue Tests;
+  der Web-Rauchtest hakt dasselbe Gericht in zwei Browsern mit demselben Vorrat ab – einmal im Kochmodus, einmal im Plan
+  – und vergleicht Vorrat, „✓“ und Tagebucheintrag, dazu das Neuladen und den Fall ohne Plan; Bundles für iOS und
+  Android gebaut. Vorläufige Entscheidungen (im PR): (1) Ohne Plan bekommt der Eintrag die Quelle „manuell“ („✍️
+  Manuell“ auf „Heute“) – eine eigene Quelle bräuchte einen neuen Server, und der bisherige (auch bei Render bis zum
+  Mergen) lehnt unbekannte Quellen beim Sichern ab. (2) Aus dem Plan bucht der Knopf auch dann wie im Plan, wenn der
+  Kochmodus gerade „1 Portion“ zeigt – die Umschaltung ändert nur die Anzeige. (3) Ohne Plan genau eine Portion, ohne
+  Auswahl der Menge (Idee „Kochmodus: Portionen beim Abhaken wählen“). (4) Der Knopf steht unter dem letzten Schritt
+  statt in der Leiste unten – drei Knöpfe neben „Zurück“ und „✓ Fertig“ passen bei 360 px in fünf Sprachen nicht.
 - [ ] **V5.2 Reste verwerten.** Unter Vorrat bzw. Rezepte „Was kann ich damit kochen?“: Rezepte nach Anteil der Zutaten,
   die schon im Vorrat sind, bald Ablaufendes zuerst (der Vorrat kennt „hält noch ca. X Tage“); Essgewohnheiten,
   Allergien und Ernährungsweise gelten weiter. Fehlende Zutaten mit einem Tipp auf die Einkaufsliste, Rezept mit einem
@@ -2587,6 +2604,16 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Kopfzeile: lange Titel laufen in „Impressum“:** Ein langer Titel läuft bei 390 px unter den Link „Impressum“, z. B.
+  „Lachs-Kartoffel-Gratin mit Spinat“ im Kochmodus (direkt geöffnet, ohne „←“ links). Der Titel sollte vor dem Link
+  enden und mit „…“ gekürzt werden. Gesehen im Screenshot zu V5.1 Teil 4. (25.12.2026)
+- **Kochmodus: Portionen beim Abhaken wählen:** Ohne Plan trägt „✓ Als gegessen abhaken“ genau eine Portion ein. Wer
+  eine halbe oder zwei gegessen hat, kann den Eintrag unter „Heute“ bisher nur löschen, nicht ändern. Idee: eine kleine
+  Auswahl „½ · 1 · 1½ · 2“ neben dem Knopf (Nährwerte × Portionen). Gesehen bei V5.1 Teil 4. (25.12.2026)
+- **Tagebuch: eigene Quelle „Kochmodus“:** Einträge aus dem Kochmodus ohne Plan heißen auf „Heute“ „✍️ Manuell“, weil der
+  Server beim Sichern nur „foto“, „plan“ und „manuell“ annimmt (`DiaryEntryBody` in `server/src/app.ts`). Eine eigene
+  Quelle („👩‍🍳 Gekocht“) bräuchte zuerst einen Server, der sie kennt, und eine App, die sie älteren Servern als
+  „manuell“ schickt. Gesehen bei V5.1 Teil 4. (25.12.2026)
 - **Kochmodus: Timer auch außerhalb sehen:** Seit V5.1 Teil 3 klingeln Timer auch im Rezept oder Plan, zu sehen sind sie
   aber nur im Kochmodus. Wer das Klingeln dort hört, muss das Rezept suchen und „👩‍🍳 Kochen“ tippen, um ihn zu beenden
   (nach einer Minute hört es von selbst auf). Idee: eine kleine Zeile „⏱ 2 Timer · 4:12“ über den Tabs, ein Tipp öffnet
