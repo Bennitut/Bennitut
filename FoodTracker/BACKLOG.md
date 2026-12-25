@@ -165,7 +165,10 @@ Tagesdialog öffnet das Rezept mit den Mengen für alle am Platz samt Resteverwe
 kommen mit Konto samt der Zahl jeder Woche auf dem anderen Gerät an) – **damit ist Vorrang 4 fertig**. Seit 25.12.2026,
 9 Uhr ist **V5.1 Teil 1 fertig** (Logik für den Kochmodus: Zeitangaben in fünf Sprachen werden Timer, mehrere laufen
 gleichzeitig über ihre Endzeit, jeder Schritt kennt seine Zutaten mit den Mengen des Rezepts; in der App noch nicht
-sichtbar). **Jetzt** weiter mit **Vorrang 5** (V5.1 Teil 2: der Bildschirm „👩‍🍳 Kochen“), dann Vorrang 6, danach
+sichtbar). Seit 25.12.2026, 11 Uhr ist **V5.1 Teil 2 fertig** (der Bildschirm „👩‍🍳 Kochen“: oben im Rezept, vorab alle
+Zutaten in den Mengen des Rezepts – aus dem Plan für alle am Platz –, dann ein Schritt je Seite in großer Schrift mit
+seinen Zutaten; Wischen, Knöpfe und Pfeiltasten; der Bildschirm bleibt an). **Jetzt** weiter mit **Vorrang 5** (V5.1
+Teil 3: Timer), dann Vorrang 6, danach
 Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1165,11 +1168,25 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   war. (4) Zutaten, die kein Schritt nennt, zeigt der Kochmodus vorab in einer Übersicht (Teil 2). (5) Im Englischen ist
   „pepper“ die Paprika, außer in Wendungen wie „salt and pepper“ oder „black pepper“; „Paprika“ neben Salz und Pfeffer
   ist im Deutschen das Gewürz. In der App noch nicht sichtbar.
-- [ ] **V5.1 Teil 2: Bildschirm „👩‍🍳 Kochen“.** Knopf im Rezept, Route `/recipe/cook` mit Rezept und – aus dem Plan –
+- [x] **V5.1 Teil 2: Bildschirm „👩‍🍳 Kochen“.** Knopf im Rezept, Route `/recipe/cook` mit Rezept und – aus dem Plan –
   Platz (`slot` wie V4.3 Teil 3b): vorab eine Übersicht aller Zutaten mit den Mengen des Rezepts (für alle am Platz bzw.
   eine Portion), dann ein Schritt je Bildschirm in großer Schrift, Wischen und Knöpfe vor und zurück, Zutaten des Schritts
   mit Mengen, Bildschirm bleibt an (`expo-keep-awake`; vorher Expo-Doku zu SDK 58 und zum Browser prüfen). Fünf Sprachen,
-  hell und dunkel, Web-Rauchtest, Screenshots.
+  hell und dunkel, Web-Rauchtest, Screenshots. – erledigt 25.12.2026: „👩‍🍳 Kochen“ oben im Rezept (bei Rezepten mit
+  Schritten) öffnet `/recipe/cook?id=…`, aus dem Plan mit `&slot=…` und – steht das Rezept auf „1 Portion“ – mit
+  `&portion=1` (`cookHref`, `parseCookParams`). Übersicht mit allen Zutaten wie im Rezept (für alle am Platz samt
+  Resteverwertung, umschaltbar auf eine Portion) und „Außerdem“, dann je Seite ein Schritt in großer Schrift (24 statt 15) mit
+  „Für diesen Schritt“ (Zutaten und Gewürze aus `cookSteps` in denselben Mengen); Blättern per Wischen (waagrechte Bildlaufleiste mit
+  `pagingEnabled`, im Browser Scroll-Snap), „Weiter“/„Zurück“, „Los geht's“, „✓ Fertig“ zurück ins Rezept und im Browser
+  die Pfeiltasten; Kopfzeile „Schritt 2 von 5“ mit Fortschrittsbalken folgt immer der Bildlaufposition (`pageAt`, 7 neue
+  Tests). Bildschirm bleibt an: `expo-keep-awake` ~58.0.4 (laut Doku zu SDK 58 in Expo Go enthalten, mit `npx expo install`
+  eingetragen), Hook `useKeepScreenOn` – im Browser über Wake Lock, nach dem Verdecken des Tabs neu angefordert, Fehler
+  still; „🔆 Bildschirm bleibt an“ nur, wenn es klappt. Fünf Sprachen, hell und dunkel ohne Schrift unter 4,5 : 1;
+  Web-Rauchtest spielt es aus dem Plan mit sechs Personen durch (Mengen wie im Rezept, „1 Portion“, Knöpfe, Pfeiltasten,
+  Wischen, Wake Lock angefordert, neu nach dem Verdecken, beim Verlassen frei); iOS-Bundle gebaut. Vorläufige
+  Entscheidungen (im PR): (1) Der Knopf steht oben im Rezept statt bei der Zubereitung – Kochen ist dort die
+  Hauptsache. (2) Die Übersicht zeigt alle Zutaten statt nur der, die kein Schritt nennt – so prüft man vorab, ob alles
+  da ist. (3) Wischen mit der Maus gibt es im Browser nicht, dafür Pfeiltasten. Timer kommen mit Teil 3.
 - [ ] **V5.1 Teil 3: Timer.** Taste „⏱ 10:00“ bei jeder Zeitangabe, mehrere Timer gleichzeitig in einer Leiste über allen
   Schritten (Pause, „+1 Min.“, Beenden), Ton und Vibration am Ende (Expo Go: Vibration aus `react-native`, Ton z. B.
   `expo-audio` – vorher prüfen, was Expo Go für SDK 58 enthält; im Browser Web Audio und `navigator.vibrate`), Hinweis,
@@ -2548,6 +2565,10 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Kochmodus: Schritt merken:** Lädt man die Web-Version neu oder beendet das Handy die App im Hintergrund, beginnt der
+  Kochmodus wieder bei der Übersicht. Er könnte sich je Rezept (und Platz) den Schritt für ein paar Stunden merken und
+  dort weitermachen – in Teil 3 auch die laufenden Timer, die ohnehin über ihre Endzeit laufen. Gesehen bei V5.1 Teil 2.
+  (25.12.2026)
 - **Kochmodus: Timer bei gesperrtem Handy:** In Expo Go und im Browser klingelt ein Timer nur, solange die App offen
   ist; die Restzeit stimmt zwar nach dem Entsperren (die Timer laufen über ihre Endzeit), aber der Ton kommt dann zu
   spät. Mit V5.7 (lokale Benachrichtigungen über `expo-notifications`) könnte der Kochmodus zum Timer-Ende eine
