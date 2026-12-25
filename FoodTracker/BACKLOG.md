@@ -175,8 +175,10 @@ klingeln; die Timer laufen weiter, wenn man den Kochmodus verlässt). Seit 25.12
 Tagebuch). Seit 25.12.2026, 17 Uhr ist **V5.2 Teil 1 fertig** (Logik für „Was kann ich damit kochen?“: Rezepte nach dem
 Anteil ihrer Zutaten im freien Vorrat – was der Plan ab heute noch braucht, ist verplant –, bald Ablaufendes zuerst,
 Essgewohnheiten wie im Planer; die Karte „Damit kannst du kochen“ im Vorrat nutzt sie schon und schlägt nichts mehr vor,
-was nicht zur Ernährungsweise passt). **Jetzt** weiter mit **Vorrang 5** (V5.2 Teil 2: der Bildschirm „Was kann ich
-damit kochen?“), dann Vorrang 6, danach
+was nicht zur Ernährungsweise passt). Seit 25.12.2026, 19 Uhr ist **V5.2 Teil 2 fertig** (der Bildschirm „Was kann ich
+damit kochen?“: oben die Rezepte, die bald Ablaufendes verbrauchen, darunter die, für die das meiste da ist; je Rezept,
+was bald abläuft, was fehlt und was für den Plan verplant ist; über „Alle Vorschläge ›“ im Vorrat und „🧺 Mit dem
+Vorrat kochen“ unter Rezepte). **Jetzt** weiter mit **Vorrang 5** (V5.2 Teil 3: „Einplanen“), dann Vorrang 6, danach
 Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1263,11 +1265,30 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   ein Rezept, für das alles da ist, nicht hinter vielen mit einer einzigen bald ablaufenden Zwiebel verschwindet.
   (5) Auch die Kochzeit aus dem Fragebogen gilt, wie im Planer. In der Karte bleibt es bei höchstens sechs Rezepten,
   die mindestens zur Hälfte da sind.
-- [ ] **V5.2 Teil 2: Bildschirm „Was kann ich damit kochen?“.** Knopf im Vorrat (bei der Karte „Damit kannst du kochen“)
+- [x] **V5.2 Teil 2: Bildschirm „Was kann ich damit kochen?“.** Knopf im Vorrat (bei der Karte „Damit kannst du kochen“)
   und oben unter Rezepte, eigene Route: oben „⏳ Verbraucht, was bald abläuft“, darunter „🧺 Das meiste ist schon da“; je
   Rezept „3 von 5 Zutaten da“, was bald abläuft („Spinat hält noch 1 Tag“), was fehlt, und ein Hinweis, wenn etwas im
   Vorrat für den Plan verplant ist; „Mehr anzeigen“ wie in „Entdecken“, Tipp öffnet das Rezept. Leerer Vorrat: Hinweis
-  mit Weg zu „＋ Lebensmittel hinzufügen“. Fünf Sprachen, hell und dunkel, Web-Rauchtest, Screenshots.
+  mit Weg zu „＋ Lebensmittel hinzufügen“. Fünf Sprachen, hell und dunkel, Web-Rauchtest, Screenshots. – erledigt
+  25.12.2026: Eigene Route `/leftovers` („Was kann ich kochen?“ in der Kopfzeile): oben „⏳ Verbraucht, was bald
+  abläuft“ – jedes Rezept mit bald Ablaufendem aus dem freien Vorrat –, darunter „🧺 Das meiste ist schon da“ – die
+  übrigen ab der Hälfte (`pantrySections`). Je Rezept „4 von 5 Zutaten da“, was bald abläuft („Babyspinat hält noch 1
+  Tag“, „Feta heute verbrauchen“, „Paradeiser: Haltbarkeit prüfen“, orange bzw. rot wie im Vorrat), „Fehlt: Feta (100 g),
+  …“ und – liegt Fehlendes verplant im Vorrat – „📅 Im Vorrat, aber für den Plan verplant: Haferflocken (140 g)“
+  (`reservedMissing`); 30 je Abschnitt und „Mehr anzeigen“, ein Tipp öffnet das Rezept. Wege: „Alle Vorschläge ›“ in der
+  Karte „Damit kannst du kochen“, ohne Vorschlag zur Hälfte, aber mit bald Ablaufendem der Knopf „🧺 Mit dem Vorrat
+  kochen“ allein; derselbe Knopf oben unter Rezepte. Leerer Vorrat: Hinweis und „＋ Lebensmittel hinzufügen“ zurück in den
+  Vorrat mit offener Auswahl (`?add=…`, nach dem Schließen aus der Adresse, ein Satz Tabs). Karte und Bildschirm rechnen
+  über denselben Hook (`usePantryRecipes`). Fünf Sprachen, hell und dunkel ohne Schrift unter 4,5 : 1, 6 neue Tests; der
+  Web-Rauchtest prüft beide Abschnitte nach ihren Regeln, „Fehlt“ nur bei Fehlendem, „Mehr anzeigen“ (50 Rezepte mit
+  bald Ablaufendem), den Tipp, beide Wege, den leeren Vorrat und mit Porridge im Plan die verplanten Haferflocken;
+  Bundles für iOS und Android gebaut. Vorläufige Entscheidungen (im PR): (1) Oben steht jedes Rezept mit bald
+  Ablaufendem, egal wie viel sonst da ist – wer etwas retten will, kauft lieber zwei Zutaten dazu; die Reihenfolge nach
+  Anteil bringt das Kochbare nach oben. (2) Die Kopfzeile heißt kürzer „Was kann ich kochen?“ (mit „←“ lief der längere
+  Titel bei 390 px in „Impressum“), der Knopf unter Rezepte „🧺 Mit dem Vorrat kochen“ (dort hätte „damit“ keinen
+  Bezug). (3) Den Hinweis auf Verplantes gibt es nur bei Zutaten, die fehlen; wovon frei genug da ist, braucht ihn nicht.
+  (4) „Fehlt“ nennt die Menge fürs Rezept – ganze Packungen und Preise kommen mit Teil 4 auf die Einkaufsliste.
+  (5) „＋ Lebensmittel hinzufügen“ führt in den Vorrat und öffnet dort die Auswahl, statt sie im Bildschirm nachzubauen.
 - [ ] **V5.2 Teil 3: „Einplanen“.** Je Vorschlag mit einem Tipp für einen Tag einplanen: Tag und Mahlzeit wählen, das
   Rezept kommt über den Tagesdialog (V4.2: Hinzufügen bzw. Ersetzen) in den Plan, die Einkaufsliste rechnet nach;
   ohne Plan ein Hinweis. Fünf Sprachen, Web-Rauchtest.
@@ -2642,6 +2663,13 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Vorrat: „noch ca. 1 Tage“:** Hält etwas noch einen Tag, steht im Vorrat „noch ca. 1 Tage“ (auch in den anderen
+  Sprachen die Mehrzahl, z. B. „about 1 days left“) – `pantry.daysLeft` kennt keine Einzahl. „Was kann ich damit
+  kochen?“ hat dafür eigene Texte („hält noch 1 Tag“). Gesehen bei V5.2 Teil 2. (25.12.2026)
+- **„Verbraucht, was bald abläuft“ wird lang:** Mit drei bald ablaufenden Zutaten (Babyspinat, Feta, Paradeiser) stehen
+  dort 50 Rezepte, die hinteren mit 2 von 8 Zutaten. Die Reihenfolge nach Anteil bringt das Kochbare nach oben, und
+  „Mehr anzeigen“ hält die Seite kurz; trotzdem könnten ein Mindestanteil (z. B. ein Drittel) oder Chips „nur mit
+  Babyspinat“ helfen. Erst beim Testen beobachten, ob es stört. Gesehen bei V5.2 Teil 2. (25.12.2026)
 - **Vorrat: angebrochene Packungen halten kürzer:** Der Vorrat rechnet „hält noch ca. X Tage“ ab dem Einkauf mit der
   Haltbarkeit der geschlossenen Packung. Eine angebrochene Dose Tomaten oder Kokosmilch (`openedShelfLifeDays`: 3 Tage)
   steht deshalb mit „noch ca. 360 Tage“ im Vorrat und gilt für „Was kann ich damit kochen?“ nicht als bald ablaufend –
