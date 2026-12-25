@@ -185,9 +185,12 @@ Hinweis). Seit 25.12.2026, 23 Uhr ist **V5.2 Teil 3 fertig** (Teil 3b: Was erst 
 die Einkaufsliste beim Einplanen und im Tagesdialog nicht noch einmal – das Gericht merkt sich, was es daraus nimmt, auch
 über spätere Änderungen, Gäste, Tauschen und „Rest der Woche neu berechnen“ hinweg). Seit 26.12.2026, 1 Uhr ist geklärt,
 warum `web:account` bei „Konto löschen“ scheiterte: Der Test war zu schnell, die App verwechselt Adresse und Bildschirm
-nicht (unter „Ideen und Erkenntnisse“; der Test wartet jetzt auf die Adresse und besteht). **Jetzt** weiter mit **Vorrang
-5** (V5.2 Teil 4: „Fehlendes auf die Einkaufsliste“; Teil 4 bringt eine neue Art in den Abgleich, `web:account` prüft sie
-Ende zu Ende), dann Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+nicht (unter „Ideen und Erkenntnisse“; der Test wartet jetzt auf die Adresse und besteht). Seit 26.12.2026, 3 Uhr ist
+**V5.2 Teil 4a fertig** („🛒 Fehlendes auf die Liste“ unter jedem Vorschlag, dem etwas fehlt: eigene Zeilen „Zusätzlich“
+in der Einkaufsliste, auch ohne Plan – abhaken, „✕“ und „Abgehaktes in den Vorrat“ wie die übrigen, nichts doppelt;
+vorerst nur auf dem Gerät). **Jetzt** weiter mit **Vorrang 5** (V5.2 Teil 4b: „Zusätzlich“ im Abgleich mit dem Konto –
+eine neue Art, `web:account` prüft sie Ende zu Ende), dann Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät
+löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -1367,6 +1370,40 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Einkaufsliste, auch ohne Plan: eigene Zeilen „Zusätzlich“, abhaken und in den Vorrat buchen wie die übrigen, nichts
   doppelt; mit Konto abgeglichen (neue Art im Abgleich – ältere Server lassen sie warten, 9.3 Teil 6). README,
   Screenshots für den Tagesbericht. Danach ist V5.2 fertig.
+  In zwei Teilen (aufgeteilt am 26.12.2026, unten): erst die Zeilen „Zusätzlich“ auf dem Gerät, dann der Abgleich mit
+  dem Konto (Server und App, `web:account`).
+- [x] **V5.2 Teil 4a: Zeilen „Zusätzlich“ auf dem Gerät.** Knopf je Vorschlag, eigene Zeilen in der Einkaufsliste, auch
+  ohne Plan; abhaken, entfernen und in den Vorrat buchen wie die übrigen, nichts doppelt. Fünf Sprachen, hell und dunkel,
+  Web-Rauchtest, Screenshots. – erledigt 26.12.2026: Unter jedem Vorschlag in „Was kann ich damit kochen?“, dem etwas
+  fehlt, steht neben „📅 Einplanen“ „🛒 Fehlendes auf die Liste“ (für Screenreader „Fehlendes für <Rezept> auf die
+  Einkaufsliste setzen“). Ein Tipp setzt es unter „Zusätzlich“ auf die Einkaufsliste (`lib/shoppingExtras.ts`, im Store
+  `shoppingExtras`, gespeichert mit dem übrigen Zustand): je Zutat eine Zeile, die sich je Rezept die fehlende Menge
+  merkt (`addMissing`) – dasselbe Rezept noch einmal ändert nichts, zwei Rezepte mit derselben Zutat zählen zusammen,
+  wird eine abgehakte Zeile dadurch eine Packung größer, ist der Haken weg. Darunter „🛒 Steht jetzt unter „Zusätzlich“
+  auf der Einkaufsliste: Babyspinat (1 × 200 g), …“, der Knopf heißt danach „✓ Auf der Einkaufsliste“ und führt hin
+  (`missingOnList`, auch nach dem Neuladen). In der Einkaufsliste die Karte „➕ Zusätzlich“ nach dem Wocheneinkauf: ganze
+  Packungen mit Richtpreis und „für <Rezept>“ (zwei Namen, dann „und 2 weitere“), nach Kategorie wie im Laden
+  (`extraLines`); abhaken wie die übrigen Zeilen, „✕“ nimmt eine Zeile von der Liste. „Abgehaktes in den Vorrat“ bucht
+  Abgehaktes aus der Woche und aus „Zusätzlich“ mit einem Tipp als Packungen × Packungsgröße (`bookExtras`); gebuchte
+  Zeilen „Zusätzlich“ sind danach weg. Ohne Plan steht über „Zusätzlich“, dass die App mit einem Plan hier den
+  Wocheneinkauf berechnet. Fünf Sprachen, hell und dunkel ohne Schrift unter 4,5 : 1, 17 neue Tests (gegengeprüft mit
+  fünf absichtlich eingebauten Fehlern); der Web-Rauchtest prüft den Knopf bei allen 31 Vorschlägen mit „Fehlt:“, setzt
+  einem Rezept drei fehlende Zutaten auf die Liste, bucht eine (1 × 200 g in den Vorrat, die Zeile ist weg), entfernt eine
+  mit „✕“ (nichts gebucht; zurück in „Was kann ich kochen?“ fehlt das Gebuchte nicht mehr, das Entfernte wieder) und bucht
+  nach „Monatsplan erstellen“ – die Zeilen bleiben – eine Zeile der Woche und eine „Zusätzlich“ mit einem Tipp; Bundles für
+  iOS und Android gebaut. Vorläufige Entscheidungen (im PR): (1) Je Rezept zählt die größere Menge von bisher und jetzt,
+  nie weniger – nichts verschwindet von selbst von der Liste, nur über „✕“ oder das Buchen. (2) Gebuchte Zeilen
+  „Zusätzlich“ verschwinden (anders als die Zeilen der Woche, die mit „🧺 im Vorrat“ stehen bleiben): Sie gehören zu keinem
+  Plan, der sie einmal ablöst, und sammelten sich sonst an. (3) Ein neuer Plan lässt die Zeilen stehen; „Liefern lassen“
+  bestellt weiter nur den Wocheneinkauf. (4) Einplanen und „Fehlendes auf die Liste“ sind getrennte Wege: Wer beides
+  tippt, hat das Fehlende zweimal auf der Liste (Idee unten). (5) Fehlt zwei Vorschlägen dieselbe Zutat, zählen ihre
+  Mengen zusammen, auch wenn beide mit demselben Vorrat gerechnet haben (Idee unten). (6) Der Knopf bleibt in den
+  Vorschlägen; die Karte im Vorrat bleibt kurz.
+- [ ] **V5.2 Teil 4b: „Zusätzlich“ im Abgleich.** Eine neue Art im Abgleich (App `lib/dataSync.ts`, Server
+  `sync/userData.ts`): je Zutat ein Eintrag mit `needs`, `checked` und `addedAt`, Löschmarke beim Buchen bzw. „✕“ – ältere
+  Server lassen die Art warten (9.3 Teil 6), der Test vergleicht die IDs von App und Server. „Meine Daten exportieren“ und
+  Teil B der Datenschutzerklärung (was abgeglichen wird) ergänzen; `web:account` Ende zu Ende mit zwei Browsern
+  (hinzufügen, abhaken, buchen, „✕“). README, Screenshots für den Tagesbericht. Danach ist V5.2 fertig.
 - [ ] **V5.3 Vorkochen und Reste einplanen.** Beim Einplanen bzw. im Tagesdialog „Doppelt kochen“: Menge für zwei
   Mahlzeiten einkaufen und kochen, die zweite Portion als „Reste von …“ auf einen späteren Tag (Standard: Mittagessen am
   nächsten Tag) – dort ohne eigene Einkäufe. Der Planer kann das auf Wunsch selbst vorschlagen (Einstellung „Reste
@@ -2734,6 +2771,18 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Einplanen nach „🛒 Fehlendes auf die Liste“: Fehlendes zweimal auf der Liste:** Setzt man einem Vorschlag erst das
+  Fehlende auf die Liste und plant ihn danach mit „📅 Einplanen“ ein, steht es zweimal da – im Wocheneinkauf (der Plan
+  kauft für das Gericht ein) und unter „Zusätzlich“. Vorschlag: Der Einplan-Dialog nennt die Zeilen „Zusätzlich“ dieses
+  Rezepts und nimmt die nicht abgehakten beim Einplanen von der Liste („🛒 Nicht mehr unter „Zusätzlich“: Feta“). Im
+  Tagesdialog nicht von selbst – dort plant man dasselbe Rezept oft ein zweites Mal. Gesehen bei V5.2 Teil 4a. (26.12.2026)
+- **„Zusätzlich“: zwei Vorschläge aus demselben Vorrat:** Fehlt zwei Vorschlägen dieselbe Zutat, von der etwas im Vorrat
+  liegt (z. B. 50 g Feta), rechnet jeder mit dem ganzen Vorrat; zusammen steht dann etwas zu wenig auf der Liste (meist
+  gleicht die ganze Packung das aus). Genauer wäre, je Zeile den Bedarf aller Rezepte gegen den freien Vorrat zu rechnen.
+  Gesehen bei V5.2 Teil 4a. (26.12.2026)
+- **„Liefern lassen“ mit „Zusätzlich“:** Die Bestellung nimmt nur den Wocheneinkauf des Plans. Mit einem echten
+  Lieferdienst sollten die Zeilen „Zusätzlich“ mit hinein – und bei der Lieferung nicht doppelt in den Vorrat
+  (`deliveryToBook`). Gesehen bei V5.2 Teil 4a. (26.12.2026)
 - ✅ **`web:account` scheitert bei „Konto löschen“ (wackelig, schon vor V5.2 Teil 3b):** Nach dem Schritt „Platz für Fotos“
   (Foto im Rezept speichern, „Zurück“ in den Plan, Tipp auf „Heute“, dann `goto /profile`) landet die Seite auf „/“
   statt im Profil, und der Knopf „🗑️ Konto löschen“ fehlt (30 s). Mit Messpunkten nachgeprüft: Nach „Zurück“ steht `/plan`
