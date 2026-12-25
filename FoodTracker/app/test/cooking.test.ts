@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   addTime,
+  cookHref,
   cookSteps,
   dueTimers,
   formatTimer,
   markRang,
+  pageAt,
+  parseCookParams,
   pauseTimer,
   resumeTimer,
   startTimer,
@@ -390,5 +393,64 @@ describe("Kochmodus: Zutaten je Schritt", () => {
       }
       assert.ok(hit / total >= 0.9, `${language}: nur ${hit} von ${total} Zutaten in einem Schritt`);
     }
+  });
+});
+
+// V5.1 Teil 2: der Bildschirm „👩‍🍳 Kochen“ – Link aus dem Rezept (mit dem Platz im Plan und der gewählten Menge) und
+// die Seite zur Bildlaufposition (Seite 0 ist die Übersicht der Zutaten, danach ein Schritt je Seite).
+
+/** Parameter eines Links wie `useLocalSearchParams` sie liefert. */
+const paramsOf = (href: string) => Object.fromEntries(new URL(href, "https://foodtracker.test").searchParams);
+
+describe("Kochmodus: Link aus dem Rezept", () => {
+  const slot = { date: "2026-12-27", mealType: "dinner" } as const;
+
+  it("öffnet den Kochmodus mit dem Rezept – Sonderzeichen in der Kennung bleiben erhalten", () => {
+    assert.equal(cookHref("linsen_bolognese", null), "/recipe/cook?id=linsen_bolognese");
+    const href = cookHref("eigen_a b&c", null);
+    assert.ok(href.startsWith("/recipe/cook?"));
+    assert.deepEqual(parseCookParams(paramsOf(href)), { recipeId: "eigen_a b&c", slot: null, perPortion: false });
+  });
+
+  it("nimmt den Platz im Plan mit, damit die Mengen für alle am Platz gelten", () => {
+    const href = cookHref("linsen", slot);
+    assert.equal(href, "/recipe/cook?id=linsen&slot=2026-12-27%3Adinner");
+    assert.deepEqual(parseCookParams(paramsOf(href)), { recipeId: "linsen", slot, perPortion: false });
+  });
+
+  it("merkt sich „1 Portion“, wenn das Rezept gerade eine Portion zeigt – ohne Platz gibt es nichts umzuschalten", () => {
+    assert.deepEqual(parseCookParams(paramsOf(cookHref("linsen", slot, true))), { recipeId: "linsen", slot, perPortion: true });
+    assert.equal(cookHref("linsen", null, true), "/recipe/cook?id=linsen");
+  });
+
+  it("übergeht kaputte oder fehlende Angaben, statt etwas zu raten", () => {
+    assert.deepEqual(parseCookParams({}), { recipeId: null, slot: null, perPortion: false });
+    assert.deepEqual(parseCookParams({ id: "", slot: "2026-02-30:dinner", portion: "ja" }), { recipeId: null, slot: null, perPortion: false });
+    assert.deepEqual(parseCookParams({ id: ["linsen", "x"], slot: ["2026-12-27:lunch"], portion: ["1"] }), {
+      recipeId: "linsen",
+      slot: { date: "2026-12-27", mealType: "lunch" },
+      perPortion: true,
+    });
+  });
+});
+
+describe("Kochmodus: Seite zur Bildlaufposition", () => {
+  it("rundet auf die Seite, die gerade mehr als zur Hälfte zu sehen ist", () => {
+    assert.equal(pageAt(0, 390, 5), 0);
+    assert.equal(pageAt(390, 390, 5), 1);
+    assert.equal(pageAt(194, 390, 5), 0);
+    assert.equal(pageAt(196, 390, 5), 1);
+    assert.equal(pageAt(1560, 390, 5), 4);
+  });
+
+  it("bleibt beim Nachfedern am Anfang und am Ende auf der ersten bzw. letzten Seite", () => {
+    assert.equal(pageAt(-40, 390, 5), 0);
+    assert.equal(pageAt(1560 + 60, 390, 5), 4);
+  });
+
+  it("zeigt die Übersicht, solange die Breite noch nicht feststeht oder es keine Seiten gibt", () => {
+    assert.equal(pageAt(500, 0, 5), 0);
+    assert.equal(pageAt(Number.NaN, 390, 5), 0);
+    assert.equal(pageAt(390, 390, 0), 0);
   });
 });

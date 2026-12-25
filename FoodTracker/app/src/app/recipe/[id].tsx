@@ -9,6 +9,7 @@ import { api, hasServer } from "../../lib/api";
 import { ImproveCard, PhotoGallery, RatingCard } from "../../components/RecipeFeedback";
 import { communityCache } from "../../lib/communityCache";
 import { confirmAction } from "../../lib/confirmDialog";
+import { cookHref } from "../../lib/cooking";
 import { formatDay } from "../../lib/dates";
 import { CATALOG_VIDEO_LANGUAGES } from "../../lib/catalog";
 import { ingredientEmoji } from "../../lib/emoji";
@@ -186,6 +187,13 @@ export default function RecipeDetailScreen() {
         {untranslated && !hasServer() ? <ComingSoonNote text={t("recipes.translateSoon")} /> : null}
         {busy === "translate" ? <AiStarting /> : null}
         <ErrorText message={error} />
+        {/* Kochmodus (V5.1): aus dem Plan mit dem Platz und der gewählten Menge – für alle oder eine Portion. */}
+        {text.steps.length > 0 ? (
+          <>
+            <Button label={t("cook.start")} onPress={() => router.push(cookHref(recipe.id, planned, perPortion))} />
+            <Muted>{t("cook.startHint")}</Muted>
+          </>
+        ) : null}
       </Card>
 
       <Card>

@@ -13,7 +13,9 @@
 //                                     # plant nur diese Woche um die Änderungen herum neu; Gäste je Gericht und für den
 //                                     # ganzen Tag, „👥 Zurück auf …“ im Plan, „Neu planen“ behält sie; das Rezept aus
 //                                     # Plan und Tagesdialog mit den Mengen für alle, umschaltbar auf eine Portion,
-//                                     # samt Resteverwertung, ein anderes Gericht am Platz je Portion), zuletzt „Bald verfügbar“
+//                                     # samt Resteverwertung, ein anderes Gericht am Platz je Portion; der Kochmodus aus
+//                                     # dem Rezept: Zutaten für alle wie im Rezept, Schritte über Knöpfe, Pfeiltasten und
+//                                     # Wischen mit den Zutaten des Schritts, Bildschirm bleibt an), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
@@ -45,7 +47,7 @@ const path = require("node:path");
 
 // npm-Skripte laufen im App-Ordner; dort legt `expo export` den Ordner dist/ an.
 const DIST = path.resolve(process.argv[2] ?? "dist");
-const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/admin", "/users", "/legal", "/contact"];
+const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/recipe/cook", "/admin", "/users", "/legal", "/contact"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
 
 /** Hintergrund neben der schmalen Spalte (`frame`) je Schema aus src/components/colors.ts, als „rgb(r, g, b)“. */
@@ -938,6 +940,138 @@ async function main() {
       await dpage.goBack({ waitUntil: "networkidle" });
       await dpage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
       console.log(`Rezept aus dem Plan: ${mealLabel} mit Gästen zeigt ${all.length} Zutaten für 6 (${num(gm.portions)} Portionen, je Zeile × ${num(gm.portions)} gegenüber „1 Portion“), aus dem Plan und aus dem Tagesdialog; Resteverwertung mit ${wanted.length}× „♻️ davon … Reste“, ein anderes Gericht am Platz je Portion; Kontrast hell und dunkel.`);
+
+      // Kochmodus (V5.1 Teil 2): „👩‍🍳 Kochen“ im Rezept aus dem Plan öffnet /recipe/cook mit dem Platz – vorab die
+      // Zutaten für alle sechs wie im Rezept, umschaltbar auf eine Portion; dann ein Schritt je Seite mit seinen Zutaten in
+      // den Mengen der Übersicht. „Weiter“, „Zurück“, die Pfeiltasten und Wischen (Bildlauf) blättern, „✓ Fertig“ führt
+      // zurück ins Rezept. Der Bildschirm bleibt an: eine Wake-Lock-Sperre (hier nachgestellt), nach dem Verdecken des Tabs
+      // neu angefordert und beim Verlassen freigegeben. Stand das Rezept auf „1 Portion“, öffnet der Kochmodus so.
+      await dpage.addInitScript(() => {
+        const locks = { requested: 0, released: 0 };
+        window.__wakeLocks = locks;
+        const sentinel = () => ({
+          released: false,
+          type: "screen",
+          onrelease: null,
+          addEventListener() {},
+          removeEventListener() {},
+          async release() {
+            if (!this.released) locks.released++;
+            this.released = true;
+          },
+        });
+        Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request: async () => (locks.requested++, sentinel()) } });
+      });
+      const slotOf = `${dateOf(gm.day)}:${gm.mealType}`;
+      await dpage.goto(`${site}/recipe/${encodeURIComponent(gm.recipeId)}?slot=${slotOf}`, { waitUntil: "networkidle" });
+      await dpage.getByText(forSix, { exact: true }).waitFor({ timeout: 10_000 });
+      const stepTexts = (await dpage.getByText("Zubereitung", { exact: true }).filter({ visible: true }).locator("xpath=../..").getByText(/^\d+\. /).allInnerTexts()).map((s) => s.replace(/^\d+\. /, ""));
+      if (stepTexts.length < 2) throw new Error(`Kochmodus: Rezept mit ${stepTexts.length} Schritten`);
+      const cookButton = dpage.getByRole("button", { name: "👩‍🍳 Kochen", exact: true });
+      await cookButton.click();
+      const atCook = (portion) => (url) => url.pathname === `${base}/recipe/cook` && url.searchParams.get("id") === gm.recipeId && url.searchParams.get("slot") === slotOf && url.searchParams.get("portion") === portion;
+      await dpage.waitForURL(atCook(null), { timeout: 10_000 });
+      // Das Rezept bleibt unter dem Kochmodus geladen (unsichtbar) – nur Sichtbares zählt.
+      const label = (text) => dpage.getByText(text, { exact: true }).filter({ visible: true });
+      await label("Übersicht").waitFor({ timeout: 10_000 });
+      // Was gerade zu sehen ist: Die Seiten liegen nebeneinander, nur eine im Fenster.
+      const inView = (locator) => locator.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.left >= -1 && r.right <= window.innerWidth + 1;
+      });
+      const shownCard = async (title) => {
+        for (const l of await label(title).all()) if (await inView(l)) return l.locator("xpath=../..");
+        return null;
+      };
+      const amountsOf = async (card) => (card ? await card.getByText(/^\d[\d.,]* (g|ml|Stk\.)$/).allInnerTexts() : []);
+      const parse = (texts) => texts.map((text) => Number(text.replace(/ (g|ml|Stk\.)$/, "").replace(/\./g, "").replace(",", ".")));
+      const cookSix = parse(await amountsOf(await shownCard(forSix)));
+      if (JSON.stringify(cookSix) !== JSON.stringify(all)) throw new Error(`Kochmodus: Übersicht ${JSON.stringify(cookSix)} statt ${JSON.stringify(all)} wie im Rezept`);
+      if ((await pressed("👥 6 Person(en)")) !== "true") throw new Error("Kochmodus: „👥 6 Person(en)“ nicht gewählt");
+      await dpage.getByText(/^Stell zuerst alles bereit\./).waitFor({ timeout: 5_000 });
+      if (await dpage.getByRole("button", { name: "← Zurück", exact: true }).count()) throw new Error("Kochmodus: „← Zurück“ auf der Übersicht");
+      // Bildschirm an: Sperre angefordert und angezeigt; verdeckt aus, beim Zurückkommen neu angefordert.
+      await label("🔆 Bildschirm bleibt an").waitFor({ timeout: 5_000 });
+      const locks = () => dpage.evaluate(() => ({ ...window.__wakeLocks }));
+      if ((await locks()).requested !== 1) throw new Error(`Kochmodus: ${(await locks()).requested} Wake-Lock-Anfragen statt 1`);
+      const visibility = (state) =>
+        dpage.evaluate((s) => {
+          Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s });
+          document.dispatchEvent(new Event("visibilitychange"));
+        }, state);
+      await visibility("hidden");
+      await label("🔆 Bildschirm bleibt an").waitFor({ state: "detached", timeout: 5_000 });
+      await visibility("visible");
+      await label("🔆 Bildschirm bleibt an").waitFor({ timeout: 5_000 });
+      await dpage.evaluate(() => delete document.visibilityState);
+      if ((await locks()).requested !== 2) throw new Error(`Kochmodus: nach dem Zurückkommen ${(await locks()).requested} Anfragen statt 2`);
+      // Eine Portion: dieselben Mengen wie im Rezept bei „1 Portion“.
+      await dpage.getByRole("button", { name: "1 Portion", exact: true }).click();
+      const cookOne = parse(await amountsOf(await shownCard("Zutaten pro Portion")));
+      if (JSON.stringify(cookOne) !== JSON.stringify(one)) throw new Error(`Kochmodus: eine Portion ${JSON.stringify(cookOne)} statt ${JSON.stringify(one)}`);
+      await dpage.getByRole("button", { name: "👥 6 Person(en)", exact: true }).click();
+      await label(forSix).waitFor({ timeout: 5_000 });
+      for (const scheme of ["light", "dark"]) {
+        await dpage.emulateMedia({ colorScheme: scheme });
+        await dpage.waitForTimeout(400);
+        for (const low of (await dpage.evaluate(contrastScan)).low) failures.push(`Kochmodus Übersicht ${scheme}: Kontrast ${low}`);
+        if (screens && scheme === "light") await dpage.screenshot({ path: path.join(screens, "21-kochen-uebersicht-hell.jpg"), type: "jpeg", quality: 75 });
+      }
+      await dpage.emulateMedia({ colorScheme: "light" });
+
+      // Schritt für Schritt: die Kopfzeile, der Text des Schritts im Fenster, seine Zutaten in den Mengen der Übersicht.
+      const n = stepTexts.length;
+      const atStep = async (k) => {
+        await label(`Schritt ${k} von ${n}`).waitFor({ timeout: 5_000 });
+        const text = await label(stepTexts[k - 1]).elementHandle({ timeout: 5_000 });
+        await dpage.waitForFunction((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left >= 0 && r.right <= window.innerWidth;
+        }, text, { timeout: 5_000 });
+      };
+      await dpage.getByRole("button", { name: "Los geht's →", exact: true }).click();
+      await atStep(1);
+      const stepAmounts = parse(await amountsOf(await shownCard("Für diesen Schritt")));
+      const foreign = stepAmounts.filter((a) => !all.includes(a));
+      if (foreign.length) throw new Error(`Kochmodus: Schritt 1 zeigt ${JSON.stringify(foreign)}, die Übersicht ${JSON.stringify(all)}`);
+      for (const scheme of ["light", "dark"]) {
+        await dpage.emulateMedia({ colorScheme: scheme });
+        await dpage.waitForTimeout(400);
+        for (const low of (await dpage.evaluate(contrastScan)).low) failures.push(`Kochmodus Schritt ${scheme}: Kontrast ${low}`);
+        if (screens && scheme === "dark") await dpage.screenshot({ path: path.join(screens, "22-kochen-schritt-dunkel.jpg"), type: "jpeg", quality: 75 });
+      }
+      await dpage.emulateMedia({ colorScheme: "light" });
+      await dpage.getByRole("button", { name: "Weiter →", exact: true }).click();
+      await atStep(2);
+      await dpage.getByRole("button", { name: "← Zurück", exact: true }).click();
+      await atStep(1);
+      await dpage.keyboard.press("ArrowRight");
+      await atStep(2);
+      await dpage.keyboard.press("ArrowLeft");
+      await atStep(1);
+      // Wischen: ein Bildlauf um eine Fensterbreite blättert wie am Handy.
+      await dpage.locator('[data-testid="cook-pages"]').evaluate((el) => el.scrollBy({ left: el.clientWidth, behavior: "instant" }));
+      await atStep(2);
+      for (let k = 3; k <= n; k++) {
+        await dpage.getByRole("button", { name: "Weiter →", exact: true }).click();
+        await atStep(k);
+      }
+      if (await dpage.getByRole("button", { name: "Weiter →", exact: true }).count()) throw new Error("Kochmodus: „Weiter →“ im letzten Schritt");
+      await dpage.getByRole("button", { name: "✓ Fertig", exact: true }).click();
+      await dpage.waitForURL(atSlot(gm), { timeout: 10_000 });
+      await label(forSix).waitFor({ timeout: 10_000 });
+      const left = await locks();
+      if (left.released < 1) throw new Error(`Kochmodus: Wake-Lock-Sperre nach dem Verlassen nicht freigegeben (${JSON.stringify(left)})`);
+
+      // Steht das Rezept auf „1 Portion“, öffnet der Kochmodus mit einer Portion.
+      await dpage.getByRole("button", { name: "1 Portion", exact: true }).click();
+      await cookButton.click();
+      await dpage.waitForURL(atCook("1"), { timeout: 10_000 });
+      await label("Zutaten pro Portion").waitFor({ timeout: 10_000 });
+      if ((await pressed("1 Portion")) !== "true") throw new Error("Kochmodus: „1 Portion“ aus dem Rezept nicht übernommen");
+      await dpage.goto(`${site}/plan`, { waitUntil: "networkidle" });
+      await dpage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+      console.log(`Kochmodus: „👩‍🍳 Kochen“ aus dem Plan – Übersicht mit denselben ${all.length} Mengen für 6 wie das Rezept, „1 Portion“ wie im Rezept; ${n} Schritte über „Weiter“, „Zurück“, Pfeiltasten und Wischen, Zutaten des Schritts in den Mengen der Übersicht, „✓ Fertig“ zurück ins Rezept; Bildschirm bleibt an (Wake Lock, nach dem Verdecken neu, beim Verlassen frei); Kontrast hell und dunkel.`);
     }
 
     // „Neu planen“ (V4.2 Teil 3): Die entfernte Mahlzeit bleibt entfernt, das ersetzte Gericht fixiert an seinem

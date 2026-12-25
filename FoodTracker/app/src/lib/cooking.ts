@@ -1,8 +1,46 @@
 // Kochmodus (Backlog V5.1): ein Schritt je Bildschirm, Timer für die Zeitangaben im Text und die Zutaten des Schritts
 // mit den Mengen, die das Rezept gerade zeigt (für alle am Platz im Plan oder eine Portion, lib/recipeAmounts.ts).
 // Reine Logik ohne Store und native Module, damit sie in Node testbar ist (test/cooking.test.ts).
-import type { AmountLine } from "./recipeAmounts";
+import { parseSlotParam, slotParam, type AmountLine, type PlanSlotRef } from "./recipeAmounts";
 import type { Ingredient } from "./types";
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* Bildschirm „👩‍🍳 Kochen“ (V5.1 Teil 2)                                                                              */
+/* ------------------------------------------------------------------------------------------------------------------ */
+
+/** Was der Link zum Kochmodus mitbringt: das Rezept, aus dem Plan sein Platz und ob das Rezept gerade eine Portion zeigte. */
+export interface CookParams {
+  recipeId: string | null;
+  slot: PlanSlotRef | null;
+  perPortion: boolean;
+}
+
+/**
+ * Link aus dem Rezept zum Kochmodus (`/recipe/cook`). Aus dem Plan mit dem Platz – dann gelten die Mengen für alle am
+ * Platz wie im Rezept (lib/recipeAmounts.ts) –, und mit `portion=1`, wenn das Rezept gerade auf „1 Portion“ steht.
+ */
+export function cookHref(recipeId: string, slot: PlanSlotRef | null, perPortion = false): string {
+  const params = [`id=${encodeURIComponent(recipeId)}`];
+  if (slot) params.push(`slot=${encodeURIComponent(slotParam(slot.date, slot.mealType))}`);
+  if (slot && perPortion) params.push("portion=1");
+  return `/recipe/cook?${params.join("&")}`;
+}
+
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
+/** Liest die Parameter des Kochmodus; Unbekanntes oder Kaputtes zählt als nicht angegeben. */
+export function parseCookParams(params: { id?: string | string[]; slot?: string | string[]; portion?: string | string[] }): CookParams {
+  return { recipeId: first(params.id) || null, slot: parseSlotParam(params.slot), perPortion: first(params.portion) === "1" };
+}
+
+/**
+ * Seite des Kochmodus zur Bildlaufposition – Seite 0 ist die Übersicht der Zutaten, danach ein Schritt je Seite. Es
+ * gilt die Seite, die mehr als zur Hälfte zu sehen ist; Nachfedern am Anfang und Ende bleibt auf der ersten bzw. letzten.
+ */
+export function pageAt(offset: number, width: number, pages: number): number {
+  if (!(width > 0) || !(pages > 0) || !Number.isFinite(offset)) return 0;
+  return Math.min(pages - 1, Math.max(0, Math.round(offset / width)));
+}
 
 /* ------------------------------------------------------------------------------------------------------------------ */
 /* Zeitangaben im Text                                                                                                 */

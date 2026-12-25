@@ -27,6 +27,7 @@ function RootStack() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="recipe/[id]" options={{ title: "" }} />
+      <Stack.Screen name="recipe/cook" options={{ title: "" }} />
       <Stack.Screen name="recipe/edit" options={{ title: t("editor.newTitle"), presentation: "modal" }} />
       <Stack.Screen name="recipe/import" options={{ title: t("import.title"), presentation: "modal" }} />
       <Stack.Screen name="settings" options={{ title: t("profile.settings") }} />
