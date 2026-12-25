@@ -106,6 +106,40 @@ describe("Planung", () => {
     }
   });
 
+  // V5.3 Teil 2: ein doppelt gekochtes Gericht (Sonntagabend) mit seinen Resten (Montagmittag, nächste Woche).
+  const sunday = { day: 6, mealType: "dinner" };
+  const monday = { day: 7, mealType: "lunch" };
+  const doubled = [
+    { ...sunday, recipeId: "ofengemuese_feta", leftovers: monday },
+    { ...monday, recipeId: "ofengemuese_feta", leftoverOf: sunday },
+  ];
+
+  it("plant doppelt gekochte Gerichte mit ihren Resten (V5.3)", async () => {
+    const res = await post("/api/plan", { ...basePlan, locked: doubled });
+    expect(res.status).toBe(200);
+    const { plan } = await res.json();
+    const meals: { day: number; mealType: string; portions: number; leftovers?: unknown; leftoverOf?: unknown }[] = plan.weeks.flatMap((w: { meals: unknown[] }) => w.meals);
+    const rest = meals.find((m) => m.day === 7 && m.mealType === "lunch")!;
+    expect(meals.find((m) => m.day === 6 && m.mealType === "dinner")!.leftovers).toEqual({ ...monday, portions: rest.portions });
+    expect(rest.leftoverOf).toEqual(sunday);
+  });
+
+  it("lehnt Reste ab, die kein gültiges Paar mit ihrem Gericht ergeben", async () => {
+    const [dish, rest] = doubled as unknown as [Record<string, unknown>, Record<string, unknown>];
+    for (const locked of [
+      [dish],
+      [rest],
+      [dish, { ...rest, recipeId: "kaesespaetzle" }],
+      [dish, { ...rest, leftoverOf: { day: 5, mealType: "dinner" } }],
+      [{ ...dish, leftovers: { day: 10, mealType: "lunch" } }, { ...rest, day: 10 }],
+      [{ ...dish, leftovers: { day: 30, mealType: "lunch" } }, rest],
+      [{ ...dish, leftovers: { day: 7, mealType: "brunch" } }, rest],
+      [{ ...dish, leftovers: "7:lunch" }, rest],
+    ]) {
+      expect((await post("/api/plan", { ...basePlan, locked })).status, JSON.stringify(locked)).toBe(400);
+    }
+  });
+
   it("akzeptiert eigene Rezepte mit Foto und Videolink", async () => {
     const withMedia = {
       ...ownRecipe,

@@ -2,6 +2,7 @@ import type {
   Diet,
   Ingredient,
   IngredientDiet,
+  LockedMeal,
   MealPlan,
   MealType,
   PantryItem,
@@ -11,6 +12,7 @@ import type {
   ShoppingItem,
   SpoilageWarning,
 } from "../types.js";
+import { leftoverFits, leftoverPairs, slotKey } from "./leftovers.js";
 import { addNutrients, nutrientsFor, recipeNutrients, roundNutrients } from "./nutrition.js";
 
 /**
@@ -23,6 +25,10 @@ import { addNutrients, nutrientsFor, recipeNutrients, roundNutrients } from "./n
  *  4. der Kalorienbedarf pro Tag getroffen wird (über die Portionsgröße),
  *  5. genug Abwechslung bleibt,
  *  6. Lieblingsrezepte bevorzugt und vom Nutzer fixierte Gerichte beibehalten werden.
+ *
+ * Fixierte Paare aus doppelt gekochtem Gericht und seinen Resten (Backlog V5.3, planner/leftovers.ts) bleiben zusammen:
+ * Das Gericht kauft für die Reste mit und kocht sie an seinem Tag, die Reste kaufen nichts und haben die Portion je Person
+ * ihres Gerichts – die übrigen Gerichte ihres Tages gleichen die Kalorien aus.
  *
  * Das ist ein kombinatorisches Problem (Rezepte teilen sich Packungen). Gelöst wird es
  * per lokaler Suche mit mehreren Neustarts und festem Seed, damit Ergebnisse reproduzierbar sind.
@@ -143,6 +149,16 @@ interface Slot {
   people: number;
   /** Fixiertes Gericht mit Vorrat, den der Plan nicht kennt (`LockedMeal.fromStock`), je Zutat des Rezepts. */
   stock?: StockShare[];
+  /**
+   * Doppelt gekocht (V5.3): Platz der Reste (Tag wie `day`, in der nächsten Woche auch danach) und für wie viele Personen
+   * dort mitgekocht wird.
+   */
+  leftovers?: { day: number; mealType: MealType; people: number };
+  /**
+   * Reste (V5.3): Platz des Gerichts (Tag wie `day`, in einer früheren Woche auch davor). `source`: sein Index in dieser
+   * Woche; liegt es davor, `portions`: so viele Portionen hat es für die Reste gekocht.
+   */
+  leftoverOf?: { day: number; mealType: MealType; source?: number; portions?: number };
 }
 
 /** Eine Zutat aus Vorrat, den der Plan nicht kennt: so viel ist da, so viel braucht das Rezept je Person und Portion. */
@@ -154,13 +170,28 @@ interface StockShare {
 
 /**
  * Was ein Platz von jeder seiner Zutaten aus Vorrat nimmt, den der Plan nicht kennt: höchstens seinen Bedarf (Rezeptmenge
- * × Personen × Portion). Dafür kauft der Planer nichts ein.
+ * × Personen × Portion, bei einem doppelt gekochten Gericht samt Resten). Dafür kauft der Planer nichts ein.
  */
 function stockCover(slot: Slot, portion: number): { ingredientId: string; need: number; covered: number }[] {
   return (slot.stock ?? []).map((s) => {
-    const need = s.perPortion * slot.people * portion;
+    const need = s.perPortion * cooksFor(slot) * portion;
     return { ingredientId: s.ingredientId, need, covered: Math.min(s.amount, need) };
   });
+}
+
+/** Für so viele Personen wird an einem Platz gekocht: seine und bei einem doppelt gekochten Gericht die der Reste. */
+const cooksFor = (slot: Slot) => slot.people + (slot.leftovers?.people ?? 0);
+
+/**
+ * Portion je Person an einem Platz: die seines Tages (`portions`); Reste haben die ihres Gerichts – liegt es in einer
+ * früheren Woche, so viel, wie es für sie gekocht hat.
+ */
+function slotPortion(slots: Slot[], i: number, portions: number[]): number {
+  const slot = slots[i]!;
+  const of = slot.leftoverOf;
+  if (of?.source !== undefined) return portions[slots[of.source]!.day]!;
+  if (of?.portions !== undefined) return of.portions / slot.people;
+  return portions[slot.day]!;
 }
 
 /** Wie die Plätze über die Tage verteilt sind; ohne Tagesänderungen hat jeder Tag die Mahlzeiten des Fragebogens. */
@@ -184,9 +215,14 @@ export interface PlannerInput {
   request: PlanRequest;
   recipes: Recipe[];
   ingredients: Map<string, Ingredient>;
+  /**
+   * Reste, deren Gericht in einer früheren Woche steht (planMonth): je Platz der Reste („Tag:Mahlzeit“, Tag wie bei
+   * `locked`) die Portionen, die das Gericht für sie gekocht hat. Ohne Angabe sind solche Reste ein eigenes Gericht.
+   */
+  leftoverPortions?: Record<string, number>;
 }
 
-export function planMeals({ request, recipes, ingredients }: PlannerInput): MealPlan {
+export function planMeals({ request, recipes, ingredients, leftoverPortions }: PlannerInput): MealPlan {
   // Eigene Rezepte überschreiben gleichnamige IDs; fixierte Gerichte dürfen auch außerhalb der Filter liegen.
   const byId = new Map(recipes.map((r) => [r.id, r]));
   for (const recipe of byId.values()) {
@@ -212,7 +248,7 @@ export function planMeals({ request, recipes, ingredients }: PlannerInput): Meal
     }
     return bonus;
   });
-  const slots = buildSlots(request, usable, ingredients);
+  const slots = buildSlots(request, usable, ingredients, leftoverPortions ?? {});
   const layout = buildLayout(slots, request);
   const pantry = aggregatePantry(request.pantry);
   const rng = mulberry32(request.seed ?? 42);
@@ -265,10 +301,12 @@ export function planMeals({ request, recipes, ingredients }: PlannerInput): Meal
 /**
  * Plätze je Tag: die Mahlzeiten des Fragebogens ohne die entfernten (`skipped`), dazu fixierte Gerichte anderer
  * Mahlzeiten (im Tagesdialog hinzugefügt) – ohne Tagesänderungen genau wie bisher. Ein fixiertes Gericht auf einem
- * entfernten Platz bleibt. Jeder Platz kennt seine Personen (Gäste: `slotPeople`).
+ * entfernten Platz bleibt. Jeder Platz kennt seine Personen (Gäste: `slotPeople`) und, ob dort doppelt gekocht wird
+ * bzw. Reste stehen (`leftoverLink`).
  */
-function buildSlots(request: PlanRequest, recipes: Recipe[], ingredients: Map<string, Ingredient>): Slot[] {
+function buildSlots(request: PlanRequest, recipes: Recipe[], ingredients: Map<string, Ingredient>, leftoverPortions: Record<string, number>): Slot[] {
   const skipped = new Set(request.skipped ?? []);
+  const pairs = leftoverPairs(request.locked);
   const slots: Slot[] = [];
   for (let day = 0; day < request.days; day++) {
     const lockedToday = request.locked.filter((l) => l.day === day);
@@ -281,8 +319,10 @@ function buildSlots(request: PlanRequest, recipes: Recipe[], ingredients: Map<st
       if (lock) {
         const index = recipes.findIndex((r) => r.id === lock.recipeId);
         if (index < 0) throw new PlanError("unknown_locked_recipe", lock.recipeId);
-        const stock = stockShares(recipes[index]!, lock.fromStock);
-        slots.push({ day, mealType, candidates: [index], locked: true, extra, people, ...(stock.length > 0 ? { stock } : {}) });
+        const link = leftoverLink(lock, pairs, request, slots, leftoverPortions);
+        // Reste nehmen nichts aus Vorrat: Was sie brauchen, kocht ihr Gericht.
+        const stock = link.leftoverOf ? [] : stockShares(recipes[index]!, lock.fromStock);
+        slots.push({ day, mealType, candidates: [index], locked: true, extra, people, ...(stock.length > 0 ? { stock } : {}), ...link });
         continue;
       }
       if (skipped.has(`${day}:${mealType}`)) continue;
@@ -294,6 +334,38 @@ function buildSlots(request: PlanRequest, recipes: Recipe[], ingredients: Map<st
     }
   }
   return slots;
+}
+
+/**
+ * Was ein fixiertes Gericht mit Resten zu tun hat (V5.3). Als Gericht eines gültigen Paars (planner/leftovers.ts) – oder
+ * mit Resten nach dieser Woche (`leftovers.day` ab `request.days`; planMonth gibt sie nur mit, wenn die nächste Woche sie
+ * fixiert hat) – kocht es für deren Personen mit. Als Reste eines Gerichts dieser Woche bzw. einer früheren
+ * (`leftoverPortions`) kauft es nichts. Alles andere ist ein eigenes Gericht.
+ */
+function leftoverLink(
+  lock: LockedMeal,
+  pairs: Map<string, string>,
+  request: PlanRequest,
+  slots: Slot[],
+  leftoverPortions: Record<string, number>,
+): Pick<Slot, "leftovers" | "leftoverOf"> {
+  const key = slotKey(lock);
+  const target = lock.leftovers;
+  if (target && !lock.leftoverOf && (target.day < request.days ? pairs.get(key) === slotKey(target) : leftoverFits(lock, target))) {
+    return { leftovers: { day: target.day, mealType: target.mealType, people: request.slotPeople?.[slotKey(target)] ?? request.people } };
+  }
+  const source = lock.leftoverOf;
+  if (!source || lock.leftovers) return {};
+  if (source.day >= 0 && pairs.get(slotKey(source)) === key) {
+    // Das Gericht steht früher in der Woche, sein Platz ist schon angelegt.
+    const index = slots.findIndex((s) => s.day === source.day && s.mealType === source.mealType);
+    return index < 0 ? {} : { leftoverOf: { day: source.day, mealType: source.mealType, source: index } };
+  }
+  const portions = leftoverPortions[key];
+  if (source.day < 0 && portions !== undefined && portions > 0 && leftoverFits(source, lock)) {
+    return { leftoverOf: { day: source.day, mealType: source.mealType, portions } };
+  }
+  return {};
 }
 
 /** Vorrat, den der Plan nicht kennt, für die Zutaten des Rezepts (`LockedMeal.fromStock`); andere Angaben zählen nicht. */
@@ -345,23 +417,26 @@ function evaluateAssignment(
   const priceWeight = WEIGHTS.price * (request.priceFocus ?? 1);
 
   // Portionsgröße pro Tag so wählen, dass das Kalorienziel des Tages getroffen wird. Hinzugefügte Mahlzeiten zählen
-  // nicht mit, sie bekommen dieselbe Portion; ein Tag nur mit solchen (Ziel 0) normale Portionen.
-  const dayKcal = new Array<number>(request.days).fill(0);
-  assignment.forEach((r, i) => {
-    if (!slots[i]!.extra) dayKcal[slots[i]!.day]! += recipeKcal[r]!;
-  });
-  const portions = dayKcal.map((kcal, day) => {
+  // nicht mit, sie bekommen dieselbe Portion; ein Tag nur mit solchen (Ziel 0) normale Portionen. Reste eines früheren
+  // Tages (V5.3) bringen die Portion ihres Gerichts mit: Die übrigen Gerichte des Tages gleichen aus. Deshalb Tag für Tag.
+  const portions = new Array<number>(request.days).fill(1);
+  for (let day = 0; day < request.days; day++) {
+    const [from, to] = layout.days[day]!;
+    let kcal = 0;
+    let carried = 0;
+    for (let i = from; i < to; i++) {
+      const slot = slots[i]!;
+      if (slot.extra) continue;
+      const of = slot.leftoverOf;
+      if (!of || (of.source !== undefined && slots[of.source]!.day === day)) kcal += recipeKcal[assignment[i]!]!;
+      else carried += recipeKcal[assignment[i]!]! * slotPortion(slots, i, portions);
+    }
     const target = layout.targets[day]!;
-    if (target <= 0) return 1;
-    const factor = clamp(target / Math.max(kcal, 1), MIN_PORTION, MAX_PORTION);
-    return Math.round(factor * 20) / 20;
-  });
-  dayKcal.forEach((kcal, day) => {
-    const target = layout.targets[day]!;
-    if (target <= 0) return;
-    const deviation = Math.abs(kcal * portions[day]! - target) / target;
-    cost += WEIGHTS.kcalDeviation * deviation;
-  });
+    if (target <= 0) continue;
+    // Nur Reste eines früheren Tages: Für die übrigen (hinzugefügten) Gerichte bleibt es bei normalen Portionen.
+    if (kcal > 0 || carried === 0) portions[day] = Math.round(clamp((target - carried) / Math.max(kcal, 1), MIN_PORTION, MAX_PORTION) * 20) / 20;
+    cost += WEIGHTS.kcalDeviation * (Math.abs(kcal * portions[day]! + carried - target) / target);
+  }
 
   const needed = new Map<string, number>();
   const lastUseDay = new Map<string, number>();
@@ -370,11 +445,15 @@ function evaluateAssignment(
     const slot = slots[i]!;
     counts.set(r, (counts.get(r) ?? 0) + 1);
     cost -= slotBonus[r]!;
+    // Reste (V5.3) kaufen nichts ein und zählen nicht als letzte Verwendung: Ihr Gericht kocht sie an seinem Tag mit.
+    if (slot.leftoverOf) return;
+    const portion = portions[slot.day]!;
+    const people = cooksFor(slot);
     // Vorrat, den der Plan nicht kennt (fixierte Gerichte, V5.2 Teil 3b): dafür nichts einkaufen. Kommt eine Zutat ganz
     // daraus, zählt das Gericht für sie nicht als letzte Verwendung (der Hinweis „verdirbt“ gilt dem Eingekauften).
-    const cover = slot.stock ? stockCover(slot, portions[slot.day]!) : null;
+    const cover = slot.stock ? stockCover(slot, portion) : null;
     for (const ri of recipes[r]!.ingredients) {
-      needed.set(ri.ingredientId, (needed.get(ri.ingredientId) ?? 0) + ri.amount * slot.people * portions[slot.day]!);
+      needed.set(ri.ingredientId, (needed.get(ri.ingredientId) ?? 0) + ri.amount * people * portion);
       if (cover?.some((c) => c.ingredientId === ri.ingredientId && c.covered >= c.need - 1e-9)) continue;
       lastUseDay.set(ri.ingredientId, Math.max(lastUseDay.get(ri.ingredientId) ?? 0, slot.day));
     }
@@ -432,18 +511,20 @@ function buildPlan(
   const meals = assignment.map((r, i): PlannedMeal => {
     const slot = slots[i]!;
     const recipe = recipes[r]!;
-    const portion = evaluation.portions[slot.day]!;
+    const portion = slotPortion(slots, i, evaluation.portions);
     const n = recipeNutrients(recipe, ingredients);
     // Das Gericht merkt sich, was es aus Vorrat nimmt, den der Plan nicht kennt – höchstens seinen Bedarf.
     const fromStock = stockCover(slot, portion)
       .filter((c) => c.covered > 0)
       .map((c) => ({ ingredientId: c.ingredientId, amount: c.covered < c.need ? c.covered : ceil1(c.need) }));
+    const { leftovers, leftoverOf } = slot;
     return {
       day: slot.day,
       mealType: slot.mealType,
       recipeId: recipe.id,
       recipeName: recipe.name,
-      portions: portion * slot.people,
+      // Reste eines Gerichts aus einer früheren Woche: genau die Portionen, die es für sie gekocht hat.
+      portions: leftoverOf?.portions ?? portion * slot.people,
       locked: slot.locked,
       nutrientsPerPortion: {
         kcal: n.kcal * portion,
@@ -453,6 +534,8 @@ function buildPlan(
       },
       extras: [] as PlannedMeal["extras"],
       ...(fromStock.length > 0 ? { fromStock } : {}),
+      ...(leftovers ? { leftovers: { day: leftovers.day, mealType: leftovers.mealType, portions: portion * leftovers.people } } : {}),
+      ...(leftoverOf ? { leftoverOf: { day: leftoverOf.day, mealType: leftoverOf.mealType } } : {}),
     };
   });
 
@@ -524,7 +607,9 @@ function buildPlan(
  * Verteilt den Rest einer angebrochenen Packung auf Gerichte, die die Zutat ohnehin
  * enthalten – von hinten nach vorne, damit nichts nach Ablauf eingeplant wird.
  * Mahlzeiten, die der Fragebogen nicht plant (im Tagesdialog hinzugefügt), bleiben, wie
- * sie sind; die Grenze für die Kalorien gilt für die Mahlzeiten des Fragebogens. Was ein
+ * sie sind, ebenso doppelt gekochte Gerichte und ihre Reste (V5.3: das Gericht kocht für
+ * beide, mehr davon passte nicht zu den Portionen der Reste); die Grenze für die Kalorien
+ * gilt für die Mahlzeiten des Fragebogens. Was ein
  * Gericht dazubekommt, teilen sich alle Personen seines Platzes (Gäste). Gibt die
  * verwertete Menge zurück.
  */
@@ -541,7 +626,7 @@ function absorbLeftover(
   for (let i = meals.length - 1; i >= 0 && remaining > 1e-9; i--) {
     const meal = meals[i]!;
     const slot = slots[i]!;
-    if (slot.extra || meal.day >= ingredient.shelfLifeDays) continue;
+    if (slot.extra || slot.leftovers || slot.leftoverOf || meal.day >= ingredient.shelfLifeDays) continue;
     const base = recipes[assignment[i]!]!.ingredients.find((ri) => ri.ingredientId === ingredient.id);
     if (!base) continue;
     const kcalPerUnit = nutrientsFor(ingredient, 1).kcal / slot.people;

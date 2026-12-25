@@ -1,4 +1,5 @@
-import type { Ingredient, LockedMeal, MealPlan, MealType, MonthPlan, PantryItem, PlanRequest, Recipe, WeekPlan } from "../types.js";
+import type { Ingredient, LockedMeal, MealPlan, MealType, MonthPlan, PantryItem, PlanRequest, PlannedMeal, Recipe, WeekPlan } from "../types.js";
+import { leftoverFits, leftoverPairs, slotKey, type MealSlot } from "./leftovers.js";
 import { planMeals } from "./zeroWastePlanner.js";
 
 /**
@@ -6,6 +7,10 @@ import { planMeals } from "./zeroWastePlanner.js";
  * im Voraus kaufen, deshalb hat jede Woche ihren eigenen Einkauf. Was nach einer Woche übrig
  * bleibt und noch hält, ist der Startvorrat der nächsten Woche – so entstehen auch über den
  * Monat hinweg keine Reste.
+ *
+ * Doppelt gekochte Gerichte (Backlog V5.3) dürfen ihre Reste in der nächsten Woche haben: Das Gericht kauft in seiner
+ * Woche für beide ein, die Reste kaufen in ihrer nichts und bekommen, was es für sie gekocht hat – auch wenn seine Woche
+ * schon geplant war und bleibt (`keepWeeks`).
  */
 export const MONTH_WEEKS = [7, 7, 8, 8];
 export const MONTH_DAYS = MONTH_WEEKS.reduce((a, b) => a + b, 0);
@@ -29,22 +34,43 @@ export function planMonth({ request, recipes, ingredients, startDate, keepWeeks 
   let startDay = weeks.reduce((sum, w) => sum + w.days, 0);
   let pantry = weeks.at(-1)?.endPantry ?? request.pantry;
 
+  // Paare aus Gericht und Resten (V5.3), Tage ab Monatsbeginn – auch über eine Wochengrenze.
+  const pairs = leftoverPairs(request.locked);
   for (let index = weeks.length; index < Math.min(untilWeek, MONTH_WEEKS.length); index++) {
     const days = MONTH_WEEKS[index]!;
-    const locked: LockedMeal[] = request.locked
-      .filter((l) => l.day >= startDay && l.day < startDay + days)
-      .map((l) => ({ ...l, day: l.day - startDay }));
     const inWeek = (key: string) => {
       const slot = parseSlot(key);
       return slot && slot.day >= startDay && slot.day < startDay + days ? `${slot.day - startDay}:${slot.mealType}` : null;
     };
     const skipped = (request.skipped ?? []).flatMap((key) => inWeek(key) ?? []);
-    const slotPeople = Object.fromEntries(
+    const slotPeople: Record<string, number> = Object.fromEntries(
       Object.entries(request.slotPeople ?? {}).flatMap(([key, people]) => {
         const at = inWeek(key);
         return at ? [[at, people]] : [];
       }),
     );
+    const leftoverPortions: Record<string, number> = {};
+    const shift = (slot: MealSlot): MealSlot => ({ day: slot.day - startDay, mealType: slot.mealType });
+    const locked: LockedMeal[] = request.locked
+      .filter((l) => l.day >= startDay && l.day < startDay + days)
+      .map((l) => {
+        const { leftovers, leftoverOf, ...lock } = l;
+        const meal: LockedMeal = { ...lock, day: l.day - startDay };
+        // Doppelt gekocht: nur als gültiges Paar. Stehen die Reste in der nächsten Woche, kocht es für ihre Personen mit.
+        if (leftovers && pairs.get(slotKey(l)) === slotKey(leftovers)) {
+          meal.leftovers = shift(leftovers);
+          const people = request.slotPeople?.[slotKey(leftovers)];
+          if (leftovers.day >= startDay + days && people !== undefined) slotPeople[slotKey(shift(leftovers))] = people;
+        }
+        if (leftoverOf && leftoverOf.day >= startDay && pairs.get(slotKey(leftoverOf)) === slotKey(l)) meal.leftoverOf = shift(leftoverOf);
+        // Reste eines Gerichts aus einer früheren Woche (geplant oder behalten): so viel, wie es für sie kocht.
+        const cooked = leftoverOf && leftoverOf.day < startDay ? cookedFor(weeks, leftoverOf, l) : undefined;
+        if (cooked !== undefined) {
+          meal.leftoverOf = shift(leftoverOf!);
+          leftoverPortions[slotKey(meal)] = cooked;
+        }
+        return meal;
+      });
     const plan = planMeals({
       request: {
         ...request,
@@ -59,11 +85,12 @@ export function planMonth({ request, recipes, ingredients, startDate, keepWeeks 
       },
       recipes,
       ingredients,
+      leftoverPortions,
     });
     const endPantry = remainingPantry(plan);
     weeks.push({
       ...plan,
-      meals: plan.meals.map((m) => ({ ...m, day: m.day + startDay })),
+      meals: plan.meals.map((m) => shiftMeal(m, startDay)),
       spoilageWarnings: plan.spoilageWarnings.map((w) => ({ ...w, day: w.day + startDay })),
       startDay,
       days,
@@ -99,6 +126,29 @@ export function planMonth({ request, recipes, ingredients, startDate, keepWeeks 
 }
 
 const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner"];
+
+/** Ein Gericht einer Woche mit Tagen ab Monatsbeginn – auch die Plätze von Gericht und Resten (V5.3). */
+function shiftMeal(meal: PlannedMeal, startDay: number): PlannedMeal {
+  const { leftovers, leftoverOf } = meal;
+  return {
+    ...meal,
+    day: meal.day + startDay,
+    ...(leftovers ? { leftovers: { ...leftovers, day: leftovers.day + startDay } } : {}),
+    ...(leftoverOf ? { leftoverOf: { ...leftoverOf, day: leftoverOf.day + startDay } } : {}),
+  };
+}
+
+/**
+ * Portionen, die das Gericht an `source` in einer früheren Woche für die Reste `rest` kocht – nur, wenn es mit demselben
+ * Rezept auf genau diesen Platz zeigt und die Reste dorthin passen; sonst sind die Reste ein eigenes Gericht.
+ */
+function cookedFor(weeks: WeekPlan[], source: MealSlot, rest: LockedMeal): number | undefined {
+  const meal = weeks.flatMap((w) => w.meals).find((m) => m.day === source.day && m.mealType === source.mealType);
+  const target = meal?.leftovers;
+  if (!meal || !target || meal.leftoverOf || meal.recipeId !== rest.recipeId || rest.leftovers) return undefined;
+  if (slotKey(target) !== slotKey(rest) || !leftoverFits(source, rest) || !(target.portions > 0)) return undefined;
+  return target.portions;
+}
 
 /** „Tag:Mahlzeit“ wie in `MonthPlan.skipped`. */
 function parseSlot(key: string): { day: number; mealType: MealType } | null {

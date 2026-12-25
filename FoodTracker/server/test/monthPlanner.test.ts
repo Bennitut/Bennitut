@@ -4,7 +4,7 @@ import { RECIPE_VIDEOS, VIDEO_LANGUAGES } from "../src/data/recipeVideos.js";
 import { MONTH_DAYS, planMonth, weekOfDay } from "../src/planner/monthPlanner.js";
 import { nutrientsFor, recipeNutrients } from "../src/planner/nutrition.js";
 import { matchesPreferences, recipeDiet } from "../src/planner/zeroWastePlanner.js";
-import type { MonthPlan, PlanRequest } from "../src/types.js";
+import type { LockedMeal, MealType, MonthPlan, PlanRequest } from "../src/types.js";
 
 const request: Omit<PlanRequest, "days"> = {
   people: 2,
@@ -273,6 +273,103 @@ describe("Personen je Woche", () => {
     // „4:lunch“ ist in Woche 1 ein Gast (drei statt zwei), auch wenn jetzt drei im Fragebogen stehen; „5:lunch“ mit
     // zwei ist dort keiner, „20:dinner“ mit zwei in Woche 3 schon, „25:lunch“ mit drei nicht.
     expect(result.slotPeople).toEqual({ "3:dinner": 6, "4:lunch": 3, "20:dinner": 2 });
+  }, 30_000);
+});
+
+// V5.3 Teil 2: Doppelt gekochte Gerichte mit Resten, auch über eine Wochengrenze – das Gericht kauft in seiner Woche für
+// beide ein, die Reste in ihrer Woche nichts. Nur das fixierte Ofengemüse (100 g Feta je Portion) braucht Feta.
+describe("Doppelt gekochte Gerichte über eine Wochengrenze", () => {
+  type Slot = { day: number; mealType: MealType };
+  const SUN: Slot = { day: 6, mealType: "dinner" };
+  const MON: Slot = { day: 7, mealType: "lunch" };
+  const pair = (source: Slot, target: Slot, recipeId = "ofengemuese_feta"): LockedMeal[] => [
+    { ...source, recipeId, leftovers: target },
+    { ...target, recipeId, leftoverOf: source },
+  ];
+  const noFeta = { excludeIngredients: ["feta"] };
+  const at = (p: MonthPlan, slot: Slot) => p.weeks.flatMap((w) => w.meals).find((m) => m.day === slot.day && m.mealType === slot.mealType)!;
+  const fetaIn = (p: MonthPlan, week: number) => p.weeks[week]!.shoppingList.find((s) => s.ingredientId === "feta");
+  const round1 = (n: number) => Math.round(n * 10) / 10;
+  const doubled = month({ ...noFeta, locked: pair(SUN, MON) });
+
+  it("Woche 1 kauft für Gericht und Reste ein, Woche 2 für die Reste nichts", () => {
+    const source = at(doubled, SUN);
+    const rest = at(doubled, MON);
+    expect(source).toMatchObject({ locked: true, leftovers: { ...MON, portions: rest.portions } });
+    expect(rest).toMatchObject({ recipeId: "ofengemuese_feta", locked: true, extras: [], leftoverOf: SUN });
+    expect(rest.portions).toBe(source.portions);
+    expect(rest.nutrientsPerPortion).toEqual(source.nutrientsPerPortion);
+    expect(fetaIn(doubled, 0)!.needed).toBe(round1(100 * (source.portions + rest.portions)));
+    expect(fetaIn(doubled, 1)).toBeUndefined();
+  });
+
+  it("schrittweise geplant wie in der App – eine Woche nach der anderen – genau wie in einem Zug", () => {
+    let result: MonthPlan = { startDate: "2026-11-01", weeks: [] };
+    for (let week = 0; week < 4; week++) {
+      result = planMonth({
+        request: { ...request, ...noFeta, locked: pair(SUN, MON) },
+        recipes: RECIPES,
+        ingredients: ingredientById,
+        startDate: "2026-11-01",
+        keepWeeks: result.weeks,
+        untilWeek: week + 1,
+      });
+    }
+    expect(result).toEqual(doubled);
+  }, 30_000);
+
+  it("ab Woche 2 neu geplant: Die Reste bekommen, was das behaltene Gericht für sie kocht", () => {
+    // Inzwischen kommen Gäste zu den Resten – gekocht hat das Gericht aber für zwei: Die Reste reichen für so viel.
+    const again = planMonth({
+      request: { ...request, ...noFeta, locked: pair(SUN, MON), slotPeople: { "7:lunch": 4 } },
+      recipes: RECIPES,
+      ingredients: ingredientById,
+      startDate: "2026-11-01",
+      keepWeeks: doubled.weeks.slice(0, 1),
+    });
+    expect(again.weeks[0]).toEqual(doubled.weeks[0]);
+    const kept = at(again, SUN);
+    const rest = at(again, MON);
+    expect(rest).toMatchObject({ leftoverOf: SUN, portions: kept.leftovers!.portions });
+    expect(Math.abs(rest.nutrientsPerPortion.kcal - kept.nutrientsPerPortion.kcal / 2)).toBeLessThanOrEqual(1);
+    expect(fetaIn(again, 1)).toBeUndefined();
+  }, 30_000);
+
+  it("kocht das behaltene Gericht nicht für sie, sind die Reste ein eigenes Gericht", () => {
+    const single = month({ ...noFeta, locked: [{ ...SUN, recipeId: "ofengemuese_feta" }] });
+    const again = planMonth({
+      request: { ...request, ...noFeta, locked: pair(SUN, MON) },
+      recipes: RECIPES,
+      ingredients: ingredientById,
+      startDate: "2026-11-01",
+      keepWeeks: single.weeks.slice(0, 1),
+    });
+    const rest = at(again, MON);
+    expect(rest.recipeId).toBe("ofengemuese_feta");
+    expect(rest.leftoverOf).toBeUndefined();
+    expect(fetaIn(again, 1)!.needed).toBe(round1(100 * rest.portions));
+  }, 30_000);
+
+  it("Gäste bei den Resten in der nächsten Woche: Das Gericht kocht für sie mit", () => {
+    const result = month({ ...noFeta, locked: pair(SUN, MON), slotPeople: { "7:lunch": 5 } });
+    const source = at(result, SUN);
+    const rest = at(result, MON);
+    expect(rest.portions / 5).toBeCloseTo(source.portions / request.people, 9);
+    expect(source.leftovers!.portions).toBe(rest.portions);
+    expect(fetaIn(result, 0)!.needed).toBe(round1(100 * (source.portions + rest.portions)));
+    expect(result.slotPeople).toEqual({ "7:lunch": 5 });
+  }, 30_000);
+
+  it("ohne gültiges Paar zwei eigene Gerichte: Reste vier Tage später, Reste ohne Gericht", () => {
+    const thursday: Slot = { day: 10, mealType: "lunch" };
+    for (const locked of [pair(SUN, thursday), pair(SUN, MON).slice(1), pair(SUN, MON).slice(0, 1)]) {
+      const result = month({ ...noFeta, locked });
+      for (const lock of locked) {
+        expect(at(result, lock).recipeId).toBe("ofengemuese_feta");
+        expect(at(result, lock).leftovers).toBeUndefined();
+        expect(at(result, lock).leftoverOf).toBeUndefined();
+      }
+    }
   }, 30_000);
 });
 

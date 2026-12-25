@@ -28,6 +28,7 @@ import { ACCOUNT_ONLY_CONSENTS, CONSENT_KINDS, ConsentStore, type ConsentKind } 
 import { DiaryFullError, DiaryStore } from "./diary/store.js";
 import { INGREDIENTS, RECIPES, ingredientById } from "./data/catalog.js";
 import { linesFromShoppingList, pantryFromOrder, type DeliveryProvider } from "./delivery/providers.js";
+import { leftoverPairs, slotKey } from "./planner/leftovers.js";
 import { MAX_MEAL_PEOPLE, MONTH_DAYS, planMonth } from "./planner/monthPlanner.js";
 import { PlanError, matchesPreferences, recipeDiet } from "./planner/zeroWastePlanner.js";
 import { corsMiddleware } from "./http/cors.js";
@@ -112,6 +113,9 @@ const Preferences = z.object({
   rules: z.array(z.enum(FOOD_RULES)).default([]),
 });
 
+/** Tag im Monatsplan (ab Monatsbeginn). */
+const PlanDay = z.number().int().min(0).max(MONTH_DAYS - 1);
+
 /** Platz im Monatsplan („Tag:Mahlzeit“, Tag ab Monatsbeginn) wie in `MonthPlan.skipped`. */
 const PlanSlot = z
   .string()
@@ -130,7 +134,27 @@ const PlanBody = Preferences.extend({
   favoriteRecipeIds: z.array(z.string()).default([]),
   /** Durchschnittliche Sterne je Rezept; gut bewertete werden öfter eingeplant. */
   recipeRatings: z.record(z.string().max(200), z.number().min(1).max(5)).default({}),
-  locked: z.array(z.object({ day: z.number().int().min(0).max(MONTH_DAYS - 1), mealType: MealType, recipeId: z.string() })).default([]),
+  /**
+   * Fixierte Gerichte. Ein doppelt gekochtes (`leftovers`) nur zusammen mit seinen fixierten Resten (`leftoverOf`), die
+   * zurückzeigen, mit demselben Rezept und höchstens drei Tage danach (Backlog V5.3, planner/leftovers.ts).
+   */
+  locked: z
+    .array(
+      z.object({
+        day: PlanDay,
+        mealType: MealType,
+        recipeId: z.string(),
+        leftovers: z.object({ day: PlanDay, mealType: MealType }).optional(),
+        leftoverOf: z.object({ day: PlanDay, mealType: MealType }).optional(),
+      }),
+    )
+    .default([])
+    .refine((locked) => {
+      const pairs = leftoverPairs(locked);
+      return locked.every(
+        (l) => (!l.leftovers || pairs.get(slotKey(l)) === slotKey(l.leftovers)) && (!l.leftoverOf || pairs.get(slotKey(l.leftoverOf)) === slotKey(l)),
+      );
+    }, "Reste ohne passendes Gericht"),
   /** Im Tagesdialog entfernte Plätze („Tag:Mahlzeit“, Tag ab Monatsbeginn): dort plant der Server nichts. */
   skipped: z.array(PlanSlot).max(MONTH_DAYS * 3).default([]),
   /** Gäste: Personen je Platz („Tag:Mahlzeit“ wie bei `skipped`), dort plant der Server für so viele (Backlog V4.3). */

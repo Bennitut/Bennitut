@@ -149,6 +149,14 @@ export interface LockedMeal {
    * ein. Nur, wenn er mit dem Vorrat des Plans rechnet – mit dem Vorrat von heute kennt er ihn schon.
    */
   fromStock?: PantryItem[];
+  /**
+   * Doppelt gekocht (Backlog V5.3, `PlannedMeal.leftovers`): Das Gericht kocht für Reste an diesem späteren Platz mit
+   * (Tag wie `day`). Gilt nur als Paar mit fixierten Resten dort, die mit `leftoverOf` zurückzeigen (planner/leftovers.ts
+   * `leftoverPairs`); sonst plant der Planer beide wie eigene Gerichte.
+   */
+  leftovers?: { day: number; mealType: MealType };
+  /** Reste (Backlog V5.3, `PlannedMeal.leftoverOf`) des fixierten Gerichts an diesem Platz (Tag wie `day`): kaufen nichts ein. */
+  leftoverOf?: { day: number; mealType: MealType };
 }
 
 export interface PlanRequest {

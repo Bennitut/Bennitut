@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { INGREDIENTS, RECIPES, ingredientById } from "../src/data/catalog.js";
 import { PlanError, keepsAfterPlan, planMeals } from "../src/planner/zeroWastePlanner.js";
-import type { PlanRequest, Recipe } from "../src/types.js";
+import type { LockedMeal, MealPlan, MealType, PlanRequest, Recipe } from "../src/types.js";
 
 const baseRequest: PlanRequest = {
   days: 7,
@@ -202,6 +202,123 @@ describe("Fixierte Gerichte mit Vorrat, den der Plan nicht kennt (V5.2 Teil 3b)"
     const result = lockedFeta([{ ingredientId: "reis", amount: 500 }]);
     expect(lunch(result).fromStock).toBeUndefined();
     expect(fetaOf(result)?.packs).toBe(Math.ceil((100 * lunch(result).portions) / 200));
+  });
+});
+
+describe("Doppelt gekochte Gerichte mit Resten (V5.3 Teil 2)", () => {
+  // Das Gericht an MON kocht für die Reste an TUE mit (`leftovers`), die Reste zeigen zurück (`leftoverOf`). Nur das
+  // fixierte Ofengemüse (100 g Feta je Portion, rund 626 kcal) braucht Feta: Die übrigen Plätze schließen ihn aus.
+  type Slot = { day: number; mealType: MealType };
+  const MON: Slot = { day: 1, mealType: "dinner" };
+  const TUE: Slot = { day: 2, mealType: "lunch" };
+  const dish = (slot: Slot, target: Slot, recipeId = "ofengemuese_feta"): LockedMeal => ({ ...slot, recipeId, leftovers: target });
+  const rest = (slot: Slot, source: Slot, recipeId = "ofengemuese_feta"): LockedMeal => ({ ...slot, recipeId, leftoverOf: source });
+  const doubled = (overrides: Partial<PlanRequest> = {}) => plan({ excludeIngredients: ["feta"], locked: [dish(MON, TUE), rest(TUE, MON)], ...overrides });
+  const at = (result: MealPlan, slot: Slot) => result.meals.find((m) => m.day === slot.day && m.mealType === slot.mealType)!;
+  const itemOf = (result: MealPlan, id: string) => result.shoppingList.find((s) => s.ingredientId === id);
+  const round1 = (n: number) => Math.round(n * 10) / 10;
+
+  it("das Gericht kocht für die Reste mit, mit derselben Portion je Person; die Reste kaufen nichts ein", () => {
+    const result = doubled();
+    const source = at(result, MON);
+    const leftovers = at(result, TUE);
+    expect(source).toMatchObject({ recipeId: "ofengemuese_feta", locked: true, extras: [], leftovers: { ...TUE, portions: leftovers.portions } });
+    expect(leftovers).toMatchObject({ recipeId: "ofengemuese_feta", locked: true, extras: [], leftoverOf: MON });
+    expect(source.leftoverOf).toBeUndefined();
+    expect(leftovers.leftovers).toBeUndefined();
+    expect(leftovers.portions).toBe(source.portions);
+    expect(leftovers.nutrientsPerPortion).toEqual(source.nutrientsPerPortion);
+    // Eingekauft wird einmal, für beide Mahlzeiten.
+    expect(itemOf(result, "feta")!.needed).toBe(round1(100 * (source.portions + leftovers.portions)));
+    for (const kcal of result.dailyKcalPerPerson) expect(kcal).toBeGreaterThan(1600);
+  });
+
+  it("die Reste behalten die Portion des Gerichts; die übrigen Gerichte ihres Tages gleichen die Kalorien aus", () => {
+    // Montag nur das Gericht (Mittagessen entfernt): Es bekommt die größte Portion (1,5). Dienstag die Reste und
+    // Käsespätzle – nur das Abendessen passt sich dem Tagesziel an, die Reste bleiben bei 1,5 Portionen je Person.
+    const result = doubled({
+      mealTypes: ["lunch", "dinner"],
+      skipped: ["1:lunch"],
+      locked: [dish(MON, TUE), rest(TUE, MON), { day: 2, mealType: "dinner", recipeId: "kaesespaetzle" }],
+    });
+    const source = at(result, MON);
+    const leftovers = at(result, TUE);
+    const dinner = at(result, { day: 2, mealType: "dinner" });
+    expect(source.portions / baseRequest.people).toBe(1.5);
+    expect(leftovers.portions / baseRequest.people).toBe(1.5);
+    expect(dinner.portions / baseRequest.people).toBeLessThan(1.5);
+    expect(result.dailyKcalPerPerson[2]).toBeGreaterThan(1700);
+    expect(result.dailyKcalPerPerson[2]).toBeLessThanOrEqual(2000 * 1.15 + 1);
+  });
+
+  it("verdirbt nichts an den Resten: gekocht wird am Tag des Gerichts", () => {
+    // Lachs hält zwei Tage (Tag 0 und 1). Als zwei eigene Gerichte käme er an Tag 2 noch einmal vor.
+    const salmon = { excludeIngredients: ["lachs"] };
+    const result = plan({ ...salmon, locked: [dish(MON, TUE, "lachs_kartoffeln"), rest(TUE, MON, "lachs_kartoffeln")] });
+    expect(result.spoilageWarnings.map((w) => w.ingredientId)).not.toContain("lachs");
+    const separate = plan({ ...salmon, locked: [{ ...MON, recipeId: "lachs_kartoffeln" }, { ...TUE, recipeId: "lachs_kartoffeln" }] });
+    expect(separate.spoilageWarnings.map((w) => w.ingredientId)).toContain("lachs");
+  });
+
+  it("Gäste bei den Resten: Das Gericht kocht für alle mit, jede Person bekommt dieselbe Portion", () => {
+    const result = doubled({ slotPeople: { "2:lunch": 6 } });
+    const source = at(result, MON);
+    const leftovers = at(result, TUE);
+    expect(leftovers.portions / 6).toBeCloseTo(source.portions / 2, 9);
+    expect(source.leftovers!.portions).toBe(leftovers.portions);
+    expect(itemOf(result, "feta")!.needed).toBe(round1(100 * (source.portions + leftovers.portions)));
+  });
+
+  it("Reste später am selben Tag: beide mit der Portion des Tages", () => {
+    const lunch: Slot = { day: 3, mealType: "lunch" };
+    const dinner: Slot = { day: 3, mealType: "dinner" };
+    const result = plan({ excludeIngredients: ["feta"], locked: [dish(lunch, dinner), rest(dinner, lunch)] });
+    expect(at(result, lunch).leftovers).toEqual({ ...dinner, portions: at(result, dinner).portions });
+    expect(at(result, dinner).leftoverOf).toEqual(lunch);
+    expect(at(result, dinner).portions).toBe(at(result, lunch).portions);
+    expect(at(result, { day: 3, mealType: "breakfast" }).portions).toBe(at(result, lunch).portions);
+  });
+
+  it("Vorrat, den der Plan nicht kennt, deckt beim Gericht auch die Reste", () => {
+    const result = plan({
+      excludeIngredients: ["feta"],
+      locked: [{ ...dish(MON, TUE), fromStock: [{ ingredientId: "feta", amount: 2000 }] }, rest(TUE, MON)],
+    });
+    const source = at(result, MON);
+    expect(itemOf(result, "feta")).toBeUndefined();
+    expect(source.fromStock).toEqual([{ ingredientId: "feta", amount: round1(100 * (source.portions + source.leftovers!.portions)) }]);
+    expect(at(result, TUE).fromStock).toBeUndefined();
+  });
+
+  it("die Resteverwertung lässt Gericht und Reste, wie sie sind", () => {
+    // Mit drei Gästen bei den Resten bleibt von den 200-g-Packungen Feta fast immer etwas übrig.
+    for (const people of [3, 5, 7]) {
+      const result = doubled({ slotPeople: { "2:lunch": people } });
+      expect(at(result, MON).extras, `${people}`).toEqual([]);
+      expect(at(result, TUE).extras, `${people}`).toEqual([]);
+    }
+  });
+
+  it("Angaben, die kein gültiges Paar ergeben, plant er wie zwei eigene Gerichte", () => {
+    const later: Slot = { day: 5, mealType: "lunch" };
+    const wed: Slot = { day: 3, mealType: "lunch" };
+    for (const [name, locked] of Object.entries<LockedMeal[]>({
+      "Gericht ohne Reste": [dish(MON, TUE)],
+      "Reste ohne Gericht": [rest(TUE, MON)],
+      "anderes Rezept": [dish(MON, TUE), rest(TUE, MON, "kaesespaetzle")],
+      "Reste zeigen woandershin": [dish(MON, TUE), rest(TUE, { day: 1, mealType: "lunch" })],
+      "mehr als drei Tage danach": [dish(MON, later), rest(later, MON)],
+      "Reste vor dem Gericht": [dish(TUE, MON), rest(MON, TUE)],
+      "Reste von Resten": [dish(MON, TUE), { ...rest(TUE, MON), leftovers: wed }, rest(wed, TUE)],
+    })) {
+      const result = plan({ locked });
+      for (const lock of locked) {
+        const meal = at(result, lock);
+        expect(meal.recipeId, name).toBe(lock.recipeId);
+        expect(meal.leftovers, name).toBeUndefined();
+        expect(meal.leftoverOf, name).toBeUndefined();
+      }
+    }
   });
 });
 
