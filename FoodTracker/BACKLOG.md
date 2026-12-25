@@ -167,8 +167,11 @@ kommen mit Konto samt der Zahl jeder Woche auf dem anderen Gerät an) – **dami
 gleichzeitig über ihre Endzeit, jeder Schritt kennt seine Zutaten mit den Mengen des Rezepts; in der App noch nicht
 sichtbar). Seit 25.12.2026, 11 Uhr ist **V5.1 Teil 2 fertig** (der Bildschirm „👩‍🍳 Kochen“: oben im Rezept, vorab alle
 Zutaten in den Mengen des Rezepts – aus dem Plan für alle am Platz –, dann ein Schritt je Seite in großer Schrift mit
-seinen Zutaten; Wischen, Knöpfe und Pfeiltasten; der Bildschirm bleibt an). **Jetzt** weiter mit **Vorrang 5** (V5.1
-Teil 3: Timer), dann Vorrang 6, danach
+seinen Zutaten; Wischen, Knöpfe und Pfeiltasten; der Bildschirm bleibt an). Seit 25.12.2026, 13 Uhr ist **V5.1 Teil 3
+fertig** (Timer: „⏱ 5:00“ bei jeder Zeitangabe, Leiste über allen Schritten mit Anhalten, „+1 Min.“ und Beenden, Ton und
+Vibration am Ende – am Handy über `expo-audio`, im Browser über Web Audio –, Hinweis, dass Timer nur bei offener App
+klingeln; die Timer laufen weiter, wenn man den Kochmodus verlässt). **Jetzt** weiter mit **Vorrang 5** (V5.1 Teil 4:
+„Als gegessen abhaken“), dann Vorrang 6, danach
 Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1187,10 +1190,29 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Entscheidungen (im PR): (1) Der Knopf steht oben im Rezept statt bei der Zubereitung – Kochen ist dort die
   Hauptsache. (2) Die Übersicht zeigt alle Zutaten statt nur der, die kein Schritt nennt – so prüft man vorab, ob alles
   da ist. (3) Wischen mit der Maus gibt es im Browser nicht, dafür Pfeiltasten. Timer kommen mit Teil 3.
-- [ ] **V5.1 Teil 3: Timer.** Taste „⏱ 10:00“ bei jeder Zeitangabe, mehrere Timer gleichzeitig in einer Leiste über allen
+- [x] **V5.1 Teil 3: Timer.** Taste „⏱ 10:00“ bei jeder Zeitangabe, mehrere Timer gleichzeitig in einer Leiste über allen
   Schritten (Pause, „+1 Min.“, Beenden), Ton und Vibration am Ende (Expo Go: Vibration aus `react-native`, Ton z. B.
   `expo-audio` – vorher prüfen, was Expo Go für SDK 58 enthält; im Browser Web Audio und `navigator.vibrate`), Hinweis,
-  dass der Timer nur bei offener App klingelt.
+  dass der Timer nur bei offener App klingelt. – erledigt 25.12.2026: Jede Zeitangabe steht fett im Schritt und hat eine
+  Taste „⏱ 5:00“: ein Tipp startet, läuft er („⏳ 4:59“), hält ein Tipp an, angehalten („⏸️“) setzt einer fort, abgelaufen
+  („⏰ 0:00“) beendet einer ihn (`tapTimer` in `lib/cooking.ts`). Leiste über allen Schritten: Restzeit, „Schritt 1 ·
+  5:00“ (ein Tipp blättert dorthin), Anhalten bzw. Fortsetzen, „+1 Min.“, „✕“ und der Hinweis „Timer klingeln nur, solange
+  die App offen ist – nicht bei gesperrtem Handy oder in einer anderen App.“ Die Timer gehören der App
+  (`lib/cookTimers.ts`, je Rezept, Uhr alle 0,5 s in `lib/useCookTimers.ts`): Sie laufen weiter, wenn man den Kochmodus
+  verlässt, klingeln auch im Rezept und stehen beim Zurückkommen wieder in der Leiste. Ton und Vibration
+  (`lib/timerAlarm.ts`): am Handy ein selbst erzeugter Signalton (`assets/sounds/timer.wav`, `scripts/timer-sound.cjs`)
+  über `expo-audio` ~58.0.12 (laut Doku zu SDK 58 in Expo Go enthalten; dazu `expo-asset` ~58.0.21, die Peer-Abhängigkeit,
+  die expo-doctor verlangt) und `Vibration` aus React Native; im Browser dieselbe Tonfolge über Web Audio und
+  `navigator.vibrate` (`lib/timerAlarm.web.ts`, ohne Datei). Plugin von `expo-audio` in `app.json` ohne Mikrofon, ohne
+  `RECORD_AUDIO` und ohne Wiedergabe im Hintergrund. Fünf Sprachen, hell und dunkel ohne Schrift unter 4,5 : 1, 13 neue
+  Tests; der Web-Rauchtest spielt die Timer mit Playwrights Uhr durch (Ton und Vibration nachgestellt und gezählt);
+  Bundles für iOS und Android mit dem Ton gebaut. Vorläufige Entscheidungen (im PR): (1) Ein abgelaufener Timer klingelt
+  sofort, dann alle 10 Sekunden wieder, bis man ihn beendet oder verlängert – höchstens eine Minute lang; war die App im
+  Hintergrund, klingelt er beim Zurückkommen einmal. (2) Die Timer gehören der App statt dem Bildschirm: Wer kurz ins
+  Rezept zurückgeht, verliert sie nicht; sie bleiben bis zum Beenden der App (nicht über einen Neustart). (3) Ein Tipp
+  auf einen klingelnden Timer beendet ihn, statt ihn neu zu starten – wer es klingeln hört, will meist Ruhe. (4) Der Ton
+  klingt auch im Lautlos-Modus (wie ein Wecker) und macht Musik nur kurz leiser. (5) Im Browser schaltet der erste Tipp auf
+  eine Timer-Taste den Ton frei; ohne diesen Tipp erlauben Browser keinen Ton.
 - [ ] **V5.1 Teil 4: „Als gegessen abhaken“.** Am Ende des Kochmodus: aus dem Plan geöffnet wie „Gegessen“ im Plan
   (Tagebuch und Vorrat), sonst eine Portion ins Tagebuch; README, Screenshots für den Tagesbericht. Danach ist V5.1
   fertig.
@@ -2565,9 +2587,15 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Kochmodus: Timer auch außerhalb sehen:** Seit V5.1 Teil 3 klingeln Timer auch im Rezept oder Plan, zu sehen sind sie
+  aber nur im Kochmodus. Wer das Klingeln dort hört, muss das Rezept suchen und „👩‍🍳 Kochen“ tippen, um ihn zu beenden
+  (nach einer Minute hört es von selbst auf). Idee: eine kleine Zeile „⏱ 2 Timer · 4:12“ über den Tabs, ein Tipp öffnet
+  den Kochmodus des Rezepts. Gesehen bei V5.1 Teil 3. (25.12.2026)
 - **Kochmodus: Schritt merken:** Lädt man die Web-Version neu oder beendet das Handy die App im Hintergrund, beginnt der
   Kochmodus wieder bei der Übersicht. Er könnte sich je Rezept (und Platz) den Schritt für ein paar Stunden merken und
   dort weitermachen – in Teil 3 auch die laufenden Timer, die ohnehin über ihre Endzeit laufen. Gesehen bei V5.1 Teil 2.
+  Seit Teil 3 bleiben die Timer, solange die App läuft, auch wenn man den Kochmodus verlässt; nach dem Neuladen bzw.
+  Beenden der App sind sie weg.
   (25.12.2026)
 - **Kochmodus: Timer bei gesperrtem Handy:** In Expo Go und im Browser klingelt ein Timer nur, solange die App offen
   ist; die Restzeit stimmt zwar nach dem Entsperren (die Timer laufen über ihre Endzeit), aber der Ton kommt dann zu
