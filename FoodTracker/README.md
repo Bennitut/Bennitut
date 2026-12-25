@@ -558,7 +558,9 @@ Gegessenes bleibt, und mit Playwrights Uhr drei Tage später auch die vergangene
 stehen die alten Tage unter „🕘 Verlauf“; einen Tag später der Tagesdialog: Ersetzen mit Suche und Hinweis bei Fleisch,
 Entfernen mit Rückfrage, „… entfällt“, Hinzufügen – die Gerichte anderer Tage bleiben, wie sie waren –, „Rest der
 Woche neu berechnen“ – beide geänderten Gerichte 🔒, der vergangene Tag, die anderen Wochen und das Startdatum bleiben –,
-danach „Neu planen“: „… entfällt“ und das ersetzte Gericht 🔒 bleiben an ihrem Kalendertag),
+danach „Neu planen“: „… entfällt“ und das ersetzte Gericht 🔒 bleiben an ihrem Kalendertag; dazwischen Gäste, das Rezept
+aus dem Plan mit den Mengen für alle und daraus der Kochmodus: Übersicht, Schritte per Knopf, Pfeiltaste und Wischen,
+Bildschirm bleibt an),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
 vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
@@ -707,7 +709,17 @@ geplant, auf einem anderen Gerät geändert) oder liegt der Tag nicht mehr im Pl
 je Portion. Der Link nennt den Kalendertag statt des Tags ab Planbeginn, weil „Neu planen“ den Plan an einem anderen Tag
 beginnen lässt – im Browser bleibt der Link in der Adresse und im Verlauf. Aus dem Verlauf vergangener Plan-Tage öffnet
 sich das Rezept wie bisher je Portion.
-**Kochmodus** (V5.1 – bisher die Logik in `app/src/lib/cooking.ts`, der Bildschirm kommt mit Teil 2): `timeMentions`
+**Kochmodus** (V5.1; Timer und „Als gegessen abhaken“ kommen mit Teil 3 und 4): „👩‍🍳 Kochen“ im Rezept öffnet
+`/recipe/cook?id=<Rezept>` – aus dem Plan mit dem Platz (`&slot=…`) und, wenn das Rezept gerade auf „1 Portion“ steht, mit
+`&portion=1` (`cookHref`, `parseCookParams` in `app/src/lib/cooking.ts`). Vorab eine Übersicht aller Zutaten in den
+Mengen des Rezepts (für alle am Platz samt Resteverwertung, umschaltbar auf eine Portion) und der sonstigen Zutaten, dann
+ein Schritt je Seite in großer Schrift mit „Für diesen Schritt“: den Zutaten und Gewürzen, die er nennt, in denselben
+Mengen. Geblättert wird per Wischen (eine waagrechte Bildlaufleiste mit `pagingEnabled`, im Browser CSS-Scroll-Snap), mit
+„Weiter“ und „Zurück“ und im Browser mit den Pfeiltasten; Kopfzeile und Knöpfe folgen immer der Bildlaufposition
+(`pageAt`). Der Bildschirm bleibt an (`useKeepScreenOn` in `app/src/lib/useKeepScreenOn.ts` mit `expo-keep-awake`, in Expo
+Go enthalten; im Browser über die Wake-Lock-Schnittstelle, nach dem Verdecken des Tabs neu angefordert) – „🔆 Bildschirm
+bleibt an“ steht nur da, wenn das auch klappt. „✓ Fertig“ führt zurück ins Rezept.
+Die Logik dahinter: `timeMentions`
 findet die Zeitangaben eines Schritts in allen fünf Sprachen – „5 Minuten“, „10–12 minutes“ (der Timer nimmt die kürzere
 Zeit), „1 Std. 30 Min.“, „1 h 30“, „eine halbe Stunde“, „mezz'ora“, „media hora“ –, aber keine Temperaturen, Mengen, Tage
 oder „über Nacht“ und nichts über 12 Stunden. Mehrere Timer laufen gleichzeitig über ihre Endzeit (`startTimer`,
@@ -715,7 +727,8 @@ oder „über Nacht“ und nichts über 12 Stunden. Mehrere Timer laufen gleichz
 Sperren des Handys. `cookSteps` ordnet jedem Schritt die Zutaten zu, die er nennt, mit den Mengen, die das Rezept gerade
 zeigt (für alle am Platz im Plan oder eine Portion): über die Namen in der Sprache der Schritte (`stepsLanguage`),
 Einzahl und Mehrzahl, zusammengesetzte Wörter („Brot“ für Vollkornbrot, „Kartoffelwürfel“), Sammelwörter („Gemüse“) und
-Gewürze aus den sonstigen Zutaten. Im Katalog stehen so 99 % der Zutaten in mindestens einem Schritt.
+Gewürze aus den sonstigen Zutaten. Im Katalog stehen so 99 % der Zutaten in mindestens einem Schritt. Der Web-Rauchtest
+spielt den Kochmodus aus dem Plan mit Gästen durch (Mengen wie im Rezept, alle Arten zu blättern, Bildschirm an).
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
