@@ -769,7 +769,7 @@ Personen aus dem Fragebogen: Anteil im Vorrat (Durchschnitt über die Zutaten; a
 da), „3 von 5 Zutaten da“, bald Ablaufendes (höchstens 2 Tage wie „Bald verbrauchen“, auch Überfälliges) und was fehlt,
 in ganzen Packungen mit Richtpreis. Zuerst kommen Rezepte, die bald Ablaufendes verbrauchen, dann die übrigen, jeweils
 nach Anteil. Die Karte „Damit kannst du kochen“ im Vorrat zeigt davon bis zu sechs, die mindestens zur Hälfte da sind –
-nach dem Wocheneinkauf also nicht die geplanten Gerichte, sondern was mit den Resten der Packungen geht. Der
+nach dem Wocheneinkauf zählt sie also nur, was nach den geplanten Gerichten übrig bleibt. Der
 Web-Rauchtest legt alles Nicht-Vegane in den Vorrat: Mit „alles“ zeigt die Karte Vorschläge, vegan keine.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
