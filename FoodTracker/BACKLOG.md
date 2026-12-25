@@ -184,8 +184,9 @@ Ablaufendes nicht bis dahin hält, danach was sich auf der Einkaufsliste ändert
 Hinweis). Seit 25.12.2026, 23 Uhr ist **V5.2 Teil 3 fertig** (Teil 3b: Was erst nach dem Planen in den Vorrat kam, kauft
 die Einkaufsliste beim Einplanen und im Tagesdialog nicht noch einmal – das Gericht merkt sich, was es daraus nimmt, auch
 über spätere Änderungen, Gäste, Tauschen und „Rest der Woche neu berechnen“ hinweg). **Jetzt** weiter mit **Vorrang 5**
-(V5.2 Teil 4: „Fehlendes auf die Einkaufsliste“), dann Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“,
-unter „Aufgaben“);
+(V5.2 Teil 4: „Fehlendes auf die Einkaufsliste“ – vorher klären, warum `web:account` bei „Konto löschen“ scheitert, siehe
+„Ideen und Erkenntnisse“; Teil 4 bringt eine neue Art in den Abgleich), dann Vorrang 6, danach Aufgabe 15 („Daten auf
+diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -2732,6 +2733,14 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **`web:account` scheitert bei „Konto löschen“ (wackelig, schon vor V5.2 Teil 3b):** Nach dem Schritt „Platz für Fotos“
+  (Foto im Rezept speichern, „Zurück“ in den Plan, Tipp auf „Heute“, dann `goto /profile`) landet die Seite auf „/“
+  statt im Profil, und der Knopf „🗑️ Konto löschen“ fehlt (30 s). Mit Messpunkten nachgeprüft: Nach „Zurück“ steht `/plan`
+  in der Adresse, der Tipp auf den Tab „Heute“ ändert sie nicht, und 15 ms nach dem Laden von `/profile` steht „/“ da –
+  auf a9bb434 (vor Teil 3b) genauso: einmal bestanden, einmal derselbe Fehler; mit Teil 3b dreimal. Alle Schritte davor
+  (auch Plan, Gäste und „Rest der Woche“ im frischen Browser) bestehen. Klären, ob die App nach „Zurück“ aus dem Rezept
+  Adresse und Bildschirm verwechselt oder ob nur der Test zu schnell weiterklickt – vor V5.2 Teil 4 (neue Art im Abgleich,
+  die `web:account` Ende zu Ende prüfen soll). Gesehen bei V5.2 Teil 3b. (25.12.2026)
 - **Tauschen: Vorrat, den der Plan nicht kennt, auch für das neue Rezept:** Einplanen und Tagesdialog nehmen Vorrat, der
   erst nach dem Planen dazukam (V5.2 Teil 3b); Tauschen im Plan geht über den Planer und kauft für das neue Rezept ab der
   zweiten Woche alles ein (in Woche 1 rechnet der Planer mit dem Vorrat von heute und kennt ihn). Das getauschte
