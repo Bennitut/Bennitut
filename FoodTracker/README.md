@@ -481,7 +481,8 @@ Planer so, wie die App ihn ohne Server
 aufruft (mit den Einkaufslisten ist jedes Gericht kochbar), Neuplanen und Tauschen (Startdatum, fixierte Gerichte,
 Vergangenes und Gegessenes bleibt ohne 🔒, der Haken „Gegessen“ wandert mit dem Gericht), Änderungen einzelner Tage
 samt Gästen und doppelt gekochten Gerichten (jede Woche wird unabhängig nachgerechnet und ist kochbar, auch nach Serien
-zufälliger Änderungen; Reste kaufen nichts ein und hängen an ihrem Gericht),
+zufälliger Änderungen und nach Neuplanen, Tauschen und „Rest der Woche neu berechnen“; Reste kaufen nichts ein und
+hängen an ihrem Gericht, auch über eine Wochengrenze),
 die Übersetzungen (gleiche Platzhalter in allen Sprachen, kein doppeltes Emoji in Kartentiteln), die Rezepttexte
 je Sprache (Fallback auf Englisch, wann „Übersetzen“ erscheint, mit KI verbesserte Texte), die langen Rezeptlisten
 („Entdecken“ und Tauschen zeigen zuerst 30 Rezepte, Sortierung nach Bewertung), die Links beim Rezept-Import (Link in
@@ -519,7 +520,8 @@ eine nachgebaute Postgres-Datenbank im Speicher – kein Datenbank-Server nötig
 gleichzeitige Versuche mit dem Code, Umzug aus `users.json`), Community-Rezepte, Favoriten, Fotos, Sterne, Meldungen und
 Admin-Änderungen auf beiden Datenbanken (Fotos als Dateien, nur echte Bilder, Bilddateien verschwinden mit dem Foto,
 dem Rezept bzw. dem Konto, Übernahme ins Konto ohne Doppeltes, Umzug aus `community.json`, `feedback.json` und
-`recipe-overrides.json`), die Auslieferung der Bilder, Planer, KI-Anbieter mit nachgebautem Ollama (auch mit Schlüssel
+`recipe-overrides.json`), die Auslieferung der Bilder, Planer (auch doppelt gekochte Gerichte mit Resten über eine
+Wochengrenze und die Prüfung der Paare in `POST /api/plan`), KI-Anbieter mit nachgebautem Ollama (auch mit Schlüssel
 über die Weiterleitung `ollama:relay`: nur die nötigen Pfade, Laden ohne Prompt, nur mit Schlüssel, nichts davon an Ollama, Größengrenze, Ollama
 aus oder zu langsam, kein Schlüssel über http ins Internet; Modell vor der ersten Antwort mit eigenem Zeitlimit laden,
 nur einmal bei gleichzeitigen Anfragen, Grafikkarte oder Prozessor im Server-Fenster und in `/api/health`), CORS, den Dev-Login (nie über einen Proxy oder Tunnel),
@@ -709,9 +711,10 @@ Teil 3a): Steht danach eine andere Zahl im Fragebogen, ohne dass neu geplant wur
 auf …“ weiter mit der Zahl der Woche, und der Tagesdialog sagt, dass „Neu planen“ die neue übernimmt. Tauschen und „Rest
 der Woche neu berechnen“ planen ihre Wochen für die neue Zahl, die übrigen behalten ihre samt Gästen. Pläne von vor dem
 25.12.2026 ohne die Angabe nehmen die Zahl aus dem Fragebogen.
-**Vorkochen und Reste** (Backlog V5.3 Teil 1, in der App noch nicht sichtbar): „Doppelt kochen“ (`cookDouble` in
+**Vorkochen und Reste** (Backlog V5.3 Teile 1 und 2, in der App noch nicht sichtbar): „Doppelt kochen“ (`cookDouble` in
 `app/src/lib/dayEdit.ts`) kocht ein Gericht zugleich für einen späteren Platz – später am selben Tag oder bis drei Tage
-danach (`LEFTOVER_MAX_DAYS` in `app/src/lib/leftovers.ts`; im Kühlschrank halten Reste allgemein 2–3 Tage). Dort steht es
+danach (`LEFTOVER_MAX_DAYS` und `leftoverFits` in `server/src/planner/leftovers.ts`, für App und Planer gleich; im
+Kühlschrank halten Reste allgemein 2–3 Tage). Dort steht es
 als Reste (`PlannedMeal.leftoverOf`) mit derselben Portion je Person für alle am Platz; das Gericht merkt sich deren
 Portionen (`PlannedMeal.leftovers`). Die Einkaufsliste kauft sie beim Gericht mit ein, auch wenn die Reste in der nächsten
 Woche stehen; die Reste kaufen nichts, und ihr Tag zählt nicht für „verdirbt“. „Gegessen“ beim Gericht bucht beides aus
@@ -719,8 +722,20 @@ dem Vorrat, bei den Resten nichts; „Was kann ich damit kochen?“ verplant bei
 zeigt dort die Mengen für beide Mahlzeiten (`cookedPortions`). Ein Gericht am Platz der Reste fällt weg, beide sind
 fixiert, die Resteverwertung des Gerichts entfällt wie bei Gästen. Entfernen nimmt die Reste mit, Ersetzen kocht das neue
 Gericht doppelt, ersetzte oder entfernte Reste lassen das Gericht nur noch für sich kochen, Gäste bei den Resten lassen
-es mehr kochen; sind die Reste schon gegessen, bleibt das Gericht, wie es war. Planer, Neuplanen und Abgleich folgen in
-Teil 2.
+es mehr kochen; sind die Reste schon gegessen, bleibt das Gericht, wie es war. Der Planer (Teil 2) plant um fixierte Paare
+herum (`LockedMeal.leftovers` bzw. `leftoverOf`; gültig nur, wenn beide aufeinander zeigen, dasselbe Rezept haben und die
+Reste passen – `leftoverPairs`, sonst zwei eigene Gerichte): Das Gericht kauft für beide ein, die Reste nichts; sie haben
+die Portion je Person ihres Gerichts, die übrigen Gerichte ihres Tages gleichen die Kalorien aus, und die Resteverwertung
+lässt beide, wie sie sind. Über eine Wochengrenze kauft die Woche des Gerichts für beide ein; die Reste bekommen in ihrer
+Woche, was das Gericht für sie kocht – auch wenn seine Woche schon geplant war und bleibt. `POST /api/plan` nimmt die
+Angaben an und lehnt Paare ab, die keine sind (400). Pläne ohne Reste plant er genau wie bisher. „Neu planen“, Tauschen und
+„Rest der Woche neu berechnen“ geben beide als Paar an den Planer (`prepareReplan`, auch wenn der Plan heute beginnt).
+Fällt eines weg (vorbei, getauscht, Mahlzeit nicht mehr im Fragebogen), plant der Planer den anderen Platz wie üblich:
+Das Gericht bleibt fixiert und kocht nur für sich, der Platz der Reste ist frei, außer er ist vorbei oder gegessen.
+`linkLeftovers` hält danach auch Wochen stimmig, die dabei blieben – die Reste bekommen, was ihr Gericht jetzt für sie
+kocht; zeigt eines ins Leere, ist es ein eigenes Gericht, und die Einkaufsliste rechnet nach. Mit dem Konto übernimmt
+`readPlanRecord` beide Angaben nur als gültiges Paar. Der Verlauf merkt sich beim Gericht, wann es die Reste gab, und bei
+den Resten, von welchem Gericht sie sind (Datum und Mahlzeit, auch im Speicher und im Abgleich).
 **Das Rezept aus dem Plan** (V4.3 Teil 3b): Ein Tipp aufs Gericht im Plan, unter „Heute“ oder im Tagesdialog öffnet das
 Rezept mit seinem Platz (`/recipe/<id>?slot=2026-12-27:dinner`, Kalendertag und Mahlzeit; `plannedRecipeHref` in
 `app/src/lib/recipeAmounts.ts`). Die Zutaten stehen dann für alle, die dort essen: „Zutaten für 6 Person(en)“, darüber
