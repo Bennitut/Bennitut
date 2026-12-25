@@ -1,8 +1,9 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { Text } from "react-native";
+import { Text, View } from "react-native";
+import { PlanRecipeDialog } from "../components/PlanRecipeDialog";
 import { RecipeRow } from "../components/RecipeRow";
-import { Button, Card, Muted, Screen, ShowMore, useAppTheme } from "../components/ui";
+import { Button, Card, Chip, ChipRow, Muted, Screen, ShowMore, useAppTheme } from "../components/ui";
 import { useI18n } from "../lib/i18n";
 import { pantrySections, reservedMissing, type PantryRecipe } from "../lib/pantryRecipes";
 import { PAGE_SIZE, firstPage } from "../lib/recipeLists";
@@ -13,7 +14,7 @@ import { usePantryRecipes } from "../lib/usePantryRecipes";
  * „Was kann ich damit kochen?“ (Backlog V5.2 Teil 2): Rezepte mit dem, was im Vorrat ist und der Plan nicht mehr braucht –
  * oben die, die bald Ablaufendes verbrauchen, darunter die, für die das meiste schon da ist (lib/pantryRecipes.ts). Je
  * Rezept, wie viele Zutaten da sind, was bald abläuft, was fehlt und was im Vorrat für den Plan verplant ist. Ohne KI
- * und ohne Server.
+ * und ohne Server. „📅 Einplanen“ setzt einen Vorschlag an einen Tag des Plans (Teil 3, components/PlanRecipeDialog.tsx).
  */
 export default function LeftoversScreen() {
   const { colors } = useAppTheme();
@@ -24,6 +25,9 @@ export default function LeftoversScreen() {
   // Wie in „Entdecken“: zuerst 30 je Abschnitt, „Mehr anzeigen“ jeweils 30 weitere (jede Zeile lädt ein Foto).
   const [soonLimit, setSoonLimit] = useState(PAGE_SIZE);
   const [mostLimit, setMostLimit] = useState(PAGE_SIZE);
+  // Der Vorschlag, der gerade eingeplant wird (Teil 3). Er bleibt im Dialog, auch wenn er danach aus der Liste fällt –
+  // was der Plan jetzt braucht, ist verplant.
+  const [planning, setPlanning] = useState<PantryRecipe | null>(null);
 
   if (empty) {
     return (
@@ -47,13 +51,13 @@ export default function LeftoversScreen() {
       <Muted>{t("leftovers.intro", { n: settings.people })}</Muted>
       {soon.total > 0 ? (
         <Card title={t("leftovers.soonTitle")} icon="⏳" tint={colors.accentTint}>
-          <Rows entries={soon.shown} />
+          <Rows entries={soon.shown} onPlan={setPlanning} />
           <ShowMore shown={soon.shown.length} total={soon.total} onPress={() => setSoonLimit((n) => n + PAGE_SIZE)} />
         </Card>
       ) : null}
       {most.total > 0 ? (
         <Card title={t("leftovers.mostTitle")} icon="🧺">
-          <Rows entries={most.shown} />
+          <Rows entries={most.shown} onPlan={setPlanning} />
           <ShowMore shown={most.shown.length} total={most.total} onPress={() => setMostLimit((n) => n + PAGE_SIZE)} />
         </Card>
       ) : null}
@@ -62,24 +66,38 @@ export default function LeftoversScreen() {
           <Muted>{t("leftovers.none")}</Muted>
         </Card>
       ) : null}
+      <PlanRecipeDialog entry={planning} onClose={() => setPlanning(null)} />
     </Screen>
   );
 }
 
-/** Die Rezepte eines Abschnitts; ein Tipp öffnet das Rezept. */
-function Rows({ entries }: { entries: PantryRecipe[] }) {
+/**
+ * Die Rezepte eines Abschnitts; ein Tipp öffnet das Rezept. Darunter „📅 Einplanen“ – außerhalb der Zeile, damit nicht
+ * ein Knopf im anderen steckt (im Browser wären das verschachtelte Schaltflächen); bündig mit dem Namen neben dem Foto.
+ */
+function Rows({ entries, onPlan }: { entries: PantryRecipe[]; onPlan: (entry: PantryRecipe) => void }) {
   const { favoriteIds } = useStore();
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   return entries.map((entry) => (
-    <RecipeRow
-      key={entry.recipe.id}
-      recipe={entry.recipe}
-      favorite={favoriteIds.includes(entry.recipe.id)}
-      subtitle={t("pantry.coverage", { have: entry.have, total: entry.total })}
-      details={<Details entry={entry} />}
-    />
+    <View key={entry.recipe.id}>
+      <RecipeRow
+        recipe={entry.recipe}
+        favorite={favoriteIds.includes(entry.recipe.id)}
+        subtitle={t("pantry.coverage", { have: entry.have, total: entry.total })}
+        details={<Details entry={entry} />}
+      />
+      <View style={{ marginLeft: THUMB_INDENT, marginBottom: 6 }}>
+        <ChipRow>
+          <Chip label={t("leftovers.plan")} accessibilityLabel={t("leftovers.planA11y", { name: i18n.recipe(entry.recipe).name })} onPress={() => onPlan(entry)} />
+        </ChipRow>
+      </View>
+    </View>
   ));
 }
+
+/** Breite des Vorschaubilds (64) plus Abstand in der Zeile (8): So steht „📅 Einplanen“ unter dem Namen. */
+const THUMB_INDENT = 72;
 
 /** Unter dem Rezept: was bald abläuft, was fehlt und was im Vorrat für den Plan verplant ist. */
 function Details({ entry }: { entry: PantryRecipe }) {

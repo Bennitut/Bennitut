@@ -1,4 +1,4 @@
-import { Link, router } from "expo-router";
+import { Link, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
@@ -15,6 +15,7 @@ import { basePeople, peopleAt, replanWeek, type DayEditRefusal } from "../../lib
 import { useI18n } from "../../lib/i18n";
 import { aggregatePantry, today } from "../../lib/pantry";
 import { pastPlanDays, type PastMeal } from "../../lib/planHistory";
+import { parseDayParam } from "../../lib/planRecipe";
 import { planOptions } from "../../lib/profile";
 import { plannedRecipeHref } from "../../lib/recipeAmounts";
 import { PAGE_SIZE, firstPage } from "../../lib/recipeLists";
@@ -48,6 +49,25 @@ export default function PlanScreen() {
   // Tagesdialog (V4.2): Tag ab Planbeginn, dessen Gerichte gerade geändert werden.
   const [dayDialog, setDayDialog] = useState<number | null>(null);
   const loading = progress !== null;
+  // „📅 Im Plan ansehen“ nach dem Einplanen (V5.2 Teil 3, `?date=<Kalendertag>&open=<Zeitpunkt>`): die Woche des Tages
+  // und – heute und später – sein Tagesdialog. `open` ist jedes Mal ein anderer Wert, damit derselbe Tag auch ein zweites
+  // Mal aufgeht (Muster „Zustand an Eingaben anpassen“ wie `?add=` im Vorrat); erst, wenn der Plan geladen ist.
+  const { date: openDate, open: openAt } = useLocalSearchParams<{ date?: string; open?: string }>();
+  const [openHandled, setOpenHandled] = useState<string | undefined>(undefined);
+  if (openAt && openAt !== openHandled && plan) {
+    setOpenHandled(openAt);
+    const day = parseDayParam(openDate, plan);
+    if (day !== null) {
+      setShowHistory(false);
+      setSelectedWeek(weekOfDay(day));
+      if (day >= todayIndex) setDayDialog(day);
+    }
+  }
+  const closeDayDialog = () => {
+    setDayDialog(null);
+    // Sonst öffnet ein Neuladen im Browser den Tag noch einmal.
+    if (openAt) router.setParams({ date: undefined, open: undefined });
+  };
 
   const options = planOptions(settings);
 
@@ -450,7 +470,7 @@ export default function PlanScreen() {
         );
       })}
 
-      <DayDialog day={dayDialog} onClose={() => setDayDialog(null)} onReplanWeek={replanRestOfWeek} replanning={loading} />
+      <DayDialog day={dayDialog} onClose={closeDayDialog} onReplanWeek={replanRestOfWeek} replanning={loading} />
 
       <Modal visible={swap !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSwap(null)}>
         <View style={[styles.screen, { padding: 16, gap: 12 }]}>

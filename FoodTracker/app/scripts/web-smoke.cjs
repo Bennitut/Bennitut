@@ -19,7 +19,9 @@
 //                                     # Timer: Starten, Anhalten, „+1 Min.“, Ton und Vibration beim Ablauf, Wiederholung
 //                                     # nach 10 Sekunden, Ruhe nach dem Beenden, klingelt auch im Rezept; „Als gegessen
 //                                     # abhaken“ am Ende: aus dem Plan wie „Gegessen“ im Plan, sonst eine Portion
-//                                     # ins Tagebuch), zuletzt „Bald verfügbar“
+//                                     # ins Tagebuch), „Was kann ich damit kochen?“ (Abschnitte, Wege dorthin, leerer
+//                                     # Vorrat) mit „📅 Einplanen“ (Tag und Mahlzeit, Warnung bei bald Ablaufendem, die
+//                                     # Einkaufsliste rechnet nach, „Im Plan ansehen“), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
@@ -1533,7 +1535,9 @@ async function main() {
         let card = heading;
         while (card && !card.querySelector('[role="button"]')) card = card.parentElement;
         const buttons = card ? [...card.querySelectorAll('[role="button"]')].map((b) => b.innerText.trim()) : [];
-        return heading ? { rows: buttons.filter((b) => !/^Mehr anzeigen/.test(b)), more: buttons.find((b) => /^Mehr anzeigen/.test(b)) ?? null } : null;
+        // „📅 Einplanen“ unter jeder Zeile (V5.2 Teil 3) ist keine Rezeptzeile.
+        const rows = buttons.filter((b) => !/^Mehr anzeigen/.test(b) && b !== "📅 Einplanen");
+        return heading ? { rows, more: buttons.find((b) => /^Mehr anzeigen/.test(b)) ?? null } : null;
       }, title);
     const coverage = (row) => (/(\d+) von (\d+) Zutaten da/.exec(row) ?? []).slice(1).map(Number);
     const flat = (row) => row.replace(/\s*\n\s*/g, " | ");
@@ -1656,6 +1660,198 @@ async function main() {
     );
   } catch (e) {
     failures.push(`Was kann ich damit kochen?: ${e.message.split("\n")[0]}`);
+  }
+
+  // „📅 Einplanen“ (V5.2 Teil 3): Ohne Plan sagt der Dialog, dass es erst einen Plan braucht, und führt in den Plan. Mit
+  // Plan (Mittag- und Abendessen, Frühstück nicht geplant): Tage ab heute (erst 7, „Weitere Tage“ zeigt den Rest des
+  // Monats), „Heute“ vorausgewählt; bei einem Rezept mit Feta, der heute verbraucht werden muss, warnt „Morgen“. Morgens
+  // „＋ Hinzufügen“, mittags „⇄ Ersetzen“: Das Rezept steht danach im Plan (fixiert), alle anderen Gerichte wie vorher,
+  // und die Bestätigung nennt genau die Packungen, um die sich die Einkaufslisten geändert haben. „📅 Im Plan ansehen“
+  // öffnet im Plan den Tagesdialog des Tages (danach ohne `date` in der Adresse); ein zweites Einplanen zeigt „Steht
+  // schon im Plan“. Hell und dunkel ohne Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("smoke/planRecipeSeeded")) return;
+      localStorage.setItem("smoke/planRecipeSeeded", "1");
+      const day = (offset) => {
+        const d = new Date();
+        d.setDate(d.getDate() + offset);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      };
+      const pantry = [
+        ["feta", 100000, -7], // heute verbrauchen
+        ["spinat", 100000, -3], // hält noch 1 Tag
+        ...["nudeln", "zwiebel", "knoblauch", "eier", "reis", "kartoffeln"].map((id) => [id, 100000, 0]),
+      ];
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({
+          deviceId: "smoke-device-plan-recipe",
+          settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 2, mealTypes: ["lunch", "dinner"] },
+          pantry: pantry.map(([ingredientId, amount, offset]) => ({ ingredientId, amount, addedAt: day(offset) })),
+        }),
+      );
+    });
+    const p = await ctx.newPage();
+    watch(p, "Einplanen");
+    const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const dialog = p.getByRole("dialog");
+    const key = (m) => `${m.day}:${m.mealType}`;
+    const meals = (plan) => plan.weeks.flatMap((w) => w.meals);
+    /** Packungen je Woche und Zutat, die zwischen zwei Plänen dazukommen (+) bzw. wegfallen (−) – unabhängig von der App gerechnet. */
+    const packDiff = (a, b) => {
+      const out = [];
+      for (let w = 0; w < Math.max(a.weeks.length, b.weeks.length); w++) {
+        const packs = (plan) => new Map((plan.weeks[w]?.shoppingList ?? []).map((i) => [i.ingredientId, i.packs]));
+        const [old, now] = [packs(a), packs(b)];
+        for (const id of new Set([...old.keys(), ...now.keys()])) {
+          const d = (now.get(id) ?? 0) - (old.get(id) ?? 0);
+          if (d !== 0) out.push({ week: w + 1, id, d });
+        }
+      }
+      return out;
+    };
+    /** Die Bestätigung passt zu den Änderungen: „bleibt gleich“ oder je Woche „dazu“ bzw. „nicht mehr nötig“ mit so vielen Zeilen und Packungen. */
+    const checkShopping = async (diff, what) => {
+      const text = await dialog.innerText();
+      if (diff.length === 0) {
+        if (!text.includes("🛒 Die Einkaufsliste bleibt gleich.")) throw new Error(`${what}: „bleibt gleich“ fehlt, Dialog: ${text.replace(/\s*\n\s*/g, " | ")}`);
+        return;
+      }
+      for (const week of new Set(diff.map((c) => c.week))) {
+        for (const [label, sign] of [["dazu", 1], ["nicht mehr nötig", -1]]) {
+          const want = diff.filter((c) => c.week === week && Math.sign(c.d) === sign);
+          const line = text.split("\n").find((l) => l.startsWith(`🛒 Woche ${week} – ${label}: `)) ?? "";
+          const packs = [...line.matchAll(/\((\d+) × /g)].map((m) => Number(m[1])).sort();
+          const expected = want.map((c) => Math.abs(c.d)).sort();
+          if (JSON.stringify(packs) !== JSON.stringify(expected)) throw new Error(`${what}: Woche ${week} „${label}“ zeigt ${JSON.stringify(packs)} Packungen statt ${JSON.stringify(expected)} („${line}“)`);
+        }
+      }
+    };
+    const SOON = "Verbraucht, was bald abläuft";
+    const rowsOf = (title) =>
+      p.evaluate((title) => {
+        const heading = [...document.querySelectorAll("div")].find((el) => el.childElementCount === 0 && el.textContent === title);
+        let card = heading;
+        while (card && !card.querySelector('[role="button"]')) card = card.parentElement;
+        return card ? [...card.querySelectorAll('[role="button"]')].map((b) => b.innerText.trim()).filter((b) => !/^Mehr anzeigen/.test(b) && b !== "📅 Einplanen") : [];
+      }, title);
+
+    // Ohne Plan: Hinweis und „📅 Zum Plan“.
+    await p.goto(site + "/leftovers", { waitUntil: "networkidle" });
+    await p.getByText(SOON, { exact: true }).waitFor({ timeout: 10_000 });
+    // Für Screenreader heißt jeder Knopf „<Rezept> einplanen“, zu sehen ist „📅 Einplanen“.
+    const planChips = p.getByRole("button", { name: / einplanen$/ });
+    const chips = await planChips.count();
+    const visible = await p.getByText("📅 Einplanen", { exact: true }).count();
+    const rowCount = (await rowsOf(SOON)).length + (await rowsOf("Das meiste ist schon da")).length;
+    if (chips !== rowCount || visible !== rowCount) throw new Error(`${chips}× „… einplanen“ (${visible}× „📅 Einplanen“ zu sehen) bei ${rowCount} Rezepten`);
+    await planChips.first().click();
+    await dialog.getByText(/^Einplanen geht, sobald du einen Monatsplan hast\./).waitFor({ timeout: 5_000 });
+    await dialog.getByRole("button", { name: "📅 Zum Plan", exact: true }).click();
+    await p.waitForURL((url) => url.pathname === `${base}/plan`, { timeout: 10_000 });
+    await p.getByText("Monatsplan erstellen", { exact: true }).last().click();
+    await p.getByText(/^Woche 1/).first().waitFor({ timeout: 60_000 });
+    const planned = await saved();
+    if (meals(planned.plan).some((m) => m.mealType === "breakfast")) throw new Error("Plan ohne Frühstück hat doch eins");
+
+    // Ein Rezept mit Feta (heute verbrauchen) einplanen: zuerst die Tage.
+    await p.goto(site + "/leftovers", { waitUntil: "networkidle" });
+    await p.getByText(SOON, { exact: true }).waitFor({ timeout: 10_000 });
+    const row = (await rowsOf(SOON)).find((r) => r.includes("Feta heute verbrauchen"));
+    if (!row) throw new Error("Kein Vorschlag mit „Feta heute verbrauchen“");
+    const name = row.split("\n")[0].trim();
+    await p.getByRole("button", { name: `${name} einplanen`, exact: true }).click();
+    await dialog.getByText(`📅 ${name} einplanen`, { exact: true }).waitFor({ timeout: 5_000 });
+    const dayChips = async () => (await dialog.getByRole("button").allInnerTexts()).filter((t) => /^(Heute|Morgen|[A-Z][a-z]\., \d+\.\d+\.)$/.test(t.trim()));
+    const first = await dayChips();
+    if (first.length !== 7 || first[0] !== "Heute" || first[1] !== "Morgen") throw new Error(`Tage zuerst: ${JSON.stringify(first)}`);
+    const pressed = (label) => dialog.getByRole("button", { name: label, exact: true }).getAttribute("aria-pressed");
+    if ((await pressed("Heute")) !== "true") throw new Error("„Heute“ ist nicht vorausgewählt");
+    const spoils = dialog.getByText(/^⚠️ Hält nicht bis dahin: .*Feta/);
+    if (await spoils.count()) throw new Error("Warnung schon für heute");
+    await dialog.getByRole("button", { name: "Morgen", exact: true }).click();
+    await spoils.waitFor({ timeout: 5_000 });
+    // Morgens ist frei (＋ Hinzufügen), mittags und abends steht ein Gericht (⇄ Ersetzen).
+    // Die Knöpfe heißen für Screenreader „Frühstück: Hinzufügen“ usw.; zu sehen ist „＋ Hinzufügen“ bzw. „⇄ Ersetzen“.
+    const slotButtons = () => dialog.getByRole("button", { name: /^(Frühstück|Mittagessen|Abendessen): (Hinzufügen|Ersetzen)$/ });
+    const actions = (await slotButtons().allInnerTexts()).map((t) => t.trim());
+    if (JSON.stringify(actions) !== JSON.stringify(["＋ Hinzufügen", "⇄ Ersetzen", "⇄ Ersetzen"])) throw new Error(`Morgen: ${JSON.stringify(actions)}`);
+    await dialog.getByText("Frühstück – nicht geplant", { exact: true }).waitFor({ timeout: 5_000 });
+    for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Einplanen light: Kontrast ${low}`);
+    if (screens) await p.screenshot({ path: path.join(screens, "30-einplanen-hell.jpg"), type: "jpeg", quality: 75 });
+    // „Weitere Tage“ zeigt den Rest des Plans; „Morgen“ bleibt gewählt.
+    const days = planned.plan.weeks.reduce((n, w) => n + w.days, 0);
+    await dialog.getByRole("button", { name: `Weitere Tage (${days - 7})`, exact: true }).click();
+    if ((await dayChips()).length !== days) throw new Error(`Nach „Weitere Tage“ ${(await dayChips()).length} statt ${days} Tage`);
+    if ((await pressed("Morgen")) !== "true") throw new Error("Nach „Weitere Tage“ ist „Morgen“ nicht mehr gewählt");
+
+    // Hinzufügen: Frühstück morgen.
+    const before = (await saved()).plan;
+    await dialog.getByRole("button", { name: "Frühstück: Hinzufügen", exact: true }).click();
+    await dialog.getByText(`✓ Eingeplant: ${name} – Frühstück, `, { exact: false }).waitFor({ timeout: 5_000 });
+    const added = (await saved()).plan;
+    // Der Plan beginnt heute: Morgen ist Tag 1.
+    const tomorrow = 1;
+    const at = meals(added).find((m) => key(m) === `${tomorrow}:breakfast`);
+    if (!at || !at.locked || at.recipeName !== name) throw new Error(`Frühstück morgen: ${JSON.stringify(at)}`);
+    const changedElsewhere = (a, b, slot) => meals(a).filter((m) => key(m) !== slot && JSON.stringify(meals(b).find((n) => key(n) === key(m))) !== JSON.stringify(m)).map(key);
+    if (changedElsewhere(before, added, `${tomorrow}:breakfast`).length) throw new Error(`Hinzufügen ändert auch ${changedElsewhere(before, added, `${tomorrow}:breakfast`).join(", ")}`);
+    if (meals(added).length !== meals(before).length + 1) throw new Error(`${meals(added).length} statt ${meals(before).length + 1} Gerichte`);
+    const addDiff = packDiff(before, added);
+    await checkShopping(addDiff, "Hinzufügen");
+    for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Eingeplant light: Kontrast ${low}`);
+    await p.emulateMedia({ colorScheme: "dark" });
+    await p.waitForTimeout(400);
+    for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Eingeplant dark: Kontrast ${low}`);
+    if (screens) await p.screenshot({ path: path.join(screens, "31-eingeplant-dunkel.jpg"), type: "jpeg", quality: 75 });
+    await p.emulateMedia({ colorScheme: "light" });
+
+    // „📅 Im Plan ansehen“: Tagesdialog des Tages mit dem Rezept zum Frühstück; nach dem Schließen ohne `date`.
+    await dialog.getByRole("button", { name: "📅 Im Plan ansehen", exact: true }).click();
+    await p.waitForURL((url) => url.pathname === `${base}/plan` && url.searchParams.has("date"), { timeout: 10_000 });
+    const dayDialog = p.getByRole("dialog");
+    await dayDialog.getByText("Rest der Woche neu berechnen", { exact: false }).first().waitFor({ timeout: 10_000 });
+    const dayText = await dayDialog.innerText();
+    const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (!new RegExp(`Frühstück · 🔒[^\\n]*\\n${literal(name)}\\n`).test(dayText)) throw new Error(`Tagesdialog ohne ${name} zum Frühstück: ${dayText.slice(0, 200).replace(/\s*\n\s*/g, " | ")}`);
+    await dayDialog.getByRole("button", { name: "Schließen", exact: true }).click();
+    await p.waitForTimeout(500);
+    if (/[?&](date|open)=/.test(p.url())) throw new Error(`Nach dem Schließen steht noch „date“ in der Adresse: ${p.url()}`);
+    await p.reload({ waitUntil: "networkidle" });
+    await p.waitForTimeout(500);
+    if (await p.getByRole("dialog").count()) throw new Error("Nach dem Neuladen öffnet der Tagesdialog wieder");
+
+    // Ersetzen: dasselbe Rezept heute mittags; danach steht es dort, und ein zweites Einplanen zeigt „Steht schon im Plan“.
+    await p.goto(site + "/leftovers", { waitUntil: "networkidle" });
+    await p.getByText(SOON, { exact: true }).waitFor({ timeout: 10_000 });
+    const again = p.getByRole("button", { name: `${name} einplanen`, exact: true });
+    if (!(await again.count())) throw new Error(`${name} fehlt nach dem Einplanen in den Vorschlägen`);
+    await again.click();
+    const lunchBefore = (await saved()).plan;
+    const oldLunch = meals(lunchBefore).find((m) => key(m) === "0:lunch");
+    await dialog.getByRole("button", { name: "Mittagessen: Ersetzen", exact: true }).click();
+    await dialog.getByText(/^✓ Eingeplant: .* – Mittagessen, /).waitFor({ timeout: 5_000 });
+    const lunchAfter = (await saved()).plan;
+    const lunch = meals(lunchAfter).find((m) => key(m) === "0:lunch");
+    if (lunch?.recipeId === oldLunch?.recipeId || !lunch?.locked) throw new Error(`Mittagessen heute: ${oldLunch?.recipeId} → ${lunch?.recipeId}`);
+    if (changedElsewhere(lunchBefore, lunchAfter, "0:lunch").length) throw new Error(`Ersetzen ändert auch ${changedElsewhere(lunchBefore, lunchAfter, "0:lunch").join(", ")}`);
+    await dialog.getByText(/^Statt .+\.$/).waitFor({ timeout: 5_000 });
+    const replaceDiff = packDiff(lunchBefore, lunchAfter);
+    await checkShopping(replaceDiff, "Ersetzen");
+    await dialog.getByRole("button", { name: "Fertig", exact: true }).click();
+    await again.click();
+    await dialog.getByText("✓ Steht schon im Plan", { exact: true }).waitFor({ timeout: 5_000 });
+    const todayActions = (await slotButtons().allInnerTexts()).map((t) => t.trim());
+    if (JSON.stringify(todayActions) !== JSON.stringify(["＋ Hinzufügen", "⇄ Ersetzen"])) throw new Error(`Heute nach dem Ersetzen: ${JSON.stringify(todayActions)}`);
+    await ctx.close();
+    console.log(
+      `Einplanen: ohne Plan Hinweis und Weg zum Plan; ${days} Tage (erst 7), Warnung „Hält nicht bis dahin: Feta“ für morgen; „${name}“ morgens hinzugefügt (Einkaufsliste: ${addDiff.length ? addDiff.map((c) => `W${c.week} ${c.id} ${c.d > 0 ? "+" : ""}${c.d}`).join(", ") : "gleich"}) und mittags ersetzt (${replaceDiff.length ? replaceDiff.map((c) => `W${c.week} ${c.id} ${c.d > 0 ? "+" : ""}${c.d}`).join(", ") : "gleich"}), sonst nichts geändert; „Im Plan ansehen“ öffnet den Tagesdialog; „Steht schon im Plan“; Kontrast hell und dunkel.`,
+    );
+  } catch (e) {
+    failures.push(`Einplanen: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“
