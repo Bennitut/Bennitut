@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   addTime,
+  cookEaten,
   cookHref,
   cookSteps,
   dueTimers,
@@ -22,8 +23,8 @@ import {
 import { INGREDIENTS, RECIPES } from "../src/lib/catalog";
 import { portionAmounts } from "../src/lib/recipeAmounts";
 import { localizeRecipe, stepsLanguage } from "../src/lib/recipeText";
-import type { Ingredient, Recipe } from "../src/lib/types";
-import { recipe } from "./fixtures";
+import type { Ingredient, MonthPlan, PlannedMeal, Recipe } from "../src/lib/types";
+import { ingredient, meal, recipe } from "./fixtures";
 
 // V5.1 Teil 1: Logik für den Kochmodus – Zeitangaben in den Schritten werden zu Timern, jeder Schritt kennt seine
 // Zutaten (mit den Mengen, die das Rezept gerade zeigt), mehrere Timer laufen gleichzeitig über ihre Endzeit.
@@ -493,5 +494,85 @@ describe("Kochmodus: Seite zur Bildlaufposition", () => {
     assert.equal(pageAt(500, 0, 5), 0);
     assert.equal(pageAt(Number.NaN, 390, 5), 0);
     assert.equal(pageAt(390, 390, 0), 0);
+  });
+});
+
+// V5.1 Teil 4: „Als gegessen abhaken“ am Ende des Kochmodus – aus dem Plan geöffnet wie „Gegessen“ im Plan (eine Portion
+// ins Tagebuch, die Zutaten für alle am Platz aus dem Vorrat), sonst eine Portion des Rezepts ins Tagebuch.
+
+describe("Kochmodus: „Als gegessen abhaken“", () => {
+  const ingredients = new Map<string, Ingredient>([
+    ["linsen", ingredient({ id: "linsen", nutrients: { kcal: 100, protein: 2, carbs: 20, fat: 1 } })],
+    ["ei", ingredient({ id: "ei", unit: "stk", nutrients: { kcal: 33.3, protein: 1.23, carbs: 5.55, fat: 0.07 } })],
+  ]);
+  const lentils = recipe({ id: "linsen", mealTypes: ["dinner"], ingredients: [{ ingredientId: "linsen", amount: 80 }, { ingredientId: "ei", amount: 1.5 }] });
+  const dinner: PlannedMeal = meal({
+    recipeId: "linsen",
+    day: 4,
+    mealType: "dinner",
+    portions: 6.6,
+    nutrientsPerPortion: { kcal: 612, protein: 30.5, carbs: 80, fat: 12.3 },
+    extras: [{ ingredientId: "linsen", unit: "g", amount: 50 }],
+  });
+  const plan: MonthPlan = {
+    startDate: "2026-12-23",
+    weeks: [
+      {
+        meals: [dinner, meal({ recipeId: "anderes", day: 5, mealType: "dinner", portions: 2 })],
+        shoppingList: [],
+        totalPrice: 0,
+        wasteRatio: 0,
+        unusedPantry: [],
+        dailyKcalPerPerson: [],
+        spoilageWarnings: [],
+        startDay: 0,
+        days: 7,
+        endPantry: [],
+        people: 2,
+      },
+    ],
+  };
+  const slot = { date: "2026-12-27", mealType: "dinner" } as const;
+
+  it("aus dem Plan: das Gericht am Platz mit den Nährwerten einer Portion laut Plan – wie „Gegessen“ im Plan", () => {
+    assert.deepEqual(cookEaten({ plan, slot, recipe: lentils, ingredients, eaten: [] }), {
+      kind: "plan",
+      meal: dinner,
+      nutrients: { kcal: 612, protein: 30.5, carbs: 80, fat: 12.3 },
+      done: false,
+    });
+  });
+
+  it("aus dem Plan: schon gegessen, wenn das Gericht im Plan abgehakt ist", () => {
+    const result = cookEaten({ plan, slot, recipe: lentils, ingredients, eaten: ["0:breakfast", "4:dinner"] });
+    assert.equal(result.kind, "plan");
+    assert.equal(result.kind === "plan" && result.done, true);
+    // Ein anderes Gericht ist abgehakt, nicht dieses.
+    const other = cookEaten({ plan, slot, recipe: lentils, ingredients, eaten: ["5:dinner"] });
+    assert.equal(other.kind === "plan" && other.done, false);
+  });
+
+  it("ohne Plan: eine Portion mit den Nährwerten des Rezepts, gerundet wie im Plan", () => {
+    // 80 g Linsen: 80 kcal, 1,6 g Eiweiß, 16 g Kohlenhydrate, 0,8 g Fett; 1,5 Eier: 49,95 kcal, 1,845 g, 8,325 g, 0,105 g.
+    assert.deepEqual(cookEaten({ plan: null, slot: null, recipe: lentils, ingredients, eaten: [] }), {
+      kind: "portion",
+      nutrients: { kcal: 130, protein: 3.4, carbs: 24.3, fat: 0.9 },
+    });
+    assert.equal(cookEaten({ plan, slot: null, recipe: lentils, ingredients, eaten: [] }).kind, "portion");
+  });
+
+  it("steht am Platz inzwischen ein anderes Gericht oder liegt der Tag nicht im Plan: eine Portion, nichts im Plan abhaken", () => {
+    const swapped = { date: "2026-12-28", mealType: "dinner" } as const;
+    assert.equal(cookEaten({ plan, slot: swapped, recipe: lentils, ingredients, eaten: [] }).kind, "portion");
+    assert.equal(cookEaten({ plan, slot: { date: "2027-02-01", mealType: "dinner" }, recipe: lentils, ingredients, eaten: [] }).kind, "portion");
+    assert.equal(cookEaten({ plan: null, slot, recipe: lentils, ingredients, eaten: ["4:dinner"] }).kind, "portion");
+  });
+
+  it("Zutaten, die die App nicht kennt, zählen nicht – nie NaN im Tagebuch", () => {
+    const unknown = recipe({ id: "fremd", ingredients: [{ ingredientId: "gibtsnicht", amount: 100 }] });
+    assert.deepEqual(cookEaten({ plan: null, slot: null, recipe: unknown, ingredients, eaten: [] }), {
+      kind: "portion",
+      nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+    });
   });
 });

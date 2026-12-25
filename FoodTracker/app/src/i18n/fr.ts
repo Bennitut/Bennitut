@@ -319,6 +319,12 @@ export const fr: Dictionary = {
     timerDone: "⏰ Temps écoulé",
     timerPaused: "En pause",
     timerHint: "Les minuteurs ne sonnent que si l'appli est ouverte – pas quand le téléphone est verrouillé ni dans une autre appli.",
+    eatenTitle: "Bon appétit !",
+    markEaten: "✓ Marquer comme mangé",
+    eatenPlanHint: "Ajoute une portion ({kcal} kcal) à votre journal et retire des provisions les ingrédients pour {people} personne(s) – comme « Mangé » dans le menu.",
+    eatenPlanDone: "✓ Coché dans le menu : une portion est dans votre journal, les ingrédients sont retirés des provisions.",
+    eatenPortionHint: "Ajoute une portion ({kcal} kcal) à votre journal. Les provisions restent inchangées.",
+    eatenPortionDone: "✓ Une portion est dans votre journal. Vous pouvez la supprimer sous « Aujourd'hui ».",
   },
   editor: {
     photo: "Photo",

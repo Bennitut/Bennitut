@@ -319,6 +319,12 @@ export const it: Dictionary = {
     timerDone: "⏰ Tempo scaduto",
     timerPaused: "In pausa",
     timerHint: "I timer suonano solo mentre l'app è aperta, non con il telefono bloccato né in un'altra app.",
+    eatenTitle: "Buon appetito!",
+    markEaten: "✓ Segna come mangiato",
+    eatenPlanHint: "Aggiunge una porzione ({kcal} kcal) al diario e toglie dalla dispensa gli ingredienti per {people} persona/e, come «Mangiato» nel piano.",
+    eatenPlanDone: "✓ Spuntato nel piano: una porzione è nel diario e gli ingredienti sono stati tolti dalla dispensa.",
+    eatenPortionHint: "Aggiunge una porzione ({kcal} kcal) al diario. La dispensa resta com'è.",
+    eatenPortionDone: "✓ Una porzione è nel diario. Puoi eliminarla in «Oggi».",
   },
   editor: {
     photo: "Foto",

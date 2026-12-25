@@ -319,6 +319,12 @@ export const en: Dictionary = {
     timerDone: "⏰ Time's up",
     timerPaused: "Paused",
     timerHint: "Timers only ring while the app is open – not when your phone is locked or you're in another app.",
+    eatenTitle: "Enjoy your meal!",
+    markEaten: "✓ Mark as eaten",
+    eatenPlanHint: "Adds one serving ({kcal} kcal) to your diary and takes the ingredients for {people} person(s) out of your pantry – just like “Eaten” in the plan.",
+    eatenPlanDone: "✓ Checked off in your plan: one serving is in your diary, and the ingredients are out of your pantry.",
+    eatenPortionHint: "Adds one serving ({kcal} kcal) to your diary. Your pantry stays as it is.",
+    eatenPortionDone: "✓ One serving is in your diary. You can delete it under “Today”.",
   },
   editor: {
     photo: "Photo",

@@ -62,11 +62,9 @@ export function plannedRecipeHref(startDate: string, meal: Pick<PlannedMeal, "re
  * nicht kennen. null, wenn es den Platz nicht gibt oder dort ein anderes Gericht steht – dann wie bisher je Portion.
  */
 export function plannedAmounts(plan: MonthPlan | null, ref: PlanSlotRef | null, recipe: Recipe, people: number): PlannedAmounts | null {
-  if (!plan || !ref) return null;
-  const day = daysBetween(plan.startDate, ref.date);
-  const week = plan.weeks.find((w) => day >= w.startDay && day < w.startDay + w.days);
-  const meal = week?.meals.find((m) => m.day === day && m.mealType === ref.mealType);
-  if (!meal || meal.recipeId !== recipe.id || !(meal.portions > 0)) return null;
+  const meal = plannedMealAt(plan, ref, recipe.id);
+  if (!plan || !ref || !meal) return null;
+  const { day } = meal;
 
   const extras = new Map<string, number>();
   for (const e of meal.extras) extras.set(e.ingredientId, (extras.get(e.ingredientId) ?? 0) + e.amount);
@@ -79,6 +77,18 @@ export function plannedAmounts(plan: MonthPlan | null, ref: PlanSlotRef | null, 
   for (const [ingredientId, extra] of extras) lines.push({ ingredientId, amount: round1(extra), extra: round1(extra) });
 
   return { date: ref.date, day, mealType: ref.mealType, people: peopleAt(plan, { day, mealType: ref.mealType }, people), portions: meal.portions, lines };
+}
+
+/**
+ * Das Gericht am Platz, wenn dort dieses Rezept mit Portionen steht – für die Mengen oben und für „Als gegessen abhaken“
+ * im Kochmodus (V5.1 Teil 4). null, wenn es den Platz nicht gibt oder dort inzwischen ein anderes Gericht steht.
+ */
+export function plannedMealAt(plan: MonthPlan | null, ref: PlanSlotRef | null, recipeId: string): PlannedMeal | null {
+  if (!plan || !ref) return null;
+  const day = daysBetween(plan.startDate, ref.date);
+  const week = plan.weeks.find((w) => day >= w.startDay && day < w.startDay + w.days);
+  const meal = week?.meals.find((m) => m.day === day && m.mealType === ref.mealType);
+  return meal && meal.recipeId === recipeId && meal.portions > 0 ? meal : null;
 }
 
 /** Eine Portion: die Mengen des Rezepts. */

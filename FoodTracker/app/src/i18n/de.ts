@@ -319,6 +319,12 @@ export const de = {
     timerDone: "⏰ Abgelaufen",
     timerPaused: "Angehalten",
     timerHint: "Timer klingeln nur, solange die App offen ist – nicht bei gesperrtem Handy oder in einer anderen App.",
+    eatenTitle: "Guten Appetit!",
+    markEaten: "✓ Als gegessen abhaken",
+    eatenPlanHint: "Trägt eine Portion ({kcal} kcal) ins Tagebuch ein und bucht die Zutaten für {people} Person(en) aus dem Vorrat – wie „Gegessen“ im Plan.",
+    eatenPlanDone: "✓ Im Plan abgehakt: Eine Portion steht im Tagebuch, die Zutaten sind aus dem Vorrat gebucht.",
+    eatenPortionHint: "Trägt eine Portion ({kcal} kcal) ins Tagebuch ein. Der Vorrat bleibt, wie er ist.",
+    eatenPortionDone: "✓ Eine Portion steht im Tagebuch. Unter „Heute“ lässt sie sich wieder löschen.",
   },
   editor: {
     photo: "Foto",

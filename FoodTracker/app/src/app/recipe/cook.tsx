@@ -16,6 +16,7 @@ import { Button, Card, Chip, ChipRow, Muted, ProgressBar, Screen, useAppTheme } 
 import { communityCache } from "../../lib/communityCache";
 import {
   addTime,
+  cookEaten,
   cookSteps,
   formatTimer,
   pageAt,
@@ -34,10 +35,11 @@ import { cookTimers } from "../../lib/cookTimers";
 import { formatDay } from "../../lib/dates";
 import { ingredientEmoji } from "../../lib/emoji";
 import { useI18n } from "../../lib/i18n";
-import { plannedAmounts, portionAmounts, type AmountLine } from "../../lib/recipeAmounts";
+import { plannedAmounts, portionAmounts, type AmountLine, type PlanSlotRef } from "../../lib/recipeAmounts";
 import { stepsLanguage } from "../../lib/recipeText";
 import { useStore } from "../../lib/store";
 import { prepareAlarm } from "../../lib/timerAlarm";
+import type { Recipe } from "../../lib/types";
 import { useCookTimers } from "../../lib/useCookTimers";
 import { useKeepScreenOn } from "../../lib/useKeepScreenOn";
 
@@ -177,12 +179,54 @@ function TimerBar({ timers, now, onGoTo, onChange }: { timers: CookTimer[]; now:
 }
 
 /**
+ * „Als gegessen abhaken“ am Ende des Kochmodus (V5.1 Teil 4, lib/cooking.ts: cookEaten): aus dem Plan geöffnet wie
+ * „Gegessen“ im Plan – eine Portion ins Tagebuch, die Zutaten für alle am Platz aus dem Vorrat –, sonst eine Portion des
+ * Rezepts ins Tagebuch. Ein Tipp bucht einmal; danach steht da, was gebucht ist.
+ */
+function EatenCard({ recipe, name, slot, people }: { recipe: Recipe; name: string; slot: PlanSlotRef | null; people: number }) {
+  const { colors, styles } = useAppTheme();
+  const { t } = useI18n();
+  const { plan, ingredients, eatenMeals, markMealEaten, addDiaryEntry } = useStore();
+  const [logged, setLogged] = useState(false);
+  // Zwei schnelle Tipps vor dem nächsten Rendern sollen nicht zwei Portionen eintragen.
+  const once = useRef(false);
+  const eaten = cookEaten({ plan, slot, recipe, ingredients, eaten: eatenMeals });
+  const done = eaten.kind === "plan" ? eaten.done : logged;
+  const kcal = Math.round(eaten.nutrients.kcal);
+  const markEaten = () => {
+    if (once.current) return;
+    once.current = true;
+    if (eaten.kind === "plan") {
+      markMealEaten(eaten.meal, name);
+      return;
+    }
+    addDiaryEntry({ title: name, nutrients: eaten.nutrients, source: "manuell" });
+    setLogged(true);
+  };
+  return (
+    <Card title={t("cook.eatenTitle")} icon="🍽️">
+      {done ? (
+        <Text style={[styles.text, { color: colors.primary, fontWeight: "600" }]} aria-live="polite">
+          {t(eaten.kind === "plan" ? "cook.eatenPlanDone" : "cook.eatenPortionDone")}
+        </Text>
+      ) : (
+        <>
+          <Muted>{eaten.kind === "plan" ? t("cook.eatenPlanHint", { kcal, people }) : t("cook.eatenPortionHint", { kcal })}</Muted>
+          <Button label={t("cook.markEaten")} onPress={markEaten} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+/**
  * Kochmodus (Backlog V5.1 Teil 2): vorab alle Zutaten mit den Mengen, die das Rezept zeigt (aus dem Plan für alle am
  * Platz, umschaltbar auf eine Portion), dann ein Schritt je Seite in großer Schrift mit den Zutaten des Schritts. Blättern
  * per Wischen, mit „Weiter“ und „Zurück“ und im Browser mit den Pfeiltasten; der Bildschirm bleibt an. Die gezeigte Seite
  * folgt immer der Bildlaufposition (lib/cooking.ts: pageAt) – so passen Kopfzeile und Knöpfe auch nach dem Wischen.
  * Teil 3: Jede Zeitangabe ist eine Timer-Taste; die Timer stehen in einer Leiste über allen Schritten und gehören der App
  * (lib/cookTimers.ts) – sie laufen weiter, wenn man den Kochmodus verlässt, und klingeln, solange die App offen ist.
+ * Teil 4: Unter dem letzten Schritt „✓ Als gegessen abhaken“ (EatenCard).
  */
 export default function CookScreen() {
   const { colors, styles } = useAppTheme();
@@ -262,6 +306,8 @@ export default function CookScreen() {
 
   const { planned, lines, text, steps } = view;
   const showPlanned = planned !== null && !perPortion;
+  // Am Ende: unter dem letzten Schritt bzw. – bei einem Rezept ohne Schritte – unter der Übersicht.
+  const eatenCard = <EatenCard recipe={recipe} name={text.name} slot={params.slot} people={planned?.people ?? 1} />;
   const leave = () => (router.canGoBack() ? router.back() : router.replace(`/recipe/${encodeURIComponent(recipe.id)}`));
   const pageStyle = { width: size.width, height: size.height };
   // Jeder Tipp auf einen Timer ist auch die Gelegenheit, den Ton freizuschalten (Browser erlauben ihn erst nach einem Tipp).
@@ -321,6 +367,7 @@ export default function CookScreen() {
               </>
             ) : null}
           </Card>
+          {steps.length === 0 ? eatenCard : null}
         </ScrollView>
         {steps.map((step, i) => (
           <ScrollView key={i} style={pageStyle} contentContainerStyle={styles.screenContent}>
@@ -353,6 +400,7 @@ export default function CookScreen() {
                 ))}
               </Card>
             ) : null}
+            {i === steps.length - 1 ? eatenCard : null}
           </ScrollView>
         ))}
       </ScrollView>

@@ -4,7 +4,7 @@ import { INGREDIENTS, RECIPES, planMonth, type PlanRequest } from "../src/lib/ca
 import { setMealPeople, type DayEditContext } from "../src/lib/dayEdit";
 import { addToPantry, consumeMeal, totalOf } from "../src/lib/pantry";
 import { planOptions } from "../src/lib/profile";
-import { parseSlotParam, plannedAmounts, plannedRecipeHref, portionAmounts, slotParam } from "../src/lib/recipeAmounts";
+import { parseSlotParam, plannedAmounts, plannedMealAt, plannedRecipeHref, portionAmounts, slotParam } from "../src/lib/recipeAmounts";
 import type { MonthPlan, PlannedMeal, Recipe, WeekPlan } from "../src/lib/types";
 import { meal, recipe, settings } from "./fixtures";
 
@@ -130,6 +130,26 @@ describe("Zutaten für alle am Platz", () => {
     const amounts = plannedAmounts(moved, { date: "2026-12-27", mealType: "dinner" }, lentils, 1);
     assert.equal(amounts?.day, 2);
     assert.equal(amounts?.people, 6);
+  });
+
+  // V5.1 Teil 4: „Als gegessen abhaken“ im Kochmodus hakt das Gericht am Platz ab – nur, wenn dort noch dieses Rezept steht.
+  it("das Gericht am Platz, wenn dort dieses Rezept steht – auch nach „Neu planen“ mit anderem Startdatum", () => {
+    const plan = guestPlan();
+    assert.equal(plannedMealAt(plan, { date: "2026-12-27", mealType: "dinner" }, "linsen"), plan.weeks[0]!.meals[0]);
+    assert.equal(plannedMealAt(plan, { date: "2026-12-31", mealType: "lunch" }, "linsen"), plan.weeks[1]!.meals[0]);
+    const moved = guestPlan({ startDate: "2026-12-25", weeks: [week([meal({ recipeId: "linsen", day: 2, mealType: "dinner", portions: 6.6 })])] });
+    assert.equal(plannedMealAt(moved, { date: "2026-12-27", mealType: "dinner" }, "linsen"), moved.weeks[0]!.meals[0]);
+  });
+
+  it("kein Gericht, wenn dort ein anderes Rezept, nichts oder ein Gericht ohne Portionen steht oder der Tag nicht im Plan liegt", () => {
+    const plan = guestPlan();
+    assert.equal(plannedMealAt(plan, { date: "2026-12-27", mealType: "dinner" }, "andere"), null);
+    assert.equal(plannedMealAt(plan, { date: "2026-12-27", mealType: "lunch" }, "linsen"), null);
+    assert.equal(plannedMealAt(guestPlan({ weeks: [week([meal({ recipeId: "linsen", day: 4, mealType: "dinner", portions: 0 })])] }), { date: "2026-12-27", mealType: "dinner" }, "linsen"), null);
+    assert.equal(plannedMealAt(plan, { date: "2026-12-22", mealType: "dinner" }, "linsen"), null);
+    assert.equal(plannedMealAt(plan, { date: "2027-01-20", mealType: "dinner" }, "linsen"), null);
+    assert.equal(plannedMealAt(null, { date: "2026-12-27", mealType: "dinner" }, "linsen"), null);
+    assert.equal(plannedMealAt(plan, null, "linsen"), null);
   });
 
   it("eine Portion: die Mengen des Rezepts wie bisher", () => {

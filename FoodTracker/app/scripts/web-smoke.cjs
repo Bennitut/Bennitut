@@ -17,7 +17,9 @@
 //                                     # dem Rezept: Zutaten für alle wie im Rezept, Schritte über Knöpfe, Pfeiltasten und
 //                                     # Wischen mit den Zutaten des Schritts, Bildschirm bleibt an; mit Playwrights Uhr die
 //                                     # Timer: Starten, Anhalten, „+1 Min.“, Ton und Vibration beim Ablauf, Wiederholung
-//                                     # nach 10 Sekunden, Ruhe nach dem Beenden, klingelt auch im Rezept), zuletzt „Bald verfügbar“
+//                                     # nach 10 Sekunden, Ruhe nach dem Beenden, klingelt auch im Rezept; „Als gegessen
+//                                     # abhaken“ am Ende: aus dem Plan wie „Gegessen“ im Plan, sonst eine Portion
+//                                     # ins Tagebuch), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
@@ -1267,6 +1269,165 @@ async function main() {
     await timed.close();
   } catch (e) {
     failures.push(`Kochmodus-Timer: ${e.message.split("\n")[0]}`);
+  }
+
+  // „Als gegessen abhaken“ am Ende des Kochmodus (V5.1 Teil 4). Aus dem Plan geöffnet bucht der Knopf unter dem letzten
+  // Schritt genau wie „Gegessen“ im Plan: derselbe Vorrat danach, „✓“ beim Gericht, eine Portion mit den Nährwerten des
+  // Plans im Tagebuch – verglichen mit einem zweiten Browser, der im Plan „Gegessen“ tippt. Danach steht dort, was gebucht
+  // ist, auch nach dem Neuladen. Ohne Plan kommt eine Portion des Rezepts ins Tagebuch („manuell“), Vorrat und Plan
+  // bleiben; der Knopf verschwindet, damit nichts doppelt gebucht wird. Vorher endete der Kochmodus mit „✓ Fertig“.
+  try {
+    const seeded = await context.storageState();
+    // Reichlich Vorrat für alle Zutaten der ersten Woche, damit das Abbuchen zu sehen ist – einmal je Browser, vor dem Laden.
+    const seedPantry = () => {
+      if (localStorage.getItem("smoke/eatSeeded")) return;
+      localStorage.setItem("smoke/eatSeeded", "1");
+      const s = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}");
+      const ids = [...new Set((s.plan?.weeks?.[0]?.shoppingList ?? []).map((item) => item.ingredientId))];
+      s.pantry = [...(s.pantry ?? []), ...ids.map((ingredientId) => ({ ingredientId, amount: 100000, addedAt: "2026-01-01" }))];
+      localStorage.setItem("foodtracker/state/v2", JSON.stringify(s));
+    };
+    const open = async (what) => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: seeded });
+      await ctx.addInitScript(seedPantry);
+      const p = await ctx.newPage();
+      watch(p, what);
+      return { ctx, p };
+    };
+    const stateOf = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    // Tagebuch: je Jahr eine Liste von Zeilen [id, Datum, Zeit, Titel, kcal, Eiweiß, Kohlenhydrate, Fett, Quelle, geändert].
+    const diaryOf = (p) =>
+      p.evaluate(() => Object.keys(localStorage).filter((k) => /^foodtracker\/diary\/v1\/\d{4}$/.test(k)).flatMap((k) => JSON.parse(localStorage.getItem(k) ?? "[]")));
+    const added = (before, after) => after.filter((row) => !before.some((old) => old[0] === row[0]));
+    const pantryText = (state) => JSON.stringify([...(state.pantry ?? [])].sort((x, y) => `${x.ingredientId}${x.addedAt}`.localeCompare(`${y.ingredientId}${y.addedAt}`)));
+    const key = (m) => `${m.day}:${m.mealType}`;
+    const order = ["breakfast", "lunch", "dinner"];
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    const button = "✓ Als gegessen abhaken";
+    const planDone = "✓ Im Plan abgehakt: Eine Portion steht im Tagebuch, die Zutaten sind aus dem Vorrat gebucht.";
+    const portionDone = "✓ Eine Portion steht im Tagebuch. Unter „Heute“ lässt sie sich wieder löschen.";
+    // Die Seiten liegen nebeneinander und sind alle gerendert: „zu sehen“ heißt hier im Fenster.
+    const inView = async (locator) => {
+      for (const el of await locator.all()) {
+        const r = await el.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return { width: box.width, left: box.left, right: box.right, inner: window.innerWidth };
+        });
+        if (r.width > 0 && r.left >= -1 && r.right <= r.inner + 1) return true;
+      }
+      return false;
+    };
+    const lastStep = async (p) => {
+      const eatButton = p.getByRole("button", { name: button, exact: true });
+      await p.getByText("Übersicht", { exact: true }).filter({ visible: true }).waitFor({ timeout: 10_000 });
+      if (await inView(eatButton)) throw new Error("„Als gegessen abhaken“ schon auf der Übersicht");
+      await p.getByRole("button", { name: "Los geht's →", exact: true }).click();
+      for (let k = 0; k < 30 && (await p.getByRole("button", { name: "Weiter →", exact: true }).count()); k++) {
+        await p.waitForTimeout(400);
+        if (await inView(eatButton)) throw new Error("„Als gegessen abhaken“ vor dem letzten Schritt");
+        await p.getByRole("button", { name: "Weiter →", exact: true }).click();
+      }
+      await p.waitForTimeout(400);
+      await p.getByText("Guten Appetit!", { exact: true }).evaluate((title) => title.scrollIntoView({ block: "center" }));
+    };
+
+    // Aus dem Plan: das erste Gericht der ersten Woche, das noch nicht gegessen ist.
+    const { ctx: cookCtx, p: cook } = await open("Als gegessen abhaken (Kochmodus)");
+    await cook.goto(site + "/plan", { waitUntil: "networkidle" });
+    await cook.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const before = await stateOf(cook);
+    const diaryBefore = await diaryOf(cook);
+    const week = [...before.plan.weeks[0].meals].sort((x, y) => x.day - y.day || order.indexOf(x.mealType) - order.indexOf(y.mealType));
+    const target = week.find((m) => !(before.eatenMeals ?? []).includes(key(m)));
+    if (!target) throw new Error("kein ungegessenes Gericht in Woche 1");
+    if (!before.pantry?.some((item) => item.amount === 100000)) throw new Error("Vorrat für den Test nicht angelegt");
+    const [y, mo, d] = before.plan.startDate.split("-").map(Number);
+    const date = new Date(y, mo - 1, d + target.day);
+    const slot = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}:${target.mealType}`;
+    await cook.goto(`${site}/recipe/cook?id=${encodeURIComponent(target.recipeId)}&slot=${slot}`, { waitUntil: "networkidle" });
+    const people = Number((await cook.getByText(/^Zutaten für \d+ Person\(en\)$/).first().innerText({ timeout: 10_000 })).match(/\d+/)[0]);
+    await lastStep(cook);
+    const kcal = Math.round(target.nutrientsPerPortion.kcal);
+    const hint = `Trägt eine Portion (${kcal} kcal) ins Tagebuch ein und bucht die Zutaten für ${people} Person(en) aus dem Vorrat – wie „Gegessen“ im Plan.`;
+    await cook.getByText(hint, { exact: true }).waitFor({ timeout: 5_000 });
+    for (const scheme of ["light", "dark"]) {
+      await cook.emulateMedia({ colorScheme: scheme });
+      await cook.waitForTimeout(400);
+      for (const low of (await cook.evaluate(contrastScan)).low) failures.push(`Als gegessen abhaken ${scheme}: Kontrast ${low}`);
+      if (screens && scheme === "light") await cook.screenshot({ path: path.join(screens, "25-kochen-abhaken-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    await cook.emulateMedia({ colorScheme: "light" });
+    await cook.getByRole("button", { name: button, exact: true }).click();
+    await cook.getByText(planDone, { exact: true }).waitFor({ timeout: 5_000 });
+    if (await cook.getByRole("button", { name: button, exact: true }).count()) throw new Error("„Als gegessen abhaken“ nach dem Tipp noch da");
+    await cook.waitForFunction((k) => (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").eatenMeals ?? []).includes(k), key(target), { timeout: 5_000 });
+    await cook.waitForTimeout(500);
+    for (const scheme of ["light", "dark"]) {
+      await cook.emulateMedia({ colorScheme: scheme });
+      await cook.waitForTimeout(400);
+      for (const low of (await cook.evaluate(contrastScan)).low) failures.push(`Als gegessen abgehakt ${scheme}: Kontrast ${low}`);
+      if (screens && scheme === "dark") await cook.screenshot({ path: path.join(screens, "26-kochen-abgehakt-dunkel.jpg"), type: "jpeg", quality: 75 });
+    }
+    await cook.emulateMedia({ colorScheme: "light" });
+    const afterCook = await stateOf(cook);
+    const fromCook = added(diaryBefore, await diaryOf(cook));
+    if (JSON.stringify(afterCook.eatenMeals) !== JSON.stringify([...(before.eatenMeals ?? []), key(target)])) throw new Error(`Gegessenes ${JSON.stringify(afterCook.eatenMeals)} nach dem Kochmodus`);
+    if (fromCook.length !== 1 || fromCook[0][8] !== "plan" || fromCook[0][4] !== Math.round(target.nutrientsPerPortion.kcal * 10) / 10) {
+      throw new Error(`Tagebuch nach dem Kochmodus: ${JSON.stringify(fromCook)} statt einer Portion „plan“ mit ${target.nutrientsPerPortion.kcal} kcal`);
+    }
+    if (pantryText(afterCook) === pantryText(before)) throw new Error("Der Vorrat ist nach „Als gegessen abhaken“ unverändert");
+    // Nach dem Neuladen: schon abgehakt, kein Knopf.
+    await cook.reload({ waitUntil: "networkidle" });
+    await lastStep(cook);
+    await cook.getByText(planDone, { exact: true }).waitFor({ timeout: 5_000 });
+    if (await cook.getByRole("button", { name: button, exact: true }).count()) throw new Error("„Als gegessen abhaken“ nach dem Neuladen wieder da");
+
+    // Derselbe Ausgangszustand in einem zweiten Browser, dort „Gegessen“ im Plan: alles gleich gebucht.
+    const { ctx: planCtx, p: planPage } = await open("Als gegessen abhaken (Plan)");
+    await planPage.goto(site + "/plan", { waitUntil: "networkidle" });
+    await planPage.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const planBefore = await stateOf(planPage);
+    const planDiaryBefore = await diaryOf(planPage);
+    if (pantryText(planBefore) !== pantryText(before)) throw new Error("Der zweite Browser beginnt mit einem anderen Vorrat");
+    await planPage.getByRole("button", { name: /^(Gegessen|✓)$/ }).nth(week.indexOf(target)).click();
+    await planPage.waitForFunction((k) => (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").eatenMeals ?? []).includes(k), key(target), { timeout: 5_000 });
+    await planPage.waitForTimeout(500);
+    const afterPlan = await stateOf(planPage);
+    const fromPlan = added(planDiaryBefore, await diaryOf(planPage));
+    const same = (row) => JSON.stringify([row[1], row[3], row[4], row[5], row[6], row[7], row[8]]);
+    if (pantryText(afterPlan) !== pantryText(afterCook)) throw new Error("Kochmodus und Plan buchen verschiedene Mengen aus dem Vorrat");
+    if (JSON.stringify(afterPlan.eatenMeals) !== JSON.stringify(afterCook.eatenMeals)) throw new Error("Kochmodus und Plan haken verschiedene Gerichte ab");
+    if (fromPlan.length !== 1 || same(fromPlan[0]) !== same(fromCook[0])) throw new Error(`Tagebuch: Plan ${JSON.stringify(fromPlan)}, Kochmodus ${JSON.stringify(fromCook)}`);
+    await planCtx.close();
+
+    // Ohne Plan (Rezept aus der Liste): eine Portion des Rezepts ins Tagebuch, Vorrat und Plan bleiben.
+    const plain = await stateOf(cook);
+    const plainDiary = await diaryOf(cook);
+    await cook.goto(`${site}/recipe/cook?id=porridge_beeren`, { waitUntil: "networkidle" });
+    await lastStep(cook);
+    const portionHint = cook.getByText(/^Trägt eine Portion \(\d+ kcal\) ins Tagebuch ein\. Der Vorrat bleibt, wie er ist\.$/);
+    const portionKcal = Number((await portionHint.innerText({ timeout: 5_000 })).match(/\((\d+) kcal\)/)[1]);
+    await cook.getByRole("button", { name: button, exact: true }).click();
+    await cook.getByText(portionDone, { exact: true }).waitFor({ timeout: 5_000 });
+    if (await cook.getByRole("button", { name: button, exact: true }).count()) throw new Error("„Als gegessen abhaken“ ohne Plan nach dem Tipp noch da");
+    await cook.waitForTimeout(500);
+    for (const scheme of ["light", "dark"]) {
+      await cook.emulateMedia({ colorScheme: scheme });
+      await cook.waitForTimeout(400);
+      for (const low of (await cook.evaluate(contrastScan)).low) failures.push(`Als gegessen ohne Plan ${scheme}: Kontrast ${low}`);
+    }
+    await cook.emulateMedia({ colorScheme: "light" });
+    const afterPlain = await stateOf(cook);
+    const fromPlain = added(plainDiary, await diaryOf(cook));
+    if (fromPlain.length !== 1 || fromPlain[0][3] !== "Porridge mit Beeren" || fromPlain[0][8] !== "manuell" || fromPlain[0][4] !== portionKcal) {
+      throw new Error(`Tagebuch ohne Plan: ${JSON.stringify(fromPlain)} statt einer Portion „Porridge mit Beeren“ mit ${portionKcal} kcal`);
+    }
+    if (pantryText(afterPlain) !== pantryText(plain)) throw new Error("Ohne Plan hat „Als gegessen abhaken“ den Vorrat geändert");
+    if (JSON.stringify(afterPlain.eatenMeals) !== JSON.stringify(plain.eatenMeals)) throw new Error("Ohne Plan hat „Als gegessen abhaken“ ein Gericht im Plan abgehakt");
+    await cookCtx.close();
+    console.log(`Als gegessen abhaken: aus dem Plan (${key(target)}, ${people} Person(en)) unter dem letzten Schritt – derselbe Vorrat, dasselbe „✓“ und derselbe Tagebucheintrag (${kcal} kcal, „plan“) wie „Gegessen“ im Plan, nach dem Neuladen weiter abgehakt; ohne Plan eine Portion (${portionKcal} kcal, „manuell“), Vorrat und Plan unverändert; Kontrast hell und dunkel.`);
+  } catch (e) {
+    failures.push(`Als gegessen abhaken: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“

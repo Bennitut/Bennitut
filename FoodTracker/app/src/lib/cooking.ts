@@ -1,8 +1,10 @@
 // Kochmodus (Backlog V5.1): ein Schritt je Bildschirm, Timer für die Zeitangaben im Text und die Zutaten des Schritts
 // mit den Mengen, die das Rezept gerade zeigt (für alle am Platz im Plan oder eine Portion, lib/recipeAmounts.ts).
 // Reine Logik ohne Store und native Module, damit sie in Node testbar ist (test/cooking.test.ts).
-import { parseSlotParam, slotParam, type AmountLine, type PlanSlotRef } from "./recipeAmounts";
-import type { Ingredient } from "./types";
+import { recipeNutrients } from "./nutrition";
+import { parseSlotParam, plannedMealAt, slotParam, type AmountLine, type PlanSlotRef } from "./recipeAmounts";
+import { mealKey } from "./replan";
+import type { Ingredient, MonthPlan, Nutrients, PlannedMeal, Recipe } from "./types";
 
 /* ------------------------------------------------------------------------------------------------------------------ */
 /* Bildschirm „👩‍🍳 Kochen“ (V5.1 Teil 2)                                                                              */
@@ -668,4 +670,40 @@ export function cookSteps(
       other: text.otherIngredients.filter((line) => mentionsOther(rest, line)),
     };
   });
+}
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* „Als gegessen abhaken“ am Ende (V5.1 Teil 4)                                                                         */
+/* ------------------------------------------------------------------------------------------------------------------ */
+
+/** Was „✓ Als gegessen abhaken“ am Ende des Kochmodus bucht. */
+export type CookEaten =
+  /**
+   * Aus dem Plan geöffnet und am Platz steht noch dieses Rezept: wie „Gegessen“ im Plan (store: markMealEaten) – eine
+   * Portion mit den Nährwerten des Plans ins Tagebuch, die Zutaten für alle am Platz aus dem Vorrat. `done`: schon abgehakt.
+   */
+  | { kind: "plan"; meal: PlannedMeal; nutrients: Nutrients; done: boolean }
+  /** Sonst eine Portion mit den Nährwerten des Rezepts ins Tagebuch; der Vorrat bleibt, wie er ist. */
+  | { kind: "portion"; nutrients: Nutrients };
+
+export function cookEaten({
+  plan,
+  slot,
+  recipe,
+  ingredients,
+  eaten,
+}: {
+  plan: MonthPlan | null;
+  slot: PlanSlotRef | null;
+  recipe: Recipe;
+  ingredients: Map<string, Ingredient>;
+  /** Abgehakte Gerichte des Plans (`mealKey`). */
+  eaten: readonly string[];
+}): CookEaten {
+  const meal = plannedMealAt(plan, slot, recipe.id);
+  if (meal) return { kind: "plan", meal, nutrients: meal.nutrientsPerPortion, done: eaten.includes(mealKey(meal)) };
+  // Gerundet wie die Nährwerte im Plan (server/src/planner/nutrition.ts: roundNutrients).
+  const n = recipeNutrients(recipe, ingredients);
+  const round1 = (value: number) => Math.round(value * 10) / 10;
+  return { kind: "portion", nutrients: { kcal: Math.round(n.kcal), protein: round1(n.protein), carbs: round1(n.carbs), fat: round1(n.fat) } };
 }
