@@ -9,12 +9,13 @@ import { addDays, daysBetween, formatDay } from "../../lib/dates";
 import { today } from "../../lib/pantry";
 import { useI18n } from "../../lib/i18n";
 import { canCheckOrder, checkedToBook, shoppingKey } from "../../lib/shopping";
+import { extraLines, type ExtraLine } from "../../lib/shoppingExtras";
 import { useStore } from "../../lib/store";
 import type { DeliveryProviderInfo } from "../../lib/types";
 
 export default function ShoppingScreen() {
   const { categories, colors, styles } = useAppTheme();
-  const { plan, orders, saveOrder, receiveOrder, ingredients, shoppingChecked, shoppingBooked, toggleShoppingItem, bookCheckedShopping } = useStore();
+  const { plan, orders, saveOrder, receiveOrder, ingredients, shoppingChecked, shoppingBooked, shoppingExtras, toggleShoppingItem, bookCheckedShopping } = useStore();
   const [leftoversOpen, setLeftoversOpen] = useState(false);
   /** Wie viele Zeilen der letzte Tipp auf „Abgehaktes in den Vorrat“ gebucht hat (für die Bestätigung). */
   const [bookedNow, setBookedNow] = useState<number | null>(null);
@@ -49,8 +50,15 @@ export default function ShoppingScreen() {
   const weekIndex = plan && week ? plan.weeks.indexOf(week) : 0;
   const checkKey = (ingredientId: string) => shoppingKey(weekIndex, ingredientId);
   const checkedCount = toBuy.filter((i) => shoppingChecked.includes(checkKey(i.ingredientId))).length;
-  // Abgehakt, aber noch nicht im Vorrat – das bucht der Knopf unter der Liste.
-  const toBook = week ? checkedToBook(week.shoppingList, weekIndex, shoppingChecked, shoppingBooked).keys.length : 0;
+  // Zeilen „Zusätzlich“ (V5.2 Teil 4): unabhängig von Plan und Woche, nach Kategorie wie im Laden, dann nach Namen.
+  const extras = extraLines(shoppingExtras, ingredients).sort(
+    (a, b) =>
+      CATEGORY_ORDER.indexOf(ingredients.get(a.ingredientId)!.category) - CATEGORY_ORDER.indexOf(ingredients.get(b.ingredientId)!.category) ||
+      i18n.ingredientName(a.ingredientId).localeCompare(i18n.ingredientName(b.ingredientId), i18n.language),
+  );
+  // Abgehakt, aber noch nicht im Vorrat – das bucht der Knopf unter der Liste (mit den abgehakten Zeilen „Zusätzlich“).
+  const toBook =
+    (week ? checkedToBook(week.shoppingList, weekIndex, shoppingChecked, shoppingBooked).keys.length : 0) + extras.filter((e) => e.checked && e.packs > 0).length;
   const bookNote =
     toBook > 0
       ? t("shopping.bookHint")
@@ -60,7 +68,7 @@ export default function ShoppingScreen() {
           ? t("shopping.allBooked")
           : t("shopping.bookHint");
   const bookChecked = () => {
-    bookCheckedShopping(weekIndex);
+    bookCheckedShopping(plan && week ? weekIndex : null);
     setBookedNow(toBook);
   };
   const groups = CATEGORY_ORDER.map((category) => ({
@@ -127,7 +135,7 @@ export default function ShoppingScreen() {
       ) : null}
       {!plan ? (
         <Card title={t("shopping.list")} icon="🛒">
-          <Muted>{t("shopping.needPlan")}</Muted>
+          <Muted>{t(extras.length > 0 ? "shopping.extrasNoPlan" : "shopping.needPlan")}</Muted>
         </Card>
       ) : toBuy.length === 0 ? (
         <Card title={t("shopping.list")} icon="🎉">
@@ -172,32 +180,23 @@ export default function ShoppingScreen() {
                         </Muted>
                       </View>
                       <Text style={[styles.text, { color: style.color, fontWeight: "700" }]}>{i18n.price(item.price)}</Text>
-                      <View
-                        style={{
-                          width: 26,
-                          height: 26,
-                          borderRadius: 13,
-                          borderWidth: 2,
-                          borderColor: checked ? colors.primary : colors.border,
-                          backgroundColor: checked ? colors.primary : "transparent",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        {checked ? <Text style={{ color: colors.primaryText, fontWeight: "800" }}>✓</Text> : null}
-                      </View>
+                      <CheckMark checked={checked} />
                     </Pressable>
                   );
                 })}
               </Card>
             );
           })}
-          <Card>
-            <Muted>{bookNote}</Muted>
-            <Button label={t("shopping.bookChecked", { n: toBook })} onPress={bookChecked} disabled={toBook === 0} />
-          </Card>
         </>
       )}
+      {extras.length > 0 ? <ExtrasCard lines={extras} /> : null}
+      {/* Nach dem Buchen bleibt die Bestätigung stehen, auch wenn danach nichts mehr auf der Liste steht. */}
+      {toBuy.length > 0 || extras.length > 0 || bookedNow ? (
+        <Card>
+          <Muted>{bookNote}</Muted>
+          <Button label={t("shopping.bookChecked", { n: toBook })} onPress={bookChecked} disabled={toBook === 0} />
+        </Card>
+      ) : null}
 
       {carryOver.length > 0 ? (
         <Card>
@@ -271,5 +270,91 @@ export default function ShoppingScreen() {
 
       <Button label={`🧺 ${t("shopping.pantry")} ›`} variant="secondary" onPress={() => router.push("/pantry")} />
     </Screen>
+  );
+}
+
+/** Der Haken rechts in einer Zeile der Einkaufsliste. */
+function CheckMark({ checked }: { checked: boolean }) {
+  const { colors } = useAppTheme();
+  return (
+    <View
+      style={{
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+        borderWidth: 2,
+        borderColor: checked ? colors.primary : colors.border,
+        backgroundColor: checked ? colors.primary : "transparent",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {checked ? <Text style={{ color: colors.primaryText, fontWeight: "800" }}>✓</Text> : null}
+    </View>
+  );
+}
+
+/**
+ * Zeilen „Zusätzlich“ (Backlog V5.2 Teil 4, lib/shoppingExtras.ts): Fehlendes aus „Was kann ich kochen?“, neben dem
+ * Wocheneinkauf des Plans – ganze Packungen mit Richtpreis und für welche Rezepte. Abhaken wie die übrigen Zeilen, „✕“
+ * nimmt eine Zeile von der Liste. Haken und „✕“ sind getrennte Knöpfe (im Browser keine verschachtelten Schaltflächen).
+ */
+function ExtrasCard({ lines }: { lines: ExtraLine[] }) {
+  const { categories, styles } = useAppTheme();
+  const { ingredients, recipes, toggleShoppingExtra, removeShoppingExtra } = useStore();
+  const i18n = useI18n();
+  const { t } = i18n;
+  const total = lines.reduce((sum, line) => sum + line.price, 0);
+  // Höchstens zwei Rezepte mit Namen, dann „und 2 weitere“; gelöschte Rezepte fehlen.
+  const forRecipes = (ids: string[]) => {
+    const names = ids.flatMap((id) => {
+      const recipe = recipes.get(id);
+      return recipe ? [i18n.recipe(recipe).name] : [];
+    });
+    if (names.length === 0) return "";
+    if (names.length <= 2) return t("shopping.extraFor", { names: names.join(", ") });
+    return t("shopping.extraForMore", { names: names.slice(0, 2).join(", "), n: names.length - 2 });
+  };
+  return (
+    <Card title={t("shopping.extrasTitle")} icon="➕">
+      <Muted>{t("shopping.extrasHint", { price: i18n.price(total) })}</Muted>
+      {lines.map((line) => {
+        // extraLines liefert nur Zeilen mit bekannter Zutat.
+        const ingredient = ingredients.get(line.ingredientId)!;
+        const style = categories[ingredient.category];
+        const name = i18n.ingredientName(line.ingredientId);
+        const recipesText = forRecipes(line.recipeIds);
+        return (
+          <View key={line.ingredientId} style={[styles.row, { paddingVertical: 4 }]}>
+            <Pressable
+              accessibilityRole="checkbox"
+              aria-checked={line.checked}
+              onPress={() => toggleShoppingExtra(line.ingredientId)}
+              style={[styles.row, { flex: 1, opacity: line.checked ? 0.5 : 1 }]}
+            >
+              <IconBubble emoji={ingredientEmoji(ingredient)} tint={style.tint} size={40} />
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={[styles.text, { fontWeight: "600" }, line.checked && { textDecorationLine: "line-through" }]}>{name}</Text>
+                <Muted>
+                  {t("shopping.packs", { packs: line.packs, size: i18n.number(line.packSize), unit: i18n.unit(ingredient.unit) })}
+                  {recipesText ? ` · ${recipesText}` : ""}
+                </Muted>
+              </View>
+              <Text style={[styles.text, { color: style.color, fontWeight: "700" }]}>{i18n.price(line.price)}</Text>
+              <CheckMark checked={line.checked} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("shopping.extraRemove", { name })}
+              onPress={() => removeShoppingExtra(line.ingredientId)}
+              hitSlop={8}
+              style={{ paddingHorizontal: 4, paddingVertical: 6 }}
+            >
+              <Text style={[styles.muted, { fontSize: 18 }]}>✕</Text>
+            </Pressable>
+          </View>
+        );
+      })}
+    </Card>
   );
 }

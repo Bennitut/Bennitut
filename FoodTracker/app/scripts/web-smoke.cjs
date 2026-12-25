@@ -1537,8 +1537,9 @@ async function main() {
         let card = heading;
         while (card && !card.querySelector('[role="button"]')) card = card.parentElement;
         const buttons = card ? [...card.querySelectorAll('[role="button"]')].map((b) => b.innerText.trim()) : [];
-        // „📅 Einplanen“ unter jeder Zeile (V5.2 Teil 3) ist keine Rezeptzeile.
-        const rows = buttons.filter((b) => !/^Mehr anzeigen/.test(b) && b !== "📅 Einplanen");
+        // „📅 Einplanen“ unter jeder Zeile (V5.2 Teil 3) ist keine Rezeptzeile, ebenso „🛒 Fehlendes auf die Liste“ bzw.
+        // „✓ Auf der Einkaufsliste“ (Teil 4).
+        const rows = buttons.filter((b) => !/^Mehr anzeigen/.test(b) && !/^(?:📅 Einplanen|🛒 Fehlendes auf die Liste|✓ Auf der Einkaufsliste)$/.test(b));
         return heading ? { rows, more: buttons.find((b) => /^Mehr anzeigen/.test(b)) ?? null } : null;
       }, title);
     const coverage = (row) => (/(\d+) von (\d+) Zutaten da/.exec(row) ?? []).slice(1).map(Number);
@@ -1738,7 +1739,7 @@ async function main() {
         const heading = [...document.querySelectorAll("div")].find((el) => el.childElementCount === 0 && el.textContent === title);
         let card = heading;
         while (card && !card.querySelector('[role="button"]')) card = card.parentElement;
-        return card ? [...card.querySelectorAll('[role="button"]')].map((b) => b.innerText.trim()).filter((b) => !/^Mehr anzeigen/.test(b) && b !== "📅 Einplanen") : [];
+        return card ? [...card.querySelectorAll('[role="button"]')].map((b) => b.innerText.trim()).filter((b) => !/^Mehr anzeigen/.test(b) && !/^(?:📅 Einplanen|🛒 Fehlendes auf die Liste|✓ Auf der Einkaufsliste)$/.test(b)) : [];
       }, title);
 
     // Ohne Plan: Hinweis und „📅 Zum Plan“.
@@ -1917,7 +1918,7 @@ async function main() {
       const heading = [...document.querySelectorAll("div")].find((el) => el.childElementCount === 0 && el.textContent === title);
       let card = heading;
       while (card && !card.querySelector('[role="button"]')) card = card.parentElement;
-      return card ? [...card.querySelectorAll('[role="button"]')].map((b) => b.innerText.trim()).filter((b) => !/^Mehr anzeigen/.test(b) && b !== "📅 Einplanen") : [];
+      return card ? [...card.querySelectorAll('[role="button"]')].map((b) => b.innerText.trim()).filter((b) => !/^Mehr anzeigen/.test(b) && !/^(?:📅 Einplanen|🛒 Fehlendes auf die Liste|✓ Auf der Einkaufsliste)$/.test(b)) : [];
     }, SOON);
     const row = rows.find((r) => r.includes("Feta hält noch 1 Tag"));
     if (!row) throw new Error(`Kein Vorschlag mit „Feta hält noch 1 Tag“ (${rows.length} Vorschläge)`);
@@ -1993,6 +1994,169 @@ async function main() {
     );
   } catch (e) {
     failures.push(`Vorrat nach dem Planen: ${e.message.split("\n")[0]}`);
+  }
+
+  // „Fehlendes auf die Einkaufsliste“ (V5.2 Teil 4): Unter jedem Vorschlag, dem etwas fehlt, steht „🛒 Fehlendes auf die
+  // Liste“ (sonst nicht). Ein Tipp setzt es unter „Zusätzlich“ auf die Einkaufsliste – auch ohne Plan –, die Bestätigung
+  // nennt die Packungen, der Knopf heißt danach „✓ Auf der Einkaufsliste“ (auch nach dem Neuladen) und führt dorthin.
+  // Dort ganze Packungen „für <Rezept>“: abhaken, „Abgehaktes in den Vorrat“ bucht Packungen × Packungsgröße und nimmt
+  // die Zeile von der Liste, „✕“ nimmt eine Zeile ohne Buchung weg; zurück in „Was kann ich kochen?“ fehlt das Gebuchte
+  // nicht mehr, das Entfernte schon. Ein neuer Plan lässt die Zeilen stehen, und ein Tipp bucht Abgehaktes aus der Woche
+  // und aus „Zusätzlich“ zusammen. Hell und dunkel ohne Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    const dayOf = (offset) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    // Wenig Feta und Babyspinat (bald ablaufend), dazu reichlich Grundzutaten: Vielen Vorschlägen fehlt etwas.
+    const pantry = [
+      ["feta", 50, -7],
+      ["spinat", 50, -3],
+      ...["nudeln", "zwiebel", "knoblauch", "eier", "reis", "kartoffeln"].map((id) => [id, 100000, 0]),
+    ].map(([ingredientId, amount, offset]) => ({ ingredientId, amount, addedAt: dayOf(offset) }));
+    await ctx.addInitScript((pantry) => {
+      if (localStorage.getItem("smoke/extrasSeeded")) return;
+      localStorage.setItem("smoke/extrasSeeded", "1");
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({ deviceId: "smoke-device-extras", settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 2 }, pantry }),
+      );
+    }, pantry);
+    const p = await ctx.newPage();
+    watch(p, "Fehlendes auf die Einkaufsliste");
+    const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const stockOf = (state, id) => (state.pantry ?? []).filter((s) => s.ingredientId === id).reduce((sum, s) => sum + s.amount, 0);
+    const SOON = "Verbraucht, was bald abläuft";
+    const MOST = "Das meiste ist schon da";
+    const rowsOf = (title) =>
+      p.evaluate((title) => {
+        const heading = [...document.querySelectorAll("div")].find((el) => el.childElementCount === 0 && el.textContent === title);
+        let card = heading;
+        while (card && !card.querySelector('[role="button"]')) card = card.parentElement;
+        const chips = /^(?:📅 Einplanen|🛒 Fehlendes auf die Liste|✓ Auf der Einkaufsliste)$/;
+        return card ? [...card.querySelectorAll('[role="button"]')].map((b) => b.innerText.trim()).filter((b) => !/^Mehr anzeigen/.test(b) && !chips.test(b)) : [];
+      }, title);
+    const missingOf = (row) => row.split("\n").find((l) => l.startsWith("Fehlt: "));
+    // Der Name ist die erste Zeile mit Buchstaben – ohne Foto steht davor „🍽️“.
+    const nameOf = (row) => row.split("\n").map((l) => l.trim()).find((l) => /\p{L}/u.test(l));
+    const addChip = (name) => p.getByRole("button", { name: `Fehlendes für ${name} auf die Einkaufsliste setzen`, exact: true });
+    const onListChip = (name) => p.getByRole("button", { name: `Fehlendes für ${name} steht auf der Einkaufsliste – zur Einkaufsliste`, exact: true });
+    /** „2 × 200 g“ → Packungen und Packungsgröße (österreichische Schreibweise: 1.000 bzw. 0,5). */
+    const packsOf = (text) => {
+      const m = /(\d+) × ([\d.,]+) /.exec(text);
+      if (!m) throw new Error(`Keine Packungen in „${text}“`);
+      return { packs: Number(m[1]), size: Number(m[2].replace(/\./g, "").replace(",", ".")) };
+    };
+
+    // Der Knopf steht genau bei den Vorschlägen mit „Fehlt:“.
+    await p.goto(site + "/leftovers", { waitUntil: "networkidle" });
+    await p.getByText(SOON, { exact: true }).waitFor({ timeout: 10_000 });
+    const rows = [...(await rowsOf(SOON)), ...(await rowsOf(MOST))];
+    const withMissing = rows.filter((row) => missingOf(row));
+    const chips = await p.getByRole("button", { name: /^Fehlendes für .+ auf die Einkaufsliste setzen$/ }).count();
+    if (withMissing.length === 0) throw new Error(`Kein Vorschlag mit „Fehlt:“ (${rows.length} Vorschläge)`);
+    if (chips !== withMissing.length) throw new Error(`${chips}× „🛒 Fehlendes auf die Liste“ bei ${withMissing.length} Vorschlägen mit „Fehlt:“ (${rows.length} insgesamt)`);
+    // Ein Vorschlag, dem mindestens zwei Zutaten fehlen (eine wird gebucht, eine entfernt).
+    const pick = withMissing.find((row) => missingOf(row).includes("), "));
+    if (!pick) throw new Error("Kein Vorschlag, dem zwei Zutaten fehlen");
+    const name = nameOf(pick);
+    const missingCount = missingOf(pick).split("), ").length;
+    await addChip(name).click();
+    const note = p.getByText(/^🛒 Steht jetzt unter „Zusätzlich“ auf der Einkaufsliste: /);
+    await note.waitFor({ timeout: 5_000 });
+    await onListChip(name).waitFor({ timeout: 5_000 });
+    const noteText = await note.innerText();
+    if ([...noteText.matchAll(/\((\d+) × /g)].length !== missingCount) throw new Error(`Bestätigung mit ${missingCount} fehlenden Zutaten: „${noteText}“`);
+    let state = await saved();
+    const recipeId = Object.keys(state.shoppingExtras?.[0]?.needs ?? {})[0];
+    if (state.shoppingExtras?.length !== missingCount || !state.shoppingExtras.every((e) => e.needs[recipeId] > 0 && !e.checked)) {
+      throw new Error(`Gespeichert nach dem Tipp: ${JSON.stringify(state.shoppingExtras)}`);
+    }
+    await note.scrollIntoViewIfNeeded();
+    for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Fehlendes auf die Liste light: Kontrast ${low}`);
+    if (screens) await p.screenshot({ path: path.join(screens, "32-fehlendes-hell.jpg"), type: "jpeg", quality: 75 });
+    // Nach dem Neuladen steht es noch drauf – kein zweites Mal hinzufügen.
+    await p.reload({ waitUntil: "networkidle" });
+    await onListChip(name).waitFor({ timeout: 10_000 });
+    if (await addChip(name).count()) throw new Error("Nach dem Neuladen wieder „🛒 Fehlendes auf die Liste“");
+    await onListChip(name).click();
+    await p.waitForURL((url) => url.pathname === `${base}/shopping`, { timeout: 10_000 });
+
+    // Einkaufsliste ohne Plan: Hinweis und „Zusätzlich“.
+    await p.getByText(/^Mit einem Monatsplan berechnet die App hier deinen Wocheneinkauf\./).waitFor({ timeout: 10_000 });
+    await p.getByText("Zusätzlich", { exact: true }).waitFor({ timeout: 5_000 });
+    const extraRows = p.getByRole("checkbox");
+    const texts = await extraRows.allInnerTexts();
+    if (texts.length !== missingCount || !texts.every((t) => t.includes(`für ${name}`))) throw new Error(`Zeilen „Zusätzlich“: ${JSON.stringify(texts)}`);
+    for (const scheme of ["dark", "light"]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Zusätzlich ${scheme}: Kontrast ${low}`);
+      if (screens && scheme === "dark") await p.screenshot({ path: path.join(screens, "33-zusaetzlich-dunkel.jpg"), type: "jpeg", quality: 75 });
+    }
+    // Abhaken und buchen: Packungen × Packungsgröße in den Vorrat, die Zeile ist danach weg.
+    const [first, second] = texts;
+    const firstName = nameOf(first);
+    const secondName = nameOf(second);
+    const firstPacks = packsOf(first);
+    await extraRows.first().click();
+    if ((await extraRows.first().getAttribute("aria-checked")) !== "true") throw new Error("Zeile „Zusätzlich“ nach dem Tipp nicht abgehakt");
+    const before = await saved();
+    const checkedRow = before.shoppingExtras.find((e) => e.checked);
+    if (!checkedRow) throw new Error(`Haken nicht gespeichert: ${JSON.stringify(before.shoppingExtras)}`);
+    await p.getByRole("button", { name: "🧺 Abgehaktes in den Vorrat (1)", exact: true }).click();
+    await p.getByText("✓ 1 Lebensmittel in den Vorrat gebucht.", { exact: true }).waitFor({ timeout: 5_000 });
+    state = await saved();
+    const added = stockOf(state, checkedRow.ingredientId) - stockOf(before, checkedRow.ingredientId);
+    if (added !== firstPacks.packs * firstPacks.size) throw new Error(`${firstName}: ${added} in den Vorrat statt ${firstPacks.packs} × ${firstPacks.size}`);
+    if (state.shoppingExtras.some((e) => e.ingredientId === checkedRow.ingredientId)) throw new Error(`${firstName} steht nach dem Buchen noch unter „Zusätzlich“`);
+    if (!(await p.getByRole("button", { name: "🧺 Abgehaktes in den Vorrat (0)", exact: true }).isDisabled())) throw new Error("Nach dem Buchen ist „Abgehaktes in den Vorrat“ nicht gesperrt");
+    // „✕“ nimmt eine Zeile ohne Buchung von der Liste.
+    const removed = state.shoppingExtras.find((e) => e.ingredientId !== checkedRow.ingredientId);
+    await p.getByRole("button", { name: `${secondName} von der Einkaufsliste nehmen`, exact: true }).click();
+    await p.waitForFunction((n) => document.querySelectorAll('[role="checkbox"]').length === n, missingCount - 2, { timeout: 5_000 });
+    const afterRemove = await saved();
+    if (afterRemove.shoppingExtras.some((e) => e.ingredientId === removed.ingredientId)) throw new Error(`${secondName} steht nach „✕“ noch im Speicher`);
+    if (stockOf(afterRemove, removed.ingredientId) !== stockOf(state, removed.ingredientId)) throw new Error(`„✕“ hat ${secondName} in den Vorrat gebucht`);
+    // Zurück in „Was kann ich kochen?“: Das Gebuchte fehlt nicht mehr, das Entfernte schon – der Knopf ist wieder da.
+    await p.goto(site + "/leftovers", { waitUntil: "networkidle" });
+    await p.getByText(SOON, { exact: true }).waitFor({ timeout: 10_000 });
+    const again = [...(await rowsOf(SOON)), ...(await rowsOf(MOST))].find((row) => nameOf(row) === name);
+    if (!again || missingOf(again)?.includes(`${firstName} (`) || !missingOf(again)?.includes(`${secondName} (`)) throw new Error(`Danach: ${again?.replace(/\s*\n\s*/g, " | ")}`);
+    await addChip(name).waitFor({ timeout: 5_000 });
+
+    // Mit Plan: Die Zeilen bleiben, ein Tipp bucht Abgehaktes aus Woche und „Zusätzlich“ zusammen.
+    const extrasBefore = (await saved()).shoppingExtras.length;
+    await p.goto(site + "/plan", { waitUntil: "networkidle" });
+    await p.getByText("Monatsplan erstellen", { exact: true }).last().click();
+    await p.getByText(/^Woche 1/).first().waitFor({ timeout: 60_000 });
+    await p.waitForTimeout(500);
+    if ((await saved()).shoppingExtras.length !== extrasBefore) throw new Error("Der neue Plan hat Zeilen „Zusätzlich“ verworfen");
+    await p.goto(site + "/shopping", { waitUntil: "networkidle" });
+    await p.getByText("Zusätzlich", { exact: true }).waitFor({ timeout: 10_000 });
+    const all = p.getByRole("checkbox");
+    const labels = await all.allInnerTexts();
+    const planIndex = labels.findIndex((t) => !t.includes(" · für "));
+    const extraIndex = labels.findIndex((t) => t.includes(" · für "));
+    if (planIndex < 0 || extraIndex < 0) throw new Error(`Einkaufsliste mit Plan: ${labels.length} Zeilen, Plan ${planIndex}, Zusätzlich ${extraIndex}`);
+    if (extraIndex < planIndex) throw new Error("„Zusätzlich“ steht vor dem Wocheneinkauf");
+    await all.nth(planIndex).click();
+    await all.nth(extraIndex).click();
+    await p.getByRole("button", { name: "🧺 Abgehaktes in den Vorrat (2)", exact: true }).click();
+    await p.getByText("✓ 2 Lebensmittel in den Vorrat gebucht.", { exact: true }).waitFor({ timeout: 5_000 });
+    const booked = await saved();
+    if (booked.shoppingBooked?.length !== 1 || booked.shoppingExtras.length !== extrasBefore - 1) {
+      throw new Error(`Nach dem Buchen mit Plan: ${booked.shoppingBooked?.length} Zeilen der Woche gebucht, ${booked.shoppingExtras.length} von ${extrasBefore} „Zusätzlich“ übrig`);
+    }
+    await ctx.close();
+    console.log(
+      `Fehlendes auf die Einkaufsliste: „🛒 Fehlendes auf die Liste“ bei allen ${withMissing.length} Vorschlägen mit „Fehlt:“; „${name}“ setzt ${missingCount} Zeilen unter „Zusätzlich“ (auch nach dem Neuladen „✓ Auf der Einkaufsliste“), ${firstName} gebucht (${firstPacks.packs} × ${firstPacks.size}), ${secondName} mit „✕“ entfernt – danach fehlt ${firstName} nicht mehr, ${secondName} wieder; mit Plan bleiben die Zeilen, ein Tipp bucht Woche und „Zusätzlich“ zusammen; Kontrast hell und dunkel.`,
+    );
+  } catch (e) {
+    failures.push(`Fehlendes auf die Einkaufsliste: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“

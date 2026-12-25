@@ -78,6 +78,7 @@ import { withPhotoFile, type ShownImage } from "./recipePhotos";
 import { DIRECTORY_CONSENT_VERSION, directoryStatus, fromServerDirectory, type DirectoryConsent, type DirectoryStatus } from "./directoryConsent";
 import { sessionStore } from "./sessionStore";
 import { checkedToBook, deliveryToBook } from "./shopping";
+import { addMissing, bookExtras, readShoppingExtras, removeExtra, toggleExtra, type ShoppingExtra } from "./shoppingExtras";
 import {
   DEFAULT_SYNC_CONSENT,
   SYNC_CONSENT_VERSION,
@@ -135,6 +136,11 @@ interface PersistedState {
    * eine gelieferte Bestellung. Gelten für den aktuellen Plan; so kommt nichts doppelt in den Vorrat.
    */
   shoppingBooked: string[];
+  /**
+   * Zeilen „Zusätzlich“ der Einkaufsliste (lib/shoppingExtras.ts, V5.2 Teil 4): Fehlendes aus „Was kann ich kochen?“,
+   * unabhängig vom Plan – bleiben bei einem neuen Plan und gehen über „Abgehaktes in den Vorrat“ in den Vorrat.
+   */
+  shoppingExtras: ShoppingExtra[];
   orders: Order[];
   /** Eigene und importierte Rezepte. */
   myRecipes: Recipe[];
@@ -231,6 +237,7 @@ function initialState(): PersistedState {
     eatenMeals: [],
     shoppingChecked: [],
     shoppingBooked: [],
+    shoppingExtras: [],
     orders: [],
     myRecipes: [],
     favoriteIds: [],
@@ -285,6 +292,7 @@ async function loadState(): Promise<{ state: PersistedState; legacyDiary: unknow
       eatenMeals: plan ? (saved.eatenMeals ?? []).filter((e): e is string => typeof e === "string") : [],
       shoppingChecked: plan ? (saved.shoppingChecked ?? []).filter((e): e is string => typeof e === "string") : [],
       shoppingBooked: plan ? (saved.shoppingBooked ?? []).filter((e): e is string => typeof e === "string") : [],
+      shoppingExtras: readShoppingExtras(saved.shoppingExtras),
       pantry: migrateStock(saved.pantry ?? []),
       aiConsent: readAiConsent(saved.aiConsent),
       historyRange: readHistoryRange(saved.historyRange),
@@ -434,8 +442,17 @@ interface Store extends PersistedState {
   setPlan: (plan: MonthPlan, extraRecipes: Recipe[]) => void;
   markMealEaten: (meal: PlannedMeal, title: string) => void;
   toggleShoppingItem: (key: string) => void;
-  /** Bucht die abgehakten, noch nicht gebuchten Zeilen einer Woche (ab 0) als ganze Packungen in den Vorrat. */
-  bookCheckedShopping: (week: number) => void;
+  /**
+   * Bucht die abgehakten, noch nicht gebuchten Zeilen einer Woche (ab 0; null ohne Plan) und die abgehakten Zeilen
+   * „Zusätzlich“ als ganze Packungen in den Vorrat. Die Zeilen „Zusätzlich“ sind danach weg.
+   */
+  bookCheckedShopping: (week: number | null) => void;
+  /** Was einem Rezept fehlt, als Zeilen „Zusätzlich“ auf die Einkaufsliste (lib/shoppingExtras.ts, nichts doppelt). */
+  addMissingToShopping: (recipeId: string, missing: readonly { ingredientId: string; amount: number }[]) => void;
+  /** Haken an einer Zeile „Zusätzlich“ an bzw. weg. */
+  toggleShoppingExtra: (ingredientId: string) => void;
+  /** Eine Zeile „Zusätzlich“ von der Einkaufsliste nehmen. */
+  removeShoppingExtra: (ingredientId: string) => void;
   toggleLock: (meal: PlannedMeal) => void;
   /**
    * Ein Gericht eines Tages ersetzen, entfernen oder hinzufügen (Tagesdialog im Plan, lib/dayEdit.ts): Die anderen Tage
@@ -1261,11 +1278,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })),
       bookCheckedShopping: (week) =>
         update((s) => {
-          const list = s.plan?.weeks[week]?.shoppingList;
-          if (!list) return s;
-          const booking = checkedToBook(list, week, s.shoppingChecked, s.shoppingBooked);
-          if (booking.keys.length === 0) return s;
-          return { ...s, pantry: addToPantry(s.pantry, booking.items), shoppingBooked: [...s.shoppingBooked, ...booking.keys] };
+          const list = week === null ? undefined : s.plan?.weeks[week]?.shoppingList;
+          const booking = list && week !== null ? checkedToBook(list, week, s.shoppingChecked, s.shoppingBooked) : { items: [], keys: [] };
+          const extras = bookExtras(s.shoppingExtras, ingredients);
+          if (booking.keys.length === 0 && extras.extras === s.shoppingExtras) return s;
+          return {
+            ...s,
+            pantry: addToPantry(s.pantry, [...booking.items, ...extras.items]),
+            shoppingBooked: booking.keys.length > 0 ? [...s.shoppingBooked, ...booking.keys] : s.shoppingBooked,
+            shoppingExtras: extras.extras,
+          };
+        }),
+      addMissingToShopping: (recipeId, missing) =>
+        update((s) => {
+          const shoppingExtras = addMissing(s.shoppingExtras, recipeId, missing, ingredients, new Date().toISOString());
+          return shoppingExtras === s.shoppingExtras ? s : { ...s, shoppingExtras };
+        }),
+      toggleShoppingExtra: (ingredientId) =>
+        update((s) => {
+          const shoppingExtras = toggleExtra(s.shoppingExtras, ingredientId);
+          return shoppingExtras === s.shoppingExtras ? s : { ...s, shoppingExtras };
+        }),
+      removeShoppingExtra: (ingredientId) =>
+        update((s) => {
+          const shoppingExtras = removeExtra(s.shoppingExtras, ingredientId);
+          return shoppingExtras === s.shoppingExtras ? s : { ...s, shoppingExtras };
         }),
       toggleLock: (meal) =>
         update((s) =>

@@ -7,6 +7,7 @@ import { Button, Card, Chip, ChipRow, Muted, Screen, ShowMore, useAppTheme } fro
 import { useI18n } from "../lib/i18n";
 import { pantrySections, reservedMissing, type PantryRecipe } from "../lib/pantryRecipes";
 import { PAGE_SIZE, firstPage } from "../lib/recipeLists";
+import { extraLines, missingOnList } from "../lib/shoppingExtras";
 import { useStore } from "../lib/store";
 import { usePantryRecipes } from "../lib/usePantryRecipes";
 
@@ -14,7 +15,8 @@ import { usePantryRecipes } from "../lib/usePantryRecipes";
  * „Was kann ich damit kochen?“ (Backlog V5.2 Teil 2): Rezepte mit dem, was im Vorrat ist und der Plan nicht mehr braucht –
  * oben die, die bald Ablaufendes verbrauchen, darunter die, für die das meiste schon da ist (lib/pantryRecipes.ts). Je
  * Rezept, wie viele Zutaten da sind, was bald abläuft, was fehlt und was im Vorrat für den Plan verplant ist. Ohne KI
- * und ohne Server. „📅 Einplanen“ setzt einen Vorschlag an einen Tag des Plans (Teil 3, components/PlanRecipeDialog.tsx).
+ * und ohne Server. „📅 Einplanen“ setzt einen Vorschlag an einen Tag des Plans (Teil 3, components/PlanRecipeDialog.tsx),
+ * „🛒 Fehlendes auf die Liste“ setzt, was ihm fehlt, unter „Zusätzlich“ auf die Einkaufsliste (Teil 4).
  */
 export default function LeftoversScreen() {
   const { colors } = useAppTheme();
@@ -72,28 +74,70 @@ export default function LeftoversScreen() {
 }
 
 /**
- * Die Rezepte eines Abschnitts; ein Tipp öffnet das Rezept. Darunter „📅 Einplanen“ – außerhalb der Zeile, damit nicht
- * ein Knopf im anderen steckt (im Browser wären das verschachtelte Schaltflächen); bündig mit dem Namen neben dem Foto.
+ * Die Rezepte eines Abschnitts; ein Tipp öffnet das Rezept. Darunter „📅 Einplanen“ und – fehlt etwas – „🛒 Fehlendes auf
+ * die Liste“ (Teil 4: Zeilen „Zusätzlich“ der Einkaufsliste, lib/shoppingExtras.ts); steht es schon drauf, führt
+ * „✓ Auf der Einkaufsliste“ dorthin. Außerhalb der Zeile, damit nicht ein Knopf im anderen steckt (im Browser wären das
+ * verschachtelte Schaltflächen); bündig mit dem Namen neben dem Foto.
  */
 function Rows({ entries, onPlan }: { entries: PantryRecipe[]; onPlan: (entry: PantryRecipe) => void }) {
-  const { favoriteIds } = useStore();
+  const { favoriteIds, shoppingExtras, addMissingToShopping } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
-  return entries.map((entry) => (
-    <View key={entry.recipe.id}>
-      <RecipeRow
-        recipe={entry.recipe}
-        favorite={favoriteIds.includes(entry.recipe.id)}
-        subtitle={t("pantry.coverage", { have: entry.have, total: entry.total })}
-        details={<Details entry={entry} />}
-      />
-      <View style={{ marginLeft: THUMB_INDENT, marginBottom: 6 }}>
-        <ChipRow>
-          <Chip label={t("leftovers.plan")} accessibilityLabel={t("leftovers.planA11y", { name: i18n.recipe(entry.recipe).name })} onPress={() => onPlan(entry)} />
-        </ChipRow>
+  // Das Rezept, dessen Fehlendes gerade auf die Liste kam: Darunter steht, was jetzt dort steht.
+  const [added, setAdded] = useState<string | null>(null);
+  return entries.map((entry) => {
+    const name = i18n.recipe(entry.recipe).name;
+    const onList = missingOnList(shoppingExtras, entry.recipe.id, entry.missing);
+    return (
+      <View key={entry.recipe.id}>
+        <RecipeRow
+          recipe={entry.recipe}
+          favorite={favoriteIds.includes(entry.recipe.id)}
+          subtitle={t("pantry.coverage", { have: entry.have, total: entry.total })}
+          details={<Details entry={entry} />}
+        />
+        <View style={{ marginLeft: THUMB_INDENT, marginBottom: 6, gap: 4 }}>
+          <ChipRow>
+            <Chip label={t("leftovers.plan")} accessibilityLabel={t("leftovers.planA11y", { name })} onPress={() => onPlan(entry)} />
+            {entry.missing.length === 0 ? null : onList ? (
+              <Chip label={t("leftovers.onList")} accessibilityLabel={t("leftovers.onListA11y", { name })} onPress={() => router.dismissTo("/shopping")} />
+            ) : (
+              <Chip
+                label={t("leftovers.addMissing")}
+                accessibilityLabel={t("leftovers.addMissingA11y", { name })}
+                onPress={() => {
+                  addMissingToShopping(entry.recipe.id, entry.missing);
+                  setAdded(entry.recipe.id);
+                }}
+              />
+            )}
+          </ChipRow>
+          {added === entry.recipe.id && onList ? <AddedNote recipeId={entry.recipe.id} /> : null}
+        </View>
       </View>
-    </View>
-  ));
+    );
+  });
+}
+
+/** Nach „🛒 Fehlendes auf die Liste“: was für dieses Rezept jetzt unter „Zusätzlich“ steht, in ganzen Packungen. */
+function AddedNote({ recipeId }: { recipeId: string }) {
+  const { colors, styles } = useAppTheme();
+  const { shoppingExtras, ingredients } = useStore();
+  const i18n = useI18n();
+  const { t } = i18n;
+  const items = extraLines(shoppingExtras, ingredients)
+    .filter((line) => line.recipeIds.includes(recipeId))
+    .map((line) => {
+      const unit = ingredients.get(line.ingredientId)?.unit ?? "g";
+      const packs = t("shopping.packs", { packs: line.packs, size: i18n.number(line.packSize), unit: i18n.unit(unit) });
+      return t("leftovers.item", { name: i18n.ingredientName(line.ingredientId), amount: packs });
+    })
+    .join(", ");
+  return (
+    <Text style={[styles.text, { color: colors.primary, fontWeight: "600" }]} aria-live="polite">
+      {t("leftovers.added", { items })}
+    </Text>
+  );
 }
 
 /** Breite des Vorschaubilds (64) plus Abstand in der Zeile (8): So steht „📅 Einplanen“ unter dem Namen. */
