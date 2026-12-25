@@ -479,7 +479,9 @@ auf Verplantes; beim Einplanen die Tage ab heute, was ein Tipp je Mahlzeit tut, 
 was sich auf der Einkaufsliste ändert und welcher Vorrat dem Plan unbekannt ist; Fehlendes auf der Einkaufsliste: je Zutat eine Zeile „Zusätzlich“, dasselbe Rezept nicht doppelt, ganze Packungen, abhaken und buchen, mit dem Konto abgeglichen – Buchen und „✕“ als Löschmarke, nichts zweimal im Vorrat), Nährwerte und Kalorienbedarf, den
 Planer so, wie die App ihn ohne Server
 aufruft (mit den Einkaufslisten ist jedes Gericht kochbar), Neuplanen und Tauschen (Startdatum, fixierte Gerichte,
-Vergangenes und Gegessenes bleibt ohne 🔒, der Haken „Gegessen“ wandert mit dem Gericht),
+Vergangenes und Gegessenes bleibt ohne 🔒, der Haken „Gegessen“ wandert mit dem Gericht), Änderungen einzelner Tage
+samt Gästen und doppelt gekochten Gerichten (jede Woche wird unabhängig nachgerechnet und ist kochbar, auch nach Serien
+zufälliger Änderungen; Reste kaufen nichts ein und hängen an ihrem Gericht),
 die Übersetzungen (gleiche Platzhalter in allen Sprachen, kein doppeltes Emoji in Kartentiteln), die Rezepttexte
 je Sprache (Fallback auf Englisch, wann „Übersetzen“ erscheint, mit KI verbesserte Texte), die langen Rezeptlisten
 („Entdecken“ und Tauschen zeigen zuerst 30 Rezepte, Sortierung nach Bewertung), die Links beim Rezept-Import (Link in
@@ -707,6 +709,18 @@ Teil 3a): Steht danach eine andere Zahl im Fragebogen, ohne dass neu geplant wur
 auf …“ weiter mit der Zahl der Woche, und der Tagesdialog sagt, dass „Neu planen“ die neue übernimmt. Tauschen und „Rest
 der Woche neu berechnen“ planen ihre Wochen für die neue Zahl, die übrigen behalten ihre samt Gästen. Pläne von vor dem
 25.12.2026 ohne die Angabe nehmen die Zahl aus dem Fragebogen.
+**Vorkochen und Reste** (Backlog V5.3 Teil 1, in der App noch nicht sichtbar): „Doppelt kochen“ (`cookDouble` in
+`app/src/lib/dayEdit.ts`) kocht ein Gericht zugleich für einen späteren Platz – später am selben Tag oder bis drei Tage
+danach (`LEFTOVER_MAX_DAYS` in `app/src/lib/leftovers.ts`; im Kühlschrank halten Reste allgemein 2–3 Tage). Dort steht es
+als Reste (`PlannedMeal.leftoverOf`) mit derselben Portion je Person für alle am Platz; das Gericht merkt sich deren
+Portionen (`PlannedMeal.leftovers`). Die Einkaufsliste kauft sie beim Gericht mit ein, auch wenn die Reste in der nächsten
+Woche stehen; die Reste kaufen nichts, und ihr Tag zählt nicht für „verdirbt“. „Gegessen“ beim Gericht bucht beides aus
+dem Vorrat, bei den Resten nichts; „Was kann ich damit kochen?“ verplant beides beim Gericht, und das Rezept aus dem Plan
+zeigt dort die Mengen für beide Mahlzeiten (`cookedPortions`). Ein Gericht am Platz der Reste fällt weg, beide sind
+fixiert, die Resteverwertung des Gerichts entfällt wie bei Gästen. Entfernen nimmt die Reste mit, Ersetzen kocht das neue
+Gericht doppelt, ersetzte oder entfernte Reste lassen das Gericht nur noch für sich kochen, Gäste bei den Resten lassen
+es mehr kochen; sind die Reste schon gegessen, bleibt das Gericht, wie es war. Planer, Neuplanen und Abgleich folgen in
+Teil 2.
 **Das Rezept aus dem Plan** (V4.3 Teil 3b): Ein Tipp aufs Gericht im Plan, unter „Heute“ oder im Tagesdialog öffnet das
 Rezept mit seinem Platz (`/recipe/<id>?slot=2026-12-27:dinner`, Kalendertag und Mahlzeit; `plannedRecipeHref` in
 `app/src/lib/recipeAmounts.ts`). Die Zutaten stehen dann für alle, die dort essen: „Zutaten für 6 Person(en)“, darüber
