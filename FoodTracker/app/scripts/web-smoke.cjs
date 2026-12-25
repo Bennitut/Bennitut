@@ -139,6 +139,15 @@ function videoTable(language) {
   return table;
 }
 
+/** IDs der Katalogzutaten, die nicht vegan sind (Fleisch, Fisch, Milch, Eier, Honig …), aus server/src/data/ingredients.ts. */
+function nonVeganIngredients() {
+  const file = path.resolve(__dirname, "../../server/src/data/ingredients.ts");
+  const source = fs.readFileSync(file, "utf8");
+  const all = [...source.matchAll(/^ {2}ing\("([a-z0-9_]+)",.*\], \d+(?:\.\d+)?, \d+(?:\.\d+)?, \d+, "(vegan|vegetarisch|fisch|fleisch)"/gm)];
+  if (all.length !== source.split("\n").filter((line) => /^ {2}ing\(/.test(line)).length) throw new Error("Zutaten in ingredients.ts nicht vollständig gelesen");
+  return all.filter((m) => m[2] !== "vegan").map((m) => m[1]);
+}
+
 /** Ein Rezept mit Video in der einen Sprache und ohne in der anderen (als Liste, leer wenn es keins gibt). */
 function pickRecipe(has, lacks) {
   const id = [...has.keys()].find((recipeId) => !lacks.has(recipeId));
@@ -1428,6 +1437,52 @@ async function main() {
     console.log(`Als gegessen abhaken: aus dem Plan (${key(target)}, ${people} Person(en)) unter dem letzten Schritt – derselbe Vorrat, dasselbe „✓“ und derselbe Tagebucheintrag (${kcal} kcal, „plan“) wie „Gegessen“ im Plan, nach dem Neuladen weiter abgehakt; ohne Plan eine Portion (${portionKcal} kcal, „manuell“), Vorrat und Plan unverändert; Kontrast hell und dunkel.`);
   } catch (e) {
     failures.push(`Als gegessen abhaken: ${e.message.split("\n")[0]}`);
+  }
+
+  // „Damit kannst du kochen“ im Vorrat (V5.2 Teil 1, lib/pantryRecipes.ts): Die Vorschläge halten sich an die
+  // Ernährungsweise. Im Vorrat liegt alles, was nicht vegan ist – mit „alles“ schlägt die Karte Rezepte vor (jedes
+  // mindestens zur Hälfte da), vegan keins. Vorher kamen auch dann Rezepte mit Fleisch und Käse.
+  try {
+    const animal = nonVeganIngredients();
+    const shown = {};
+    for (const diet of ["alles", "vegan"]) {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+      await ctx.addInitScript(
+        ({ diet, animal }) => {
+          if (localStorage.getItem("smoke/pantrySeeded")) return;
+          localStorage.setItem("smoke/pantrySeeded", "1");
+          const d = new Date();
+          const addedAt = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          localStorage.setItem(
+            "foodtracker/state/v2",
+            JSON.stringify({
+              deviceId: "smoke-device-pantry",
+              settings: { onboarded: true, language: "de", region: "AT", diet, people: 1 },
+              pantry: animal.map((ingredientId) => ({ ingredientId, amount: 100000, addedAt })),
+            }),
+          );
+        },
+        { diet, animal },
+      );
+      const p = await ctx.newPage();
+      watch(p, `/pantry (${diet})`);
+      await p.goto(site + "/pantry", { waitUntil: "networkidle" });
+      await p.getByText(`${animal.length} Lebensmittel`, { exact: true }).waitFor({ timeout: 10_000 });
+      const card = await p.getByText("Damit kannst du kochen", { exact: true }).count();
+      // Die Zeile unter dem Rezeptnamen: „FoodTracker · 55 Min. · 4 von 7 Zutaten da“.
+      const rows = await p.getByText(/\d+ von \d+ Zutaten da$/).allTextContents();
+      if (rows.some((row) => {
+        const [, have, total] = /(\d+) von (\d+) Zutaten da$/.exec(row).map(Number);
+        return have * 2 < total;
+      })) throw new Error(`${diet}: Vorschlag mit weniger als der Hälfte der Zutaten (${rows.join(", ")})`);
+      if (diet === "alles" && (!card || rows.length === 0 || rows.length > 6)) throw new Error(`alles: ${rows.length} Vorschläge statt 1 bis 6`);
+      if (diet === "vegan" && (card || rows.length > 0)) throw new Error(`vegan: ${rows.length} Vorschläge aus einem Vorrat ohne Veganes`);
+      shown[diet] = rows.length;
+      await ctx.close();
+    }
+    console.log(`Vorrat „Damit kannst du kochen“: mit allem Nicht-Veganen im Vorrat ${shown.alles} Vorschläge bei „alles“, keiner bei „vegan“.`);
+  } catch (e) {
+    failures.push(`Vorrat-Vorschläge: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“

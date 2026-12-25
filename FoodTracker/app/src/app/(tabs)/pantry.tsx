@@ -6,13 +6,15 @@ import { RecipeRow } from "../../components/RecipeRow";
 import { Button, Card, Field, IconBubble, Input, Muted, Screen, useAppTheme } from "../../components/ui";
 import { CATEGORY_EMOJI, CATEGORY_ORDER, ingredientEmoji } from "../../lib/emoji";
 import { useI18n } from "../../lib/i18n";
-import { daysLeft, totalOf } from "../../lib/pantry";
+import { daysLeft, today, totalOf } from "../../lib/pantry";
+import { SOON_DAYS, pantryRecipes, splitStock } from "../../lib/pantryRecipes";
+import { planOptions } from "../../lib/profile";
 import { useStore } from "../../lib/store";
 import type { Ingredient } from "../../lib/types";
 
-
-/** Ab wie vielen Tagen Resthaltbarkeit ein Lebensmittel als „bald verbrauchen“ gilt. */
-const SOON_DAYS = 2;
+/** Die Karte „Damit kannst du kochen“ zeigt höchstens so viele Rezepte, und nur solche, die mindestens zur Hälfte da sind. */
+const SUGGESTIONS = 6;
+const MIN_COVERAGE = 0.5;
 
 interface Row {
   ingredient: Ingredient;
@@ -22,7 +24,7 @@ interface Row {
 
 export default function PantryScreen() {
   const { categories, colors, styles } = useAppTheme();
-  const { pantry, ingredients, setPantryAmount, recipes, favoriteIds } = useStore();
+  const { pantry, ingredients, setPantryAmount, recipes, favoriteIds, plan, eatenMeals, settings } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -40,21 +42,15 @@ export default function PantryScreen() {
 
   const soon = rows.filter((r) => r.daysLeft !== null && r.daysLeft <= SOON_DAYS).sort((a, b) => a.daysLeft! - b.daysLeft!);
 
-  // Rezepte, für die schon viel im Vorrat ist – bald Ablaufendes zählt doppelt.
+  // Rezepte, für die schon viel im Vorrat ist – nur mit dem, was der Plan nicht mehr braucht, passend zu den
+  // Essgewohnheiten, bald Ablaufendes zuerst (lib/pantryRecipes.ts, Backlog V5.2).
   const suggestions = useMemo(() => {
-    if (rows.length === 0) return [];
-    const inStock = new Set(rows.map((r) => r.ingredient.id));
-    const urgent = new Set(soon.map((r) => r.ingredient.id));
-    return [...recipes.values()]
-      .map((recipe) => {
-        const have = recipe.ingredients.filter((ri) => inStock.has(ri.ingredientId)).length;
-        const usesUrgent = recipe.ingredients.some((ri) => urgent.has(ri.ingredientId));
-        return { recipe, have, total: recipe.ingredients.length, score: have / recipe.ingredients.length + (usesUrgent ? 0.5 : 0) };
-      })
-      .filter((s) => s.have / s.total >= 0.5)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6);
-  }, [recipes, rows, soon]);
+    if (pantry.length === 0) return [];
+    const { free, reserved } = splitStock(pantry, plan, { today: today(), eaten: eatenMeals, recipe: (id) => recipes.get(id), ingredients });
+    return pantryRecipes({ free, reserved, recipes: recipes.values(), ingredients, preferences: planOptions(settings), portions: settings.people })
+      .filter((s) => s.coverage >= MIN_COVERAGE)
+      .slice(0, SUGGESTIONS);
+  }, [pantry, plan, eatenMeals, recipes, ingredients, settings]);
 
   const status = (r: Row) => {
     if (r.daysLeft === null) return "";
