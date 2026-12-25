@@ -560,7 +560,7 @@ Entfernen mit Rückfrage, „… entfällt“, Hinzufügen – die Gerichte ande
 Woche neu berechnen“ – beide geänderten Gerichte 🔒, der vergangene Tag, die anderen Wochen und das Startdatum bleiben –,
 danach „Neu planen“: „… entfällt“ und das ersetzte Gericht 🔒 bleiben an ihrem Kalendertag; dazwischen Gäste, das Rezept
 aus dem Plan mit den Mengen für alle und daraus der Kochmodus: Übersicht, Schritte per Knopf, Pfeiltaste und Wischen,
-Bildschirm bleibt an),
+Bildschirm bleibt an; mit Playwrights Uhr die Timer: Starten, Anhalten, „+1 Min.“, Ton und Vibration beim Ablauf),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
 vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
@@ -709,7 +709,7 @@ geplant, auf einem anderen Gerät geändert) oder liegt der Tag nicht mehr im Pl
 je Portion. Der Link nennt den Kalendertag statt des Tags ab Planbeginn, weil „Neu planen“ den Plan an einem anderen Tag
 beginnen lässt – im Browser bleibt der Link in der Adresse und im Verlauf. Aus dem Verlauf vergangener Plan-Tage öffnet
 sich das Rezept wie bisher je Portion.
-**Kochmodus** (V5.1; Timer und „Als gegessen abhaken“ kommen mit Teil 3 und 4): „👩‍🍳 Kochen“ im Rezept öffnet
+**Kochmodus** (V5.1; „Als gegessen abhaken“ kommt mit Teil 4): „👩‍🍳 Kochen“ im Rezept öffnet
 `/recipe/cook?id=<Rezept>` – aus dem Plan mit dem Platz (`&slot=…`) und, wenn das Rezept gerade auf „1 Portion“ steht, mit
 `&portion=1` (`cookHref`, `parseCookParams` in `app/src/lib/cooking.ts`). Vorab eine Übersicht aller Zutaten in den
 Mengen des Rezepts (für alle am Platz samt Resteverwertung, umschaltbar auf eine Portion) und der sonstigen Zutaten, dann
@@ -719,6 +719,21 @@ Mengen. Geblättert wird per Wischen (eine waagrechte Bildlaufleiste mit `paging
 (`pageAt`). Der Bildschirm bleibt an (`useKeepScreenOn` in `app/src/lib/useKeepScreenOn.ts` mit `expo-keep-awake`, in Expo
 Go enthalten; im Browser über die Wake-Lock-Schnittstelle, nach dem Verdecken des Tabs neu angefordert) – „🔆 Bildschirm
 bleibt an“ steht nur da, wenn das auch klappt. „✓ Fertig“ führt zurück ins Rezept.
+**Timer** (V5.1 Teil 3): Jede Zeitangabe im Schritt steht fett im Text und hat eine Taste „⏱ 5:00“. Ein Tipp startet
+den Timer, läuft er, zeigt die Taste die Restzeit („⏳ 4:59“) und hält ihn mit einem Tipp an, angehalten („⏸️“) setzt
+ein Tipp ihn fort, abgelaufen („⏰ 0:00“) beendet ihn ein Tipp (`tapTimer`). Alle Timer stehen in einer Leiste über den
+Schritten: Restzeit, „Schritt 1 · 5:00“ (ein Tipp blättert dorthin), Anhalten bzw. Fortsetzen, „+1 Min.“ und „✕“ zum
+Beenden, darunter der Hinweis, dass Timer nur klingeln, solange die App offen ist. Läuft einer ab, klingelt es sofort
+und dann alle 10 Sekunden wieder, bis man ihn beendet oder verlängert – höchstens eine Minute lang; war die App im
+Hintergrund, klingelt ein dabei abgelaufener Timer beim Zurückkommen einmal (`app/src/lib/cookTimers.ts`). Die Timer
+gehören der App, nicht dem Bildschirm: Sie laufen weiter, wenn man den Kochmodus verlässt, klingeln auch im Rezept und
+stehen beim Zurückkommen wieder in der Leiste (je Rezept, bis die App beendet wird); die Uhr dafür tickt jede halbe
+Sekunde, solange es Timer gibt (`useCookTimers`). Ton und Vibration (`app/src/lib/timerAlarm.ts`): am Handy ein selbst
+erzeugter Signalton (`app/assets/sounds/timer.wav`, neu mit `node scripts/timer-sound.cjs`) über `expo-audio` – in Expo
+Go enthalten; er klingt auch im Lautlos-Modus und macht Musik nur kurz leiser – und die Vibration von React Native;
+im Browser dieselbe Tonfolge über Web Audio und `navigator.vibrate`, wo es das gibt (`timerAlarm.web.ts`; Browser
+erlauben Ton erst nach einem Tipp, deshalb schaltet der Tipp auf die Timer-Taste ihn frei). Das Plugin von `expo-audio`
+steht in `app.json` ohne Mikrofon, ohne `RECORD_AUDIO` und ohne Wiedergabe im Hintergrund.
 Die Logik dahinter: `timeMentions`
 findet die Zeitangaben eines Schritts in allen fünf Sprachen – „5 Minuten“, „10–12 minutes“ (der Timer nimmt die kürzere
 Zeit), „1 Std. 30 Min.“, „1 h 30“, „eine halbe Stunde“, „mezz'ora“, „media hora“ –, aber keine Temperaturen, Mengen, Tage
@@ -728,7 +743,10 @@ Sperren des Handys. `cookSteps` ordnet jedem Schritt die Zutaten zu, die er nenn
 zeigt (für alle am Platz im Plan oder eine Portion): über die Namen in der Sprache der Schritte (`stepsLanguage`),
 Einzahl und Mehrzahl, zusammengesetzte Wörter („Brot“ für Vollkornbrot, „Kartoffelwürfel“), Sammelwörter („Gemüse“) und
 Gewürze aus den sonstigen Zutaten. Im Katalog stehen so 99 % der Zutaten in mindestens einem Schritt. Der Web-Rauchtest
-spielt den Kochmodus aus dem Plan mit Gästen durch (Mengen wie im Rezept, alle Arten zu blättern, Bildschirm an).
+spielt den Kochmodus aus dem Plan mit Gästen durch (Mengen wie im Rezept, alle Arten zu blättern, Bildschirm an),
+dazu die Timer mit Playwrights Uhr: Starten, Anhalten, Fortsetzen, „+1 Min.“, Ton und Vibration beim Ablauf (nachgestellt
+und gezählt), noch einmal nach 10 Sekunden, Ruhe nach dem Beenden und ein Timer, der im Rezept klingelt und beim
+Zurückkommen wieder in der Leiste steht.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
