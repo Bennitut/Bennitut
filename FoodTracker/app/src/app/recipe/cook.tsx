@@ -1,7 +1,8 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Platform,
+  Pressable,
   ScrollView,
   Text,
   View,
@@ -13,13 +14,31 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Card, Chip, ChipRow, Muted, ProgressBar, Screen, useAppTheme } from "../../components/ui";
 import { communityCache } from "../../lib/communityCache";
-import { cookSteps, pageAt, parseCookParams } from "../../lib/cooking";
+import {
+  addTime,
+  cookSteps,
+  formatTimer,
+  pageAt,
+  parseCookParams,
+  pauseTimer,
+  resumeTimer,
+  stopTimer,
+  tapTimer,
+  timerId,
+  timerLeft,
+  timerState,
+  type CookTimer,
+  type TimeMention,
+} from "../../lib/cooking";
+import { cookTimers } from "../../lib/cookTimers";
 import { formatDay } from "../../lib/dates";
 import { ingredientEmoji } from "../../lib/emoji";
 import { useI18n } from "../../lib/i18n";
 import { plannedAmounts, portionAmounts, type AmountLine } from "../../lib/recipeAmounts";
 import { stepsLanguage } from "../../lib/recipeText";
 import { useStore } from "../../lib/store";
+import { prepareAlarm } from "../../lib/timerAlarm";
+import { useCookTimers } from "../../lib/useCookTimers";
 import { useKeepScreenOn } from "../../lib/useKeepScreenOn";
 
 /** Zutaten mit Mengen wie im Rezept; `large` für die Schritte, die man aus etwas Abstand liest. */
@@ -44,11 +63,126 @@ function AmountRows({ lines, large = false }: { lines: AmountLine[]; large?: boo
   });
 }
 
+/** Text eines Schritts in großer Schrift; die Zeitangaben darin fett, damit man sie den Timer-Tasten zuordnet. */
+function StepText({ text, mentions }: { text: string; mentions: TimeMention[] }) {
+  const { colors } = useAppTheme();
+  const parts: ReactNode[] = [];
+  let at = 0;
+  mentions.forEach((mention, k) => {
+    if (mention.start > at) parts.push(text.slice(at, mention.start));
+    parts.push(
+      <Text key={k} style={{ fontWeight: "800", color: colors.primary }}>
+        {text.slice(mention.start, mention.end)}
+      </Text>,
+    );
+    at = mention.end;
+  });
+  if (at < text.length) parts.push(text.slice(at));
+  return <Text style={{ fontSize: 24, lineHeight: 34, fontWeight: "500", color: colors.text }}>{parts}</Text>;
+}
+
+/**
+ * Taste „⏱ 10:00“ einer Zeitangabe (V5.1 Teil 3): startet ihren Timer; läuft er, zeigt sie die Restzeit und hält ihn mit
+ * einem Tipp an („⏸“), angehalten setzt ein Tipp ihn fort, abgelaufen („⏰“) beendet ihn ein Tipp (lib/cooking.ts: tapTimer).
+ */
+function TimerButton({ mention, timer, now, onPress }: { mention: TimeMention; timer: CookTimer | undefined; now: number; onPress: () => void }) {
+  const { colors } = useAppTheme();
+  const { t } = useI18n();
+  const state = timer ? timerState(timer, now) : null;
+  const time = formatTimer(timer ? timerLeft(timer, now) : mention.seconds * 1000);
+  const look = {
+    idle: { icon: "⏱", label: t("cook.timerStart", { time }), background: colors.selected, color: colors.primary, border: colors.selected },
+    running: { icon: "⏳", label: t("cook.timerPause", { time }), background: colors.primary, color: colors.primaryText, border: colors.primary },
+    paused: { icon: "⏸\uFE0F", label: t("cook.timerResume", { time }), background: colors.card, color: colors.primary, border: colors.primary },
+    done: { icon: "⏰", label: t("cook.timerStop"), background: colors.accentTint, color: colors.warning, border: colors.warning },
+  }[state ?? "idle"];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={look.label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        { minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: look.border, backgroundColor: look.background, justifyContent: "center" },
+        pressed && { opacity: 0.7 },
+      ]}
+    >
+      <Text style={{ color: look.color, fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{`${look.icon} ${time}`}</Text>
+    </Pressable>
+  );
+}
+
+/** Kleine Taste in der Leiste der Timer; `label` für Screenreader, wenn die Aufschrift nur ein Zeichen ist. */
+function BarButton({ text, label, onPress }: { text: string; label: string; onPress: () => void }) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        { minWidth: 44, minHeight: 40, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
+        pressed && { opacity: 0.7 },
+      ]}
+    >
+      <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "700" }}>{text}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Leiste über allen Schritten (V5.1 Teil 3): je Timer die Restzeit, zu welchem Schritt er gehört (ein Tipp blättert
+ * dorthin), Anhalten bzw. Fortsetzen, „+1 Min.“ und Beenden; ein abgelaufener steht in Orange da, bis man ihn beendet
+ * oder verlängert. Darunter der Hinweis, dass Timer nur bei offener App klingeln.
+ */
+function TimerBar({ timers, now, onGoTo, onChange }: { timers: CookTimer[]; now: number; onGoTo: (step: number) => void; onChange: (update: (timers: CookTimer[], now: number) => CookTimer[]) => void }) {
+  const { colors, styles } = useAppTheme();
+  const { t } = useI18n();
+  if (timers.length === 0) return null;
+  return (
+    <View style={{ paddingHorizontal: 16, paddingBottom: 10, gap: 6 }} testID="cook-timers">
+      {timers.map((timer) => {
+        const state = timerState(timer, now);
+        const time = formatTimer(timerLeft(timer, now));
+        const color = state === "done" ? colors.warning : state === "running" ? colors.primary : colors.text;
+        const step = t("cook.timerStep", { n: timer.step + 1, time: formatTimer(timer.seconds * 1000) });
+        return (
+          <View
+            key={timer.id}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingVertical: 6,
+              paddingHorizontal: 10,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: state === "done" ? colors.warning : colors.border,
+              backgroundColor: state === "done" ? colors.accentTint : state === "running" ? colors.selected : colors.card,
+            }}
+          >
+            <Pressable accessibilityRole="button" accessibilityLabel={t("cook.timerGoTo", { n: timer.step + 1 })} onPress={() => onGoTo(timer.step)} style={{ flex: 1 }}>
+              <Text style={{ color, fontSize: 22, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{state === "done" ? t("cook.timerDone") : time}</Text>
+              <Text style={styles.muted}>{state === "paused" ? `${t("cook.timerPaused")} · ${step}` : step}</Text>
+            </Pressable>
+            {state === "running" ? <BarButton text={"⏸\uFE0F"} label={t("cook.timerPause", { time })} onPress={() => onChange((list, at) => pauseTimer(list, timer.id, at))} /> : null}
+            {state === "paused" ? <BarButton text={"▶\uFE0F"} label={t("cook.timerResume", { time })} onPress={() => onChange((list, at) => resumeTimer(list, timer.id, at))} /> : null}
+            <BarButton text={t("cook.timerAdd")} label={t("cook.timerAddLabel")} onPress={() => onChange((list, at) => addTime(list, timer.id, 60, at))} />
+            <BarButton text="✕" label={t("cook.timerStop")} onPress={() => onChange((list) => stopTimer(list, timer.id))} />
+          </View>
+        );
+      })}
+      <Muted>{t("cook.timerHint")}</Muted>
+    </View>
+  );
+}
+
 /**
  * Kochmodus (Backlog V5.1 Teil 2): vorab alle Zutaten mit den Mengen, die das Rezept zeigt (aus dem Plan für alle am
  * Platz, umschaltbar auf eine Portion), dann ein Schritt je Seite in großer Schrift mit den Zutaten des Schritts. Blättern
  * per Wischen, mit „Weiter“ und „Zurück“ und im Browser mit den Pfeiltasten; der Bildschirm bleibt an. Die gezeigte Seite
  * folgt immer der Bildlaufposition (lib/cooking.ts: pageAt) – so passen Kopfzeile und Knöpfe auch nach dem Wischen.
+ * Teil 3: Jede Zeitangabe ist eine Timer-Taste; die Timer stehen in einer Leiste über allen Schritten und gehören der App
+ * (lib/cookTimers.ts) – sie laufen weiter, wenn man den Kochmodus verlässt, und klingeln, solange die App offen ist.
  */
 export default function CookScreen() {
   const { colors, styles } = useAppTheme();
@@ -66,6 +200,7 @@ export default function CookScreen() {
   // Gezeigte Seite und Breite für die Ereignisse beim Bildlauf, ohne auf das nächste Rendern zu warten.
   const shown = useRef({ page: 0, width: 0 });
   const awake = useKeepScreenOn("cook");
+  const { timers, now } = useCookTimers(params.recipeId ?? "");
 
   const recipe = params.recipeId ? (recipes.get(params.recipeId) ?? communityCache.get(params.recipeId)?.recipe) : undefined;
   const view = useMemo(() => {
@@ -129,6 +264,11 @@ export default function CookScreen() {
   const showPlanned = planned !== null && !perPortion;
   const leave = () => (router.canGoBack() ? router.back() : router.replace(`/recipe/${encodeURIComponent(recipe.id)}`));
   const pageStyle = { width: size.width, height: size.height };
+  // Jeder Tipp auf einen Timer ist auch die Gelegenheit, den Ton freizuschalten (Browser erlauben ihn erst nach einem Tipp).
+  const changeTimers = (update: (list: CookTimer[], at: number) => CookTimer[]) => {
+    prepareAlarm();
+    cookTimers.change(recipe.id, Date.now(), update);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -142,6 +282,7 @@ export default function CookScreen() {
         </View>
         <ProgressBar value={page} max={Math.max(1, steps.length)} />
       </View>
+      <TimerBar timers={timers} now={now} onGoTo={(step) => goTo(step + 1)} onChange={changeTimers} />
 
       <ScrollView
         ref={scroller}
@@ -184,7 +325,23 @@ export default function CookScreen() {
         {steps.map((step, i) => (
           <ScrollView key={i} style={pageStyle} contentContainerStyle={styles.screenContent}>
             <Card>
-              <Text style={{ fontSize: 24, lineHeight: 34, fontWeight: "500", color: colors.text }}>{step.text}</Text>
+              <StepText text={step.text} mentions={step.timers} />
+              {step.timers.length > 0 ? (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  {step.timers.map((mention, k) => {
+                    const id = timerId(i, k);
+                    return (
+                      <TimerButton
+                        key={id}
+                        mention={mention}
+                        timer={timers.find((timer) => timer.id === id)}
+                        now={now}
+                        onPress={() => changeTimers((list, at) => tapTimer(list, { id, step: i, seconds: mention.seconds }, at))}
+                      />
+                    );
+                  })}
+                </View>
+              ) : null}
             </Card>
             {step.ingredients.length > 0 || step.other.length > 0 ? (
               <Card title={t("cook.forStep")} icon="🧺">

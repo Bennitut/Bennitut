@@ -296,6 +296,28 @@ export function stopTimer(timers: CookTimer[], id: string): CookTimer[] {
   return timers.filter((t) => t.id !== id);
 }
 
+/** Kennung des Timers einer Zeitangabe: Schritt und Angabe, ab 0 („2:0“ = dritter Schritt, erste Angabe). */
+export function timerId(step: number, mention: number): string {
+  return `${step}:${mention}`;
+}
+
+/**
+ * Ein Tipp auf die Taste einer Zeitangabe („⏱ 10:00“, V5.1 Teil 3): startet ihren Timer, hält ihn an bzw. setzt ihn fort;
+ * klingelt er, beendet ihn der Tipp – der nächste startet ihn wieder mit der vollen Zeit.
+ */
+export function tapTimer(timers: CookTimer[], timer: { id: string; step: number; seconds: number }, now: number): CookTimer[] {
+  const current = timers.find((t) => t.id === timer.id);
+  if (!current) return startTimer(timers, timer, now);
+  switch (timerState(current, now)) {
+    case "running":
+      return pauseTimer(timers, timer.id, now);
+    case "paused":
+      return resumeTimer(timers, timer.id, now);
+    case "done":
+      return stopTimer(timers, timer.id);
+  }
+}
+
 /** Abgelaufene Timer, die noch nicht gemeldet sind – für Ton und Vibration genau einmal. */
 export function dueTimers(timers: CookTimer[], now: number): CookTimer[] {
   return timers.filter((t) => !t.rang && timerState(t, now) === "done");

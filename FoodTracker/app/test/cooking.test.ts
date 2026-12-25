@@ -13,6 +13,7 @@ import {
   resumeTimer,
   startTimer,
   stopTimer,
+  tapTimer,
   timeMentions,
   timerLeft,
   timerState,
@@ -217,6 +218,46 @@ describe("Kochmodus: mehrere Timer gleichzeitig", () => {
     assert.deepEqual(resumeTimer(timers, "0:0", T0 + 1_000), timers);
     const paused = pauseTimer(timers, "0:0", T0 + 10_000);
     assert.deepEqual(pauseTimer(paused, "0:0", T0 + 20_000), paused);
+  });
+});
+
+// V5.1 Teil 3: Jede Zeitangabe im Schritt ist eine Taste „⏱ 10:00“ – ein Tipp startet ihren Timer, der nächste hält ihn
+// an, der dritte setzt ihn fort; klingelt er, beendet ihn ein Tipp.
+describe("Kochmodus: Taste einer Zeitangabe", () => {
+  const T0 = 1_000_000;
+  const tenMinutes = { id: "1:0", step: 1, seconds: 600 };
+  const only = (timers: CookTimer[]) => {
+    assert.equal(timers.length, 1);
+    return timers[0]!;
+  };
+
+  it("startet beim ersten Tipp, hält beim zweiten an und setzt beim dritten fort, ohne Zeit zu verlieren", () => {
+    let timers = tapTimer([], tenMinutes, T0);
+    assert.equal(timerState(only(timers), T0 + 1_000), "running");
+    timers = tapTimer(timers, tenMinutes, T0 + 100_000);
+    assert.equal(timerState(only(timers), T0 + 400_000), "paused");
+    assert.equal(timerLeft(only(timers), T0 + 400_000), 500_000);
+    timers = tapTimer(timers, tenMinutes, T0 + 400_000);
+    assert.equal(timerState(only(timers), T0 + 450_000), "running");
+    assert.equal(timerLeft(only(timers), T0 + 450_000), 450_000);
+  });
+
+  it("beendet einen abgelaufenen Timer; der nächste Tipp startet ihn mit der vollen Zeit", () => {
+    let timers = tapTimer([], tenMinutes, T0);
+    timers = tapTimer(timers, tenMinutes, T0 + 600_000);
+    assert.deepEqual(timers, []);
+    timers = tapTimer(timers, tenMinutes, T0 + 700_000);
+    assert.equal(timerLeft(only(timers), T0 + 700_000), 600_000);
+  });
+
+  it("lässt die Timer der anderen Zeitangaben, wie sie sind, und in ihrer Reihenfolge", () => {
+    let timers = tapTimer([], { id: "0:0", step: 0, seconds: 60 }, T0);
+    timers = tapTimer(timers, tenMinutes, T0 + 1_000);
+    timers = tapTimer(timers, tenMinutes, T0 + 2_000);
+    assert.deepEqual(timers.map((t) => [t.id, timerState(t, T0 + 3_000)]), [
+      ["0:0", "running"],
+      ["1:0", "paused"],
+    ]);
   });
 });
 

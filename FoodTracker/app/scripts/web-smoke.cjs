@@ -15,7 +15,9 @@
 //                                     # Plan und Tagesdialog mit den Mengen für alle, umschaltbar auf eine Portion,
 //                                     # samt Resteverwertung, ein anderes Gericht am Platz je Portion; der Kochmodus aus
 //                                     # dem Rezept: Zutaten für alle wie im Rezept, Schritte über Knöpfe, Pfeiltasten und
-//                                     # Wischen mit den Zutaten des Schritts, Bildschirm bleibt an), zuletzt „Bald verfügbar“
+//                                     # Wischen mit den Zutaten des Schritts, Bildschirm bleibt an; mit Playwrights Uhr die
+//                                     # Timer: Starten, Anhalten, „+1 Min.“, Ton und Vibration beim Ablauf, Wiederholung
+//                                     # nach 10 Sekunden, Ruhe nach dem Beenden, klingelt auch im Rezept), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
@@ -1104,6 +1106,167 @@ async function main() {
     await later.close();
   } catch (e) {
     failures.push(`Tagesdialog: ${e.message.split("\n")[0]}`);
+  }
+
+  // Timer im Kochmodus (V5.1 Teil 3): Jede Zeitangabe eines Schritts ist eine Taste „⏱ 5:00“ (die Angabe im Text fett).
+  // Ein Tipp startet den Timer – er steht dann in der Leiste über allen Schritten, mit dem Hinweis, dass Timer nur bei
+  // offener App klingeln –, der nächste hält ihn an, die Leiste setzt fort und gibt „+1 Min.“ dazu. Läuft er ab, klingelt
+  // es (Web Audio und navigator.vibrate, hier nachgestellt und gezählt), die Leiste zeigt „⏰ Abgelaufen“, und es klingelt
+  // alle 10 Sekunden wieder, bis man ihn beendet. Die Timer gehören der App: Verlässt man den Kochmodus, klingeln sie auch
+  // im Rezept und stehen beim Zurückkommen wieder in der Leiste. Die Zeit stellt die Uhr von Playwright vor.
+  try {
+    const timed = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+    await timed.addInitScript(() => {
+      const alarm = { contexts: 0, beeps: 0, vibrations: 0 };
+      window.__alarm = alarm;
+      const Real = window.AudioContext;
+      window.AudioContext = class extends Real {
+        constructor(...args) {
+          super(...args);
+          alarm.contexts++;
+        }
+        createOscillator() {
+          const oscillator = super.createOscillator();
+          const start = oscillator.start.bind(oscillator);
+          oscillator.start = (...args) => {
+            alarm.beeps++;
+            return start(...args);
+          };
+          return oscillator;
+        }
+      };
+      Object.defineProperty(navigator, "vibrate", { configurable: true, value: () => (alarm.vibrations++, true) });
+    });
+    await timed.clock.install();
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    const tpage = await timed.newPage();
+    watch(tpage, "Kochmodus-Timer");
+    const alarm = () => tpage.evaluate(() => ({ ...window.__alarm }));
+    const shown = (text) => tpage.getByText(text, { exact: true }).filter({ visible: true });
+    const bar = tpage.locator('[data-testid="cook-timers"]');
+    const pages = tpage.locator('[data-testid="cook-pages"]');
+    const hint = "Timer klingeln nur, solange die App offen ist – nicht bei gesperrtem Handy oder in einer anderen App.";
+    const barTime = async () => (await bar.getByText(/^(\d+:\d\d|⏰ Abgelaufen)$/).first().innerText()).trim();
+    const seconds = (text) => text.split(":").reduce((s, part) => s * 60 + Number(part), 0);
+    const near = async (want, what) => {
+      const got = await barTime();
+      // Die Uhr läuft zwischen den Schritten des Tests weiter – ein paar Sekunden Spielraum.
+      if (Math.abs(seconds(got) - want) > 5) throw new Error(`Kochmodus-Timer: ${what} ${got} statt etwa ${Math.floor(want / 60)}:${String(want % 60).padStart(2, "0")}`);
+      return got;
+    };
+    const rings = async (want, what) => {
+      await tpage.waitForFunction((n) => window.__alarm.vibrations >= n, want, { timeout: 5_000 }).catch(() => undefined);
+      const a = await alarm();
+      if (a.vibrations !== want || a.beeps !== 6 * want) throw new Error(`Kochmodus-Timer: ${what} – ${a.vibrations}× vibriert, ${a.beeps} Töne statt ${want}× und ${6 * want}`);
+    };
+
+    // Porridge mit Beeren: „… bei schwacher Hitze 5 Minuten köcheln lassen.“ im ersten von zwei Schritten.
+    await tpage.goto(`${site}/recipe/porridge_beeren`, { waitUntil: "networkidle" });
+    await tpage.getByRole("button", { name: "👩‍🍳 Kochen", exact: true }).click();
+    await shown("Übersicht").waitFor({ timeout: 10_000 });
+    await tpage.getByRole("button", { name: "Los geht's →", exact: true }).click();
+    await shown("Schritt 1 von 2").waitFor({ timeout: 5_000 });
+    if ((await shown("5 Minuten").count()) !== 1) throw new Error("Kochmodus-Timer: „5 Minuten“ im Schritt nicht hervorgehoben");
+    const start = pages.getByRole("button", { name: "Timer 5:00 starten", exact: true });
+    await start.waitFor({ timeout: 5_000 });
+    if ((await start.innerText()).trim() !== "⏱ 5:00") throw new Error(`Kochmodus-Timer: Taste „${await start.innerText()}“ statt „⏱ 5:00“`);
+    if ((await bar.count()) || (await shown(hint).count())) throw new Error("Kochmodus-Timer: Leiste oder Hinweis ohne Timer");
+    if ((await alarm()).contexts !== 0) throw new Error("Kochmodus-Timer: Audio vor dem ersten Tipp angelegt");
+
+    // Starten: Leiste mit Restzeit und Schritt, Hinweis; der Ton ist mit dem Tipp freigeschaltet (ein Audio-Kontext).
+    await start.click();
+    await bar.getByText("Schritt 1 · 5:00", { exact: true }).waitFor({ timeout: 5_000 });
+    await shown(hint).waitFor({ timeout: 5_000 });
+    await near(300, "gleich nach dem Start");
+    if ((await alarm()).contexts !== 1) throw new Error(`Kochmodus-Timer: ${(await alarm()).contexts} Audio-Kontexte nach dem ersten Tipp statt 1`);
+    for (const scheme of ["light", "dark"]) {
+      await tpage.emulateMedia({ colorScheme: scheme });
+      await tpage.waitForTimeout(400);
+      for (const low of (await tpage.evaluate(contrastScan)).low) failures.push(`Kochmodus-Timer läuft ${scheme}: Kontrast ${low}`);
+      if (screens && scheme === "light") await tpage.screenshot({ path: path.join(screens, "23-kochen-timer-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    await tpage.emulateMedia({ colorScheme: "light" });
+
+    // Eine Minute später; ein Tipp auf die Taste im Schritt hält an – die Zeit steht, bis die Leiste fortsetzt.
+    await timed.clock.fastForward("01:00");
+    await near(240, "nach einer Minute");
+    await pages.getByRole("button", { name: /^Timer anhalten, noch \d+:\d\d$/ }).click();
+    await bar.getByText("Angehalten · Schritt 1 · 5:00", { exact: true }).waitFor({ timeout: 5_000 });
+    const paused = await barTime();
+    const resume = pages.getByRole("button", { name: `Timer fortsetzen, noch ${paused}`, exact: true });
+    if ((await resume.innerText()).trim() !== `⏸\uFE0F ${paused}`) throw new Error(`Kochmodus-Timer: angehaltene Taste „${await resume.innerText()}“`);
+    for (const scheme of ["light", "dark"]) {
+      await tpage.emulateMedia({ colorScheme: scheme });
+      await tpage.waitForTimeout(400);
+      for (const low of (await tpage.evaluate(contrastScan)).low) failures.push(`Kochmodus-Timer angehalten ${scheme}: Kontrast ${low}`);
+    }
+    await tpage.emulateMedia({ colorScheme: "light" });
+    await timed.clock.fastForward("02:00");
+    if ((await barTime()) !== paused) throw new Error(`Kochmodus-Timer: angehalten ${paused}, zwei Minuten später ${await barTime()}`);
+    await bar.getByRole("button", { name: `Timer fortsetzen, noch ${paused}`, exact: true }).click();
+    await pages.getByRole("button", { name: /^Timer anhalten, noch \d+:\d\d$/ }).waitFor({ timeout: 5_000 });
+    await bar.getByRole("button", { name: "Eine Minute dazu", exact: true }).click();
+    await near(seconds(paused) + 60, "nach „+1 Min.“");
+
+    // Ablauf: klingelt sofort, „⏰ Abgelaufen“ in der Leiste, die Taste im Schritt beendet; nach 10 Sekunden wieder.
+    await timed.clock.fastForward((seconds(paused) + 61) * 1000);
+    await bar.getByText("⏰ Abgelaufen", { exact: true }).waitFor({ timeout: 5_000 });
+    await rings(1, "beim Ablauf");
+    await pages.getByRole("button", { name: "Timer beenden", exact: true }).waitFor({ timeout: 5_000 });
+    if ((await pages.getByRole("button", { name: "Timer beenden", exact: true }).innerText()).trim() !== "⏰ 0:00") throw new Error("Kochmodus-Timer: abgelaufene Taste ohne „⏰ 0:00“");
+    for (const scheme of ["light", "dark"]) {
+      await tpage.emulateMedia({ colorScheme: scheme });
+      await tpage.waitForTimeout(400);
+      for (const low of (await tpage.evaluate(contrastScan)).low) failures.push(`Kochmodus-Timer abgelaufen ${scheme}: Kontrast ${low}`);
+      if (screens && scheme === "dark") await tpage.screenshot({ path: path.join(screens, "24-kochen-timer-abgelaufen-dunkel.jpg"), type: "jpeg", quality: 75 });
+    }
+    await tpage.emulateMedia({ colorScheme: "light" });
+    await timed.clock.fastForward("00:10");
+    await rings(2, "10 Sekunden nach dem Ablauf");
+    // Beenden (✕ in der Leiste): Leiste und Hinweis verschwinden, es klingelt nicht mehr.
+    await bar.getByRole("button", { name: "Timer beenden", exact: true }).click();
+    await bar.waitFor({ state: "detached", timeout: 5_000 });
+    if (await shown(hint).count()) throw new Error("Kochmodus-Timer: Hinweis ohne Timer");
+    await timed.clock.fastForward("00:30");
+    await rings(2, "nach dem Beenden");
+
+    // Die Timer gehören der App: zurück ins Rezept – dort klingelt er beim Ablauf –, dann wieder in den Kochmodus.
+    await start.click();
+    await bar.getByText("Schritt 1 · 5:00", { exact: true }).waitFor({ timeout: 5_000 });
+    await tpage.goBack();
+    await tpage.getByRole("button", { name: "👩‍🍳 Kochen", exact: true }).filter({ visible: true }).waitFor({ timeout: 10_000 });
+    await timed.clock.fastForward("05:01");
+    await rings(3, "nach dem Ablauf im Rezept");
+    await tpage.getByRole("button", { name: "👩‍🍳 Kochen", exact: true }).filter({ visible: true }).click();
+    await shown("Übersicht").waitFor({ timeout: 10_000 });
+    await bar.getByText("⏰ Abgelaufen", { exact: true }).waitFor({ timeout: 5_000 });
+    await bar.getByText("Schritt 1 · 5:00", { exact: true }).waitFor({ timeout: 5_000 });
+    // „Zu Schritt 1“ in der Leiste blättert zum Schritt des Timers.
+    await bar.getByRole("button", { name: "Zu Schritt 1", exact: true }).click();
+    await shown("Schritt 1 von 2").waitFor({ timeout: 5_000 });
+    await bar.getByRole("button", { name: "Timer beenden", exact: true }).click();
+    await bar.waitFor({ state: "detached", timeout: 5_000 });
+
+    // Mehrere Timer gleichzeitig: Die Tempeh-Bowl hat im ersten Schritt zwei Zeitangaben („35 Minuten“, „5 Minuten“).
+    // Beide stehen in der Reihenfolge des Startens in der Leiste; der kürzere klingelt, der längere läuft weiter.
+    // (Neu geladen: Die Zähler für Ton und Vibration beginnen wieder bei null.)
+    await tpage.goto(`${site}/recipe/cook?id=tempeh_bowl`, { waitUntil: "networkidle" });
+    await tpage.getByRole("button", { name: "Los geht's →", exact: true }).click();
+    await shown("Schritt 1 von 3").waitFor({ timeout: 10_000 });
+    await pages.getByRole("button", { name: "Timer 35:00 starten", exact: true }).click();
+    await pages.getByRole("button", { name: "Timer 5:00 starten", exact: true }).click();
+    const rows = (await bar.getByText(/^Schritt 1 · \d+:\d\d$/).allInnerTexts()).join(" | ");
+    if (rows !== "Schritt 1 · 35:00 | Schritt 1 · 5:00") throw new Error(`Kochmodus-Timer: Leiste mit „${rows}“ statt beiden Timern des Schritts`);
+    await timed.clock.fastForward("05:01");
+    await rings(1, "beim Ablauf des kürzeren von zwei Timern");
+    const both = await bar.getByText(/^(\d+:\d\d|⏰ Abgelaufen)$/).allInnerTexts();
+    if (both.length !== 2 || !/^(29|30):\d\d$/.test(both[0]) || both[1] !== "⏰ Abgelaufen") throw new Error(`Kochmodus-Timer: nach 5 Minuten ${JSON.stringify(both)} statt [„29:5x“, „⏰ Abgelaufen“]`);
+    for (let k = 0; k < 2; k++) await bar.getByRole("button", { name: "Timer beenden", exact: true }).first().click();
+    await bar.waitFor({ state: "detached", timeout: 5_000 });
+    console.log("Kochmodus-Timer: „⏱ 5:00“ im Schritt startet (Leiste mit Restzeit und Hinweis), hält an und setzt fort, „+1 Min.“; beim Ablauf Ton und Vibration und „⏰ Abgelaufen“, nach 10 Sekunden noch einmal, nach dem Beenden Ruhe; klingelt auch im Rezept und steht beim Zurückkommen wieder in der Leiste; zwei Timer eines Schritts nebeneinander, nur der abgelaufene klingelt; Kontrast hell und dunkel.");
+    await timed.close();
+  } catch (e) {
+    failures.push(`Kochmodus-Timer: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“
