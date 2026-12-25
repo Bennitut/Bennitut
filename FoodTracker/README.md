@@ -476,7 +476,7 @@ Sekunden – ohne Simulator und ohne native Module. Sie prüfen die Datumslogik 
 der Zeitumstellung), Vorrat und Haltbarkeit, „Was kann ich damit kochen?“ (was der Plan noch braucht, zählt nicht;
 Essgewohnheiten; bald Ablaufendes zuerst; was fehlt, in ganzen Packungen; die Abschnitte des Bildschirms und der Hinweis
 auf Verplantes; beim Einplanen die Tage ab heute, was ein Tipp je Mahlzeit tut, was bis zum gewählten Tag abläuft,
-was sich auf der Einkaufsliste ändert und welcher Vorrat dem Plan unbekannt ist; Fehlendes auf der Einkaufsliste: je Zutat eine Zeile „Zusätzlich“, dasselbe Rezept nicht doppelt, ganze Packungen, abhaken und buchen), Nährwerte und Kalorienbedarf, den
+was sich auf der Einkaufsliste ändert und welcher Vorrat dem Plan unbekannt ist; Fehlendes auf der Einkaufsliste: je Zutat eine Zeile „Zusätzlich“, dasselbe Rezept nicht doppelt, ganze Packungen, abhaken und buchen, mit dem Konto abgeglichen – Buchen und „✕“ als Löschmarke, nichts zweimal im Vorrat), Nährwerte und Kalorienbedarf, den
 Planer so, wie die App ihn ohne Server
 aufruft (mit den Einkaufslisten ist jedes Gericht kochbar), Neuplanen und Tauschen (Startdatum, fixierte Gerichte,
 Vergangenes und Gegessenes bleibt ohne 🔒, der Haken „Gegessen“ wandert mit dem Gericht),
@@ -592,7 +592,9 @@ Einwilligung, fragt sie neu) und Konto löschen (danach ist auch das Tagebuch de
 Monatsplan und zwei
 gebuchte Zeilen, die in einem frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurückkommen, und eine dort
 abgehakte Zeile, die im ersten Browser ankommt; „Rest der Woche neu berechnen“ einen Tag später (ein Gericht entfernt,
-die Woche neu berechnet: im Konto und in einem frischen Browser derselbe Plan samt „… entfällt“); ein älterer Server ohne `photos` (nachgestellt: lehnt ab wie bis
+die Woche neu berechnet: im Konto und in einem frischen Browser derselbe Plan samt „… entfällt“); Zeilen „Zusätzlich“
+der Einkaufsliste (Fehlendes aus „Was kann ich kochen?“ im Konto, im frischen Browser eine abgehakt und eine mit „✕“
+entfernt, im ersten gebucht – im frischen danach weg und genau einmal im Vorrat, der Rest im Export); ein älterer Server ohne `photos` (nachgestellt: lehnt ab wie bis
 03.12.2026) – ein Favorit kommt an, ein neues Foto wartet, keine Anfragen in Schleife, Hinweis im Profil, nach dem
 Update des Servers kommt das Foto beim nächsten Öffnen des Profils an; danach die Einwilligung vor der KI („Nicht jetzt“ schickt nichts, „Einverstanden“
 schickt mit Einwilligung, danach keine Frage mehr, der Server lehnt Anfragen ohne ab, Widerruf im Profil, Abschnitt
@@ -829,7 +831,8 @@ weg. In der Einkaufsliste (`extraLines`) ganze Packungen mit Richtpreis und „f
 abhaken wie die übrigen Zeilen, „✕“ nimmt eine Zeile von der Liste. „Abgehaktes in den Vorrat“ bucht Abgehaktes aus der
 gewählten Woche und aus „Zusätzlich“ zusammen als Packungen × Packungsgröße (`bookExtras`); gebuchte Zeilen „Zusätzlich“
 sind danach weg, ein zweiter Tipp findet sie nicht mehr. Ein neuer Plan lässt die Zeilen stehen; „Liefern lassen“
-bestellt weiter nur die Woche des Plans. Mit dem Konto gleichen sie sich noch nicht ab (Teil 4b). Der Web-Rauchtest
+bestellt weiter nur die Woche des Plans. Mit dem Konto gleichen sie sich ab (Teil 4b, Art `extras`, unten): Abhaken,
+„✕“ und Buchen auf einem Gerät kommen auf den anderen an, und eine gebuchte Zeile bucht dort keiner ein zweites Mal. Der Web-Rauchtest
 prüft den Knopf bei jedem Vorschlag mit „Fehlt:“, setzt einem Rezept zwei fehlende Zutaten auf die Liste, bucht eine,
 entfernt die andere (danach fehlt im Bildschirm nur noch sie) und bucht mit Plan eine Zeile der Woche und eine
 „Zusätzlich“ mit einem Tipp.
@@ -977,6 +980,14 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
     Tages, behält die App die Mahlzeiten, die nur sie an dem Tag kennt, und schickt den Tag zusammen wieder hoch. Ersetzt
     ein Abgleich den Plan, kommen dessen vergangene Tage in den Verlauf und gehen ebenfalls ins Konto. Nur „Konto
     löschen“ löscht den Verlauf auf dem Server; „Meine Daten exportieren“ enthält ihn (`planHistory`, nach Datum).
+  - `extras` – die Zeilen „Zusätzlich“ der Einkaufsliste (Fehlendes aus „Was kann ich kochen?“,
+    `app/src/lib/shoppingExtras.ts`), ebenfalls nur mit Konto: je Zutat ein Eintrag mit der ID der Zutat (`spinat`) und
+    `{ needs, checked, addedAt }` – je Rezept die fehlende Menge (bis 200 Rezepte), ob abgehakt und wann die Zeile
+    dazukam; höchstens 2000 Einträge (je Zutat einer, auch als Löschmarke). In den Vorrat gebucht bzw. mit „✕“ entfernt,
+    wird die Zeile eine Löschmarke – so bucht ein anderes Gerät sie nicht noch einmal; die gebuchte Menge kommt über
+    `pantry`. Je Zeile gewinnt die neuere Fassung (`readShoppingExtra` prüft sie wie der Server). „Meine Daten
+    exportieren“ enthält sie (`shoppingExtras`, in der Reihenfolge, in der sie dazukamen); ältere Server lassen die Art
+    warten (siehe „Neuere App, älterer Server“).
 - **Fotos** (Galerie der Rezepte, Foto eines geteilten bzw. eigenen Rezepts) speichert der Server als Bilddateien in
   `server/data/photos/` (anderer Ort mit `PHOTOS_DIR`), in der Datenbank steht nur ihr Schlüssel. Die App bekommt
   einen Pfad (`/api/images/<Schlüssel>`) statt der früheren data-URI und setzt erst beim Anzeigen die Adresse des
