@@ -188,9 +188,10 @@ warum `web:account` bei „Konto löschen“ scheiterte: Der Test war zu schnell
 nicht (unter „Ideen und Erkenntnisse“; der Test wartet jetzt auf die Adresse und besteht). Seit 26.12.2026, 3 Uhr ist
 **V5.2 Teil 4a fertig** („🛒 Fehlendes auf die Liste“ unter jedem Vorschlag, dem etwas fehlt: eigene Zeilen „Zusätzlich“
 in der Einkaufsliste, auch ohne Plan – abhaken, „✕“ und „Abgehaktes in den Vorrat“ wie die übrigen, nichts doppelt;
-vorerst nur auf dem Gerät). **Jetzt** weiter mit **Vorrang 5** (V5.2 Teil 4b: „Zusätzlich“ im Abgleich mit dem Konto –
-eine neue Art, `web:account` prüft sie Ende zu Ende), dann Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät
-löschen“, unter „Aufgaben“);
+vorerst nur auf dem Gerät). Seit 26.12.2026, 5 Uhr ist **V5.2 fertig** (Teil 4b: die Zeilen „Zusätzlich“ gleichen sich
+mit dem Konto ab – Abhaken, „✕“ und Buchen kommen auf den anderen Geräten an, eine gebuchte Zeile bucht dort keiner ein
+zweites Mal; im Export, ältere Server lassen sie warten). **Jetzt** weiter mit **Vorrang 5** (V5.3 „Vorkochen und Reste
+einplanen“), dann Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -1250,12 +1251,14 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Kochmodus gerade „1 Portion“ zeigt – die Umschaltung ändert nur die Anzeige. (3) Ohne Plan genau eine Portion, ohne
   Auswahl der Menge (Idee „Kochmodus: Portionen beim Abhaken wählen“). (4) Der Knopf steht unter dem letzten Schritt
   statt in der Leiste unten – drei Knöpfe neben „Zurück“ und „✓ Fertig“ passen bei 360 px in fünf Sprachen nicht.
-- [ ] **V5.2 Reste verwerten.** Unter Vorrat bzw. Rezepte „Was kann ich damit kochen?“: Rezepte nach Anteil der Zutaten,
+- [x] **V5.2 Reste verwerten.** Unter Vorrat bzw. Rezepte „Was kann ich damit kochen?“: Rezepte nach Anteil der Zutaten,
   die schon im Vorrat sind, bald Ablaufendes zuerst (der Vorrat kennt „hält noch ca. X Tage“); Essgewohnheiten,
   Allergien und Ernährungsweise gelten weiter. Fehlende Zutaten mit einem Tipp auf die Einkaufsliste, Rezept mit einem
   Tipp für einen Tag einplanen (V4.2). Ohne KI, damit es offline und kostenlos geht.
   In vier Teilen (aufgeteilt am 25.12.2026, unten): erst die Logik, dann der Bildschirm, dann „Einplanen“, zuletzt
-  „Fehlendes auf die Einkaufsliste“.
+  „Fehlendes auf die Einkaufsliste“. – erledigt 26.12.2026: Alle vier Teile fertig – „Was kann ich damit kochen?“ mit
+  bald Ablaufendem zuerst, „📅 Einplanen“ (auch mit Vorrat, den der Plan nicht kennt) und „🛒 Fehlendes auf die Liste“
+  mit Zeilen „Zusätzlich“ in der Einkaufsliste, mit dem Konto abgeglichen.
 - [x] **V5.2 Teil 1: Logik in `lib/pantryRecipes.ts`.** Welche Rezepte mit dem Vorrat gehen, wie viel davon da ist, was
   fehlt und was bald abläuft; was der Plan noch braucht, zählt nicht. – erledigt 25.12.2026: `splitStock` teilt den
   Vorrat in Verplantes und Freies: Die Gerichte ab heute, die noch nicht gegessen sind, nehmen der Reihe nach, was
@@ -1366,12 +1369,14 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   (3) Ein Gericht merkt sich höchstens seinen Bedarf: Mit weniger Gästen wird es weniger und wächst mit mehr Gästen nicht
   wieder – was frei wird, ist wieder freier Vorrat, und derselbe Feta wird nicht zweimal verplant. (4) Tauschen selbst
   (über den Planer) nimmt für das neue Rezept keinen solchen Vorrat; ab der zweiten Woche bleibt das eine Idee (unten).
-- [ ] **V5.2 Teil 4: „Fehlendes auf die Einkaufsliste“.** Die fehlenden Zutaten eines Vorschlags mit einem Tipp auf die
+- [x] **V5.2 Teil 4: „Fehlendes auf die Einkaufsliste“.** Die fehlenden Zutaten eines Vorschlags mit einem Tipp auf die
   Einkaufsliste, auch ohne Plan: eigene Zeilen „Zusätzlich“, abhaken und in den Vorrat buchen wie die übrigen, nichts
   doppelt; mit Konto abgeglichen (neue Art im Abgleich – ältere Server lassen sie warten, 9.3 Teil 6). README,
   Screenshots für den Tagesbericht. Danach ist V5.2 fertig.
   In zwei Teilen (aufgeteilt am 26.12.2026, unten): erst die Zeilen „Zusätzlich“ auf dem Gerät, dann der Abgleich mit
-  dem Konto (Server und App, `web:account`).
+  dem Konto (Server und App, `web:account`). – erledigt 26.12.2026: Beide Teile fertig – „🛒 Fehlendes auf die Liste“
+  unter jedem Vorschlag, dem etwas fehlt, eigene Zeilen „Zusätzlich“ in der Einkaufsliste (abhaken, „✕“, buchen, nichts
+  doppelt), auf allen Geräten des Kontos gleich.
 - [x] **V5.2 Teil 4a: Zeilen „Zusätzlich“ auf dem Gerät.** Knopf je Vorschlag, eigene Zeilen in der Einkaufsliste, auch
   ohne Plan; abhaken, entfernen und in den Vorrat buchen wie die übrigen, nichts doppelt. Fünf Sprachen, hell und dunkel,
   Web-Rauchtest, Screenshots. – erledigt 26.12.2026: Unter jedem Vorschlag in „Was kann ich damit kochen?“, dem etwas
@@ -1399,11 +1404,27 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   tippt, hat das Fehlende zweimal auf der Liste (Idee unten). (5) Fehlt zwei Vorschlägen dieselbe Zutat, zählen ihre
   Mengen zusammen, auch wenn beide mit demselben Vorrat gerechnet haben (Idee unten). (6) Der Knopf bleibt in den
   Vorschlägen; die Karte im Vorrat bleibt kurz.
-- [ ] **V5.2 Teil 4b: „Zusätzlich“ im Abgleich.** Eine neue Art im Abgleich (App `lib/dataSync.ts`, Server
+- [x] **V5.2 Teil 4b: „Zusätzlich“ im Abgleich.** Eine neue Art im Abgleich (App `lib/dataSync.ts`, Server
   `sync/userData.ts`): je Zutat ein Eintrag mit `needs`, `checked` und `addedAt`, Löschmarke beim Buchen bzw. „✕“ – ältere
   Server lassen die Art warten (9.3 Teil 6), der Test vergleicht die IDs von App und Server. „Meine Daten exportieren“ und
   Teil B der Datenschutzerklärung (was abgeglichen wird) ergänzen; `web:account` Ende zu Ende mit zwei Browsern
-  (hinzufügen, abhaken, buchen, „✕“). README, Screenshots für den Tagesbericht. Danach ist V5.2 fertig.
+  (hinzufügen, abhaken, buchen, „✕“). README, Screenshots für den Tagesbericht. Danach ist V5.2 fertig. – erledigt
+  26.12.2026: Neue Art `extras` in `POST /api/sync`: je Zutat ein Eintrag mit der ID der Zutat und `{ needs, checked,
+  addedAt }`; Buchen und „✕“ werden Löschmarken, die gebuchte Menge kommt über den Vorrat – so bucht ein anderes Gerät
+  eine gebuchte Zeile nicht noch einmal. Der Server prüft wie die App (`readShoppingExtra` in `lib/shoppingExtras.ts`):
+  1 bis 200 Rezepte mit einer Menge über 0 (höchstens 1.000.000), Haken, Zeitpunkt bis 40 Zeichen (auch leer, wie bei
+  Zeilen von vor dem Abgleich), Felder einer neueren App bleiben; höchstens 2000 Einträge (je Zutat einer). „Meine Daten
+  exportieren“ mit `shoppingExtras` (in der Reihenfolge, in der sie dazukamen), „Konto löschen“ und „Abgleich
+  ausschalten“ löschen sie; mit einem älteren Server warten sie, und das Profil nennt „Zeilen „Zusätzlich“ der
+  Einkaufsliste“ (fünf Sprachen). Beim Lesen fallen Mengen weg, die gerundet 0 sind (vorher blieb dort 0 stehen). B6 der
+  Datenschutzerklärung in der App und in `docs/recht`, README. 4 Server- und 8 App-Tests (gegengeprüft mit sechs
+  absichtlich eingebauten Fehlern); `web:account` mit zwei Browsern: 100 Semmeln in den Vorrat, „🛒 Fehlendes auf die
+  Liste“ bis zwei Zeilen dastehen (im Konto), im frischen Browser eine abgehakt und eine mit „✕“ entfernt, im ersten
+  angekommen und gebucht – im frischen danach weg und genau einmal im Vorrat, der Rest im Export; Screenshot der Karte im
+  frischen Browser. Vorläufige Entscheidungen (im PR): (1) Je Zeile gewinnt die neuere Fassung, wie bei Vorratsposten –
+  ergänzen zwei Geräte ohne Verbindung dieselbe Zutat für verschiedene Rezepte, zählt nur die neuere (Idee unten).
+  (2) Beim ersten Abgleich gilt bei derselben Zutat die Zeile des ersten Geräts (Zeitpunkt 0 wie beim Plan). (3) Die
+  Zeilen gehen nur mit Konto auf den Server, wie Plan und Vorrat.
 - [ ] **V5.3 Vorkochen und Reste einplanen.** Beim Einplanen bzw. im Tagesdialog „Doppelt kochen“: Menge für zwei
   Mahlzeiten einkaufen und kochen, die zweite Portion als „Reste von …“ auf einen späteren Tag (Standard: Mittagessen am
   nächsten Tag) – dort ohne eigene Einkäufe. Der Planer kann das auf Wunsch selbst vorschlagen (Einstellung „Reste
@@ -2771,6 +2792,13 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **„Zusätzlich“: auf zwei Geräten gleichzeitig ergänzt:** Je Zeile gewinnt im Abgleich die neuere Fassung (V5.2 Teil
+  4b). Setzt das Handy ohne Verbindung Spinat für ein Rezept auf die Liste und der Laptop später Spinat für ein anderes,
+  bleibt nach dem Abgleich nur der Spinat des Laptops; ebenso, wenn beide schon vor dem ersten Abgleich dieselbe Zutat
+  auf der Liste hatten (dann die des ersten Geräts). Vorschlag: Kommt eine neuere Fassung, während die eigene noch
+  wartet, je Rezept die größere Menge beider nehmen und die Zeile zusammen wieder hochschicken – wie beim Verlauf; eine
+  Löschmarke (gebucht, „✕“) gewinnt weiter. Selten, solange Benjamin allein testet; vor V5.8 (Haushalt teilen) wichtig.
+  Gesehen bei V5.2 Teil 4b. (26.12.2026)
 - **Einplanen nach „🛒 Fehlendes auf die Liste“: Fehlendes zweimal auf der Liste:** Setzt man einem Vorschlag erst das
   Fehlende auf die Liste und plant ihn danach mit „📅 Einplanen“ ein, steht es zweimal da – im Wocheneinkauf (der Plan
   kauft für das Gericht ein) und unter „Zusätzlich“. Vorschlag: Der Einplan-Dialog nennt die Zeilen „Zusätzlich“ dieses
