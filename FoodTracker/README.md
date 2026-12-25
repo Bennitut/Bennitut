@@ -560,7 +560,8 @@ Entfernen mit Rückfrage, „… entfällt“, Hinzufügen – die Gerichte ande
 Woche neu berechnen“ – beide geänderten Gerichte 🔒, der vergangene Tag, die anderen Wochen und das Startdatum bleiben –,
 danach „Neu planen“: „… entfällt“ und das ersetzte Gericht 🔒 bleiben an ihrem Kalendertag; dazwischen Gäste, das Rezept
 aus dem Plan mit den Mengen für alle und daraus der Kochmodus: Übersicht, Schritte per Knopf, Pfeiltaste und Wischen,
-Bildschirm bleibt an; mit Playwrights Uhr die Timer: Starten, Anhalten, „+1 Min.“, Ton und Vibration beim Ablauf),
+Bildschirm bleibt an; mit Playwrights Uhr die Timer: Starten, Anhalten, „+1 Min.“, Ton und Vibration beim Ablauf;
+„Als gegessen abhaken“ am Ende, aus dem Plan wie „Gegessen“ im Plan, sonst eine Portion ins Tagebuch),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
 vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
@@ -709,7 +710,7 @@ geplant, auf einem anderen Gerät geändert) oder liegt der Tag nicht mehr im Pl
 je Portion. Der Link nennt den Kalendertag statt des Tags ab Planbeginn, weil „Neu planen“ den Plan an einem anderen Tag
 beginnen lässt – im Browser bleibt der Link in der Adresse und im Verlauf. Aus dem Verlauf vergangener Plan-Tage öffnet
 sich das Rezept wie bisher je Portion.
-**Kochmodus** (V5.1; „Als gegessen abhaken“ kommt mit Teil 4): „👩‍🍳 Kochen“ im Rezept öffnet
+**Kochmodus** (V5.1): „👩‍🍳 Kochen“ im Rezept öffnet
 `/recipe/cook?id=<Rezept>` – aus dem Plan mit dem Platz (`&slot=…`) und, wenn das Rezept gerade auf „1 Portion“ steht, mit
 `&portion=1` (`cookHref`, `parseCookParams` in `app/src/lib/cooking.ts`). Vorab eine Übersicht aller Zutaten in den
 Mengen des Rezepts (für alle am Platz samt Resteverwertung, umschaltbar auf eine Portion) und der sonstigen Zutaten, dann
@@ -719,6 +720,14 @@ Mengen. Geblättert wird per Wischen (eine waagrechte Bildlaufleiste mit `paging
 (`pageAt`). Der Bildschirm bleibt an (`useKeepScreenOn` in `app/src/lib/useKeepScreenOn.ts` mit `expo-keep-awake`, in Expo
 Go enthalten; im Browser über die Wake-Lock-Schnittstelle, nach dem Verdecken des Tabs neu angefordert) – „🔆 Bildschirm
 bleibt an“ steht nur da, wenn das auch klappt. „✓ Fertig“ führt zurück ins Rezept.
+**Als gegessen abhaken** (V5.1 Teil 4): Unter dem letzten Schritt (bei einem Rezept ohne Schritte unter der Übersicht)
+steht „Guten Appetit!“ mit „✓ Als gegessen abhaken“. Aus dem Plan geöffnet – am Platz steht noch dieses Rezept
+(`plannedMealAt` in `app/src/lib/recipeAmounts.ts`) – bucht der Knopf genau wie „Gegessen“ im Plan: eine Portion mit den
+Nährwerten des Plans ins Tagebuch, die Zutaten für alle am Platz samt Resteverwertung aus dem Vorrat und „✓“ beim
+Gericht; das gilt auch, wenn der Kochmodus gerade „1 Portion“ zeigt. Sonst (Rezept aus der Liste, am Platz inzwischen ein
+anderes Gericht) kommt eine Portion mit den Nährwerten des Rezepts ins Tagebuch – gerundet wie im Plan, Quelle
+„manuell“ –, Vorrat und Plan bleiben (`cookEaten` in `app/src/lib/cooking.ts`). Danach steht dort, was gebucht ist; ein
+zweiter Tipp bucht nichts doppelt, und ein im Plan schon abgehaktes Gericht zeigt gleich „✓ Im Plan abgehakt“.
 **Timer** (V5.1 Teil 3): Jede Zeitangabe im Schritt steht fett im Text und hat eine Taste „⏱ 5:00“. Ein Tipp startet
 den Timer, läuft er, zeigt die Taste die Restzeit („⏳ 4:59“) und hält ihn mit einem Tipp an, angehalten („⏸️“) setzt
 ein Tipp ihn fort, abgelaufen („⏰ 0:00“) beendet ihn ein Tipp (`tapTimer`). Alle Timer stehen in einer Leiste über den
@@ -746,7 +755,9 @@ Gewürze aus den sonstigen Zutaten. Im Katalog stehen so 99 % der Zutaten in min
 spielt den Kochmodus aus dem Plan mit Gästen durch (Mengen wie im Rezept, alle Arten zu blättern, Bildschirm an),
 dazu die Timer mit Playwrights Uhr: Starten, Anhalten, Fortsetzen, „+1 Min.“, Ton und Vibration beim Ablauf (nachgestellt
 und gezählt), noch einmal nach 10 Sekunden, Ruhe nach dem Beenden und ein Timer, der im Rezept klingelt und beim
-Zurückkommen wieder in der Leiste steht.
+Zurückkommen wieder in der Leiste steht. „Als gegessen abhaken“ prüft er gegen „Gegessen“ im Plan: Zwei Browser mit
+demselben Vorrat haken dasselbe Gericht ab, einer im Kochmodus, einer im Plan – Vorrat, „✓“ und Tagebucheintrag müssen
+gleich sein, auch nach dem Neuladen; ohne Plan kommt eine Portion ins Tagebuch, Vorrat und Plan bleiben.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
