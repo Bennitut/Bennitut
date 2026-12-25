@@ -3,8 +3,9 @@ import { databaseId } from "./identity.js";
 
 // Allgemeine Tabelle für den Abgleich zwischen App und Server (Vorrang 1, 9.2): pro Besitzer („user:<Konto-ID>“ bzw.
 // „device:<Geräte-ID>“) und Art („diary“ für die Ernährungshistorie, „settings“, „plan“, „pantry“, „recipes“,
-// „favorites“, „texts“, „photos“ und „history“ für Einstellungen, Plan, Vorrat, eigene Rezepte, Favoriten, Rezepttexte,
-// eigene Fotos der Galerie und den Verlauf vergangener Plan-Tage eines Kontos – sync/userData.ts) Datensätze mit Eintrags-ID, Revision,
+// „favorites“, „texts“, „photos“, „history“ und „extras“ für Einstellungen, Plan, Vorrat, eigene Rezepte, Favoriten,
+// Rezepttexte, eigene Fotos der Galerie, den Verlauf vergangener Plan-Tage und die Zeilen „Zusätzlich“ der Einkaufsliste
+// eines Kontos – sync/userData.ts) Datensätze mit Eintrags-ID, Revision,
 // Zeitpunkt der letzten Änderung und Inhalt – oder einer Löschmarke (Inhalt NULL), damit Gelöschtes von anderen
 // Geräten nicht zurückkommt. Die Revision zählt pro Besitzer und Art hoch
 // (sync_revisions); die App merkt sich, bis zu welcher sie alles kennt, und fragt beim nächsten Mal nur nach Neuerem.

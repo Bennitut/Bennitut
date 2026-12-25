@@ -32,10 +32,11 @@ import {
   type SyncedState,
 } from "../src/lib/dataSync";
 import { SyncResetError } from "../src/lib/diary";
-import type { StockItem } from "../src/lib/pantry";
+import { addToPantry, type StockItem } from "../src/lib/pantry";
 import type { PastMeal } from "../src/lib/planHistory";
+import { addMissing, bookExtras, removeExtra, toggleExtra, type ShoppingExtra } from "../src/lib/shoppingExtras";
 import { MAX_MEAL_PEOPLE, type MealType, type MonthPlan, type MyPhoto, type Recipe, type ShoppingItem } from "../src/lib/types";
-import { meal, recipe, settings } from "./fixtures";
+import { ingredient, meal, recipe, settings } from "./fixtures";
 
 // Abgleich von Einstellungen, Plan mit Einkaufsliste und Vorrat (Vorrang 1, 9.2 Teil 4), eigenen Rezepten mit Fotos,
 // Favoriten und Rezepttexten (Teil 5) und eigenen Fotos der Galerie (Teil 6) mit dem Konto.
@@ -90,6 +91,7 @@ class Device {
       textOverrides: {},
       myPhotos: [],
       planHistory: {},
+      shoppingExtras: [],
       ...data,
     };
     // Daten von vor dem Abgleich tragen den Zeitpunkt 0; ein neues Gerät hat noch nichts.
@@ -166,6 +168,7 @@ describe("Abgleich: Einträge aus dem Zustand", () => {
       textOverrides: {},
       myPhotos: [],
       planHistory: {},
+      shoppingExtras: [],
     };
     assert.deepEqual([...recordsOf("settings", d).keys()], ["settings"]);
     const plan = recordsOf("plan", d);
@@ -189,6 +192,7 @@ describe("Abgleich: Einträge aus dem Zustand", () => {
       texts: ["t:en:linsen_dal", "o:de:eigen_lr8x2k9abc12", "t:de-AT:linsen_dal", "x:en:linsen_dal", "t:english:linsen_dal", "t:en:", "t:EN:linsen_dal", "o:de:eigen:1"],
       photos: ["mi8x2k3fa1b2c3", "lr8x2k9abc12", "p_1", "p:1", "foto 1", "x".repeat(101), ""],
       history: ["2026-12-08", "2026-12-8", "08.12.2026", "2026-12-08x", "plan", ""],
+      extras: ["spinat", "kichererbsen_dose", "Spinat", "spinat@2026-12-26", "c:2026-11-27:0:spinat", "x".repeat(60), "x".repeat(61), ""],
     };
     assert.deepEqual([...DATA_KINDS].sort(), Object.keys(samples).sort());
     for (const kind of DATA_KINDS) {
@@ -1329,6 +1333,150 @@ describe("Abgleich des Verlaufs vergangener Plan-Tage (V4.1 Teil 3)", () => {
     // Server aktualisiert: Jetzt kommt der Verlauf ins Konto.
     d.state = (await syncData(d.state, "user:1", call("user:1"))).apply(d.state);
     assert.equal(await store.count(USER_DATA.history, "user:1"), 1);
+    assert.equal(syncedWith(d.state.dataSync, "user:1"), true);
+  });
+});
+
+// --------------------------------------------------------------------------------------------------------------
+// Zeilen „Zusätzlich“ der Einkaufsliste (V5.2 Teil 4b)
+// --------------------------------------------------------------------------------------------------------------
+
+const extraIngredients = new Map(
+  [ingredient({ id: "feta", category: "milch_ei", packSize: 200, packPrice: 2.49 }), ingredient({ id: "spinat", packSize: 250, packPrice: 1.99 })].map((i) => [i.id, i]),
+);
+const ADDED = "2026-12-26T03:10:00.000Z";
+/** „🛒 Fehlendes auf die Liste“ für ein Rezept (Zutat → fehlende Menge), wie in store.tsx. */
+const addFor = (recipeId: string, items: Record<string, number>) => (s: SyncedState) => ({
+  shoppingExtras: addMissing(
+    s.shoppingExtras,
+    recipeId,
+    Object.entries(items).map(([ingredientId, amount]) => ({ ingredientId, amount })),
+    extraIngredients,
+    ADDED,
+  ),
+});
+/** „Abgehaktes in den Vorrat“ für die Zeilen „Zusätzlich“, wie in store.tsx (ohne Plan), gebucht am 26.12. */
+const bookAll = (s: SyncedState) => {
+  const booked = bookExtras(s.shoppingExtras, extraIngredients);
+  return { shoppingExtras: booked.extras, pantry: addToPantry(s.pantry, booked.items, "2026-12-26") };
+};
+const line = (ingredientId: string, needs: Record<string, number>, checked = false): ShoppingExtra => ({ ingredientId, needs, checked, addedAt: ADDED });
+
+describe("Abgleich der Zeilen „Zusätzlich“ der Einkaufsliste (V5.2 Teil 4b)", () => {
+  it("leitet je Zutat einen Eintrag ab und merkt Hinzufügen und Abhaken – Buchen und „✕“ werden Löschmarken", () => {
+    const d = new Device({ shoppingExtras: [line("spinat", { vg_shakshuka: 150 }), line("feta", { vg_shakshuka: 100 })] }, true);
+    assert.deepEqual(Object.fromEntries(recordsOf("extras", d.state)), {
+      spinat: { needs: { vg_shakshuka: 150 }, checked: false, addedAt: ADDED },
+      feta: { needs: { vg_shakshuka: 100 }, checked: false, addedAt: ADDED },
+    });
+    assert.deepEqual({ ...d.state.dataSync.extras.at }, { spinat: 0, feta: 0 });
+    // Dasselbe Rezept noch einmal ändert nichts – nichts wartet.
+    d.change(addFor("vg_shakshuka", { spinat: 150 }), 1000);
+    assert.deepEqual(d.pending(), []);
+    d.change(addFor("linsen_dal", { spinat: 40 }), 1000);
+    d.change((s) => ({ shoppingExtras: toggleExtra(s.shoppingExtras, "feta") }), 1001);
+    assert.deepEqual(d.pending(), ["feta", "spinat"]);
+    assert.deepEqual(uploadRecords("extras", d.state, ["spinat"]).records, [
+      { id: "spinat", updatedAt: new Date(1000).toISOString(), data: { needs: { vg_shakshuka: 150, linsen_dal: 40 }, checked: false, addedAt: ADDED } },
+    ]);
+    // Gebucht (Feta war abgehakt) bzw. mit „✕“ von der Liste: Löschmarken.
+    d.change(bookAll, 2000);
+    d.change((s) => ({ shoppingExtras: removeExtra(s.shoppingExtras, "spinat") }), 2001);
+    assert.deepEqual(d.state.shoppingExtras, []);
+    const upload = uploadRecords("extras", d.state, d.state.dataSync.extras.pending);
+    assert.deepEqual(
+      upload.records.sort((a, b) => a.id.localeCompare(b.id)),
+      [
+        { id: "feta", updatedAt: new Date(2000).toISOString(), data: null },
+        { id: "spinat", updatedAt: new Date(2001).toISOString(), data: null },
+      ],
+    );
+  });
+
+  it("prüft Zeilen von anderen Geräten – eine Löschmarke nimmt die Zeile von der Liste", () => {
+    const d = new Device({ shoppingExtras: [line("spinat", { vg_shakshuka: 150 })] }, true);
+    const at = new Date(Date.UTC(2026, 11, 26, 4)).toISOString();
+    const bad = [
+      "x",
+      { checked: false, addedAt: ADDED },
+      { needs: {}, checked: false, addedAt: ADDED },
+      { needs: { vg_shakshuka: 0 }, checked: false, addedAt: ADDED },
+      { needs: { "vg shakshuka": 100 }, checked: false, addedAt: ADDED },
+      { needs: { vg_shakshuka: 1_000_001 }, checked: false, addedAt: ADDED },
+      { needs: { vg_shakshuka: 100 }, checked: "ja", addedAt: ADDED },
+      { needs: { vg_shakshuka: 100 }, checked: false, addedAt: 5 },
+    ];
+    for (const data of bad) assert.equal(applyRemote(d.state, "extras", [{ id: "feta", updatedAt: at, data }]), d.state, JSON.stringify(data));
+    assert.equal(applyRemote(d.state, "extras", [{ id: "Feta", updatedAt: at, data: { needs: { vg_shakshuka: 100 }, checked: false, addedAt: ADDED } }]), d.state, "keine Zutat");
+    // Neue Zeile (Felder einer neueren App fallen weg), geänderte Zeile und Löschmarke.
+    const added = applyRemote(d.state, "extras", [{ id: "feta", updatedAt: at, data: { needs: { vg_shakshuka: 100 }, checked: true, addedAt: ADDED, note: "Bio" } }]);
+    assert.deepEqual(added.shoppingExtras, [line("spinat", { vg_shakshuka: 150 }), line("feta", { vg_shakshuka: 100 }, true)]);
+    assert.equal(added.dataSync.extras.at.feta, Date.parse(at));
+    const changed = applyRemote(added, "extras", [{ id: "spinat", updatedAt: at, data: { needs: { vg_shakshuka: 150, linsen_dal: 40 }, checked: true, addedAt: ADDED } }]);
+    assert.deepEqual(changed.shoppingExtras, [line("spinat", { vg_shakshuka: 150, linsen_dal: 40 }, true), line("feta", { vg_shakshuka: 100 }, true)]);
+    const gone = applyRemote(changed, "extras", [{ id: "spinat", updatedAt: at, data: null }]);
+    assert.deepEqual(gone.shoppingExtras, [line("feta", { vg_shakshuka: 100 }, true)]);
+    assert.deepEqual(gone.dataSync.extras.pending, []);
+    // Eine Löschmarke für eine Zeile, die es hier nicht gibt, ändert nur den Zeitpunkt.
+    assert.equal(applyRemote(gone, "extras", [{ id: "milch", updatedAt: at, data: null }]).shoppingExtras, gone.shoppingExtras);
+  });
+
+  it("bringt die Zeilen auf ein neues Gerät – Abhaken, „✕“ und Buchen gehen in beide Richtungen, nichts kommt zurück", async () => {
+    const { run } = await server();
+    const phone = new Device({ settings: settings() }, true);
+    phone.change(addFor("vg_shakshuka", { spinat: 150, feta: 100 }));
+    await run(phone);
+    assert.deepEqual(phone.pending(), []);
+    const browser = new Device();
+    await run(browser);
+    assert.deepEqual(browser.state.shoppingExtras, phone.state.shoppingExtras);
+    assert.deepEqual(browser.pending(), []);
+
+    // Im Browser: Spinat abgehakt, Feta mit „✕“ von der Liste. Das Handy bekommt beides.
+    browser.change((s) => ({ shoppingExtras: removeExtra(toggleExtra(s.shoppingExtras, "spinat"), "feta") }));
+    await run(browser);
+    await run(phone);
+    assert.deepEqual(phone.state.shoppingExtras, [line("spinat", { vg_shakshuka: 150 }, true)]);
+    // Am Handy gebucht: 1 × 250 g Spinat in den Vorrat, die Zeile ist auf beiden Geräten weg – auch nach einem weiteren
+    // Abgleich kommt sie nicht zurück, und der Browser bucht sie nicht noch einmal.
+    phone.change(bookAll);
+    await run(phone);
+    await run(browser);
+    assert.deepEqual(browser.state.shoppingExtras, []);
+    assert.deepEqual(browser.state.pantry, [post("spinat", 250, "2026-12-26")]);
+    await run(phone);
+    assert.deepEqual(phone.state.shoppingExtras, []);
+    assert.deepEqual(bookAll(browser.state).pantry, browser.state.pantry, "nichts mehr zu buchen");
+    assert.deepEqual([...phone.pending(), ...browser.pending()], []);
+  });
+
+  it("schickt keine Zeile, die der Server ablehnen würde – sie bleibt auf dem Gerät", () => {
+    const many = Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`rezept_${i}`, 1]));
+    const d = new Device({ shoppingExtras: [line("spinat", many), line("feta", { vg_shakshuka: 100 })] }, true);
+    const upload = uploadRecords("extras", d.state);
+    assert.deepEqual(
+      upload.records.map((r) => r.id),
+      ["feta"],
+    );
+    assert.deepEqual(upload.skipped, ["spinat"]);
+  });
+
+  it("gleicht mit einem Server von vor „Zusätzlich“ alles andere ab – die Zeilen warten auf dem Gerät", async () => {
+    const { call, store } = await server();
+    const withoutExtras = (request: DataSyncRequest): DataSyncRequest => {
+      const { extras: _extras, ...kinds } = request.kinds;
+      return { ...request, kinds };
+    };
+    const d = new Device({ pantry: [post("reis", 500)], shoppingExtras: [line("spinat", { vg_shakshuka: 150 })] }, true);
+    const older = await syncData(d.state, "user:1", async (request) => call("user:1")(withoutExtras(request)));
+    d.state = older.apply(d.state);
+    assert.deepEqual(older.unknown, ["extras"]);
+    assert.equal(await store.count(USER_DATA.pantry, "user:1"), 1);
+    assert.equal(await store.count(USER_DATA.extras, "user:1"), 0);
+    assert.equal(d.state.dataSync.extras.mark, null);
+    // Server aktualisiert: Jetzt kommen die Zeilen ins Konto.
+    d.state = (await syncData(d.state, "user:1", call("user:1"))).apply(d.state);
+    assert.equal(await store.count(USER_DATA.extras, "user:1"), 1);
     assert.equal(syncedWith(d.state.dataSync, "user:1"), true);
   });
 });

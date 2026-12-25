@@ -31,6 +31,10 @@ import { SyncStore, type SyncKind, type SyncRecord, type SyncResult } from "../s
 //  - „history“: Verlauf vergangener Plan-Tage (V4.1 Teil 3, in der App lib/planHistory.ts) – je Tag ein Eintrag mit dem
 //    Datum als ID („2026-12-08“) und `{ meals }`: je Mahlzeit Rezept (ID und Name), Portionen, kcal pro Portion und ob
 //    gegessen. Für immer: Die App schickt keine Löschmarken, nur „Konto löschen“ entfernt den Verlauf.
+//  - „extras“: Zeilen „Zusätzlich“ der Einkaufsliste (V5.2 Teil 4b, in der App lib/shoppingExtras.ts) – Fehlendes aus
+//    „Was kann ich kochen?“, unabhängig vom Plan. Je Zutat ein Eintrag (ID der Zutat, „spinat“) mit `{ needs, checked,
+//    addedAt }`: je Rezept die fehlende Menge, ob abgehakt und wann die Zeile dazukam. In den Vorrat gebucht bzw. mit „✕“
+//    von der Liste genommen: Löschmarke.
 // Der Server prüft nur die Form (IDs, Größe, ein paar Pflichtfelder), nicht den ganzen Inhalt: Die Daten sieht nur das
 // Konto selbst, und eine neuere App mit zusätzlichen Feldern soll mit einem älteren Server weiter abgleichen können.
 
@@ -44,7 +48,7 @@ export const IsoTime = z
 /** Höchstens die größte Revision, die Postgres speichern kann (INTEGER, storage/sync.ts). */
 const Rev = z.number().int().min(0).max(2_147_483_647).default(0);
 
-export const USER_DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history"] as const;
+export const USER_DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history", "extras"] as const;
 
 /** Ein Foto als data-URI (vom Gerät, noch nicht im Bildspeicher). */
 const isDataImage = (uri: unknown) => typeof uri === "string" && /^data:image\//i.test(uri);
@@ -68,6 +72,8 @@ const DATE = "\\d{4}-\\d{2}-\\d{2}";
 const INGREDIENT = "[a-z0-9_]{1,60}";
 const MARK = new RegExp(`^(?:e:${DATE}:\\d{1,2}:(?:breakfast|lunch|dinner)|[cb]:${DATE}:\\d:${INGREDIENT})$`);
 const POST = new RegExp(`^${INGREDIENT}@${DATE}$`);
+/** Eine Zeile „Zusätzlich“ der Einkaufsliste: die ID der Zutat. */
+const EXTRA = new RegExp(`^${INGREDIENT}$`);
 /** Ein Tag im Verlauf vergangener Plan-Tage. */
 const DAY = new RegExp(`^${DATE}$`);
 /** IDs von Rezepten: Katalog („linsen_dal“), eigene („eigen_…“), importierte („import_…“), Community („community_<UUID>“). */
@@ -178,6 +184,24 @@ const PastMeal = z
   .passthrough();
 const PastDay = z.object({ meals: z.array(PastMeal).max(10) }).passthrough();
 
+/** Höchstens so viele Rezepte je Zeile „Zusätzlich“ (meist eins oder zwei). */
+export const MAX_EXTRA_RECIPES = 200;
+/**
+ * Eine Zeile „Zusätzlich“ der Einkaufsliste, mit denselben Grenzen wie in der App (lib/shoppingExtras.ts): je Rezept eine
+ * Menge über 0 (wie eine Menge im Vorrat höchstens 1.000.000), abgehakt oder nicht, und wann sie dazukam (bei Zeilen von
+ * vor dem Abgleich auch leer).
+ */
+const Extra = z
+  .object({
+    needs: z
+      .record(z.string().regex(RECIPE), z.number().positive().max(1_000_000))
+      .refine((needs) => Object.keys(needs).length >= 1 && Object.keys(needs).length <= MAX_EXTRA_RECIPES, "Ohne Rezept bzw. zu viele Rezepte"),
+    checked: z.boolean(),
+    addedAt: z.string().max(40),
+  })
+  .passthrough();
+type ExtraData = z.infer<typeof Extra>;
+
 /**
  * Nach Änderungen am Plan: Häkchen, die nicht zum aktuellen Plan des Kontos gehören, entfernen – ohne Löschmarke, die
  * Geräte verwerfen sie ohnehin, sobald sie den neuen Plan haben. So wächst die Tabelle nicht mit jedem Monat.
@@ -243,6 +267,8 @@ export const USER_DATA: Record<UserDataKindName, UserDataKind> = {
   },
   // Ein Eintrag je Tag, meist drei Gerichte mit rund 150 Zeichen; 40.000 Tage sind rund 109 Jahre („für immer“).
   history: { name: "history", pageSize: 1000, maxRecords: 40_000, serverWinsTies: true, maxJson: 10_000, validId: (id) => DAY.test(id), schema: () => PastDay },
+  // Je Zutat höchstens ein Eintrag (auch als Löschmarke) – der Katalog hat einige hundert; meist rund 100 Zeichen.
+  extras: { name: "extras", pageSize: 1000, maxRecords: 2000, serverWinsTies: true, maxJson: 20_000, validId: (id) => EXTRA.test(id), schema: () => Extra },
 };
 
 const changeFor = (kind: UserDataKind) =>
@@ -290,6 +316,7 @@ export const UserDataSyncBody = z.object({
     texts: kindBody(USER_DATA.texts).optional(),
     photos: kindBody(USER_DATA.photos).optional(),
     history: kindBody(USER_DATA.history).optional(),
+    extras: kindBody(USER_DATA.extras).optional(),
   }),
 });
 export type UserDataSyncRequest = z.infer<typeof UserDataSyncBody>;
@@ -562,11 +589,12 @@ async function syncedImageKeys(store: SyncStore, owner: string): Promise<string[
 /**
  * Für „Meine Daten exportieren“: Einstellungen, Plan mit Häkchen, Vorrat, eigene Rezepte (Fotos als data-URI, damit
  * die Datei auch ohne Server vollständig ist), Favoriten, Rezepttexte, eigene Fotos der Galerie (private als
- * data-URI; öffentliche stehen mit dem Foto unter „photos“, `remoteId` ist dort die ID) und den Verlauf vergangener
- * Plan-Tage (nach Datum), wie der Server sie zum Konto hat.
+ * data-URI; öffentliche stehen mit dem Foto unter „photos“, `remoteId` ist dort die ID), den Verlauf vergangener
+ * Plan-Tage (nach Datum) und die Zeilen „Zusätzlich“ der Einkaufsliste (in der Reihenfolge, in der sie dazukamen), wie
+ * der Server sie zum Konto hat.
  */
 export async function exportUserData(store: SyncStore, owner: string, images: ImageStore) {
-  const [settings, plan, pantry, recipes, favorites, texts, photos, history] = await Promise.all(USER_DATA_KINDS.map((name) => store.records(USER_DATA[name], owner)));
+  const [settings, plan, pantry, recipes, favorites, texts, photos, history, extras] = await Promise.all(USER_DATA_KINDS.map((name) => store.records(USER_DATA[name], owner)));
   const current = plan!.find((r) => r.id === "plan")?.data as Record<string, unknown> | undefined;
   // „c:2026-11-27:0:reis“ → „0:reis“ (Woche und Zutat), wie die App die Häkchen speichert.
   const marks = (type: string) => plan!.filter((r) => r.id.startsWith(`${type}:`)).map((r) => r.id.slice(13));
@@ -611,5 +639,8 @@ export async function exportUserData(store: SyncStore, owner: string, images: Im
     planHistory: history!
       .map((r) => ({ date: r.id, ...(r.data as Record<string, unknown>) }))
       .sort((a, b) => a.date.localeCompare(b.date)),
+    shoppingExtras: extras!
+      .map((r) => ({ ingredientId: r.id, ...(r.data as ExtraData) }))
+      .sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.ingredientId.localeCompare(b.ingredientId)),
   };
 }

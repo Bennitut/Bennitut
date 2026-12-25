@@ -21,16 +21,20 @@
 // - Der Verlauf vergangener Plan-Tage (lib/planHistory.ts, V4.1 Teil 3) geht je Tag hoch und verliert über den Abgleich
 //   nie etwas: keine Löschmarken, und kommt eine neuere Fassung eines Tages, bleiben die Mahlzeiten, die nur dieses
 //   Gerät an dem Tag kennt – der Tag geht dann zusammen wieder hoch.
+// - Die Zeilen „Zusätzlich“ der Einkaufsliste (lib/shoppingExtras.ts, V5.2 Teil 4b) gehen je Zutat hoch: was die Rezepte
+//   brauchen, ob abgehakt, wann dazugekommen. In den Vorrat gebucht oder mit „✕“ entfernt, wird die Zeile eine
+//   Löschmarke – so bucht ein anderes Gerät sie nicht noch einmal.
 import { REGIONS, isUILanguage } from "../i18n";
 import { SyncResetError } from "./diary";
 import type { StockItem } from "./pantry";
 import { readPhotoQuota, type PhotoQuotaReport } from "./photoSpace";
 import { isPastDate, keepPastDays, readPastDay, withPastDay, type PlanHistory } from "./planHistory";
 import { SERVER_IMAGE_PATH } from "./serverImages";
+import { readShoppingExtra, type ShoppingExtra } from "./shoppingExtras";
 import { isThemePreference } from "./theme";
 import { MAX_MEAL_PEOPLE, MEAL_TYPES, type MealType, type MonthPlan, type MyPhoto, type Recipe, type RecipeText, type Settings } from "./types";
 
-export const DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history"] as const;
+export const DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history", "extras"] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
 
 /** Was abgeglichen wird – ein Ausschnitt des Zustands der App (store.tsx). */
@@ -58,6 +62,8 @@ export interface SyncedData {
   myPhotos: MyPhoto[];
   /** Verlauf vergangener Plan-Tage: was geplant war und ob es gegessen wurde (lib/planHistory.ts). */
   planHistory: PlanHistory;
+  /** Zeilen „Zusätzlich“ der Einkaufsliste: Fehlendes aus „Was kann ich kochen?“ (lib/shoppingExtras.ts). */
+  shoppingExtras: ShoppingExtra[];
 }
 
 /** Letzter erfolgreicher Abgleich einer Art: für welches Konto, bis zu welcher Revision des Servers und wann. */
@@ -130,12 +136,25 @@ export const SYNC_IDS: Record<DataKind, RegExp> = {
   texts: TEXT_ID,
   photos: new RegExp(`^${RECIPE_ID}$`),
   history: DATE,
+  extras: /^[a-z0-9_]{1,60}$/,
 };
 /**
  * Höchstens so viele Zeichen JSON pro Eintrag (wie im Server; bei eigenen Rezepten und Fotos ohne das Foto); Größeres
  * bleibt auf dem Gerät.
  */
-export const MAX_JSON: Record<DataKind, number> = { settings: 20_000, plan: 1_000_000, pantry: 500, recipes: 100_000, favorites: 100_000, texts: 100_000, photos: 2000, history: 10_000 };
+export const MAX_JSON: Record<DataKind, number> = {
+  settings: 20_000,
+  plan: 1_000_000,
+  pantry: 500,
+  recipes: 100_000,
+  favorites: 100_000,
+  texts: 100_000,
+  photos: 2000,
+  history: 10_000,
+  extras: 20_000,
+};
+/** Höchstens so viele Rezepte je Zeile „Zusätzlich“ (wie im Server); eine Zeile mit mehr bleibt auf dem Gerät. */
+export const MAX_EXTRA_RECIPES = 200;
 /**
  * Foto eines eigenen Rezepts bzw. eigenes Foto der Galerie als data-URI höchstens so lang (wie im Server, rund 1,5 MB);
  * größere bleiben auf dem Gerät.
@@ -273,6 +292,9 @@ export function recordsOf(kind: DataKind, data: SyncedData, fresh = false): Map<
   } else if (kind === "history") {
     // Dieselbe Liste wie im Verlauf: Unveränderte Tage vergleicht trackChanges ohne JSON.
     for (const [date, meals] of Object.entries(data.planHistory)) records.set(date, { meals });
+  } else if (kind === "extras") {
+    // Dieselben Teile wie in der Zeile: Unveränderte Zeilen vergleicht trackChanges ohne JSON.
+    for (const { ingredientId, needs, checked, addedAt } of data.shoppingExtras) records.set(ingredientId, { needs, checked, addedAt });
   } else {
     for (const [prefix, field] of TEXTS) {
       for (const [recipeId, byLanguage] of Object.entries(data[field])) {
@@ -298,6 +320,7 @@ function touches(kind: DataKind, a: SyncedData, b: SyncedData): boolean {
   if (kind === "texts") return a.translations !== b.translations || a.textOverrides !== b.textOverrides;
   if (kind === "photos") return a.myPhotos !== b.myPhotos;
   if (kind === "history") return a.planHistory !== b.planHistory;
+  if (kind === "extras") return a.shoppingExtras !== b.shoppingExtras;
   return a.plan !== b.plan || a.planRecipes !== b.planRecipes || a.eatenMeals !== b.eatenMeals || a.shoppingChecked !== b.shoppingChecked || a.shoppingBooked !== b.shoppingBooked;
 }
 
@@ -527,7 +550,8 @@ export function applyRemote<S extends SyncedState>(state: S, kind: DataKind, rec
     changed = true;
   }
   if (!changed) return state;
-  const { settings, plan, planRecipes, eatenMeals, shoppingChecked, shoppingBooked, pantry, myRecipes, shared, favoriteIds, savedRecipes, translations, textOverrides, myPhotos, planHistory } = data;
+  const { settings, plan, planRecipes, eatenMeals, shoppingChecked, shoppingBooked, pantry, myRecipes, shared, favoriteIds, savedRecipes, translations, textOverrides, myPhotos, planHistory, shoppingExtras } =
+    data;
   return {
     ...state,
     settings,
@@ -545,6 +569,7 @@ export function applyRemote<S extends SyncedState>(state: S, kind: DataKind, rec
     textOverrides,
     myPhotos,
     planHistory,
+    shoppingExtras,
     dataSync: { ...state.dataSync, [kind]: { ...state.dataSync[kind], at: k.at, pending: [...k.pending] } },
   };
 }
@@ -704,6 +729,19 @@ function applyPastDay(data: SyncedData, record: RemoteRecord): SyncedData | null
 }
 
 /**
+ * Eine Zeile „Zusätzlich“ vom Server: neu, geändert (z. B. abgehakt) oder – als Löschmarke – gebucht bzw. mit „✕“
+ * entfernt. Unbrauchbares: null.
+ */
+function applyExtra(data: SyncedData, record: RemoteRecord): SyncedData | null {
+  const index = data.shoppingExtras.findIndex((e) => e.ingredientId === record.id);
+  if (record.data === null) return index < 0 ? data : { ...data, shoppingExtras: data.shoppingExtras.filter((_, i) => i !== index) };
+  const received = readShoppingExtra(record.id, record.data);
+  if (!received) return null;
+  const shoppingExtras = index < 0 ? [...data.shoppingExtras, received] : data.shoppingExtras.map((e, i) => (i === index ? received : e));
+  return { ...data, shoppingExtras };
+}
+
+/**
  * Ein Eintrag vom Server im Zustand; null, wenn er nicht passt (dann bleibt alles, wie es ist). `sameVersion`: Das
  * Gerät kennt diese Fassung schon (gleicher Zeitpunkt), z. B. weil der Server beim Speichern ein Foto in den
  * Bildspeicher gelegt hat.
@@ -714,6 +752,7 @@ function applyRecord(kind: DataKind, data: SyncedData, record: RemoteRecord, k: 
   if (kind === "texts") return applyText(data, record);
   if (kind === "photos") return applyPhoto(data, record, sameVersion);
   if (kind === "history") return applyPastDay(data, record);
+  if (kind === "extras") return applyExtra(data, record);
   if (kind === "settings") {
     // Einstellungen werden nie gelöscht – eine Löschmarke ändert nichts.
     return record.id === "settings" && isObject(record.data) ? { ...data, settings: readSettings(record.data, data.settings) } : null;
@@ -789,6 +828,17 @@ function pastDayAcceptable(raw: unknown): boolean {
   );
 }
 
+/** Ob der Server eine Zeile „Zusätzlich“ annimmt (wie in server/src/sync/userData.ts). */
+function extraAcceptable(raw: unknown): boolean {
+  if (!isObject(raw) || !isObject(raw.needs) || typeof raw.checked !== "boolean" || typeof raw.addedAt !== "string" || raw.addedAt.length > 40) return false;
+  const needs = Object.entries(raw.needs);
+  return (
+    needs.length >= 1 &&
+    needs.length <= MAX_EXTRA_RECIPES &&
+    needs.every(([recipeId, amount]) => SYNC_IDS.recipes.test(recipeId) && isNumber(amount) && amount > 0 && amount <= MAX_AMOUNT)
+  );
+}
+
 /**
  * Ob der Server einen Eintrag annimmt (ID, Form, Größe) – sonst bleibt er auf dem Gerät, statt den Abgleich scheitern zu
  * lassen. Löschmarken für den Verlauf gehen nie hoch (er verliert über den Abgleich nichts).
@@ -802,6 +852,7 @@ function acceptable(kind: DataKind, id: string, data: unknown): boolean {
   if (kind === "recipes") return isObject(data) && recipeAcceptable(data.recipe, id) && (data.sharedAs === undefined || (typeof data.sharedAs === "string" && data.sharedAs.length >= 1 && data.sharedAs.length <= 100));
   if (kind === "favorites" && (!isObject(data) || (data.recipe !== undefined && !recipeAcceptable(data.recipe, id)))) return false;
   if (kind === "texts" && !textAcceptable(data)) return false;
+  if (kind === "extras" && !extraAcceptable(data)) return false;
   return JSON.stringify(data).length <= MAX_JSON[kind];
 }
 

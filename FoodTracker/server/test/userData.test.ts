@@ -2,6 +2,7 @@ import { newDb } from "pg-mem";
 import { describe, expect, it } from "vitest";
 import { Ai } from "../src/ai/provider.js";
 import { createApp } from "../src/app.js";
+import { INGREDIENTS } from "../src/data/ingredients.js";
 import { openSqlite, postgresFromPool, type Db, type PgPoolLike } from "../src/storage/db.js";
 import { migrate } from "../src/storage/migrations.js";
 import { MemoryImageStore, imageKeyOf, type StoredImage } from "../src/storage/images.js";
@@ -337,6 +338,106 @@ describe("Abgleich des Verlaufs vergangener Plan-Tage (/api/sync)", () => {
     ]);
     expect((await app.request("/api/auth/me", { method: "DELETE", body: "{}", headers: headers(token) })).status).toBe(204);
     expect(await db.all("SELECT id FROM sync_records WHERE owner = ? AND kind = ?", [`user:${user.id}`, "history"])).toEqual([]);
+  });
+});
+
+// --------------------------------------------------------------------------------------------------------------
+// Zeilen „Zusätzlich“ der Einkaufsliste (V5.2 Teil 4b)
+// --------------------------------------------------------------------------------------------------------------
+
+/** Eine Zeile „Zusätzlich“, wie die App sie schickt (app/src/lib/shoppingExtras.ts): je Rezept die fehlende Menge. */
+const extraLine = (needs: Record<string, number> = { vg_shakshuka: 150 }, checked = false) => ({ needs, checked, addedAt: "2026-12-26T03:10:00.000Z" });
+
+describe("Abgleich der Zeilen „Zusätzlich“ der Einkaufsliste (/api/sync)", () => {
+  it("bringt die Zeilen auf ein zweites Gerät, je Zutat ein Eintrag – Abhaken ändert ihn, Buchen und „✕“ sind Löschmarken", async () => {
+    const { token } = await devLogin("Zusätzlich");
+    const first = await sync(
+      {
+        kinds: {
+          extras: {
+            since: 0,
+            changes: [
+              { id: "spinat", updatedAt: T(1), data: extraLine({ vg_shakshuka: 150, linsen_dal: 40 }) },
+              { id: "feta", updatedAt: T(1), data: extraLine({ vg_shakshuka: 100 }) },
+            ],
+          },
+        },
+      },
+      token,
+    );
+    expect(first.kinds.extras).toEqual({ rev: 2, changes: [], more: false });
+    // Zweites Gerät (oder Browserdaten gelöscht): bekommt beide Zeilen.
+    const second = await sync({ kinds: { extras: { since: 0 } } }, token);
+    expect(ids(second.kinds.extras?.changes)).toEqual(["feta", "spinat"]);
+    expect(second.kinds.extras?.changes.find((r) => r.id === "spinat")?.data).toEqual(extraLine({ vg_shakshuka: 150, linsen_dal: 40 }));
+    // Dort den Spinat abgehakt und den Feta mit „✕“ von der Liste genommen – das erste Gerät bekommt genau das.
+    const changes = [
+      { id: "spinat", updatedAt: T(5), data: extraLine({ vg_shakshuka: 150, linsen_dal: 40 }, true) },
+      { id: "feta", updatedAt: T(5), data: null },
+    ];
+    await sync({ kinds: { extras: { since: second.kinds.extras!.rev, changes } } }, token);
+    const again = await sync({ kinds: { extras: { since: first.kinds.extras!.rev } } }, token);
+    expect([...(again.kinds.extras?.changes ?? [])].sort((a, b) => a.id.localeCompare(b.id))).toEqual([changes[1], changes[0]]);
+    // Gebucht: auch der Spinat wird eine Löschmarke; eine ältere Fassung (ein Gerät ohne Verbindung) ändert daran nichts.
+    await sync({ kinds: { extras: { since: 0, changes: [{ id: "spinat", updatedAt: T(7), data: null }] } } }, token);
+    const late = await sync({ kinds: { extras: { since: 0, changes: [{ id: "spinat", updatedAt: T(6), data: extraLine() }] } } }, token);
+    expect(late.kinds.extras?.changes.filter((r) => r.data !== null)).toEqual([]);
+  });
+
+  it("hat Platz für jede Zutat des Katalogs – je Zutat höchstens ein Eintrag", () => {
+    expect(USER_DATA.extras.maxRecords).toBeGreaterThanOrEqual(INGREDIENTS.length);
+  });
+
+  it("lehnt Ungültiges bei „Zusätzlich“ ab und behält, was eine neuere App mitschickt", async () => {
+    const { token } = await devLogin("Zusätzlich prüfen");
+    const status = async (id: string, data: unknown) => (await call({ kinds: { extras: { since: 0, changes: [{ id, updatedAt: T(1), data }] } } }, token)).status;
+    const line = extraLine();
+    expect(await status("Spinat", line)).toBe(400);
+    expect(await status("spinat@2026-12-26", line)).toBe(400);
+    expect(await status("x".repeat(61), line)).toBe(400);
+    expect(await status("spinat", { ...line, needs: "vg_shakshuka" })).toBe(400);
+    expect(await status("spinat", { ...line, needs: {} })).toBe(400);
+    expect(await status("spinat", { ...line, needs: { "vg shakshuka": 150 } })).toBe(400);
+    expect(await status("spinat", { ...line, needs: { vg_shakshuka: 0 } })).toBe(400);
+    expect(await status("spinat", { ...line, needs: { vg_shakshuka: -1 } })).toBe(400);
+    expect(await status("spinat", { ...line, needs: { vg_shakshuka: 1_000_001 } })).toBe(400);
+    expect(await status("spinat", { ...line, needs: { vg_shakshuka: "viel" } })).toBe(400);
+    expect(await status("spinat", { ...line, needs: Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`rezept_${i}`, 1])) })).toBe(400);
+    expect(await status("spinat", { ...line, checked: "ja" })).toBe(400);
+    expect(await status("spinat", { needs: line.needs, addedAt: line.addedAt })).toBe(400);
+    expect(await status("spinat", { ...line, addedAt: "x".repeat(41) })).toBe(400);
+    expect(await status("spinat", "spinat")).toBe(400);
+    // Eine leere Angabe, wann die Zeile dazukam (Zeilen von vor dem Abgleich), und Felder einer neueren App gehen.
+    expect(await status("spinat", { ...line, addedAt: "", note: "Bio" })).toBe(200);
+    const stored = await sync({ kinds: { extras: { since: 0 } } }, token);
+    expect(stored.kinds.extras?.changes[0]?.data).toEqual({ ...line, addedAt: "", note: "Bio" });
+  });
+
+  it("gehört zu „Meine Daten exportieren“ (in der Reihenfolge, in der sie dazukamen) und verschwindet mit dem Konto", async () => {
+    const { token, user } = await devLogin("Zusätzlich exportieren");
+    const at = (minute: number) => `2026-12-26T03:${String(minute).padStart(2, "0")}:00.000Z`;
+    await sync(
+      {
+        kinds: {
+          extras: {
+            since: 0,
+            changes: [
+              { id: "spinat", updatedAt: T(1), data: { ...extraLine({ vg_shakshuka: 150 }, true), addedAt: at(20) } },
+              { id: "feta", updatedAt: T(2), data: { ...extraLine({ vg_shakshuka: 100 }), addedAt: at(10) } },
+              { id: "milch", updatedAt: T(3), data: null },
+            ],
+          },
+        },
+      },
+      token,
+    );
+    const exported = (await (await app.request("/api/auth/export", { headers: headers(token) })).json()) as Record<string, unknown>;
+    expect(exported.shoppingExtras).toEqual([
+      { ingredientId: "feta", needs: { vg_shakshuka: 100 }, checked: false, addedAt: at(10) },
+      { ingredientId: "spinat", needs: { vg_shakshuka: 150 }, checked: true, addedAt: at(20) },
+    ]);
+    expect((await app.request("/api/auth/me", { method: "DELETE", body: "{}", headers: headers(token) })).status).toBe(204);
+    expect(await db.all("SELECT id FROM sync_records WHERE owner = ? AND kind = ?", [`user:${user.id}`, "extras"])).toEqual([]);
   });
 });
 
@@ -803,7 +904,7 @@ describe.each(BACKENDS)("Abgleich der Kontodaten mit %s", (_name, open) => {
     const gone = await syncUserData(synced, "user:1", request({ pantry: { since: 1, changes: [{ id: "reis@2026-11-27", updatedAt: EPOCH, data: null }] } }), images);
     expect(gone.kinds.pantry?.changes).toEqual([]);
     expect(await synced.count(USER_DATA.pantry, "user:1")).toBe(0);
-    expect(await exportUserData(synced, "user:1", images)).toEqual({ settings: null, plan: null, pantry: [], recipes: [], favorites: [], texts: { translated: {}, improved: {} }, myPhotos: [], planHistory: [] });
+    expect(await exportUserData(synced, "user:1", images)).toEqual({ settings: null, plan: null, pantry: [], recipes: [], favorites: [], texts: { translated: {}, improved: {} }, myPhotos: [], planHistory: [], shoppingExtras: [] });
   });
 
   it("speichert Fotos eigener Rezepte als Dateien und räumt neue wieder weg, wenn das Speichern scheitert", async () => {

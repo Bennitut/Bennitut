@@ -872,6 +872,7 @@ export const en: Dictionary = {
     kindTexts: "translated and improved recipe texts",
     kindPhotos: "own gallery photos",
     kindHistory: "past plan days",
+    kindExtras: "“Extras” on the shopping list",
     csvDate: "Date",
     csvTime: "Time",
     csvTitle: "Meal",

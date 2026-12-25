@@ -36,7 +36,10 @@
 //                                     # Plan), Gäste (ein Gericht für sechs: im Konto und im frischen Browser samt der
 //                                     # Zahl jeder Woche, „· 👥 6“, das Rezept mit den Mengen für alle), Verlauf
 //                                     # vergangener Plan-Tage (zwei Tage später neu geplant: im
-//                                     # Konto, in einem frischen Browser und im Export), „Abgleich ausschalten“ (der
+//                                     # Konto, in einem frischen Browser und im Export), Zeilen „Zusätzlich“ der
+//                                     # Einkaufsliste (Fehlendes aus „Was kann ich kochen?“ im Konto; im frischen
+//                                     # Browser eine abgehakt, eine mit „✕“ entfernt, im ersten gebucht – im zweiten
+//                                     # danach weg und genau einmal im Vorrat, der Rest im Export), „Abgleich ausschalten“ (der
 //                                     # Server löscht alles Abgeglichene samt Fotos, wieder einschalten gleicht von
 //                                     # vorn ab), Widerruf auf einem anderen Gerät (der nächste Abgleich bekommt
 //                                     # 403, die App schaltet ihn aus; kennt der Server keine Einwilligung, fragt
@@ -854,7 +857,7 @@ async function main() {
       const res = await fetch(`${API}/api/sync`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearerToken}` },
-        body: JSON.stringify({ kinds: { settings: { since: 0 }, plan: { since: 0 }, pantry: { since: 0 }, recipes: { since: 0 }, favorites: { since: 0 }, texts: { since: 0 }, photos: { since: 0 }, history: { since: 0 } } }),
+        body: JSON.stringify({ kinds: { settings: { since: 0 }, plan: { since: 0 }, pantry: { since: 0 }, recipes: { since: 0 }, favorites: { since: 0 }, texts: { since: 0 }, photos: { since: 0 }, history: { since: 0 }, extras: { since: 0 } } }),
       });
       return res.ok ? (await res.json()).kinds : {};
     };
@@ -1314,6 +1317,118 @@ async function main() {
     if (JSON.stringify(exportedHistory.map((d) => d.date)) !== JSON.stringify(pastDays)) failures.push(`„Meine Daten exportieren“ ohne Verlauf: ${JSON.stringify(exportedHistory.map((d) => d.date))}`);
     await laterContext.close();
     step("Verlauf mit dem Konto: zwei Tage später neu geplant – beide vergangenen Tage im Konto, im frischen Browser unter „🕘 Verlauf“ und im Export");
+
+    // Zeilen „Zusätzlich“ der Einkaufsliste mit dem Konto (V5.2 Teil 4b): Im ersten Browser 100 Semmeln in den Vorrat
+    // (sie halten zwei Tage – „Was kann ich damit kochen?“ schlägt deshalb Rezepte damit vor, auch wenn der Plan ein paar
+    // braucht) und bei Vorschlägen „🛒 Fehlendes auf die Liste“, bis mindestens zwei Zeilen dastehen – sie kommen ins
+    // Konto. Ein frischer Browser zeigt sie nach dem Anmelden unter „Zusätzlich“; dort eine Zeile abhaken und eine mit „✕“
+    // entfernen. Der erste bekommt beides und bucht die abgehakte in den Vorrat – im zweiten ist sie danach weg und genau
+    // einmal im Vorrat. „Meine Daten exportieren“ enthält, was übrig ist. Vorher blieben die Zeilen auf dem Gerät.
+    {
+      const stateOf = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+      const extrasIn = async (p) => (await stateOf(p)).shoppingExtras ?? [];
+      const stockOf = (state, id) => (state.pantry ?? []).filter((s) => s.ingredientId === id).reduce((sum, s) => sum + s.amount, 0);
+      const extrasOn = (k) => k.extras?.changes ?? [];
+      await page.goto(`${site}/pantry`, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "＋ Lebensmittel hinzufügen", exact: true }).click();
+      await page.getByPlaceholder("Zutat suchen, z. B. Tomaten").fill("Semmeln");
+      await page.getByText("Semmeln", { exact: true }).last().click();
+      await page.getByLabel(/^Menge in /).fill("100");
+      await page.getByRole("button", { name: "Speichern", exact: true }).click();
+      await page.waitForFunction(() => (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").pantry ?? []).some((s) => s.ingredientId === "broetchen" && s.amount >= 100), null, { timeout: 5_000 });
+      await page.goto(`${site}/leftovers`, { waitUntil: "networkidle" });
+      await page.getByText("Verbraucht, was bald abläuft", { exact: true }).waitFor({ timeout: 10_000 });
+      const chips = page.getByRole("button", { name: /^Fehlendes für .+ auf die Einkaufsliste setzen$/ });
+      for (let i = 0; i < 6 && (await extrasIn(page)).length < 2 && (await chips.count()) > 0; i++) {
+        await chips.first().click();
+        await page.waitForTimeout(300);
+      }
+      const added = await extrasIn(page);
+      const addedIds = added.map((e) => e.ingredientId).sort();
+      const listed = (await waitForServer((k) => extrasOn(k).filter((r) => r.data).length === added.length)) ?? {};
+      const onServer = extrasOn(listed).filter((r) => r.data);
+      if (added.length < 2) failures.push(`„Zusätzlich“: nur ${added.length} Zeile(n) nach „🛒 Fehlendes auf die Liste“`);
+      else if (JSON.stringify(onServer.map((r) => r.id).sort()) !== JSON.stringify(addedIds)) failures.push(`„Zusätzlich“ im Konto: ${JSON.stringify(onServer.map((r) => r.id))} statt ${JSON.stringify(addedIds)}`);
+      else {
+        const extrasContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+        const other = await extrasContext.newPage();
+        other.on("pageerror", (e) => failures.push(`JavaScript-Fehler (frischer Browser, „Zusätzlich“): ${e.message}`));
+        await other.goto(`${site}/plan`, { waitUntil: "networkidle" });
+        await other.getByText("Du nutzt FoodTracker schon auf einem anderen Gerät?", { exact: false }).first().waitFor({ timeout: 10_000 });
+        await other.getByRole("button", { name: "Anmelden", exact: true }).click();
+        await other.waitForURL(/\/login$/);
+        await other.getByLabel("E-Mail", { exact: true }).fill(email);
+        await other.getByLabel("Passwort", { exact: true }).fill(second);
+        await other.getByRole("button", { name: "Anmelden", exact: true }).last().click();
+        await other.waitForFunction((n) => (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").shoppingExtras ?? []).length === n, added.length, { timeout: 15_000 });
+        await other.goto(`${site}/shopping`, { waitUntil: "networkidle" });
+        await other.getByText("Zusätzlich", { exact: true }).waitFor({ timeout: 10_000 });
+        const extraRows = other.getByRole("checkbox").filter({ hasText: " · für " });
+        const rowTexts = await extraRows.allInnerTexts();
+        if (rowTexts.length !== added.length) failures.push(`Frischer Browser: ${rowTexts.length} Zeilen „Zusätzlich“ statt ${added.length}`);
+        // Abhaken (die erste Zeile) und „✕“ (die zweite): der Name ist die erste Zeile des Texts.
+        const nameOf = (text) => text.split("\n").map((l) => l.trim()).find((l) => /\p{L}/u.test(l));
+        await extraRows.first().click();
+        await other.waitForFunction(() => (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").shoppingExtras ?? []).some((e) => e.checked), null, { timeout: 5_000 });
+        const checkedId = (await extrasIn(other)).find((e) => e.checked)?.ingredientId;
+        await other.getByRole("button", { name: `${nameOf(rowTexts[1] ?? "")} von der Einkaufsliste nehmen`, exact: true }).click();
+        await other.waitForFunction((n) => document.querySelectorAll('[role="checkbox"]').length > 0 && (JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").shoppingExtras ?? []).length === n, added.length - 1, { timeout: 5_000 });
+        const remaining = (await extrasIn(other)).map((e) => e.ingredientId);
+        const removedId = addedIds.find((id) => !remaining.includes(id));
+        if (!checkedId || !removedId || checkedId === removedId) failures.push(`Frischer Browser: abgehakt ${checkedId}, entfernt ${removedId}`);
+        const synced = (k) => extrasOn(k).some((r) => r.id === checkedId && r.data?.checked === true) && extrasOn(k).some((r) => r.id === removedId && r.data === null);
+        if (!synced(await waitForServer(synced))) failures.push(`Haken und „✕“ aus dem frischen Browser nicht im Konto: ${JSON.stringify(extrasOn(await dataOf(await currentToken())))}`);
+        const screens = process.env.WEB_SMOKE_SCREENS;
+        if (screens) {
+          await other.getByText("Zusätzlich", { exact: true }).scrollIntoViewIfNeeded();
+          await other.screenshot({ path: path.join(screens, "34-zusaetzlich-konto-hell.jpg"), type: "jpeg", quality: 75 });
+        }
+
+        // Im ersten Browser: Haken da, entfernte Zeile weg – dann buchen.
+        await page.goto(`${site}/shopping`, { waitUntil: "networkidle" });
+        await syncFirst();
+        const arrived = await page
+          .waitForFunction(
+            ([c, r]) => {
+              const extras = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").shoppingExtras ?? [];
+              return extras.some((e) => e.ingredientId === c && e.checked) && !extras.some((e) => e.ingredientId === r);
+            },
+            [checkedId, removedId],
+            { timeout: 15_000 },
+          )
+          .then(() => true, () => false);
+        if (!arrived) failures.push(`Erster Browser: Haken bzw. „✕“ aus dem frischen Browser nicht angekommen: ${JSON.stringify(await extrasIn(page))}`);
+        const stockBefore = stockOf(await stateOf(page), checkedId);
+        await page.getByRole("button", { name: /^🧺 Abgehaktes in den Vorrat \(\d+\)$/ }).click();
+        await page.getByText(/^✓ \d+ Lebensmittel in den Vorrat gebucht\.$/).waitFor({ timeout: 5_000 });
+        const afterBooking = await stateOf(page);
+        const bookedAmount = stockOf(afterBooking, checkedId) - stockBefore;
+        if ((afterBooking.shoppingExtras ?? []).some((e) => e.ingredientId === checkedId) || !(bookedAmount > 0)) failures.push(`Erster Browser: ${checkedId} nach dem Buchen ${bookedAmount} im Vorrat, Zeile noch da: ${JSON.stringify(afterBooking.shoppingExtras)}`);
+        const bookedOnServer = (k) => extrasOn(k).some((r) => r.id === checkedId && r.data === null) && (k.pantry?.changes ?? []).some((r) => r.id.startsWith(`${checkedId}@`) && r.data);
+        if (!bookedOnServer(await waitForServer(bookedOnServer))) failures.push(`Gebuchte Zeile „Zusätzlich“ nicht als Löschmarke bzw. Vorrat nicht im Konto (${checkedId})`);
+
+        // Im frischen Browser: die gebuchte Zeile ist weg, der Vorrat hat sie genau einmal.
+        await other.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+        const gone = await other
+          .waitForFunction(
+            ([c, total]) => {
+              const state = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}");
+              const stock = (state.pantry ?? []).filter((s) => s.ingredientId === c).reduce((sum, s) => sum + s.amount, 0);
+              return !(state.shoppingExtras ?? []).some((e) => e.ingredientId === c) && Math.abs(stock - total) < 0.05;
+            },
+            [checkedId, stockOf(afterBooking, checkedId)],
+            { timeout: 15_000 },
+          )
+          .then(() => true, () => false);
+        if (!gone) failures.push(`Frischer Browser nach dem Buchen: ${JSON.stringify(await extrasIn(other))}, ${checkedId} im Vorrat ${stockOf(await stateOf(other), checkedId)} statt ${stockOf(afterBooking, checkedId)}`);
+        if ((await other.getByRole("checkbox").filter({ hasText: " · für " }).count()) !== added.length - 2) failures.push("Frischer Browser: gebuchte bzw. entfernte Zeile steht noch unter „Zusätzlich“");
+        const exported = (await (await fetch(`${API}/api/auth/export`, { headers: { Authorization: `Bearer ${await currentToken()}` } })).json()).shoppingExtras ?? [];
+        const expected = addedIds.filter((id) => id !== checkedId && id !== removedId);
+        if (JSON.stringify(exported.map((e) => e.ingredientId).sort()) !== JSON.stringify(expected)) failures.push(`„Meine Daten exportieren“: „Zusätzlich“ ${JSON.stringify(exported.map((e) => e.ingredientId))} statt ${JSON.stringify(expected)}`);
+        await extrasContext.close();
+        step(`Zeilen „Zusätzlich“ mit dem Konto: ${added.length} aus „Was kann ich kochen?“ im Konto und im frischen Browser; dort abgehakt und „✕“, im ersten angekommen und gebucht – im frischen danach weg und genau einmal im Vorrat; der Rest im Export`);
+      }
+    }
 
     // „Abgleich ausschalten“ (V0.2 Teil 3b): „Abbrechen“ in der Rückfrage löscht nichts; „Ausschalten“ widerruft – der
     // Server löscht alles Abgeglichene samt Fotos, auf dem Gerät bleibt alles, und nichts geht mehr hoch, auch nicht nach

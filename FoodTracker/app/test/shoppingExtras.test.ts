@@ -6,6 +6,7 @@ import {
   bookExtras,
   extraLines,
   missingOnList,
+  readShoppingExtra,
   readShoppingExtras,
   removeExtra,
   toggleExtra,
@@ -172,5 +173,47 @@ describe("Fehlendes auf die Einkaufsliste – aus dem Speicher", () => {
   it("ohne Liste: keine Zeilen", () => {
     assert.deepEqual(readShoppingExtras(undefined), []);
     assert.deepEqual(readShoppingExtras({ feta: 1 }), []);
+  });
+
+  it("lässt Mengen weg, die gerundet 0 sind – eine Zeile nur mit solchen fällt weg", () => {
+    const raw = [
+      { ingredientId: "feta", needs: { omelett: 100, salat: 0.04 }, checked: false, addedAt: NOW },
+      { ingredientId: "spinat", needs: { salat: 0.04 }, checked: false, addedAt: NOW },
+    ];
+    assert.deepEqual(readShoppingExtras(raw), [{ ingredientId: "feta", needs: { omelett: 100 }, checked: false, addedAt: NOW }]);
+  });
+});
+
+describe("Fehlendes auf die Einkaufsliste – von einem anderen Gerät (Abgleich mit dem Konto)", () => {
+  it("übernimmt eine Zeile mit Rezepten und Mengen, Haken und Zeitpunkt – Felder einer neueren App fallen weg", () => {
+    assert.deepEqual(readShoppingExtra("feta", { needs: { omelett: 100.04, salat: 50, "kaputt id!": 5 }, checked: true, addedAt: NOW, note: "Bio" }), {
+      ingredientId: "feta",
+      needs: { omelett: 100, salat: 50 },
+      checked: true,
+      addedAt: NOW,
+    });
+    assert.deepEqual(readShoppingExtra("feta", { needs: { omelett: 100 }, checked: false, addedAt: "" }), { ingredientId: "feta", needs: { omelett: 100 }, checked: false, addedAt: "" });
+  });
+
+  it("übergeht Unbrauchbares: ohne Zutat, Rezept mit Menge, Haken oder Zeitpunkt", () => {
+    const valid = { needs: { omelett: 100 }, checked: false, addedAt: NOW };
+    assert.equal(readShoppingExtra("Feta", valid), null);
+    assert.equal(readShoppingExtra("feta@2026-12-26", valid), null);
+    const bad = [
+      null,
+      "feta",
+      [valid],
+      { ...valid, needs: [100] },
+      { ...valid, needs: {} },
+      { ...valid, needs: { omelett: 0.04 } },
+      { ...valid, needs: { omelett: -1 } },
+      { ...valid, needs: { omelett: 1_000_001 } },
+      { needs: valid.needs, addedAt: NOW },
+      { ...valid, checked: "ja" },
+      { needs: valid.needs, checked: false },
+      { ...valid, addedAt: 5 },
+      { ...valid, addedAt: "x".repeat(41) },
+    ];
+    for (const raw of bad) assert.equal(readShoppingExtra("feta", raw), null, JSON.stringify(raw));
   });
 });

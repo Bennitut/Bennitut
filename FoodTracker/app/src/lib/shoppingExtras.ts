@@ -136,14 +136,29 @@ export function bookExtras(extras: readonly ShoppingExtra[], ingredients: Map<st
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
-/** Was die Rezepte einer Zeile brauchen, ohne Unbrauchbares (ungültige Rezept-IDs, Mengen ohne Bedarf oder zu groß). */
+/**
+ * Was die Rezepte einer Zeile brauchen, ohne Unbrauchbares (ungültige Rezept-IDs, Mengen zu groß oder ohne Bedarf – auch
+ * gerundet nicht).
+ */
 function readNeeds(raw: unknown): Record<string, number> {
   const needs: Record<string, number> = {};
   if (!isObject(raw)) return needs;
   for (const [recipeId, amount] of Object.entries(raw)) {
-    if (RECIPE_ID.test(recipeId) && typeof amount === "number" && Number.isFinite(amount) && amount > 0 && amount <= MAX_AMOUNT) needs[recipeId] = round1(amount);
+    if (RECIPE_ID.test(recipeId) && typeof amount === "number" && Number.isFinite(amount) && amount <= MAX_AMOUNT && round1(amount) > 0) needs[recipeId] = round1(amount);
   }
   return needs;
+}
+
+/**
+ * Eine Zeile von einem anderen Gerät (Abgleich mit dem Konto, lib/dataSync.ts – der Server prüft sie genauso): ID der
+ * Zutat, Rezepte mit ihrer Menge, Haken und Zeitpunkt als Text; sonst null. Felder einer neueren App fallen weg.
+ */
+export function readShoppingExtra(ingredientId: string, raw: unknown): ShoppingExtra | null {
+  if (!INGREDIENT_ID.test(ingredientId) || !isObject(raw) || typeof raw.checked !== "boolean") return null;
+  if (typeof raw.addedAt !== "string" || raw.addedAt.length > 40) return null;
+  const needs = readNeeds(raw.needs);
+  if (Object.keys(needs).length === 0) return null;
+  return { ingredientId, needs, checked: raw.checked, addedAt: raw.addedAt };
 }
 
 /**

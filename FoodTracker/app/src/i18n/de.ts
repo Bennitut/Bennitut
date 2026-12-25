@@ -872,6 +872,7 @@ export const de = {
     kindTexts: "übersetzte und verbesserte Rezepttexte",
     kindPhotos: "eigene Fotos der Galerie",
     kindHistory: "Verlauf der Plan-Tage",
+    kindExtras: "Zeilen „Zusätzlich“ der Einkaufsliste",
     csvDate: "Datum",
     csvTime: "Uhrzeit",
     csvTitle: "Gericht",
