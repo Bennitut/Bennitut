@@ -178,7 +178,10 @@ Essgewohnheiten wie im Planer; die Karte „Damit kannst du kochen“ im Vorrat 
 was nicht zur Ernährungsweise passt). Seit 25.12.2026, 19 Uhr ist **V5.2 Teil 2 fertig** (der Bildschirm „Was kann ich
 damit kochen?“: oben die Rezepte, die bald Ablaufendes verbrauchen, darunter die, für die das meiste da ist; je Rezept,
 was bald abläuft, was fehlt und was für den Plan verplant ist; über „Alle Vorschläge ›“ im Vorrat und „🧺 Mit dem
-Vorrat kochen“ unter Rezepte). **Jetzt** weiter mit **Vorrang 5** (V5.2 Teil 3: „Einplanen“), dann Vorrang 6, danach
+Vorrat kochen“ unter Rezepte). Seit 25.12.2026, 21 Uhr ist **V5.2 Teil 3a fertig** („📅 Einplanen“ unter jedem
+Vorschlag: Tag ab heute und Mahlzeit wählen – „＋ Hinzufügen“ bzw. „⇄ Ersetzen“ wie im Tagesdialog –, Warnung, wenn bald
+Ablaufendes nicht bis dahin hält, danach was sich auf der Einkaufsliste ändert und „📅 Im Plan ansehen“; ohne Plan ein
+Hinweis). **Jetzt** weiter mit **Vorrang 5** (V5.2 Teil 3b: Vorrat, den der Plan nicht kennt), dann Vorrang 6, danach
 Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1292,6 +1295,45 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
 - [ ] **V5.2 Teil 3: „Einplanen“.** Je Vorschlag mit einem Tipp für einen Tag einplanen: Tag und Mahlzeit wählen, das
   Rezept kommt über den Tagesdialog (V4.2: Hinzufügen bzw. Ersetzen) in den Plan, die Einkaufsliste rechnet nach;
   ohne Plan ein Hinweis. Fünf Sprachen, Web-Rauchtest.
+  In zwei Teilen (aufgeteilt am 25.12.2026, unten): erst der Dialog mit der Rechnung des Tagesdialogs, dann der Vorrat,
+  den der Plan nicht kennt – sonst kauft die Einkaufsliste, was nach dem Planen in den Vorrat kam, noch einmal.
+- [x] **V5.2 Teil 3a: Dialog „📅 Einplanen“.** Tag und Mahlzeit wählen, Hinzufügen bzw. Ersetzen wie im Tagesdialog,
+  Warnung bei bald Ablaufendem, was sich auf der Einkaufsliste ändert, „Im Plan ansehen“, ohne Plan ein Hinweis. Fünf
+  Sprachen, hell und dunkel, Web-Rauchtest, Screenshots. – erledigt 25.12.2026: Unter jedem Vorschlag in „Was kann ich
+  damit kochen?“ steht „📅 Einplanen“ (für Screenreader „<Rezept> einplanen“). Der Dialog
+  (`components/PlanRecipeDialog.tsx`, Logik in `lib/planRecipe.ts`) zeigt die Tage ab heute bis zum Ende des Plans –
+  zuerst sieben („Heute“, „Morgen“, dann „So., 27.12.“), „Weitere Tage (23)“ zeigt den Rest (`planDays`) –, „Heute“ ist
+  vorausgewählt; hält bald Ablaufendes des Rezepts nicht bis zum gewählten Tag, warnt er („⚠️ Hält nicht bis dahin: Feta.
+  Plane das Rezept lieber früher ein.“, `spoilsBefore`). Darunter Frühstück, Mittag- und Abendessen des Tages
+  (`recipeSlots`): frei bzw. entfallen „＋ Hinzufügen“, geplant „⇄ Ersetzen“ – beides über `editPlanDay` wie im
+  Tagesdialog: Die anderen Gerichte bleiben, das neue ist fixiert 🔒, die Einkaufsliste rechnet nach –, wo das Rezept
+  schon steht „✓ Steht schon im Plan“, Gegessenes bleibt. Danach „✓ Eingeplant: <Rezept> – Frühstück, So., 27.12.“,
+  „Statt …“ und je Woche, was auf der Einkaufsliste dazukommt bzw. nicht mehr nötig ist, in ganzen Packungen
+  (`shoppingChanges`), sonst „🛒 Die Einkaufsliste bleibt gleich.“; „📅 Im Plan ansehen“ öffnet im Plan-Tab die Woche und
+  den Tagesdialog des Tages (`/plan?date=<Kalendertag>&open=…`, `parseDayParam`; nach dem Schließen ohne `date` in der
+  Adresse, auch nach dem Neuladen zu). Ohne Plan bzw. nach seinem Ende ein Hinweis mit „📅 Zum Plan“. Fünf Sprachen,
+  hell und dunkel ohne Schrift unter 4,5 : 1, 17 neue Tests (gegengeprüft mit fünf absichtlich eingebauten Fehlern); der
+  Web-Rauchtest spielt es mit einem Plan nur für Mittag- und Abendessen durch: Hinweis ohne Plan, die Tage (erst 7, dann
+  alle), die Warnung für Feta am nächsten Tag, ein Frühstück hinzufügen und ein Mittagessen ersetzen – jedes andere
+  Gericht bleibt, die Bestätigung nennt genau die Packungen, um die sich die Listen geändert haben (aus dem gespeicherten
+  Plan nachgerechnet) –, „Im Plan ansehen“ und „Steht schon im Plan“. Bundles für iOS und Android gebaut. Vorläufige
+  Entscheidungen (im PR): (1) „📅 Einplanen“ steht im Bildschirm, nicht in der Karte im Vorrat – die bleibt kurz, „Alle
+  Vorschläge ›“ führt hin. (2) Ersetzen ohne Rückfrage: Die Mahlzeit nennt das Gericht, das ersetzt wird, und „Im Plan
+  ansehen“ führt in den Tagesdialog, um es zu ändern. (3) Die Portionen rechnet der Tagesdialog: beim Ersetzen so viele,
+  dass der Tag bei seinen Kalorien bleibt, beim Hinzufügen die Portion der übrigen Gerichte des Tages. (4) Zuerst sieben
+  Tage – Reste verwertet man bald. (5) Ein Rezept darf an einem Tag zweimal stehen (z. B. mittags und abends), nur nicht
+  noch einmal am selben Platz. (6) Die Einkaufsliste rechnet in Teil 3a genau wie der Tagesdialog – Vorrat, der nach dem
+  Planen dazukam, kennt sie erst mit Teil 3b.
+- [ ] **V5.2 Teil 3b: Vorrat, den der Plan nicht kennt.** Die Einkaufsliste rechnet beim Einplanen – wie bei
+  „Hinzufügen“ und „Ersetzen“ im Tagesdialog – mit dem Vorrat zu Beginn der Woche, wie ihn der Plan beim Planen kannte.
+  Was danach in den Vorrat kam (von Hand hinzugefügt, über den Kassenbon, Reste eines früheren Plans), kauft sie noch
+  einmal: Geprüft am 25.12.2026 – Feta, der nach dem Planen in den Vorrat kam, steht nach dem Einplanen eines Omeletts mit
+  1 Packung auf der Einkaufsliste. Ziel: Was das eingeplante Rezept aus dem freien Vorrat nimmt (`splitStock`, nur
+  Posten, die bis zu seinem Tag halten) und der Plan nicht ohnehin übrig hat (Rest der Packungen, ungenutzter Vorrat der
+  Woche), kommt nicht auf die Einkaufsliste. Am Gericht merken (z. B. `PlannedMeal.fromStock`), damit es spätere
+  Änderungen, „Rest der Woche neu berechnen“ und Tauschen übersteht; Tests mit der unabhängigen Nachrechnung aus
+  `test/dayEdit.test.ts`, Web-Rauchtest mit Vorrat, der nach dem Planen dazukam. Klären, ob der Tagesdialog dasselbe tun
+  soll (dort wählt man jedes Rezept, nicht nur Reste).
 - [ ] **V5.2 Teil 4: „Fehlendes auf die Einkaufsliste“.** Die fehlenden Zutaten eines Vorschlags mit einem Tipp auf die
   Einkaufsliste, auch ohne Plan: eigene Zeilen „Zusätzlich“, abhaken und in den Vorrat buchen wie die übrigen, nichts
   doppelt; mit Konto abgeglichen (neue Art im Abgleich – ältere Server lassen sie warten, 9.3 Teil 6). README,
@@ -2663,6 +2705,9 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Einplanen auch aus dem Rezept:** „📅 Einplanen“ gibt es bisher nur unter den Vorschlägen von „Was kann ich damit
+  kochen?“. Derselbe Dialog könnte oben in jedem Rezept stehen (z. B. für einen Favoriten aus „Entdecken“) – dort ohne
+  Warnung zu bald Ablaufendem. Gesehen bei V5.2 Teil 3a. (25.12.2026)
 - **Vorrat: „noch ca. 1 Tage“:** Hält etwas noch einen Tag, steht im Vorrat „noch ca. 1 Tage“ (auch in den anderen
   Sprachen die Mehrzahl, z. B. „about 1 days left“) – `pantry.daysLeft` kennt keine Einzahl. „Was kann ich damit
   kochen?“ hat dafür eigene Texte („hält noch 1 Tag“). Gesehen bei V5.2 Teil 2. (25.12.2026)
