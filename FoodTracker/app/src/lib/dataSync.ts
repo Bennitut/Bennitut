@@ -26,6 +26,7 @@
 //   Löschmarke – so bucht ein anderes Gerät sie nicht noch einmal.
 import { REGIONS, isUILanguage } from "../i18n";
 import { SyncResetError } from "./diary";
+import { leftoverFits } from "./leftovers";
 import type { StockItem } from "./pantry";
 import { readPhotoQuota, type PhotoQuotaReport } from "./photoSpace";
 import { isPastDate, keepPastDays, readPastDay, withPastDay, type PlanHistory } from "./planHistory";
@@ -443,6 +444,44 @@ function readStock(meal: Record<string, unknown>): Record<string, unknown> {
   return valid.length > 0 ? { ...rest, fromStock: valid } : rest;
 }
 
+/** Ein Platz im Plan („Tag:Mahlzeit“) von einem anderen Gerät, sonst null. */
+function readSlot(raw: unknown): { day: number; mealType: MealType } | null {
+  if (!isObject(raw) || !Number.isInteger(raw.day) || (raw.day as number) < 0 || !MEAL_TYPES.includes(raw.mealType as MealType)) return null;
+  return { day: raw.day as number, mealType: raw.mealType as MealType };
+}
+
+/**
+ * Doppelt gekochte Gerichte und ihre Reste (`PlannedMeal.leftovers` bzw. `leftoverOf`, V5.3) von einem anderen Gerät:
+ * nur als gültiges Paar – beide im Plan, sie zeigen aufeinander, dasselbe Rezept, die Reste passen (lib/leftovers.ts) und
+ * kommen mit einer Menge über 0. Sonst fallen beide Angaben weg: Dann ist jedes ein eigenes Gericht wie in älteren
+ * Plänen, statt dass Reste nichts einkaufen, für die kein Gericht kocht.
+ */
+function readLeftovers<W extends { meals: Record<string, unknown>[] }>(weeks: W[]): W[] {
+  const meals = weeks.flatMap((w) => w.meals);
+  const key = (slot: Record<string, unknown>) => `${String(slot.day)}:${String(slot.mealType)}`;
+  const bySlot = new Map<string, Record<string, unknown>>();
+  for (const m of meals) if (!bySlot.has(key(m))) bySlot.set(key(m), m);
+  const links = new Map<Record<string, unknown>, Record<string, unknown>>();
+  for (const source of meals) {
+    const own = readSlot(source);
+    const target = readSlot(source.leftovers);
+    const portions = isObject(source.leftovers) ? source.leftovers.portions : undefined;
+    if (!own || !target || !isNumber(portions) || portions <= 0 || portions > 1000 || "leftoverOf" in source) continue;
+    const rest = bySlot.get(key(target));
+    const back = rest ? readSlot(rest.leftoverOf) : null;
+    if (!rest || !back || "leftovers" in rest || key(back) !== key(own) || rest.recipeId !== source.recipeId || !leftoverFits(own, target)) continue;
+    links.set(source, { leftovers: { ...target, portions } });
+    links.set(rest, { leftoverOf: back });
+  }
+  return weeks.map((w) => ({
+    ...w,
+    meals: w.meals.map((m) => {
+      const { leftovers: _l, leftoverOf: _o, ...rest } = m;
+      return links.has(m) ? { ...rest, ...links.get(m) } : "leftovers" in m || "leftoverOf" in m ? rest : m;
+    }),
+  }));
+}
+
 /** Plan von einem anderen Gerät: nur, was die Ansichten brauchen, sonst null (dann bleibt der eigene). */
 function readPlanRecord(raw: unknown): { plan: MonthPlan; recipes: Recipe[] } | null {
   if (!isObject(raw) || !isObject(raw.plan)) return null;
@@ -489,12 +528,14 @@ function readPlanRecord(raw: unknown): { plan: MonthPlan; recipes: Recipe[] } | 
   const people = Object.entries(isObject(slotPeople) ? slotPeople : {}).filter(([key, n]) => inPlan(key) && validPeople(n));
   // Personen je Woche (V4.3 Teil 3a): ebenso; sonst gilt dort wie bei älteren Plänen die Zahl aus dem Fragebogen.
   // Vorrat, den der Plan nicht kennt (`PlannedMeal.fromStock`, V5.2 Teil 3b): nur Zutaten mit einer Menge über 0; ohne
-  // gültige Angabe kauft die Einkaufsliste für das Gericht alles ein, wie bei älteren Plänen.
-  const weeks = (plan.weeks as Record<string, unknown>[]).map((w) => {
-    const { people, ...rest } = w;
-    const week = !("people" in w) || validPeople(people) ? w : rest;
-    return { ...week, meals: (w.meals as Record<string, unknown>[]).map(readStock) };
-  });
+  // gültige Angabe kauft die Einkaufsliste für das Gericht alles ein, wie bei älteren Plänen. Reste nur als Paar (V5.3).
+  const weeks = readLeftovers(
+    (plan.weeks as Record<string, unknown>[]).map((w) => {
+      const { people, ...rest } = w;
+      const week = !("people" in w) || validPeople(people) ? w : rest;
+      return { ...week, meals: (w.meals as Record<string, unknown>[]).map(readStock) };
+    }),
+  );
   return {
     plan: {
       ...rest,
@@ -543,7 +584,7 @@ export function applyRemote<S extends SyncedState>(state: S, kind: DataKind, rec
     k.pending.delete(record.id);
     // Verlauf: Sind an dem Tag Mahlzeiten geblieben, die nur dieses Gerät kennt, muss der Tag zusammen wieder hoch –
     // eine Millisekunde neuer als die Fassung vom Server.
-    if (kind === "history" && (next.planHistory[record.id]?.length ?? 0) > (readPastDay(record.data)?.length ?? 0)) {
+    if (kind === "history" && (next.planHistory[record.id]?.length ?? 0) > (readPastDay(record.data, record.id)?.length ?? 0)) {
       k.at[record.id] = time + 1;
       k.pending.add(record.id);
     }
@@ -722,7 +763,7 @@ function applyText(data: SyncedData, record: RemoteRecord): SyncedData | null {
  * und Unbrauchbares: null (der Verlauf verliert über den Abgleich nichts).
  */
 function applyPastDay(data: SyncedData, record: RemoteRecord): SyncedData | null {
-  const meals = isPastDate(record.id) ? readPastDay(record.data) : null;
+  const meals = isPastDate(record.id) ? readPastDay(record.data, record.id) : null;
   if (!meals) return null;
   const planHistory = withPastDay(data.planHistory, record.id, meals);
   return planHistory === data.planHistory ? data : { ...data, planHistory };

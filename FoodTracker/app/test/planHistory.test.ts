@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { KeyValueStorage } from "../src/lib/diary";
-import { PLAN_HISTORY_KEY, keepPastDays, loadPlanHistory, pastPlanDays, recordPastDays, savePlanHistory, type PastMeal, type PlanHistory } from "../src/lib/planHistory";
+import { PLAN_HISTORY_KEY, keepPastDays, loadPlanHistory, pastPlanDays, readPastDay, recordPastDays, savePlanHistory, type PastMeal, type PlanHistory } from "../src/lib/planHistory";
 import type { MonthPlan, PlannedMeal, WeekPlan } from "../src/lib/types";
 import { meal } from "./fixtures";
 
@@ -173,5 +173,63 @@ describe("Verlauf im Speicher (eigene Schlüssel, ein Teil pro Jahr)", () => {
     const storage = new MemoryStorage();
     storage.broken = true;
     await assert.rejects(loadPlanHistory(storage, now));
+  });
+});
+
+// V5.3 Teil 2: Der Verlauf merkt sich doppelt gekochte Gerichte und ihre Reste – beim Gericht, wann die Reste kamen, bei
+// den Resten, von welchem Gericht sie sind (Datum und Mahlzeit).
+describe("Verlauf mit Resten (V5.3)", () => {
+  const chiliKcal = kcal(700);
+  /** Am 1.12. abends doppelt gekocht, Reste am 2.12. mittags. */
+  const doubled = monthPlan([
+    meal({ day: 0, mealType: "dinner", recipeId: "chili", recipeName: "Chili sin Carne", portions: 2, nutrientsPerPortion: chiliKcal, locked: true, leftovers: { day: 1, mealType: "lunch", portions: 2 } }),
+    meal({ day: 1, mealType: "lunch", recipeId: "chili", recipeName: "Chili sin Carne", portions: 2, nutrientsPerPortion: chiliKcal, locked: true, leftoverOf: { day: 0, mealType: "dinner" } }),
+  ]);
+  const dish: PastMeal = { ...chili, portions: 2, eaten: true, leftovers: { date: "2026-12-02", mealType: "lunch" } };
+  const rest: PastMeal = { ...chili, mealType: "lunch", portions: 2, leftoverOf: { date: "2026-12-01", mealType: "dinner" } };
+
+  it("merkt sich, welches Gericht doppelt gekocht war und welche Mahlzeit Reste davon war", () => {
+    assert.deepEqual(recordPastDays({}, doubled, ["0:dinner"], "2026-12-03"), { "2026-12-01": [dish], "2026-12-02": [rest] });
+  });
+
+  it("wird aus den Resten ein eigenes Gericht, gilt wie immer die neuere Fassung", () => {
+    const history = recordPastDays({}, doubled, ["0:dinner"], "2026-12-02");
+    const own = monthPlan([meal({ day: 1, mealType: "lunch", recipeId: "chili", recipeName: "Chili sin Carne", portions: 2, nutrientsPerPortion: chiliKcal })]);
+    const { leftoverOf: _, ...plain } = rest;
+    assert.deepEqual(recordPastDays(history, own, [], "2026-12-03")["2026-12-02"], [plain]);
+  });
+
+  it("speichert und lädt Gericht und Reste mit; ältere Zeilen ohne Angabe sind eigene Gerichte, Unbrauchbares fällt weg", async () => {
+    const storage = new MemoryStorage();
+    const history = recordPastDays({}, doubled, ["0:dinner"], "2026-12-03");
+    await savePlanHistory(storage, history, new Map());
+    const now = new Date("2026-12-09T10:00:00Z");
+    assert.deepEqual((await loadPlanHistory(storage, now)).history, history);
+    const old = ["2026-12-05", "dinner", "chili", "Chili sin Carne", 2, 700, 0];
+    const broken = [
+      ["2026-12-06", "lunch", "chili", "Chili", 2, 700, 0, { leftoverOf: "2026-12-01:dinner" }],
+      ["2026-12-06", "dinner", "chili", "Chili", 2, 700, 0, { leftovers: "2026-12-06:breakfast" }],
+      ["2026-12-07", "lunch", "chili", "Chili", 2, 700, 0, { leftoverOf: "2026-12-07:brunch" }],
+      ["2026-12-07", "dinner", "chili", "Chili", 2, 700, 0, "2026-12-08:lunch"],
+    ];
+    const rows = JSON.parse(storage.data.get(`${PLAN_HISTORY_KEY}/2026`)!) as unknown[];
+    storage.data.set(`${PLAN_HISTORY_KEY}/2026`, JSON.stringify([...rows, old, ...broken]));
+    const loaded = (await loadPlanHistory(storage, now)).history;
+    assert.deepEqual(loaded["2026-12-01"], [dish]);
+    assert.deepEqual(loaded["2026-12-02"], [rest]);
+    assert.deepEqual(loaded["2026-12-05"], [{ ...chili, portions: 2 }]);
+    // Reste vier Tage später, vor dem Gericht oder mit unbekannter Mahlzeit: Das Gericht bleibt, ohne die Angabe.
+    for (const date of ["2026-12-06", "2026-12-07"]) {
+      for (const m of loaded[date]!) assert.ok(!("leftovers" in m) && !("leftoverOf" in m), `${date} ${m.mealType}`);
+    }
+  });
+
+  it("ein Tag von einem anderen Gerät: Angaben zu Resten nur, wenn sie passen", () => {
+    assert.deepEqual(readPastDay({ meals: [rest] }, "2026-12-02"), [rest]);
+    assert.deepEqual(readPastDay({ meals: [{ ...dish, leftovers: { ...dish.leftovers, neu: 1 } }] }, "2026-12-01"), [dish]);
+    const { leftoverOf: _, ...plain } = rest;
+    for (const leftoverOf of [{ date: "2026-11-27", mealType: "dinner" }, { date: "2026-12-02", mealType: "dinner" }, { date: "1.12.2026", mealType: "dinner" }, "2026-12-01:dinner", null]) {
+      assert.deepEqual(readPastDay({ meals: [{ ...rest, leftoverOf }] }, "2026-12-02"), [plain], JSON.stringify(leftoverOf));
+    }
   });
 });

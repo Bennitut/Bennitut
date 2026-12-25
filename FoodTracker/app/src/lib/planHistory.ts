@@ -10,8 +10,11 @@
 // - Die Ansicht (`pastPlanDays`) zeigt den Verlauf und dazu die vergangenen Tage des aktuellen Plans.
 // - Gespeichert wird wie beim Tagebuch unter eigenen Schlüsseln (ein Teil pro Jahr), nicht im übrigen Zustand – so geht
 //   der Verlauf nicht verloren, wenn Fotos und importierte Rezepte den Speicher füllen.
-import { addDays } from "./dates";
+// - Doppelt gekochte Gerichte und ihre Reste (V5.3) behalten ihre Verbindung: beim Gericht, wann es die Reste gab, bei
+//   den Resten, von welchem Gericht sie sind – mit Datum, weil der Plan, aus dem sie kamen, nicht bleibt.
+import { addDays, daysBetween } from "./dates";
 import type { KeyValueStorage } from "./diary";
+import { leftoverFits } from "./leftovers";
 import { mealKey } from "./replan";
 import { MEAL_TYPES, type MealType, type MonthPlan } from "./types";
 
@@ -24,6 +27,16 @@ export interface PastMeal {
   portions: number;
   kcalPerPortion: number;
   eaten: boolean;
+  /** Doppelt gekocht (V5.3): Die Reste gab es an diesem Tag zu dieser Mahlzeit. */
+  leftovers?: PastSlot;
+  /** Reste (V5.3) des Gerichts von diesem Tag und dieser Mahlzeit. */
+  leftoverOf?: PastSlot;
+}
+
+/** Tag (YYYY-MM-DD) und Mahlzeit im Verlauf. */
+export interface PastSlot {
+  date: string;
+  mealType: MealType;
 }
 
 /** Vergangene Plan-Tage: Datum (YYYY-MM-DD) → Gerichte in der Reihenfolge Frühstück, Mittag, Abend. */
@@ -47,6 +60,7 @@ function daysBefore(plan: MonthPlan | null, eaten: readonly string[], today: str
       const date = addDays(plan.startDate, meal.day);
       if (date >= today) continue;
       const meals = days.get(date) ?? [];
+      const at = (slot: { day: number; mealType: MealType }): PastSlot => ({ date: addDays(plan.startDate, slot.day), mealType: slot.mealType });
       meals.push({
         mealType: meal.mealType,
         recipeId: meal.recipeId,
@@ -54,6 +68,8 @@ function daysBefore(plan: MonthPlan | null, eaten: readonly string[], today: str
         portions: meal.portions,
         kcalPerPortion: Math.round(meal.nutrientsPerPortion.kcal),
         eaten: eatenKeys.has(mealKey(meal)),
+        ...(meal.leftovers ? { leftovers: at(meal.leftovers) } : {}),
+        ...(meal.leftoverOf ? { leftoverOf: at(meal.leftoverOf) } : {}),
       });
       days.set(date, meals);
     }
@@ -61,13 +77,17 @@ function daysBefore(plan: MonthPlan | null, eaten: readonly string[], today: str
   return days;
 }
 
+const sameSlot = (a: PastSlot | undefined, b: PastSlot | undefined) => a === b || (!!a && !!b && a.date === b.date && a.mealType === b.mealType);
+
 const sameMeal = (a: PastMeal, b: PastMeal) =>
   a.mealType === b.mealType &&
   a.recipeId === b.recipeId &&
   a.recipeName === b.recipeName &&
   a.portions === b.portions &&
   a.kcalPerPortion === b.kcalPerPortion &&
-  a.eaten === b.eaten;
+  a.eaten === b.eaten &&
+  sameSlot(a.leftovers, b.leftovers) &&
+  sameSlot(a.leftoverOf, b.leftoverOf);
 
 /** Ein Tag mit der neueren Fassung je Mahlzeit; unverändert derselbe Tag (dann muss nichts gespeichert werden). */
 function mergeDay(older: readonly PastMeal[] | undefined, newer: readonly PastMeal[]): readonly PastMeal[] {
@@ -102,11 +122,33 @@ export function withPastDay(history: PlanHistory, date: string, meals: readonly 
 export const isPastDate = (date: string) => DATE.test(date);
 
 /**
- * Gerichte eines Tages von einem anderen Gerät, jedes für sich geprüft wie beim Laden: Unbrauchbares und Mahlzeiten, die
- * diese App nicht kennt (aus einer neueren), fallen weg, unbekannte Felder auch; je Mahlzeit gilt das letzte Gericht.
- * null, wenn nichts übrig bleibt.
+ * Wohin bzw. woher Reste eines Gerichts am Tag `date` zur Mahlzeit `mealType` kamen (V5.3) – nur, wenn sie dorthin passen
+ * (lib/leftovers.ts: später am selben Tag oder höchstens drei Tage danach); sonst nichts, und das Gericht ist ein eigenes.
  */
-export function readPastDay(raw: unknown): PastMeal[] | null {
+function readLink(date: string, mealType: MealType, leftovers: unknown, leftoverOf: unknown): Pick<PastMeal, "leftovers" | "leftoverOf"> {
+  const slot = (raw: unknown): PastSlot | null => {
+    if (raw && typeof raw === "object") {
+      const { date: d, mealType: m } = raw as Record<string, unknown>;
+      if (typeof d === "string" && DATE.test(d) && MEAL_TYPES.includes(m as MealType)) return { date: d, mealType: m as MealType };
+    }
+    return null;
+  };
+  const fits = (source: PastSlot, target: PastSlot) =>
+    leftoverFits({ day: 0, mealType: source.mealType }, { day: daysBetween(source.date, target.date), mealType: target.mealType });
+  const own = { date, mealType };
+  const target = slot(leftovers);
+  if (target && leftoverOf === undefined && fits(own, target)) return { leftovers: target };
+  const source = slot(leftoverOf);
+  if (source && leftovers === undefined && fits(source, own)) return { leftoverOf: source };
+  return {};
+}
+
+/**
+ * Gerichte eines Tages (`date`) von einem anderen Gerät, jedes für sich geprüft wie beim Laden: Unbrauchbares und
+ * Mahlzeiten, die diese App nicht kennt (aus einer neueren), fallen weg, unbekannte Felder auch; je Mahlzeit gilt das
+ * letzte Gericht. null, wenn nichts übrig bleibt.
+ */
+export function readPastDay(raw: unknown, date: string): PastMeal[] | null {
   const meals = raw && typeof raw === "object" ? (raw as { meals?: unknown }).meals : undefined;
   if (!Array.isArray(meals)) return null;
   const byType = new Map<MealType, PastMeal>();
@@ -116,7 +158,9 @@ export function readPastDay(raw: unknown): PastMeal[] | null {
     if (!MEAL_TYPES.includes(mealType as MealType) || typeof eaten !== "boolean") continue;
     if (typeof recipeId !== "string" || recipeId.length === 0 || recipeId.length > 200 || typeof recipeName !== "string") continue;
     if (!amount(portions, 1000) || !amount(kcalPerPortion, 100_000)) continue;
-    byType.set(mealType as MealType, { mealType: mealType as MealType, recipeId, recipeName: recipeName.slice(0, 300), portions, kcalPerPortion, eaten });
+    const { leftovers, leftoverOf } = m as Record<string, unknown>;
+    const link = DATE.test(date) ? readLink(date, mealType as MealType, leftovers, leftoverOf) : {};
+    byType.set(mealType as MealType, { mealType: mealType as MealType, recipeId, recipeName: recipeName.slice(0, 300), portions, kcalPerPortion, eaten, ...link });
   }
   return byType.size > 0 ? [...byType.values()].sort((a, b) => order(a) - order(b)) : null;
 }
@@ -155,8 +199,16 @@ export function pastPlanDays(history: PlanHistory, plan: MonthPlan | null, eaten
 export const PLAN_HISTORY_KEY = "foodtracker/planHistory/v1";
 const yearKey = (year: string) => `${PLAN_HISTORY_KEY}/${year}`;
 
-/** Gericht in Kurzform: Datum, Mahlzeit, Rezept-ID, Name, Portionen, kcal pro Portion, gegessen (1/0). */
-type Row = [string, MealType, string, string, number, number, 0 | 1];
+/**
+ * Gericht in Kurzform: Datum, Mahlzeit, Rezept-ID, Name, Portionen, kcal pro Portion, gegessen (1/0) – bei doppelt
+ * gekochten Gerichten und Resten (V5.3) dazu, wann es die Reste gab bzw. von welchem Gericht sie sind („Datum:Mahlzeit“).
+ */
+type Row = [string, MealType, string, string, number, number, 0 | 1] | [string, MealType, string, string, number, number, 0 | 1, RowLink];
+type RowLink = { leftovers: string } | { leftoverOf: string };
+
+const slotText = (slot: PastSlot) => `${slot.date}:${slot.mealType}`;
+/** „Datum:Mahlzeit“ aus einer Zeile als Platz – oder etwas, das `readLink` verwirft. */
+const slotOfText = (text: unknown) => (typeof text === "string" ? { date: text.slice(0, 10), mealType: text.slice(11) } : null);
 
 const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const amount = (value: unknown, max: number): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max;
@@ -167,7 +219,10 @@ function fromRow(row: unknown): [string, PastMeal] | null {
   if (typeof date !== "string" || !DATE.test(date) || !MEAL_TYPES.includes(mealType as MealType)) return null;
   if (typeof recipeId !== "string" || recipeId.length === 0 || recipeId.length > 200 || typeof recipeName !== "string") return null;
   if (!amount(portions, 1000) || !amount(kcalPerPortion, 100_000)) return null;
-  return [date, { mealType: mealType as MealType, recipeId, recipeName: recipeName.slice(0, 300), portions, kcalPerPortion, eaten: eaten === 1 }];
+  const link = row.length > 7 && row[7] && typeof row[7] === "object" ? (row[7] as Record<string, unknown>) : {};
+  const leftovers = "leftovers" in link ? slotOfText(link.leftovers) : undefined;
+  const leftoverOf = "leftoverOf" in link ? slotOfText(link.leftoverOf) : undefined;
+  return [date, { mealType: mealType as MealType, recipeId, recipeName: recipeName.slice(0, 300), portions, kcalPerPortion, eaten: eaten === 1, ...readLink(date, mealType as MealType, leftovers, leftoverOf) }];
 }
 
 /** Alle Schlüssel mit ihrem Inhalt; Jahre ohne Tage bekommen einen leeren Teil, damit nichts Altes stehen bleibt. */
@@ -177,7 +232,11 @@ function historyParts(history: PlanHistory, knownYears: Iterable<string>): Map<s
   for (const date of Object.keys(history).sort()) {
     const year = date.slice(0, 4);
     const rows = byYear.get(year) ?? [];
-    for (const m of history[date]!) rows.push([date, m.mealType, m.recipeId, m.recipeName, m.portions, m.kcalPerPortion, m.eaten ? 1 : 0]);
+    for (const m of history[date]!) {
+      const row: Row = [date, m.mealType, m.recipeId, m.recipeName, m.portions, m.kcalPerPortion, m.eaten ? 1 : 0];
+      const link: RowLink | null = m.leftovers ? { leftovers: slotText(m.leftovers) } : m.leftoverOf ? { leftoverOf: slotText(m.leftoverOf) } : null;
+      rows.push(link ? [...row, link] : row);
+    }
     byYear.set(year, rows);
   }
   const parts = new Map<string, string>();

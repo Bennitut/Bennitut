@@ -508,6 +508,46 @@ describe("Abgleich: was vom Server kommt", () => {
     }
   });
 
+  it("übernimmt doppelt gekochte Gerichte und ihre Reste (V5.3) nur als gültiges Paar", () => {
+    const s = base();
+    // Tag 1 abends doppelt gekocht, Reste an Tag 2 mittags.
+    const DISH = { day: 1, mealType: "dinner" };
+    const REST = { day: 2, mealType: "lunch" };
+    const record = (dish: Record<string, unknown>, rest: Record<string, unknown>) => {
+      const plan = monthPlan("2026-11-27");
+      const meals = [
+        { ...meal({ recipeId: "linsen_dal", day: 1, mealType: "dinner", portions: 2, locked: true }), ...dish },
+        { ...meal({ recipeId: "linsen_dal", day: 2, mealType: "lunch", portions: 2, locked: true }), ...rest },
+      ];
+      return [{ id: "plan", updatedAt: at(6000), data: { plan: { ...plan, weeks: [{ ...plan.weeks[0]!, meals }] }, recipes: [] } }];
+    };
+    const meals = (next: SyncedState) => next.plan!.weeks[0]!.meals;
+    const valid = applyRemote(s, "plan", record({ leftovers: { ...REST, portions: 2.4, neu: 1 } }, { leftoverOf: { ...DISH, neu: 1 } }));
+    assert.deepEqual(meals(valid)[0]!.leftovers, { ...REST, portions: 2.4 });
+    assert.deepEqual(meals(valid)[1]!.leftoverOf, DISH);
+    // Sonst kauften Reste nichts ein, ohne dass ein Gericht für sie kocht (lib/dayEdit.ts) – ohne gültiges Paar sind beide
+    // eigene Gerichte wie in älteren Plänen.
+    const later = { day: 6, mealType: "lunch" };
+    for (const [dish, rest] of [
+      [{ leftovers: { ...REST, portions: 2 } }, {}],
+      [{}, { leftoverOf: DISH }],
+      [{ leftovers: { ...REST, portions: 2 } }, { leftoverOf: { day: 1, mealType: "lunch" } }],
+      [{ leftovers: { ...REST, portions: 2 } }, { leftoverOf: DISH, recipeId: "shakshuka" }],
+      [{ leftovers: { ...REST, portions: 0 } }, { leftoverOf: DISH }],
+      [{ leftovers: { ...REST, portions: "2" } }, { leftoverOf: DISH }],
+      [{ leftovers: { day: 2.5, mealType: "lunch", portions: 2 } }, { leftoverOf: DISH }],
+      [{ leftovers: { day: 2, mealType: "brunch", portions: 2 } }, { leftoverOf: DISH }],
+      [{ leftovers: "2:lunch" }, { leftoverOf: DISH }],
+      [{ leftovers: { ...REST, portions: 2 }, leftoverOf: REST }, { leftoverOf: DISH, leftovers: { ...DISH, portions: 2 } }],
+      [{ leftovers: { ...later, portions: 2 } }, { day: 6, leftoverOf: DISH }],
+    ] as [Record<string, unknown>, Record<string, unknown>][]) {
+      const next = applyRemote(s, "plan", record(dish, rest));
+      const label = JSON.stringify([dish, rest]);
+      assert.equal(meals(next).length, 2, label);
+      for (const m of meals(next)) assert.ok(!("leftovers" in m) && !("leftoverOf" in m), label);
+    }
+  });
+
   it("prüft Einstellungen Feld für Feld", () => {
     const current = settings({ people: 2, language: "de", region: "AT" });
     const read = readSettings({ people: "viele", language: "kl", region: "AT", diet: "vegan", allergens: ["nuesse", 3], body: { sex: "w" }, neu: true }, current);
