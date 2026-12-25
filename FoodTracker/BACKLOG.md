@@ -183,10 +183,11 @@ Vorschlag: Tag ab heute und Mahlzeit wählen – „＋ Hinzufügen“ bzw. „�
 Ablaufendes nicht bis dahin hält, danach was sich auf der Einkaufsliste ändert und „📅 Im Plan ansehen“; ohne Plan ein
 Hinweis). Seit 25.12.2026, 23 Uhr ist **V5.2 Teil 3 fertig** (Teil 3b: Was erst nach dem Planen in den Vorrat kam, kauft
 die Einkaufsliste beim Einplanen und im Tagesdialog nicht noch einmal – das Gericht merkt sich, was es daraus nimmt, auch
-über spätere Änderungen, Gäste, Tauschen und „Rest der Woche neu berechnen“ hinweg). **Jetzt** weiter mit **Vorrang 5**
-(V5.2 Teil 4: „Fehlendes auf die Einkaufsliste“ – vorher klären, warum `web:account` bei „Konto löschen“ scheitert, siehe
-„Ideen und Erkenntnisse“; Teil 4 bringt eine neue Art in den Abgleich), dann Vorrang 6, danach Aufgabe 15 („Daten auf
-diesem Gerät löschen“, unter „Aufgaben“);
+über spätere Änderungen, Gäste, Tauschen und „Rest der Woche neu berechnen“ hinweg). Seit 26.12.2026, 1 Uhr ist geklärt,
+warum `web:account` bei „Konto löschen“ scheiterte: Der Test war zu schnell, die App verwechselt Adresse und Bildschirm
+nicht (unter „Ideen und Erkenntnisse“; der Test wartet jetzt auf die Adresse und besteht). **Jetzt** weiter mit **Vorrang
+5** (V5.2 Teil 4: „Fehlendes auf die Einkaufsliste“; Teil 4 bringt eine neue Art in den Abgleich, `web:account` prüft sie
+Ende zu Ende), dann Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -2733,7 +2734,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
-- **`web:account` scheitert bei „Konto löschen“ (wackelig, schon vor V5.2 Teil 3b):** Nach dem Schritt „Platz für Fotos“
+- ✅ **`web:account` scheitert bei „Konto löschen“ (wackelig, schon vor V5.2 Teil 3b):** Nach dem Schritt „Platz für Fotos“
   (Foto im Rezept speichern, „Zurück“ in den Plan, Tipp auf „Heute“, dann `goto /profile`) landet die Seite auf „/“
   statt im Profil, und der Knopf „🗑️ Konto löschen“ fehlt (30 s). Mit Messpunkten nachgeprüft: Nach „Zurück“ steht `/plan`
   in der Adresse, der Tipp auf den Tab „Heute“ ändert sie nicht, und 15 ms nach dem Laden von `/profile` steht „/“ da –
@@ -2741,6 +2742,16 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   (auch Plan, Gäste und „Rest der Woche“ im frischen Browser) bestehen. Klären, ob die App nach „Zurück“ aus dem Rezept
   Adresse und Bildschirm verwechselt oder ob nur der Test zu schnell weiterklickt – vor V5.2 Teil 4 (neue Art im Abgleich,
   die `web:account` Ende zu Ende prüfen soll). Gesehen bei V5.2 Teil 3b. (25.12.2026)
+  Erledigt 26.12.2026: Der Test war zu schnell, die App verwechselt nichts. Im Schritt kam der Plan per Tab dazu (eigener
+  Eintrag im Browser-Verlauf); für „Heute“ geht Expo Router 58 deshalb im Verlauf zurück (`history.go(-1)`, in
+  `expo-router/build/global-state/browserHistory.js`), und die Adresse wechselt erst gut 30 ms nach dem Tipp. Der Test
+  rief `page.goto` vorher auf, und das Zurückgehen überholte die neue Seite: Entweder bricht `goto` ab (`ERR_ABORTED`),
+  oder nach `/profile` lädt der Browser wieder „/“. Nachgewiesen mit Messpunkten an `pushState`, `replaceState` und
+  `popstate` in der App und mit einer kleinen Seite ohne App, auf der Chromium beides zeigt. Der Test wartet nach dem
+  Tipp jetzt, bis „/“ in der Adresse steht: dreimal hintereinander bestanden, vorher in diesem Lauf 2 von 3 gescheitert.
+  Wer die App bedient, merkt davon nichts: Niemand tippt in 30 ms eine Adresse ein, und Wege innerhalb der App reiht der
+  Router hinter das Zurückgehen ein. In `web-smoke.cjs` und `web-e2e.cjs` warten die Hilfen `tap` bzw. `tab` nach jedem
+  Tipp 300 ms; dort ist der Fehler bisher nicht aufgefallen.
 - **Tauschen: Vorrat, den der Plan nicht kennt, auch für das neue Rezept:** Einplanen und Tagesdialog nehmen Vorrat, der
   erst nach dem Planen dazukam (V5.2 Teil 3b); Tauschen im Plan geht über den Planer und kauft für das neue Rezept ab der
   zweiten Woche alles ein (in Woche 1 rechnet der Planer mit dem Vorrat von heute und kennt ihn). Das getauschte
