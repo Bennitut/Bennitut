@@ -1,5 +1,6 @@
 import { matchesPreferences, type PlanRequest } from "./catalog";
 import { addDays, daysBetween } from "./dates";
+import { cookedPortions } from "./leftovers";
 import { daysLeft, type StockItem } from "./pantry";
 import { mealKey } from "./replan";
 import { MEAL_TYPES, type Ingredient, type MonthPlan, type PantryItem, type PlannedMeal, type Recipe } from "./types";
@@ -77,10 +78,14 @@ export function splitStock(stock: readonly StockItem[], plan: MonthPlan | null, 
   };
 }
 
-/** Was ein Gericht aus dem Vorrat nimmt, je Zutat; von einem gelöschten Rezept nur die Resteverwertung. */
+/**
+ * Was ein Gericht aus dem Vorrat nimmt, je Zutat; von einem gelöschten Rezept nur die Resteverwertung. Ein doppelt
+ * gekochtes nimmt auch für seine Reste, die Reste selbst nichts (lib/leftovers.ts, Backlog V5.3).
+ */
 function needsOf(meal: PlannedMeal, recipe: Recipe | undefined): Map<string, number> {
   const needs = new Map<string, number>();
-  for (const ri of recipe?.ingredients ?? []) needs.set(ri.ingredientId, (needs.get(ri.ingredientId) ?? 0) + ri.amount * meal.portions);
+  const portions = cookedPortions(meal);
+  for (const ri of recipe?.ingredients ?? []) needs.set(ri.ingredientId, (needs.get(ri.ingredientId) ?? 0) + ri.amount * portions);
   for (const e of meal.extras) needs.set(e.ingredientId, (needs.get(e.ingredientId) ?? 0) + e.amount);
   return needs;
 }

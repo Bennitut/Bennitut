@@ -1,4 +1,5 @@
 import { daysBetween } from "./dates";
+import { cookedPortions } from "./leftovers";
 import type { Ingredient, Nutrients, PantryItem, PlannedMeal, Recipe } from "./types";
 
 /**
@@ -40,10 +41,14 @@ export function takeFromPantry(stock: StockItem[], ingredientId: string, amount:
   return next;
 }
 
-/** Zieht die Zutaten eines gekochten Gerichts (inkl. Resteverwertung) vom Vorrat ab. */
+/**
+ * Zieht die Zutaten eines gekochten Gerichts (inkl. Resteverwertung) vom Vorrat ab – bei einem doppelt gekochten auch für
+ * seine Reste; Reste selbst nehmen nichts (lib/leftovers.ts, Backlog V5.3).
+ */
 export function consumeMeal(stock: StockItem[], meal: PlannedMeal, recipe: Recipe): StockItem[] {
+  const portions = cookedPortions(meal);
   const used = [
-    ...recipe.ingredients.map((ri) => ({ ingredientId: ri.ingredientId, amount: ri.amount * meal.portions })),
+    ...recipe.ingredients.map((ri) => ({ ingredientId: ri.ingredientId, amount: ri.amount * portions })),
     ...meal.extras.map((e) => ({ ingredientId: e.ingredientId, amount: e.amount })),
   ];
   return used.reduce((s, u) => takeFromPantry(s, u.ingredientId, u.amount), stock);

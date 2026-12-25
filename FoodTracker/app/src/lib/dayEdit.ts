@@ -1,4 +1,5 @@
 import { MAX_PORTION, MIN_PORTION, keepsAfterPlan, planMonth, weekOfDay, type PlanRequest } from "./catalog";
+import { cookedPortions, leftoverFits } from "./leftovers";
 import { recipeNutrients } from "./nutrition";
 import { finishReplan, mealKey, prepareReplan } from "./replan";
 import {
@@ -27,6 +28,11 @@ import {
  * Gerechnet wird wie im Planer (server/src/planner/zeroWastePlanner.ts): Rezeptmengen × Portionen plus Resteverwertung
  * der übrigen Gerichte, zuerst aus dem Vorrat zu Beginn der Woche, der Rest in ganzen Packungen. Den Vorrat zu Beginn
  * der ersten Woche speichert der Plan nicht; er folgt aus der alten Liste (aus dem Vorrat, ungenutzter Vorrat).
+ *
+ * Doppelt gekocht (Backlog V5.3, `cookDouble`): Ein Gericht kocht für Reste an einem späteren Platz mit und kauft dafür
+ * ein, auch wenn die Reste in der nächsten Woche stehen; die Reste kaufen nichts. Ändert sich eines von beiden, passt
+ * sich das andere an: Entfernen nimmt die Reste mit, Ersetzen kocht das neue Gericht doppelt, Gäste bei den Resten
+ * lassen das Gericht mehr kochen; ersetzte oder entfernte Reste lassen es nur noch für sich kochen.
  */
 
 export interface MealSlot {
@@ -108,42 +114,43 @@ export function addMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: Da
  * der neuen eine Packung nur für die Reste kaufen lassen. Ohne Gericht am Platz (entfernt oder nicht geplant) merkt sich
  * der Plan die Zahl für eines, das dort hinzukommt. Die Zahl, für die die Woche geplant ist (`basePeople`), nimmt den
  * Platz wieder heraus. Was das Gericht aus Vorrat nimmt, den der Plan nicht kennt (`fromStock`), bleibt höchstens sein
- * neuer Bedarf – mit mehr Personen kauft die Liste den Rest.
+ * neuer Bedarf – mit mehr Personen kauft die Liste den Rest. Stehen am Platz Reste (Backlog V5.3), kocht das Gericht, von
+ * dem sie sind, für die neue Zahl mit; Gäste bei einem doppelt gekochten Gericht ändern seine Reste nicht.
  */
 export function setMealPeople(plan: MonthPlan, slot: MealSlot, people: number, ctx: DayEditContext): DayEditResult {
   const w = weekIndex(plan, slot.day);
   if (w < 0) return { refused: "outside" };
   if (slot.day < ctx.todayIndex) return { refused: "past" };
   if (!Number.isInteger(people) || people < 1 || people > MAX_MEAL_PEOPLE) return { refused: "invalid" };
-  const week = plan.weeks[w]!;
-  const index = week.meals.findIndex((m) => m.day === slot.day && m.mealType === slot.mealType);
-  const old = index >= 0 ? week.meals[index] : undefined;
+  const old = mealAt(plan, slot);
   const key = mealKey(slot);
   if (old && ctx.eaten.includes(key)) return { refused: "eaten" };
   const recipe = old ? ctx.recipe(old.recipeId) : undefined;
   if (old && !recipe) return { refused: "unknown" };
 
-  let weeks = plan.weeks;
+  const changes: Changes = new Map();
   const current = peopleAt(plan, slot, ctx.people);
   if (old && recipe && people !== current) {
     const factor = old.portions / current;
-    const meals = [...week.meals];
     const portions = round3(factor * people);
-    const { fromStock: _, ...meal } = old;
-    const fromStock = stockFor(recipe, portions, old.fromStock);
-    meals[index] = {
-      ...meal,
-      portions,
-      // Ohne Resteverwertung bleiben die Kalorien je Person genau; sonst die des Rezepts ohne die Reste.
-      ...(old.extras.length > 0 ? { extras: [], nutrientsPerPortion: roundNutrients(recipeNutrients(recipe, ctx.ingredients), factor) } : {}),
-      ...(fromStock.length > 0 ? { fromStock } : {}),
-    };
-    const dirty = new Set([...recipe.ingredients.map((ri) => ri.ingredientId), ...old.extras.map((e) => e.ingredientId)]);
-    weeks = [...plan.weeks];
-    const start = w > 0 ? new Map(weeks[w - 1]!.endPantry.map((p) => [p.ingredientId, p.amount])) : null;
-    weeks[w] = recomputeWeek(week, meals, dirty, start, ctx.recipe, ctx.ingredients, old.extras.length > 0 ? slot.day : null);
-    carryForward(weeks, w, week.endPantry, ctx.recipe, ctx.ingredients);
+    if (old.leftoverOf) {
+      setSlot(plan, changes, slot, { ...old, portions }, ctx.recipe);
+      const source = linkedSource(plan, old);
+      if (source?.leftovers) setSlot(plan, changes, source, { ...source, leftovers: { ...source.leftovers, portions } }, ctx.recipe);
+    } else {
+      const { fromStock: _, ...meal } = old;
+      const fromStock = stockFor(recipe, portions + (old.leftovers?.portions ?? 0), old.fromStock);
+      const next: PlannedMeal = {
+        ...meal,
+        portions,
+        // Ohne Resteverwertung bleiben die Kalorien je Person genau; sonst die des Rezepts ohne die Reste.
+        ...(old.extras.length > 0 ? { extras: [], nutrientsPerPortion: roundNutrients(recipeNutrients(recipe, ctx.ingredients), factor) } : {}),
+        ...(fromStock.length > 0 ? { fromStock } : {}),
+      };
+      setSlot(plan, changes, slot, next, ctx.recipe);
+    }
   }
+  const weeks = applyChanges(plan, changes, ctx.recipe, ctx.ingredients);
 
   const slotPeople = { ...plan.slotPeople };
   if (people === basePeople(plan, slot.day, ctx.people)) delete slotPeople[key];
@@ -170,17 +177,81 @@ export function setDayPeople(plan: MonthPlan, day: number, people: number, ctx: 
 }
 
 /**
+ * Doppelt kochen (Backlog V5.3): Das Gericht an `slot` wird zugleich für `target` gekocht. Dort steht es dann als Reste
+ * (`PlannedMeal.leftoverOf`) – mit derselben Portion je Person für alle, die dort essen – und kauft nichts ein; das
+ * Gericht merkt sich die Portionen der Reste (`leftovers`), und die Einkaufsliste kauft sie bei ihm mit ein, auch über
+ * eine Wochengrenze. Ein Gericht am Platz der Reste fällt weg; hatte das Gericht schon Reste an einem anderen Platz,
+ * ziehen sie um, und der alte Platz bleibt frei (`skipped`). Beide sind fixiert, damit ein späteres Neuplanen sie nicht
+ * austauscht. Die Resteverwertung des Gerichts entfällt wie bei Gästen (`setMealPeople`): Sie war für die bisherige Menge
+ * gerechnet. Dieselben Reste noch einmal ändern nichts.
+ *
+ * Nicht möglich bei einem vergangenen (`past`), gegessenen (`eaten`) oder gelöschten Gericht (`unknown`) und bei Resten
+ * selbst (`invalid`), wenn die Reste nicht später oder mehr als LEFTOVER_MAX_DAYS Tage danach kämen (`invalid`,
+ * lib/leftovers.ts) oder dort schon gegessen ist (`eaten`), und wenn am Platz der Reste schon Reste stehen oder ein
+ * Gericht mit eigenen Resten (`occupied`).
+ */
+export function cookDouble(plan: MonthPlan, slot: MealSlot, target: MealSlot, ctx: DayEditContext): DayEditResult {
+  if (weekIndex(plan, slot.day) < 0) return { refused: "outside" };
+  if (slot.day < ctx.todayIndex) return { refused: "past" };
+  const source = mealAt(plan, slot);
+  if (!source) return { refused: "missing" };
+  if (ctx.eaten.includes(mealKey(slot))) return { refused: "eaten" };
+  if (source.leftoverOf) return { refused: "invalid" };
+  const recipe = ctx.recipe(source.recipeId);
+  if (!recipe) return { refused: "unknown" };
+  if (weekIndex(plan, target.day) < 0) return { refused: "outside" };
+  if (!leftoverFits(slot, target)) return { refused: "invalid" };
+  if (ctx.eaten.includes(mealKey(target))) return { refused: "eaten" };
+  const before = linkedLeftover(plan, source);
+  if (before && before.day === target.day && before.mealType === target.mealType) return { plan };
+  if (before && ctx.eaten.includes(mealKey(before))) return { refused: "eaten" };
+  const occupant = mealAt(plan, target);
+  if (occupant?.leftovers || occupant?.leftoverOf) return { refused: "occupied" };
+
+  const people = peopleAt(plan, slot, ctx.people);
+  const targetPeople = peopleAt(plan, target, ctx.people);
+  const factor = source.portions / people;
+  // Bei gleich vielen Personen genau so viel wie beim Gericht, ohne Rundung.
+  const portions = targetPeople === people ? source.portions : round3(factor * targetPeople);
+  const nutrientsPerPortion = source.extras.length > 0 ? roundNutrients(recipeNutrients(recipe, ctx.ingredients), factor) : source.nutrientsPerPortion;
+  const changes: Changes = new Map();
+  const skipped = new Set(plan.skipped ?? []);
+  if (before) {
+    setSlot(plan, changes, before, null, ctx.recipe);
+    skipped.add(mealKey(before));
+  }
+  const leftovers = { day: target.day, mealType: target.mealType, portions };
+  setSlot(plan, changes, slot, { ...source, nutrientsPerPortion, locked: true, extras: [], leftovers }, ctx.recipe);
+  const rest: PlannedMeal = {
+    day: target.day,
+    mealType: target.mealType,
+    recipeId: source.recipeId,
+    recipeName: source.recipeName,
+    portions,
+    nutrientsPerPortion,
+    locked: true,
+    extras: [],
+    leftoverOf: { day: slot.day, mealType: slot.mealType },
+  };
+  setSlot(plan, changes, target, rest, ctx.recipe);
+  skipped.delete(mealKey(target));
+  return { plan: withWeeks(plan, applyChanges(plan, changes, ctx.recipe, ctx.ingredients), skipped) };
+}
+
+/**
  * Eine Änderung aus dem Tagesdialog im Plan (V4.2 Teil 2, Personen V4.3). Ersetzen und Hinzufügen können Vorrat
- * mitbringen, den der Plan nicht kennt (`fromStock`, V5.2 Teil 3b: „📅 Einplanen“).
+ * mitbringen, den der Plan nicht kennt (`fromStock`, V5.2 Teil 3b: „📅 Einplanen“); „Doppelt kochen“ legt Reste an einen
+ * späteren Platz (V5.3).
  */
 export type DayEdit =
   | { kind: "replace"; slot: MealSlot; recipe: Recipe; fromStock?: PantryItem[] }
   | { kind: "remove"; slot: MealSlot }
   | { kind: "add"; slot: MealSlot; recipe: Recipe; fromStock?: PantryItem[] }
   | { kind: "people"; slot: MealSlot; people: number }
-  | { kind: "dayPeople"; day: number; people: number };
+  | { kind: "dayPeople"; day: number; people: number }
+  | { kind: "leftovers"; slot: MealSlot; target: MealSlot };
 
-/** Wendet eine Änderung aus dem Tagesdialog an (Ersetzen, Entfernen, Hinzufügen oder Personen). */
+/** Wendet eine Änderung aus dem Tagesdialog an (Ersetzen, Entfernen, Hinzufügen, Personen oder Doppelt kochen). */
 export function applyDayEdit(plan: MonthPlan, edit: DayEdit, ctx: DayEditContext): DayEditResult {
   switch (edit.kind) {
     case "replace":
@@ -193,6 +264,8 @@ export function applyDayEdit(plan: MonthPlan, edit: DayEdit, ctx: DayEditContext
       return setMealPeople(plan, edit.slot, edit.people, ctx);
     case "dayPeople":
       return setDayPeople(plan, edit.day, edit.people, ctx);
+    case "leftovers":
+      return cookDouble(plan, edit.slot, edit.target, ctx);
   }
 }
 
@@ -202,75 +275,158 @@ function weekIndex(plan: MonthPlan, day: number): number {
   return plan.weeks.findIndex((week) => day >= week.startDay && day < week.startDay + week.days);
 }
 
+/** Das Gericht an einem Platz, falls dort eines steht. */
+function mealAt(plan: MonthPlan, slot: MealSlot): PlannedMeal | undefined {
+  const w = weekIndex(plan, slot.day);
+  return w < 0 ? undefined : plan.weeks[w]!.meals.find((m) => m.day === slot.day && m.mealType === slot.mealType);
+}
+
+/** Die Reste eines doppelt gekochten Gerichts (Backlog V5.3) – nur, wenn sie auf das Gericht zurückzeigen. */
+function linkedLeftover(plan: MonthPlan, meal: PlannedMeal): PlannedMeal | undefined {
+  const rest = meal.leftovers ? mealAt(plan, meal.leftovers) : undefined;
+  return rest?.leftoverOf && rest.leftoverOf.day === meal.day && rest.leftoverOf.mealType === meal.mealType ? rest : undefined;
+}
+
+/** Das Gericht, von dem Reste sind (Backlog V5.3) – nur, wenn es auf sie zeigt. */
+function linkedSource(plan: MonthPlan, meal: PlannedMeal): PlannedMeal | undefined {
+  const source = meal.leftoverOf ? mealAt(plan, meal.leftoverOf) : undefined;
+  return source?.leftovers && source.leftovers.day === meal.day && source.leftovers.mealType === meal.mealType ? source : undefined;
+}
+
 function editDay(plan: MonthPlan, slot: MealSlot, recipe: Recipe | null, ctx: DayEditContext, add = false, stock?: readonly PantryItem[]): DayEditResult {
   const w = weekIndex(plan, slot.day);
   if (w < 0) return { refused: "outside" };
   if (slot.day < ctx.todayIndex) return { refused: "past" };
-  const week = plan.weeks[w]!;
-  const index = week.meals.findIndex((m) => m.day === slot.day && m.mealType === slot.mealType);
-  const old = index >= 0 ? week.meals[index] : undefined;
+  const old = mealAt(plan, slot);
   if (add && old) return { refused: "occupied" };
   if (!add && !old) return { refused: "missing" };
   const key = mealKey(slot);
   if (old && ctx.eaten.includes(key)) return { refused: "eaten" };
+  // Ein doppelt gekochtes Gericht, dessen Reste schon gegessen sind, bleibt, wie es war.
+  const leftover = old ? linkedLeftover(plan, old) : undefined;
+  if (leftover && ctx.eaten.includes(mealKey(leftover))) return { refused: "eaten" };
 
   const lookup = (id: string) => (recipe && id === recipe.id ? recipe : ctx.recipe(id));
-  const meals = [...week.meals];
-  let added: PlannedMeal | undefined;
+  const changes: Changes = new Map();
+  const skipped = new Set(plan.skipped ?? []);
   if (recipe) {
     const kcal = recipeNutrients(recipe, ctx.ingredients).kcal;
-    const sameDay = week.meals.filter((m) => m.day === slot.day);
+    const sameDay = plan.weeks[w]!.meals.filter((m) => m.day === slot.day);
     // Portion je Person: Gäste (`MonthPlan.slotPeople`) bekommen dieselbe wie alle anderen.
     const factor = old
       ? portionFactor(old.nutrientsPerPortion.kcal / Math.max(kcal, 1))
       : portionFactor(sameDay.length > 0 ? sameDay.reduce((sum, m) => sum + m.portions / peopleAt(plan, m, ctx.people), 0) / sameDay.length : 1);
     const portions = factor * peopleAt(plan, slot, ctx.people);
-    const fromStock = stockFor(recipe, portions, stock);
-    added = {
+    const nutrientsPerPortion = roundNutrients(recipeNutrients(recipe, ctx.ingredients), factor);
+    // Die Reste des alten Gerichts sind jetzt vom neuen: Es kocht für sie mit.
+    const leftovers = leftover && { day: leftover.day, mealType: leftover.mealType, portions: factor * peopleAt(plan, leftover, ctx.people) };
+    const fromStock = stockFor(recipe, portions + (leftovers ? leftovers.portions : 0), stock);
+    const added: PlannedMeal = {
       day: slot.day,
       mealType: slot.mealType,
       recipeId: recipe.id,
       recipeName: recipe.name,
       portions,
-      nutrientsPerPortion: roundNutrients(recipeNutrients(recipe, ctx.ingredients), factor),
+      nutrientsPerPortion,
       locked: true,
       extras: [],
+      ...(leftovers ? { leftovers } : {}),
       ...(fromStock.length > 0 ? { fromStock } : {}),
     };
-    if (old) meals[index] = added;
-    else {
-      const order = (m: MealSlot) => m.day * MEAL_TYPES.length + MEAL_TYPES.indexOf(m.mealType);
-      const at = meals.findIndex((m) => order(m) > order(slot));
-      meals.splice(at < 0 ? meals.length : at, 0, added);
+    setSlot(plan, changes, slot, added, lookup);
+    if (leftover && leftovers) {
+      setSlot(plan, changes, leftover, { ...leftover, recipeId: recipe.id, recipeName: recipe.name, portions: leftovers.portions, nutrientsPerPortion }, lookup);
     }
+    skipped.delete(key);
   } else {
-    meals.splice(index, 1);
+    setSlot(plan, changes, slot, null, lookup);
+    skipped.add(key);
+    // Mit dem Gericht entfallen seine Reste.
+    if (leftover) {
+      setSlot(plan, changes, leftover, null, lookup);
+      skipped.add(mealKey(leftover));
+    }
   }
-
-  // Betroffen sind die Zutaten des alten und des neuen Gerichts; ist das alte Rezept gelöscht, alle der Woche.
-  const dirty = new Set<string>();
-  if (old) {
-    const oldRecipe = lookup(old.recipeId);
-    for (const id of oldRecipe ? oldRecipe.ingredients.map((ri) => ri.ingredientId) : week.shoppingList.map((i) => i.ingredientId)) dirty.add(id);
-    for (const extra of old.extras) dirty.add(extra.ingredientId);
+  // Standen hier Reste, kocht das Gericht, von dem sie sind, nicht mehr für sie mit.
+  const source = old ? linkedSource(plan, old) : undefined;
+  if (source) {
+    const { leftovers: _, ...rest } = source;
+    setSlot(plan, changes, source, rest, lookup);
   }
-  for (const ri of recipe?.ingredients ?? []) dirty.add(ri.ingredientId);
+  return { plan: withWeeks(plan, applyChanges(plan, changes, lookup, ctx.ingredients), skipped) };
+}
 
-  const weeks = [...plan.weeks];
-  const start = w > 0 ? new Map(weeks[w - 1]!.endPantry.map((p) => [p.ingredientId, p.amount])) : null;
-  weeks[w] = recomputeWeek(week, meals, dirty, start, lookup, ctx.ingredients, slot.day);
-  carryForward(weeks, w, week.endPantry, lookup, ctx.ingredients);
-
-  const skipped = new Set(plan.skipped ?? []);
-  if (recipe) skipped.delete(key);
-  else skipped.add(key);
+/** Der Plan mit neuen Wochen und den entfernten Plätzen `skipped` (ohne welche fällt die Angabe weg). */
+function withWeeks(plan: MonthPlan, weeks: WeekPlan[], skipped: ReadonlySet<string>): MonthPlan {
   const { skipped: _, ...rest } = plan;
-  return { plan: skipped.size > 0 ? { ...rest, weeks, skipped: [...skipped].sort(bySlot) } : { ...rest, weeks } };
+  return skipped.size > 0 ? { ...rest, weeks, skipped: [...skipped].sort(bySlot) } : { ...rest, weeks };
+}
+
+/** Die geänderten Gerichte einer Woche: welche Zeilen der Einkaufsliste nachzurechnen sind und welche Tage (Kalorien). */
+interface WeekChange {
+  meals: PlannedMeal[];
+  dirty: Set<string>;
+  days: Set<number>;
+}
+
+/** Gesammelte Änderungen je Woche (Index in `MonthPlan.weeks`); `applyChanges` rechnet sie in einem Durchgang nach. */
+type Changes = Map<number, WeekChange>;
+
+/**
+ * Setzt das Gericht an einem Platz (null: entfernt) und merkt sich, was nachzurechnen ist: die Zutaten des alten und des
+ * neuen Gerichts, soweit dort gekocht wird – Reste kaufen nichts ein; ist das alte Rezept gelöscht, alle der Woche –,
+ * samt Resteverwertung, und den Tag, wenn sich seine Kalorien ändern könnten.
+ */
+function setSlot(plan: MonthPlan, changes: Changes, slot: MealSlot, next: PlannedMeal | null, lookup: (id: string) => Recipe | undefined): void {
+  const w = weekIndex(plan, slot.day);
+  const week = plan.weeks[w]!;
+  let change = changes.get(w);
+  if (!change) {
+    change = { meals: [...week.meals], dirty: new Set(), days: new Set() };
+    changes.set(w, change);
+  }
+  const index = change.meals.findIndex((m) => m.day === slot.day && m.mealType === slot.mealType);
+  const old = index >= 0 ? change.meals[index] : undefined;
+  for (const meal of [old, next]) {
+    if (!meal || meal.leftoverOf) continue;
+    const recipe = lookup(meal.recipeId);
+    for (const id of recipe ? recipe.ingredients.map((ri) => ri.ingredientId) : week.shoppingList.map((i) => i.ingredientId)) change.dirty.add(id);
+    for (const extra of meal.extras) change.dirty.add(extra.ingredientId);
+  }
+  if (!old || !next || old.recipeId !== next.recipeId || old.nutrientsPerPortion.kcal !== next.nutrientsPerPortion.kcal) change.days.add(slot.day);
+  if (next && old) change.meals[index] = next;
+  else if (next) {
+    const order = (m: MealSlot) => m.day * MEAL_TYPES.length + MEAL_TYPES.indexOf(m.mealType);
+    const at = change.meals.findIndex((m) => order(m) > order(slot));
+    change.meals.splice(at < 0 ? change.meals.length : at, 0, next);
+  } else if (old) change.meals.splice(index, 1);
 }
 
 /**
+ * Rechnet die gesammelten Änderungen nach, Woche für Woche ab der ersten geänderten: je Woche ihre Zeilen `dirty` und,
+ * wo sich der Vorrat zu Beginn der Woche dadurch geändert hat, auch diese (wie `carryForward`).
+ */
+function applyChanges(plan: MonthPlan, changes: Changes, lookup: (id: string) => Recipe | undefined, ingredients: Map<string, Ingredient>): WeekPlan[] {
+  const weeks = [...plan.weeks];
+  if (changes.size === 0) return weeks;
+  let carried = new Set<string>();
+  for (let k = Math.min(...changes.keys()); k < weeks.length; k++) {
+    const change = changes.get(k);
+    if (!change && carried.size === 0) continue;
+    const before = weeks[k]!;
+    const pantry = k > 0 ? new Map(weeks[k - 1]!.endPantry.map((p) => [p.ingredientId, p.amount])) : null;
+    const dirty = new Set([...carried, ...(change?.dirty ?? [])]);
+    weeks[k] = recomputeWeek(before, change?.meals ?? before.meals, dirty, pantry, lookup, ingredients, change?.days ?? NO_DAYS);
+    carried = changedAmounts(before.endPantry, weeks[k]!.endPantry);
+  }
+  return weeks;
+}
+
+const NO_DAYS: ReadonlySet<number> = new Set();
+
+/**
  * Rechnet die Zeilen `dirty` einer Woche mit ihren (neuen) Gerichten nach; alles andere bleibt. `pantry`: Vorrat zu
- * Beginn der Woche – für die erste Woche (null) aus der alten Liste. `editedDay`: Tag, dessen Kalorien sich ändern.
+ * Beginn der Woche – für die erste Woche (null) aus der alten Liste. `editedDays`: Tage, deren Kalorien sich ändern.
  */
 function recomputeWeek(
   old: WeekPlan,
@@ -279,7 +435,7 @@ function recomputeWeek(
   pantry: Map<string, number> | null,
   lookup: (id: string) => Recipe | undefined,
   ingredients: Map<string, Ingredient>,
-  editedDay: number | null,
+  editedDays: ReadonlySet<number>,
 ): WeekPlan {
   const items = new Map(old.shoppingList.map((i) => [i.ingredientId, i]));
   const unused = new Map(old.unusedPantry.map((p) => [p.ingredientId, p.amount]));
@@ -350,8 +506,8 @@ function recomputeWeek(
     wasted += Math.max(0, item.leftover);
   }
   const dailyKcalPerPerson = [...old.dailyKcalPerPerson];
-  if (editedDay !== null) {
-    dailyKcalPerPerson[editedDay - old.startDay] = Math.round(meals.filter((m) => m.day === editedDay).reduce((sum, m) => sum + m.nutrientsPerPortion.kcal, 0));
+  for (const day of editedDays) {
+    dailyKcalPerPerson[day - old.startDay] = Math.round(meals.filter((m) => m.day === day).reduce((sum, m) => sum + m.nutrientsPerPortion.kcal, 0));
   }
   return {
     ...old,
@@ -370,18 +526,21 @@ function recomputeWeek(
  * Was die Gerichte einer Woche von einer Zutat einkaufen bzw. aus dem Vorrat des Plans nehmen: Rezeptmengen × Portionen
  * ohne das, was ein Gericht aus Vorrat nimmt, den der Plan nicht kennt (`fromStock`, höchstens sein Bedarf), dazu die
  * Resteverwertung und der letzte Tag – wie im Planer zählt ein Gericht, das die Zutat ganz aus diesem Vorrat nimmt, dafür
- * nicht.
+ * nicht. Ein doppelt gekochtes Gericht kocht für seine Reste mit; die Reste selbst brauchen nichts, und ihr Tag zählt
+ * nicht – gekocht wird am Tag des Gerichts (lib/leftovers.ts).
  */
 function needs(meals: PlannedMeal[], id: string, lookup: (id: string) => Recipe | undefined, startDay: number) {
   let base = 0;
   let extras = 0;
   let lastUse = -1;
   for (const meal of meals) {
+    if (meal.leftoverOf) continue;
+    const portions = cookedPortions(meal);
     let need = 0;
     let uses = false;
     for (const ri of lookup(meal.recipeId)?.ingredients ?? []) {
       if (ri.ingredientId !== id) continue;
-      need += ri.amount * meal.portions;
+      need += ri.amount * portions;
       uses = true;
     }
     if (uses) {
@@ -519,7 +678,7 @@ function carryForward(
   for (let k = w + 1; k < weeks.length && carried.size > 0; k++) {
     const before = weeks[k]!;
     const pantry = new Map(weeks[k - 1]!.endPantry.map((p) => [p.ingredientId, p.amount]));
-    weeks[k] = recomputeWeek(before, before.meals, carried, pantry, lookup, ingredients, null);
+    weeks[k] = recomputeWeek(before, before.meals, carried, pantry, lookup, ingredients, NO_DAYS);
     carried = changedAmounts(before.endPantry, weeks[k]!.endPantry);
   }
 }

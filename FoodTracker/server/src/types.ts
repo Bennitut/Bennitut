@@ -218,6 +218,17 @@ export interface PlannedMeal {
    * herum (es ist fixiert). Fehlt bei allen anderen Gerichten.
    */
   fromStock?: PantryItem[];
+  /**
+   * Doppelt gekocht (Backlog V5.3): Das Gericht wird zugleich für einen späteren Platz gekocht, an dem es als Reste steht
+   * (`leftoverOf`) – Tag wie `day`, `portions` die Portionen dort. Eingekauft, gekocht und aus dem Vorrat genommen wird
+   * beides hier (in der App lib/leftovers.ts `cookedPortions`). Fehlt bei allen anderen Gerichten.
+   */
+  leftovers?: { day: number; mealType: MealType; portions: number };
+  /**
+   * Reste (Backlog V5.3): Das Gericht ist der Rest des Gerichts an diesem Platz (Tag wie `day`), das dafür mitkocht
+   * (`leftovers`). Es kauft nichts ein und nimmt nichts aus dem Vorrat; gegessen wird es wie jedes andere Gericht.
+   */
+  leftoverOf?: { day: number; mealType: MealType };
 }
 
 export interface ShoppingItem {

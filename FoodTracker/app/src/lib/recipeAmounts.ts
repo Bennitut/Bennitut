@@ -1,5 +1,6 @@
 import { addDays, daysBetween } from "./dates";
 import { peopleAt } from "./dayEdit";
+import { cookedPortions } from "./leftovers";
 import { MEAL_TYPES, type MealType, type MonthPlan, type PlannedMeal, type Recipe } from "./types";
 
 /*
@@ -32,7 +33,7 @@ export interface PlannedAmounts {
   mealType: MealType;
   /** Für so viele wird dort gekocht (Gäste bzw. die Zahl der Woche). */
   people: number;
-  /** Portionen des Rezepts für alle zusammen, wie im Plan. */
+  /** Portionen des Rezepts für alle zusammen, wie im Plan – bei einem doppelt gekochten Gericht samt den Resten. */
   portions: number;
   lines: AmountLine[];
 }
@@ -58,25 +59,28 @@ export function plannedRecipeHref(startDate: string, meal: Pick<PlannedMeal, "re
 
 /**
  * Zutaten für alle am Platz: Rezeptmengen × Portionen des Plans plus die Resteverwertung dort – genau das, was
- * „Gegessen“ aus dem Vorrat bucht (lib/pantry.ts). `people` aus den Einstellungen gilt nur für Pläne, die ihre Zahl
- * nicht kennen. null, wenn es den Platz nicht gibt oder dort ein anderes Gericht steht – dann wie bisher je Portion.
+ * „Gegessen“ aus dem Vorrat bucht (lib/pantry.ts). Ein doppelt gekochtes Gericht kocht für seine Reste mit (Backlog V5.3):
+ * Mengen und Portionen sind für beide Mahlzeiten; die Reste zeigen ihre eigenen, gekocht werden sie nicht. `people` aus
+ * den Einstellungen gilt nur für Pläne, die ihre Zahl nicht kennen. null, wenn es den Platz nicht gibt oder dort ein
+ * anderes Gericht steht – dann wie bisher je Portion.
  */
 export function plannedAmounts(plan: MonthPlan | null, ref: PlanSlotRef | null, recipe: Recipe, people: number): PlannedAmounts | null {
   const meal = plannedMealAt(plan, ref, recipe.id);
   if (!plan || !ref || !meal) return null;
   const { day } = meal;
+  const portions = meal.leftoverOf ? meal.portions : cookedPortions(meal);
 
   const extras = new Map<string, number>();
   for (const e of meal.extras) extras.set(e.ingredientId, (extras.get(e.ingredientId) ?? 0) + e.amount);
   const lines: AmountLine[] = recipe.ingredients.map((ri) => {
     const extra = extras.get(ri.ingredientId) ?? 0;
     extras.delete(ri.ingredientId);
-    return { ingredientId: ri.ingredientId, amount: round1(ri.amount * meal.portions + extra), extra: round1(extra) };
+    return { ingredientId: ri.ingredientId, amount: round1(ri.amount * portions + extra), extra: round1(extra) };
   });
   // Reste einer Zutat, die das Rezept seit dem Planen nicht mehr hat (eigenes Rezept geändert), bleiben sichtbar.
   for (const [ingredientId, extra] of extras) lines.push({ ingredientId, amount: round1(extra), extra: round1(extra) });
 
-  return { date: ref.date, day, mealType: ref.mealType, people: peopleAt(plan, { day, mealType: ref.mealType }, people), portions: meal.portions, lines };
+  return { date: ref.date, day, mealType: ref.mealType, people: peopleAt(plan, { day, mealType: ref.mealType }, people), portions, lines };
 }
 
 /**
