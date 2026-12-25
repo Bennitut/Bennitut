@@ -172,7 +172,11 @@ fertig** (Timer: „⏱ 5:00“ bei jeder Zeitangabe, Leiste über allen Schritt
 Vibration am Ende – am Handy über `expo-audio`, im Browser über Web Audio –, Hinweis, dass Timer nur bei offener App
 klingeln; die Timer laufen weiter, wenn man den Kochmodus verlässt). Seit 25.12.2026, 15 Uhr ist **V5.1 fertig** (Teil 4:
 „✓ Als gegessen abhaken“ unter dem letzten Schritt – aus dem Plan wie „Gegessen“ im Plan, sonst eine Portion ins
-Tagebuch). **Jetzt** weiter mit **Vorrang 5** (V5.2 „Reste verwerten“), dann Vorrang 6, danach
+Tagebuch). Seit 25.12.2026, 17 Uhr ist **V5.2 Teil 1 fertig** (Logik für „Was kann ich damit kochen?“: Rezepte nach dem
+Anteil ihrer Zutaten im freien Vorrat – was der Plan ab heute noch braucht, ist verplant –, bald Ablaufendes zuerst,
+Essgewohnheiten wie im Planer; die Karte „Damit kannst du kochen“ im Vorrat nutzt sie schon und schlägt nichts mehr vor,
+was nicht zur Ernährungsweise passt). **Jetzt** weiter mit **Vorrang 5** (V5.2 Teil 2: der Bildschirm „Was kann ich
+damit kochen?“), dann Vorrang 6, danach
 Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1237,6 +1241,40 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   die schon im Vorrat sind, bald Ablaufendes zuerst (der Vorrat kennt „hält noch ca. X Tage“); Essgewohnheiten,
   Allergien und Ernährungsweise gelten weiter. Fehlende Zutaten mit einem Tipp auf die Einkaufsliste, Rezept mit einem
   Tipp für einen Tag einplanen (V4.2). Ohne KI, damit es offline und kostenlos geht.
+  In vier Teilen (aufgeteilt am 25.12.2026, unten): erst die Logik, dann der Bildschirm, dann „Einplanen“, zuletzt
+  „Fehlendes auf die Einkaufsliste“.
+- [x] **V5.2 Teil 1: Logik in `lib/pantryRecipes.ts`.** Welche Rezepte mit dem Vorrat gehen, wie viel davon da ist, was
+  fehlt und was bald abläuft; was der Plan noch braucht, zählt nicht. – erledigt 25.12.2026: `splitStock` teilt den
+  Vorrat in Verplantes und Freies: Die Gerichte ab heute, die noch nicht gegessen sind, nehmen der Reihe nach, was
+  „Gegessen“ abbuchen würde (Rezeptmengen × Portionen plus Resteverwertung), die ältesten Posten zuerst – ein Posten,
+  der bis zum Tag des Gerichts verdorben ist, nicht (dafür kauft der Plan frisch ein), für heute alles. `pantryRecipes`
+  nimmt die Rezepte, die zu den Essgewohnheiten passen (`matchesPreferences` wie im Planer: Ernährungsweise, Allergien,
+  Abneigungen, halal/koscher, Kochzeit) und von denen etwas im freien Vorrat ist, mit den Mengen für die Personen aus
+  dem Fragebogen: je Zutat Bedarf, davon da, verplant und „hält noch“; Anteil im Vorrat, „3 von 5 Zutaten da“, bald
+  Ablaufendes (höchstens 2 Tage wie „Bald verbrauchen“, auch Überfälliges) und was fehlt, mit ganzen Packungen und
+  Richtpreis. Reihenfolge: zuerst Rezepte mit bald Ablaufendem (nach Anteil, dann wie viel davon sie verbrauchen, dann
+  das Dringendste), danach die übrigen nach Anteil. Die Karte „Damit kannst du kochen“ im Vorrat nutzt die Logik schon
+  (vorher ohne Mengen, Plan und Essgewohnheiten – eine vegane Person bekam Rezepte mit Lachs und Käse vorgeschlagen);
+  19 neue Tests, der Web-Rauchtest prüft die Karte mit allem Nicht-Veganen im Vorrat („alles“: Vorschläge, vegan: keine).
+  Vorläufige Entscheidungen (im PR): (1) Verplant ist, was der Plan ab heute noch aus dem Vorrat nimmt – nach dem
+  Wocheneinkauf sind die Reste die Rest-Mengen der Packungen, nicht die geplanten Gerichte. (2) Eine Zutat zählt ab 90 %
+  der Menge als da; Mengen im Rezept sind Richtwerte. (3) Der Anteil zählt jede Zutat gleich, ob Lachs oder Zwiebel.
+  (4) Rezepte mit bald Ablaufendem kommen zuerst; der Bildschirm (Teil 2) zeigt sie getrennt von den übrigen, damit
+  ein Rezept, für das alles da ist, nicht hinter vielen mit einer einzigen bald ablaufenden Zwiebel verschwindet.
+  (5) Auch die Kochzeit aus dem Fragebogen gilt, wie im Planer. In der Karte bleibt es bei höchstens sechs Rezepten,
+  die mindestens zur Hälfte da sind.
+- [ ] **V5.2 Teil 2: Bildschirm „Was kann ich damit kochen?“.** Knopf im Vorrat (bei der Karte „Damit kannst du kochen“)
+  und oben unter Rezepte, eigene Route: oben „⏳ Verbraucht, was bald abläuft“, darunter „🧺 Das meiste ist schon da“; je
+  Rezept „3 von 5 Zutaten da“, was bald abläuft („Spinat hält noch 1 Tag“), was fehlt, und ein Hinweis, wenn etwas im
+  Vorrat für den Plan verplant ist; „Mehr anzeigen“ wie in „Entdecken“, Tipp öffnet das Rezept. Leerer Vorrat: Hinweis
+  mit Weg zu „＋ Lebensmittel hinzufügen“. Fünf Sprachen, hell und dunkel, Web-Rauchtest, Screenshots.
+- [ ] **V5.2 Teil 3: „Einplanen“.** Je Vorschlag mit einem Tipp für einen Tag einplanen: Tag und Mahlzeit wählen, das
+  Rezept kommt über den Tagesdialog (V4.2: Hinzufügen bzw. Ersetzen) in den Plan, die Einkaufsliste rechnet nach;
+  ohne Plan ein Hinweis. Fünf Sprachen, Web-Rauchtest.
+- [ ] **V5.2 Teil 4: „Fehlendes auf die Einkaufsliste“.** Die fehlenden Zutaten eines Vorschlags mit einem Tipp auf die
+  Einkaufsliste, auch ohne Plan: eigene Zeilen „Zusätzlich“, abhaken und in den Vorrat buchen wie die übrigen, nichts
+  doppelt; mit Konto abgeglichen (neue Art im Abgleich – ältere Server lassen sie warten, 9.3 Teil 6). README,
+  Screenshots für den Tagesbericht. Danach ist V5.2 fertig.
 - [ ] **V5.3 Vorkochen und Reste einplanen.** Beim Einplanen bzw. im Tagesdialog „Doppelt kochen“: Menge für zwei
   Mahlzeiten einkaufen und kochen, die zweite Portion als „Reste von …“ auf einen späteren Tag (Standard: Mittagessen am
   nächsten Tag) – dort ohne eigene Einkäufe. Der Planer kann das auf Wunsch selbst vorschlagen (Einstellung „Reste
@@ -2604,6 +2642,16 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Vorrat: angebrochene Packungen halten kürzer:** Der Vorrat rechnet „hält noch ca. X Tage“ ab dem Einkauf mit der
+  Haltbarkeit der geschlossenen Packung. Eine angebrochene Dose Tomaten oder Kokosmilch (`openedShelfLifeDays`: 3 Tage)
+  steht deshalb mit „noch ca. 360 Tage“ im Vorrat und gilt für „Was kann ich damit kochen?“ nicht als bald ablaufend –
+  dabei sind gerade das die typischen Reste. Idee: Bucht „Gegessen“ nur einen Teil einer solchen Packung ab, merkt sich
+  der Posten den Tag des Öffnens, und `daysLeft` nimmt ab dann die kürzere Haltbarkeit. Gesehen bei V5.2 Teil 1.
+  (25.12.2026)
+- **Reste verwerten: Grundvorrat:** Öl, Brühe, Zucker oder Mehl stehen als Zutaten in vielen Rezepten; wer sie nicht in
+  den Vorrat einträgt, sieht sie bei jedem Vorschlag unter „fehlt“, und der Anteil sinkt. Idee: im Vorrat „hab ich
+  immer da“ für solche Zutaten (ohne Menge), die dann als da zählen und nicht auf die Einkaufsliste kommen. Gesehen bei
+  V5.2 Teil 1. (25.12.2026)
 - **Kopfzeile: lange Titel laufen in „Impressum“:** Ein langer Titel läuft bei 390 px unter den Link „Impressum“, z. B.
   „Lachs-Kartoffel-Gratin mit Spinat“ im Kochmodus (direkt geöffnet, ohne „←“ links). Der Titel sollte vor dem Link
   enden und mit „…“ gekürzt werden. Gesehen im Screenshot zu V5.1 Teil 4. (25.12.2026)
