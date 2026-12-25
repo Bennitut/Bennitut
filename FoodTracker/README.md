@@ -23,7 +23,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Instagram, TikTok & YouTube** | Link zu einem Koch-Video einfügen (Knopf „📋 Einfügen“ für einen kopierten Link, auf dem iPhone ohne Rückfrage; Tracking-Angaben wie `igsh` oder `si` fallen weg) oder über „Teilen“ an die installierte Web-App schicken (Android) → der Server holt die öffentlichen Angaben (Titel, Beschreibung, Vorschaubild), die KI liest daraus und (optional) aus dem gespeicherten Video – auch im Browser – ein Rezept mit Mengen. Das Video lädt die App mit Fortschritt hoch, der Server wertet Standbilder und Ton aus (mit Spracherkennung) und löscht es gleich danach; ältere Server bekommen 6 Einzelbilder daraus. Ohne lesbare Beschreibung rät die KI nicht aus dem Titel, sondern die App bittet um die Caption oder das Video. |
 | **Community** | Eigene Rezepte teilen (nur mit Konto – ohne zeigt das Rezept, wofür es eins braucht, und „Anmelden oder registrieren“), Rezepte anderer entdecken (beliebt/neu) und als Favorit speichern. Favoriten zählen als „Likes“. Was ein Gerät früher ohne Konto geteilt hat, lässt sich weiter entfernen und kommt beim Anmelden ins Konto. |
 | **Zero Waste** | Rezepte werden so kombiniert, dass gekaufte Packungen aufgebraucht werden; vorhandene Vorräte kommen zuerst dran; Verderbliches wird nur innerhalb der Haltbarkeit eingeplant; Reste geöffneter Dosen zählen als Verschwendung. Was trotzdem übrig wäre, wird als „♻️ Reste mitverwenden“ auf passende Gerichte verteilt. |
-| **Vorrat** | Eigener Tab mit dem aktuellen Lagerbestand der Küche, nach Kategorien sortiert, mit geschätzter Resthaltbarkeit („bald verbrauchen“), Mengen zum Nachzählen und Rezeptvorschlägen aus dem, was der Plan nicht mehr braucht – passend zu den Essgewohnheiten, bald Ablaufendes zuerst („Damit kannst du kochen“); alle zeigt der Bildschirm „Was kann ich damit kochen?“ (auch über „🧺 Mit dem Vorrat kochen“ unter Rezepte) mit dem, was bald abläuft, was fehlt und was für den Plan verplant ist. Was man in der Einkaufsliste abhakt, bucht ein Tipp auf „Abgehaktes in den Vorrat“ als ganze Packungen in den Vorrat – auch ohne Server; was später doch geliefert wird, kommt nicht doppelt dazu. |
+| **Vorrat** | Eigener Tab mit dem aktuellen Lagerbestand der Küche, nach Kategorien sortiert, mit geschätzter Resthaltbarkeit („bald verbrauchen“), Mengen zum Nachzählen und Rezeptvorschlägen aus dem, was der Plan nicht mehr braucht – passend zu den Essgewohnheiten, bald Ablaufendes zuerst („Damit kannst du kochen“); alle zeigt der Bildschirm „Was kann ich damit kochen?“ (auch über „🧺 Mit dem Vorrat kochen“ unter Rezepte) mit dem, was bald abläuft, was fehlt und was für den Plan verplant ist; „📅 Einplanen“ setzt einen Vorschlag an einen Tag und eine Mahlzeit des Plans, die Einkaufsliste rechnet nach. Was man in der Einkaufsliste abhakt, bucht ein Tipp auf „Abgehaktes in den Vorrat“ als ganze Packungen in den Vorrat – auch ohne Server; was später doch geliefert wird, kommt nicht doppelt dazu. |
 | **Lieferdienst** | Vorbereitet, aber noch ohne echten Anbieter (dafür braucht es einen Partnervertrag): „Liefern lassen“ unter der Einkaufsliste erscheint nur, wenn der Server einen Anbieter nennt. Zum Testen gibt es den Demo-Lieferdienst mit `DELIVERY_DEMO=1` in `server/.env` – er bestellt die Einkaufsliste mit einem Tipp nur zum Schein, die „gelieferte“ Ware landet im Vorrat. |
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
@@ -475,7 +475,8 @@ Die Tests der App (`app/test/`) laufen mit dem Test-Runner von Node (`node:test`
 Sekunden – ohne Simulator und ohne native Module. Sie prüfen die Datumslogik in mehreren Zeitzonen (auch an den Tagen
 der Zeitumstellung), Vorrat und Haltbarkeit, „Was kann ich damit kochen?“ (was der Plan noch braucht, zählt nicht;
 Essgewohnheiten; bald Ablaufendes zuerst; was fehlt, in ganzen Packungen; die Abschnitte des Bildschirms und der Hinweis
-auf Verplantes), Nährwerte und Kalorienbedarf, den Planer so, wie die App ihn ohne Server
+auf Verplantes; beim Einplanen die Tage ab heute, was ein Tipp je Mahlzeit tut, was bis zum gewählten Tag abläuft und
+was sich auf der Einkaufsliste ändert), Nährwerte und Kalorienbedarf, den Planer so, wie die App ihn ohne Server
 aufruft (mit den Einkaufslisten ist jedes Gericht kochbar), Neuplanen und Tauschen (Startdatum, fixierte Gerichte,
 Vergangenes und Gegessenes bleibt ohne 🔒, der Haken „Gegessen“ wandert mit dem Gericht),
 die Übersetzungen (gleiche Platzhalter in allen Sprachen, kein doppeltes Emoji in Kartentiteln), die Rezepttexte
@@ -761,8 +762,8 @@ und gezählt), noch einmal nach 10 Sekunden, Ruhe nach dem Beenden und ein Timer
 Zurückkommen wieder in der Leiste steht. „Als gegessen abhaken“ prüft er gegen „Gegessen“ im Plan: Zwei Browser mit
 demselben Vorrat haken dasselbe Gericht ab, einer im Kochmodus, einer im Plan – Vorrat, „✓“ und Tagebucheintrag müssen
 gleich sein, auch nach dem Neuladen; ohne Plan kommt eine Portion ins Tagebuch, Vorrat und Plan bleiben.
-**Was kann ich damit kochen?** (V5.2 „Reste verwerten“, bisher Teile 1 und 2: die Logik, die Karte im Vorrat und der
-eigene Bildschirm): `splitStock`
+**Was kann ich damit kochen?** (V5.2 „Reste verwerten“, bisher Teile 1 bis 3: die Logik, die Karte im Vorrat, der
+eigene Bildschirm und „📅 Einplanen“): `splitStock`
 in `app/src/lib/pantryRecipes.ts` teilt den Vorrat in Verplantes und Freies. Verplant ist, was die Gerichte ab heute,
 die noch nicht gegessen sind, aus dem Vorrat nehmen – Rezeptmengen × Portionen plus Resteverwertung, wie „Gegessen“ es
 abbucht, die ältesten Posten zuerst; ein Posten, der bis zum Tag des Gerichts verdorben ist, zählt dafür nicht (dann
@@ -786,6 +787,21 @@ Karte Vorschläge und „Alle Vorschläge ›“, vegan weder Karte noch Knopf. 
 in dem Babyspinat, Feta und Paradeiser bald ablaufen: beide Abschnitte nach ihren Regeln, „Fehlt“ nur bei Fehlendem,
 „Mehr anzeigen“, ein Tipp öffnet das Rezept, beide Wege dorthin, der leere Vorrat und – mit Porridge im Plan – die dafür
 verplanten Haferflocken bei der Joghurt-Bowl.
+**Einplanen** (Teil 3, `app/src/components/PlanRecipeDialog.tsx`, Logik in `app/src/lib/planRecipe.ts`): Unter jedem
+Vorschlag steht „📅 Einplanen“. Der Dialog zeigt die Tage ab heute bis zum Ende des Plans (`planDays`; zuerst sieben,
+„Weitere Tage“ zeigt den Rest), „Heute“ ist vorausgewählt; hält bald Ablaufendes des Rezepts nicht bis zum gewählten Tag,
+warnt er („⚠️ Hält nicht bis dahin: Feta“, `spoilsBefore`). Darunter Frühstück, Mittag- und Abendessen des Tages
+(`recipeSlots`): an einer freien oder entfernten Mahlzeit „＋ Hinzufügen“, an einer geplanten „⇄ Ersetzen“ – beides wie im
+Tagesdialog (`lib/dayEdit.ts`, im Store `editPlanDay`): Die anderen Gerichte bleiben, die Einkaufsliste rechnet nach, das
+neue Gericht ist fixiert 🔒. Wo das Rezept schon steht, steht „✓ Steht schon im Plan“, Gegessenes und Vergangenes bleiben.
+Danach nennt der Dialog, was sich auf den Einkaufslisten geändert hat – je Woche „dazu“ bzw. „nicht mehr nötig“ in ganzen
+Packungen (`shoppingChanges`) oder „Die Einkaufsliste bleibt gleich“ –, und „📅 Im Plan ansehen“ öffnet im Plan-Tab den
+Tagesdialog des Tages (`/plan?date=<Kalendertag>&open=…`, `parseDayParam`; nach dem Schließen ohne `date` in der Adresse).
+Ohne Plan bzw. nach seinem Ende ein Hinweis mit „📅 Zum Plan“. Der Web-Rauchtest spielt das mit einem Plan nur für Mittag-
+und Abendessen durch: der Hinweis ohne Plan, die Tage (erst 7, dann alle), die Warnung für Feta am nächsten Tag, ein
+Frühstück hinzufügen und ein Mittagessen ersetzen – alle anderen Gerichte bleiben, und die Bestätigung nennt genau die
+Packungen, um die sich die Einkaufslisten geändert haben (unabhängig aus dem gespeicherten Plan nachgerechnet) –, „Im
+Plan ansehen“ und „Steht schon im Plan“.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
