@@ -7,6 +7,7 @@ import {
   addMeal,
   applyDayEdit,
   cookDouble,
+  linkLeftovers,
   removeMeal,
   replaceMeal,
   replanWeek,
@@ -1608,4 +1609,167 @@ describe("Eine Serie von Änderungen mit Resten (V5.3 Teil 1)", () => {
     assert.ok(allMeals(next).some((m) => m.leftoverOf), "am Ende Reste im Plan");
     assertCookable(next, pantry);
   });
+});
+
+// V5.3 Teil 2: Neuplanen mit Resten. „Neu planen“, Tauschen und „Rest der Woche neu berechnen“ behalten Gericht und Reste
+// als Paar (lib/replan.ts, der Planer kauft beim Gericht für beide ein); `linkLeftovers` hält danach auch Wochen stimmig,
+// die dabei blieben: Die Reste bekommen, was ihr Gericht jetzt für sie kocht, und zeigt eines ins Leere, ist es ein eigenes
+// Gericht – die Einkaufsliste rechnet nach.
+describe("Neuplanen mit Resten (V5.3 Teil 2)", () => {
+  const answers = settings({ people: 2 });
+  const pantry = addToPantry([], [{ ingredientId: "kartoffeln", amount: 1500 }], "2026-11-22");
+  const lookup = (id: string) => catalogRecipes.get(id);
+  const link = { people: 2, ingredients: catalogIngredients, recipe: lookup };
+  const SUN: MealSlot = { day: 6, mealType: "dinner" };
+  const MON: MealSlot = { day: 7, mealType: "lunch" };
+  let doubled: MonthPlan;
+
+  before(() => {
+    // Tag 2 abends doppelt gekocht für Tag 3 mittags, Tag 6 abends für Tag 7 mittags (über die Wochengrenze).
+    const plan = planFor(answers, pantry);
+    const once = edited(cookDouble(plan, { day: 2, mealType: "dinner" }, { day: 3, mealType: "lunch" }, context()));
+    doubled = edited(cookDouble(once, SUN, MON, context()));
+  });
+
+  /** Wie „Neu planen“ bzw. Tauschen im Plan-Tab: Woche für Woche ab `fromWeek`, danach `linkLeftovers`. */
+  function replanMonth(plan: MonthPlan, fromWeek: number, todayIndex: number, swapped?: { day: number; mealType: MealType; recipeId: string }, request = requestFor(answers, pantry)) {
+    const replan = prepareReplan({
+      plan,
+      fromWeek,
+      swapped,
+      fromStock: fromWeek > 0,
+      mealTypes: request.mealTypes,
+      today: addDays(START, todayIndex),
+      eaten: [],
+      hasRecipe: (id) => catalogRecipes.has(id),
+    });
+    let month: MonthPlan = { startDate: replan.startDate, weeks: replan.keepWeeks };
+    for (let week = replan.keepWeeks.length; week < MONTH_WEEKS.length; week++) {
+      month = planMonth({
+        request: { ...request, locked: replan.locked, skipped: replan.skipped, slotPeople: replan.slotPeople },
+        recipes: RECIPES,
+        ingredients: catalogIngredients,
+        startDate: replan.startDate,
+        keepWeeks: month.weeks,
+        untilWeek: week + 1,
+      });
+    }
+    return linkLeftovers(finishReplan(month, replan), link);
+  }
+  const weekReplan = (plan: MonthPlan, day: number, todayIndex: number, s = answers) =>
+    replanWeek({
+      plan,
+      day,
+      request: requestFor(s, pantry),
+      recipes: RECIPES,
+      ingredients: catalogIngredients,
+      today: addDays(START, todayIndex),
+      eaten: [],
+      recipe: lookup,
+    });
+  const pairs = (plan: MonthPlan) => allMeals(plan).flatMap((m) => (m.leftovers ? [`${mealKey(m)}→${mealKey(m.leftovers)}`] : []));
+
+  it("„Neu planen“ am Starttag: Gericht und Reste bleiben Paare, auch über die Wochengrenze; jede Woche passt", () => {
+    const result = replanMonth(doubled, 0, 0);
+    assert.deepEqual(pairs(result), ["2:dinner→3:lunch", "6:dinner→7:lunch"]);
+    assertLeftoversLinked(result);
+    assertConsistent(result, pantry);
+    assertCookable(result, pantry);
+  });
+
+  it("„Neu planen“ zwei Tage später: Die Paare wandern mit ihren Kalendertagen", () => {
+    const result = replanMonth(doubled, 0, 2);
+    assert.equal(result.startDate, addDays(START, 2));
+    assert.deepEqual(pairs(result), ["0:dinner→1:lunch", "4:dinner→5:lunch"]);
+    assertLeftoversLinked(result);
+    assertConsistent(result, pantry);
+  });
+
+  it("Tauschen der Reste ab Woche 2: Das Gericht in der behaltenen Woche kocht nur noch für sich, ihre Liste rechnet nach", () => {
+    const other = RECIPES.find((r) => r.mealTypes.includes("lunch") && r.id !== at(doubled, 7, "lunch")!.recipeId)!;
+    const result = replanMonth(doubled, 1, 5, { ...MON, recipeId: other.id });
+    const source = at(result, 6, "dinner")!;
+    assert.equal(source.leftovers, undefined);
+    assert.equal(source.recipeId, at(doubled, 6, "dinner")!.recipeId);
+    assert.deepEqual([at(result, 7, "lunch")?.recipeId, at(result, 7, "lunch")?.leftoverOf], [other.id, undefined]);
+    assert.deepEqual(pairs(result), ["2:dinner→3:lunch"]);
+    assertLeftoversLinked(result);
+    assertConsistent(result, pantry);
+    assertCookable(result, pantry);
+  });
+
+  it("„Rest der Woche neu berechnen“ in Woche 1: Die Reste in Woche 2 bekommen, was das neu geplante Gericht für sie kocht", () => {
+    // Das schwerste Mittagessen am Sonntag: Neu gerechnet bekommt der Tag kleinere Portionen – auch das doppelt gekochte
+    // Abendessen und damit seine Reste am Montag.
+    const heaviest = RECIPES.filter((r) => r.mealTypes.includes("lunch")).sort((a, b) => recipeKcal(b) - recipeKcal(a))[0]!;
+    const result = weekReplan(edited(replaceMeal(doubled, { day: 6, mealType: "lunch" }, heaviest, context())), 1, 1);
+    assert.ok(at(result, 6, "dinner")!.portions < at(doubled, 6, "dinner")!.portions, "kleinere Portionen am Sonntag");
+    assert.deepEqual(pairs(result), ["2:dinner→3:lunch", "6:dinner→7:lunch"]);
+    assertLeftoversLinked(result);
+    assertConsistent(result, pantry);
+    assertCookable(result, pantry);
+    // In Woche 2 ändert sich sonst nichts.
+    const others = (plan: MonthPlan) => plan.weeks[1]!.meals.filter((m) => mealKey(m) !== "7:lunch");
+    assert.deepEqual(others(result), others(doubled));
+  });
+
+  it("… ohne Abendessen im Fragebogen: Reste in der behaltenen Woche, deren Gericht wegfällt, kaufen selbst ein", () => {
+    const result = weekReplan(doubled, 1, 1, settings({ people: 2, mealTypes: ["breakfast", "lunch"] }));
+    assert.equal(at(result, 6, "dinner"), undefined);
+    const rest = at(result, 7, "lunch")!;
+    assert.deepEqual([rest.recipeId, rest.leftoverOf], [at(doubled, 7, "lunch")!.recipeId, undefined]);
+    assert.deepEqual(pairs(result), []);
+    assertLeftoversLinked(result);
+    assertConsistent(result, pantry);
+    assertCookable(result, pantry);
+  });
+
+  it("… mit mehr Personen im Fragebogen: Das Gericht kocht für so viele, wie bei den Resten in der behaltenen Woche essen", () => {
+    const result = weekReplan(doubled, 1, 1, settings({ people: 3, mealTypes: answers.mealTypes }));
+    const source = at(result, 6, "dinner")!;
+    const rest = at(result, 7, "lunch")!;
+    // Woche 1 ist jetzt für drei geplant, Woche 2 bleibt für zwei.
+    assert.deepEqual(result.weeks.map((w) => w.people), [3, 2, 2, 2]);
+    near(source.leftovers!.portions / 2, source.portions / 3, "Portion je Person der Reste");
+    near(rest.portions, source.leftovers!.portions, "Portionen der Reste");
+    assert.deepEqual(rest.nutrientsPerPortion, source.nutrientsPerPortion);
+    assert.equal(result.slotPeople, undefined, "die Personen der Reste sind keine Gäste");
+  });
+
+  it("ohne etwas zu verbinden derselbe Plan", () => {
+    assert.equal(linkLeftovers(doubled, link), doubled);
+    const plain = planFor(answers, pantry);
+    assert.equal(linkLeftovers(plain, link), plain);
+  });
+
+  it("eine Serie aus Doppelt-Kochen und Neuplanen: jede Woche passt, Reste hängen an ihrem Gericht, alles ist kochbar", () => {
+    let next = planFor(answers, pantry);
+    const rnd = random(11);
+    let replans = 0;
+    for (let step = 0; step < 24; step++) {
+      const day = Math.floor(rnd() * 28);
+      const mealType = MEAL_TYPES[Math.floor(rnd() * 3)]!;
+      const action = rnd();
+      if (action < 0.55) {
+        const target = { day: day + 1 + Math.floor(rnd() * LEFTOVER_MAX_DAYS), mealType: MEAL_TYPES[Math.floor(rnd() * 3)]! };
+        const result = cookDouble(next, { day, mealType }, target, context());
+        if (!("refused" in result)) next = result.plan;
+        continue;
+      }
+      const choices = RECIPES.filter((r) => r.mealTypes.includes(mealType));
+      next =
+        action < 0.75
+          ? weekReplan(next, day, 0)
+          : replanMonth(next, weekOf(next, day), 0, action < 0.9 ? { day, mealType, recipeId: choices[Math.floor(rnd() * choices.length)]!.id } : undefined);
+      replans++;
+      assertLeftoversLinked(next);
+      assertConsistent(next, pantry);
+    }
+    assert.ok(replans >= 6, `nur ${replans}-mal neu geplant`);
+    assert.ok(allMeals(next).some((m) => m.leftoverOf), "am Ende Reste im Plan");
+    assertCookable(next, pantry);
+  });
+
+  const near = (actual: number, expected: number, what: string) => assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} statt ${expected}`);
+  const weekOf = (p: MonthPlan, day: number) => p.weeks.findIndex((w) => day >= w.startDay && day < w.startDay + w.days);
 });

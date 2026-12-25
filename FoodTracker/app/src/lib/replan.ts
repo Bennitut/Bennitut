@@ -1,5 +1,6 @@
 import { MONTH_DAYS } from "./catalog";
 import { daysBetween } from "./dates";
+import { leftoverFits } from "./leftovers";
 import { MAX_MEAL_PEOPLE, type LockedMeal, type MealType, type MonthPlan, type PlannedMeal, type WeekPlan } from "./types";
 
 /** Platz eines Gerichts im Plan („Tag:Mahlzeit“, Tag ab Planbeginn) – so stehen Gegessenes und Fixiertes im Store. */
@@ -45,6 +46,11 @@ export interface Replan {
  *   `fromStock` an den Planer – nur, wenn er mit dem Vorrat des Plans rechnet (ab einer späteren Woche mit dem Rest der
  *   Vorwoche, „Rest der Woche neu berechnen“ mit `weekStartPantry`). Plant er ab der ersten Woche mit dem Vorrat von
  *   heute, kennt er diesen Vorrat schon; mitgegeben zählte er doppelt.
+ * - Doppelt gekochte Gerichte und ihre Reste (Backlog V5.3) gehen als Paar an den Planer (`LockedMeal.leftovers` bzw.
+ *   `leftoverOf`), wenn beide bleiben und aufeinander zeigen – auch über eine Wochengrenze und an ihren Kalendertagen,
+ *   wenn der Plan heute beginnt. Fällt eines von beiden weg (vorbei, getauscht, Mahlzeit nicht mehr im Fragebogen), plant
+ *   der Planer den anderen Platz wie üblich: Das Gericht bleibt fixiert und kocht nur für sich; Reste waren nur wegen
+ *   ihres Gerichts fixiert – ihr Platz ist frei, außer er ist vorbei oder gegessen (dann bleibt das Gericht ohne 🔒).
  */
 export function prepareReplan({
   plan,
@@ -84,21 +90,39 @@ export function prepareReplan({
   const planned = plan.mealTypes ?? mealTypes;
   const isAdded = (m: PlannedMeal) => m.locked && !planned.includes(m.mealType);
   const inMonth = (day: number) => day >= 0 && day < MONTH_DAYS;
-  const fixed = plan.weeks
+  /** Ein Platz des bisherigen Plans im neuen. */
+  const shifted = (slot: Pick<PlannedMeal, "day" | "mealType">) => ({ day: slot.day - shift, mealType: slot.mealType });
+  // Was bleiben kann: Die Mahlzeit wird noch geplant (oder war hinzugefügt), ist nicht getauscht und liegt im neuen Monat.
+  const candidates = plan.weeks
     .flatMap((w) => w.meals)
     .filter((m) => mealTypes.includes(m.mealType) || isAdded(m))
     .filter((m) => !(swapped && m.day === swapped.day && m.mealType === swapped.mealType))
-    .filter((m) => m.locked || isKept(m))
-    .map((m) => ({
-      meal: {
-        day: m.day - shift,
-        mealType: m.mealType,
-        recipeId: m.recipeId,
-        ...(fromStock && m.fromStock && m.fromStock.length > 0 ? { fromStock: m.fromStock } : {}),
-      },
-      kept: !m.locked,
-    }))
-    .filter(({ meal }) => inMonth(meal.day));
+    .filter((m) => inMonth(m.day - shift));
+  const stays = (m: PlannedMeal) => m.locked || isKept(m);
+  const bySlot = new Map(candidates.map((m) => [mealKey(m), m]));
+  /** Das andere Gericht eines Paars aus Gericht und Resten – nur, wenn beide bleiben und aufeinander zeigen. */
+  const partner = (m: PlannedMeal): PlannedMeal | undefined => {
+    const other = m.leftovers ? bySlot.get(mealKey(m.leftovers)) : m.leftoverOf ? bySlot.get(mealKey(m.leftoverOf)) : undefined;
+    if (!other || other.recipeId !== m.recipeId || !stays(m) || !stays(other)) return undefined;
+    const [source, rest] = m.leftovers ? [m, other] : [other, m];
+    const linked =
+      !source.leftoverOf && !rest.leftovers && source.leftovers && rest.leftoverOf && mealKey(source.leftovers) === mealKey(rest) && mealKey(rest.leftoverOf) === mealKey(source);
+    return linked && leftoverFits(source, rest) ? other : undefined;
+  };
+  const fixed = candidates.flatMap((m) => {
+    const paired = partner(m) !== undefined;
+    // Reste ohne ihr Gericht: wie ein Gericht ohne 🔒 – sie bleiben nur, wenn sie vorbei oder gegessen sind.
+    const alone = !paired && m.leftoverOf !== undefined;
+    if (!(paired || (alone ? isKept({ ...m, locked: false }) : stays(m)))) return [];
+    const link = paired ? (m.leftovers ? { leftovers: shifted(m.leftovers) } : { leftoverOf: shifted(m.leftoverOf!) }) : {};
+    const meal: LockedMeal = {
+      ...shifted(m),
+      recipeId: m.recipeId,
+      ...(fromStock && m.fromStock && m.fromStock.length > 0 ? { fromStock: m.fromStock } : {}),
+      ...link,
+    };
+    return [{ meal, kept: alone || !m.locked }];
+  });
   const locked = fixed.map(({ meal }) => meal);
   if (swapped) locked.push(swapped);
   /** Ein Platz („Tag:Mahlzeit“) des bisherigen Plans im neuen, sofern er im Monat liegt. */

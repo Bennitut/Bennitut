@@ -11,7 +11,7 @@ import { ApiError, hasServer, api } from "../../lib/api";
 import { MONTH_WEEKS, PlanError, matchesPreferences, planMonth, weekOfDay } from "../../lib/catalog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
 import { dayOverview } from "../../lib/dayDialog";
-import { basePeople, peopleAt, replanWeek, type DayEditRefusal } from "../../lib/dayEdit";
+import { basePeople, linkLeftovers, peopleAt, replanWeek, type DayEditRefusal } from "../../lib/dayEdit";
 import { useI18n } from "../../lib/i18n";
 import { aggregatePantry, today } from "../../lib/pantry";
 import { pastPlanDays, type PastMeal } from "../../lib/planHistory";
@@ -21,7 +21,7 @@ import { plannedRecipeHref } from "../../lib/recipeAmounts";
 import { PAGE_SIZE, firstPage } from "../../lib/recipeLists";
 import { finishReplan, mealKey, prepareReplan } from "../../lib/replan";
 import { useStore } from "../../lib/store";
-import { MEAL_TYPES, type LockedMeal, type MonthPlan, type PlannedMeal, type WeekPlan } from "../../lib/types";
+import { MEAL_TYPES, type LockedMeal, type MonthPlan, type PlannedMeal, type Recipe, type WeekPlan } from "../../lib/types";
 
 /** Kleinere Suchtiefe auf dem Handy: gleiche Qualität, halbe Rechenzeit. */
 const DEVICE_EFFORT = 0.5;
@@ -114,6 +114,9 @@ export default function PlanScreen() {
       hasRecipe: (id) => recipes.has(id),
     });
     const { startDate, keepWeeks, locked, skipped, slotPeople } = replan;
+    // Doppelt gekochte Gerichte und ihre Reste (V5.3) bleiben ein Paar, auch mit einer Woche, die bleibt.
+    const linked = (month: MonthPlan, extra: Recipe[] = []) =>
+      linkLeftovers(finishReplan(month, replan), { ingredients, recipe: (id) => recipes.get(id) ?? extra.find((r) => r.id === id) });
     // Was im Tagesdialog geändert wurde: hinzugefügte Gerichte sind fixiert, entfernte Mahlzeiten plant er nicht, Plätze
     // mit Gästen für deren Personen.
     const request = { ...plannerRequest(), locked, skipped, slotPeople };
@@ -121,7 +124,7 @@ export default function PlanScreen() {
     if (useWishes) {
       try {
         const result = await api.plan({ ...request, startDate, recipes: userRecipes, preferences: wishes, language: i18n.language });
-        setPlan(finishReplan(result.plan, replan), result.extraRecipes);
+        setPlan(linked(result.plan, result.extraRecipes), result.extraRecipes);
         setProgress(null);
         return;
       } catch (e) {
@@ -149,7 +152,7 @@ export default function PlanScreen() {
           untilWeek: week + 1,
         });
       }
-      setPlan(finishReplan(month, replan), []);
+      setPlan(linked(month), []);
       setSelectedWeek(Math.max(fromWeek, weekOfDay(Math.max(0, daysBetween(startDate, today())))));
       setShowHistory(false);
     } catch (e) {

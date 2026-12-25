@@ -32,7 +32,8 @@ import {
  * Doppelt gekocht (Backlog V5.3, `cookDouble`): Ein Gericht kocht für Reste an einem späteren Platz mit und kauft dafür
  * ein, auch wenn die Reste in der nächsten Woche stehen; die Reste kaufen nichts. Ändert sich eines von beiden, passt
  * sich das andere an: Entfernen nimmt die Reste mit, Ersetzen kocht das neue Gericht doppelt, Gäste bei den Resten
- * lassen das Gericht mehr kochen; ersetzte oder entfernte Reste lassen es nur noch für sich kochen.
+ * lassen das Gericht mehr kochen; ersetzte oder entfernte Reste lassen es nur noch für sich kochen. Nach dem Neuplanen
+ * hält `linkLeftovers` beide stimmig (V5.3 Teil 2).
  */
 
 export interface MealSlot {
@@ -356,6 +357,38 @@ function editDay(plan: MonthPlan, slot: MealSlot, recipe: Recipe | null, ctx: Da
   return { plan: withWeeks(plan, applyChanges(plan, changes, lookup, ctx.ingredients), skipped) };
 }
 
+/**
+ * Hält Gericht und Reste (Backlog V5.3) nach dem Neuplanen stimmig – auch in Wochen, die dabei blieben (`keepWeeks`,
+ * `keepLaterWeeks`): Zeigen beide aufeinander, bekommen die Reste, was ihr Gericht jetzt für sie kocht (Portionen und
+ * Kalorien je Person wie beim Gericht). Zeigt eines ins Leere – sein Gegenstück ist getauscht, vorbei oder fällt mit
+ * seiner Mahlzeit weg –, ist es ein eigenes Gericht: Das Gericht kocht nur noch für sich, die Reste kaufen selbst ein. Die
+ * Einkaufsliste rechnet nach wie nach einer Änderung im Tagesdialog. Ohne solche Fälle derselbe Plan.
+ */
+export function linkLeftovers(plan: MonthPlan, ctx: Pick<DayEditContext, "ingredients" | "recipe">): MonthPlan {
+  const changes: Changes = new Map();
+  for (const meal of plan.weeks.flatMap((w) => w.meals)) {
+    if (meal.leftovers) {
+      const rest = linkedLeftover(plan, meal);
+      if (!rest || rest.recipeId !== meal.recipeId) {
+        const { leftovers: _, ...own } = meal;
+        setSlot(plan, changes, meal, own, ctx.recipe);
+      } else if (rest.portions !== meal.leftovers.portions || rest.recipeName !== meal.recipeName || !sameNutrients(rest.nutrientsPerPortion, meal.nutrientsPerPortion)) {
+        const { portions } = meal.leftovers;
+        setSlot(plan, changes, rest, { ...rest, recipeName: meal.recipeName, portions, nutrientsPerPortion: meal.nutrientsPerPortion }, ctx.recipe);
+      }
+    } else if (meal.leftoverOf) {
+      const source = linkedSource(plan, meal);
+      if (!source || source.recipeId !== meal.recipeId) {
+        const { leftoverOf: _, ...own } = meal;
+        setSlot(plan, changes, meal, own, ctx.recipe);
+      }
+    }
+  }
+  return changes.size === 0 ? plan : { ...plan, weeks: applyChanges(plan, changes, ctx.recipe, ctx.ingredients) };
+}
+
+const sameNutrients = (a: Nutrients, b: Nutrients) => a.kcal === b.kcal && a.protein === b.protein && a.carbs === b.carbs && a.fat === b.fat;
+
 /** Der Plan mit neuen Wochen und den entfernten Plätzen `skipped` (ohne welche fällt die Angabe weg). */
 function withWeeks(plan: MonthPlan, weeks: WeekPlan[], skipped: ReadonlySet<string>): MonthPlan {
   const { skipped: _, ...rest } = plan;
@@ -609,6 +642,10 @@ export interface WeekReplanInput {
  * Die erste Woche kauft zu ihrem Beginn ein: Sie startet mit dem Vorrat, mit dem sie geplant wurde (`weekStartPantry`),
  * nicht mit dem von heute – darin fehlt schon, was an den vergangenen Tagen gekocht wurde, und der Planer würde es ein
  * zweites Mal einkaufen. Spätere Wochen beginnen wie beim Planen mit dem Rest der Vorwoche.
+ *
+ * Doppelt gekochte Gerichte (V5.3) bleiben mit ihren Resten ein Paar, auch über die Wochengrenze: Stehen die Reste in
+ * der nächsten Woche, die bleibt, kocht das Gericht für so viele Personen, wie dort essen, und die Reste bekommen danach,
+ * was es jetzt für sie kocht (`linkLeftovers`).
  */
 export function replanWeek({ plan, day, request, recipes, ingredients, today, eaten, recipe }: WeekReplanInput): MonthPlan {
   const fromWeek = weekOfDay(day);
@@ -623,13 +660,19 @@ export function replanWeek({ plan, day, request, recipes, ingredients, today, ea
     eaten,
     hasRecipe: (id) => recipe(id) !== undefined,
   });
+  // Reste in einer späteren Woche, die bleibt: Dort essen so viele, wie diese Woche hat (sie kann für eine andere Zahl
+  // geplant sein als die des Fragebogens).
+  const slotPeople = { ...replan.slotPeople };
+  for (const lock of replan.locked) {
+    if (lock.leftovers && weekOfDay(lock.leftovers.day) > fromWeek) slotPeople[mealKey(lock.leftovers)] ??= peopleAt(plan, lock.leftovers, request.people);
+  }
   const month = planMonth({
     request: {
       ...request,
       ...(fromWeek === 0 && plan.weeks[0] ? { pantry: weekStartPantry(plan.weeks[0]) } : {}),
       locked: replan.locked,
       skipped: replan.skipped,
-      slotPeople: replan.slotPeople,
+      slotPeople,
     },
     recipes,
     ingredients,
@@ -637,7 +680,7 @@ export function replanWeek({ plan, day, request, recipes, ingredients, today, ea
     keepWeeks: replan.keepWeeks,
     untilWeek: fromWeek + 1,
   });
-  return finishReplan(keepLaterWeeks(month, plan, { ingredients, recipe }), replan);
+  return linkLeftovers(finishReplan(keepLaterWeeks(month, plan, { ingredients, recipe }), replan), { ingredients, recipe });
 }
 
 /**
