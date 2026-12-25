@@ -1565,6 +1565,11 @@ async function main() {
       await page.goBack();
       await page.waitForURL(/\/plan$/);
       await page.getByText("Heute", { exact: true }).last().click();
+      // Der Plan kam per Tab dazu (eigener Eintrag im Verlauf), also geht Expo Router 58 für „Heute“ im Browser-Verlauf
+      // zurück (history.go) – die Adresse wechselt erst einige Millisekunden nach dem Tipp. Ein page.goto davor überholt
+      // das Zurückgehen: goto bricht ab (ERR_ABORTED), oder nach /profile lädt der Browser wieder „/“ (BACKLOG.md,
+      // Erkenntnis vom 25.12.2026, geklärt am 26.12.2026). Deshalb erst warten, bis „Heute“ in der Adresse steht.
+      await page.waitForURL((url) => new URL(url).pathname === "/");
       await page.getByText("Kalorien heute", { exact: false }).first().waitFor({ timeout: 10_000 }).catch(() => {});
       if (await page.getByText(hint, { exact: false }).count()) failures.push("Hinweis „Platz voll“ bleibt, obwohl ein neues Foto wieder Platz hatte");
       // Weiter im Profil wie vorher.
