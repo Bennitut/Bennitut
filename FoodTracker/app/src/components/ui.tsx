@@ -65,6 +65,7 @@ export function Button({
   variant = "primary",
   loading = false,
   disabled = false,
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
@@ -72,12 +73,15 @@ export function Button({
   variant?: "primary" | "secondary" | "danger";
   loading?: boolean;
   disabled?: boolean;
+  /** Für Screenreader, wenn die Beschriftung allein nicht reicht (z. B. „✏️ Umbenennen“ → „„Billa“ umbenennen“). */
+  accessibilityLabel?: string;
 }) {
   const { colors, styles } = useAppTheme();
   const primary = variant !== "secondary";
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       disabled={disabled || loading}
       style={({ pressed }) => [

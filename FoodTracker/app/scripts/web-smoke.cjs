@@ -2872,13 +2872,115 @@ async function main() {
     if (JSON.stringify(state.settings.shops) !== JSON.stringify([{ id: "1", name: "", order: DEFAULT }])) throw new Error(`Nach dem Zurücksetzen: ${JSON.stringify(state.settings.shops)}`);
     if (!(await button("Standardreihenfolge").isDisabled())) throw new Error("Nach dem Zurücksetzen ist „Standardreihenfolge“ nicht gesperrt");
     // Abgehaktes in „Zusätzlich“ wieder in der Standardreihenfolge: Haferflocken (Getreide) vor Honig (Vorratsschrank).
-    await expectRows("Nach dem Zurücksetzen", {
+    const defaultRows = {
       week: ["Äpfel", "Eier", "Milch 1,5 %", "Tofu natur", "Basmatireis", "Rote Linsen", "Olivenöl", "Karotten ✓", "Zwiebeln ✓"],
       extras: ["Bananen", "Haferflocken ✓", "Honig ✓"],
+    };
+    await expectRows("Nach dem Zurücksetzen", defaultRows);
+
+    // Mehrere Läden (V5.4 Teil 2). Der Laden ohne Namen von oben: keine Chips, „＋ Laden“ neben der Reihenfolge, in der
+    // offenen Karte „Laden 1“ mit „✏️ Umbenennen“, aber kein „Laden löschen“ (der letzte bleibt).
+    const shopsSaved = async () => {
+      const { settings } = await saved();
+      return JSON.stringify({ shops: settings.shops.map((s) => `${s.id}:${s.name}:${s.order[0]}`), shopId: settings.shopId });
+    };
+    const shopChip = (name) => p.getByRole("button", { name: `Laden: ${name}`, exact: true });
+    const chosen = async () => {
+      const names = await p.getByRole("button", { name: /^Laden: / }).evaluateAll((chips) => chips.filter((c) => c.getAttribute("aria-pressed") === "true").map((c) => c.getAttribute("aria-label")));
+      return names.join(", ");
+    };
+    if (await p.getByRole("button", { name: /^Laden: / }).count()) throw new Error("Chip für den Laden ohne Namen");
+    await button("＋ Laden").waitFor({ timeout: 5_000 });
+    await p.getByText("Laden 1", { exact: true }).waitFor({ timeout: 5_000 });
+    if (await button("🗑️ Laden löschen").count()) throw new Error("„Laden löschen“ beim einzigen Laden");
+    // Umbenennen: ohne Namen gesperrt, dann „Hofer“ – damit gibt es einen Chip.
+    await button("„Laden 1“ umbenennen").click();
+    const nameField = p.getByLabel("Name des Ladens", { exact: true });
+    if (!(await button("Speichern").isDisabled())) throw new Error("„Speichern“ ohne Namen nicht gesperrt");
+    await nameField.fill("Hofer");
+    await button("Speichern").click();
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings?.shops?.[0]?.name === "Hofer", null, { timeout: 5_000 });
+    if ((await chosen()) !== "Laden: Hofer") throw new Error(`Gewählt nach dem Umbenennen: „${await chosen()}“`);
+    // Für Hofer den Vorratsschrank ganz nach oben.
+    for (let i = 0; i < 9; i++) await button("Vorratsschrank nach oben").click();
+    await button("✓ Fertig").click();
+    const hoferRows = {
+      week: ["Olivenöl", "Äpfel", "Eier", "Milch 1,5 %", "Tofu natur", "Basmatireis", "Rote Linsen", "Karotten ✓", "Zwiebeln ✓"],
+      extras: ["Bananen", "Honig ✓", "Haferflocken ✓"],
+    };
+    await expectRows("Hofer", hoferRows);
+
+    // „＋ Laden“: ohne Namen gesperrt, ein Name, den es schon gibt, meldet sich; „Billa“ legt den Laden mit der
+    // Standardreihenfolge an, wählt ihn und öffnet seine Reihenfolge.
+    await button("＋ Laden").click();
+    await p.getByText("Neuer Laden", { exact: true }).waitFor({ timeout: 5_000 });
+    await p.getByText(/^Jeder Laden hat seine eigene Reihenfolge der Bereiche\./).waitFor({ timeout: 5_000 });
+    if (!(await button("Hinzufügen").isDisabled())) throw new Error("„Hinzufügen“ ohne Namen nicht gesperrt");
+    await nameField.fill(" hofer ");
+    await p.getByText("„hofer“ gibt es schon.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (!(await button("Hinzufügen").isDisabled())) throw new Error("„Hinzufügen“ bei einem Namen, den es schon gibt, nicht gesperrt");
+    await nameField.fill("Billa");
+    if (await p.getByText(/gibt es schon\.$/).count()) throw new Error("„gibt es schon“ bei einem neuen Namen");
+    await p.getByText("Neuer Laden", { exact: true }).scrollIntoViewIfNeeded();
+    for (const scheme of ["dark", "light"]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Neuer Laden ${scheme}: Kontrast ${low}`);
+      if (screens && scheme === "dark") await p.screenshot({ path: path.join(screens, "46-neuer-laden-dunkel.jpg"), type: "jpeg", quality: 75 });
+    }
+    await button("Hinzufügen").click();
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings?.shopId === "2", null, { timeout: 5_000 });
+    if ((await shopsSaved()) !== JSON.stringify({ shops: ["1:Hofer:vorrat", "2:Billa:gemuese"], shopId: "2" })) throw new Error(`Nach „Hinzufügen“: ${await shopsSaved()}`);
+    await p.getByText("Neuer Laden", { exact: true }).waitFor({ state: "hidden", timeout: 5_000 });
+    await button("„Billa“ umbenennen").waitFor({ timeout: 5_000 });
+    await button("🗑️ Laden löschen").waitFor({ timeout: 5_000 });
+    if ((await chosen()) !== "Laden: Billa") throw new Error(`Gewählt nach „Hinzufügen“: „${await chosen()}“`);
+    await expectRows("Billa", defaultRows);
+    await shopChip("Hofer").scrollIntoViewIfNeeded();
+    for (const scheme of ["dark", "light"]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Mehrere Läden ${scheme}: Kontrast ${low}`);
+      if (screens && scheme === "light") await p.screenshot({ path: path.join(screens, "47-laeden-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+
+    // Wechseln: Die Liste folgt Hofer, die offene Karte zeigt jetzt Hofer – auch nach dem Neuladen.
+    await shopChip("Hofer").click();
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings?.shopId === "1", null, { timeout: 5_000 });
+    await button("„Hofer“ umbenennen").waitFor({ timeout: 5_000 });
+    await expectRows("Zurück zu Hofer", hoferRows);
+    await p.reload({ waitUntil: "networkidle" });
+    await p.getByText("Einkauf Woche 1", { exact: false }).first().waitFor({ timeout: 10_000 });
+    if ((await chosen()) !== "Laden: Hofer") throw new Error(`Gewählt nach dem Neuladen: „${await chosen()}“`);
+    await expectRows("Hofer nach dem Neuladen", hoferRows);
+
+    // Löschen mit Rückfrage: Abbrechen ändert nichts; danach gilt Billa – als letzter Laden ohne „Laden löschen“.
+    await button("🏪 Reihenfolge im Laden").click();
+    asked = "";
+    p.once("dialog", (d) => {
+      asked = d.message();
+      d.dismiss();
     });
+    await button("🗑️ Laden löschen").click();
+    await p.waitForTimeout(300);
+    if (!asked.startsWith("„Hofer“ löschen?\n\nDie Reihenfolge dieses Ladens geht verloren.")) throw new Error(`Rückfrage „${asked}“`);
+    if (JSON.parse(await shopsSaved()).shops.length !== 2) throw new Error("„Abbrechen“ hat den Laden gelöscht");
+    p.once("dialog", (d) => d.accept());
+    await button("🗑️ Laden löschen").click();
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings?.shops?.length === 1, null, { timeout: 5_000 });
+    if ((await shopsSaved()) !== JSON.stringify({ shops: ["2:Billa:gemuese"], shopId: "2" })) throw new Error(`Nach dem Löschen: ${await shopsSaved()}`);
+    await p.getByText("Reihenfolge im Laden", { exact: true }).waitFor({ state: "hidden", timeout: 5_000 });
+    if ((await chosen()) !== "Laden: Billa") throw new Error(`Gewählt nach dem Löschen: „${await chosen()}“`);
+    await expectRows("Nach dem Löschen", defaultRows);
+    await button("🏪 Reihenfolge im Laden").click();
+    await button("„Billa“ umbenennen").waitFor({ timeout: 5_000 });
+    if (await button("🗑️ Laden löschen").count()) throw new Error("„Laden löschen“ beim letzten Laden");
     await ctx.close();
     console.log(
       "Einkaufsliste nach Laden sortieren: „🏪 Reihenfolge im Laden“ mit 20 Pfeilen (am Rand gesperrt), „Vorratsschrank“ nach oben legt den ersten Laden an, Woche und „Zusätzlich“ folgen – auch nach dem Neuladen; Abgehaktes rutscht im Bereich nach unten, ganz abgehaktes „Gemüse“ ans Ende, in „Zusätzlich“ ans Ende der Karte; „Standardreihenfolge“ mit Rückfrage (Abbrechen ändert nichts); Kontrast hell und dunkel.",
+    );
+    console.log(
+      "Mehrere Läden: der Laden ohne Namen ohne Chip, umbenannt zu „Hofer“ mit Chip, „＋ Laden“ (ohne Namen und mit doppeltem Namen gesperrt) legt „Billa“ in der Standardreihenfolge an und wählt ihn, Wechseln zu Hofer samt Reihenfolge – auch nach dem Neuladen –, Löschen mit Rückfrage (Abbrechen ändert nichts), der letzte bleibt; Kontrast hell und dunkel.",
     );
   } catch (e) {
     failures.push(`Einkaufsliste nach Laden sortieren: ${e.message.split("\n")[0]}`);

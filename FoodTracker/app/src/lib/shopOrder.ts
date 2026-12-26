@@ -61,11 +61,20 @@ export function moveCategory(order: readonly Category[], category: Category, by:
   return next;
 }
 
+/** Die Einstellungen, um die es hier geht: die Läden und der gewählte. */
+export type ShopSettings = Pick<Settings, "shops" | "shopId">;
+
 /** Der gewählte Laden, sonst der erste; ohne Läden keiner. */
-const chosenShop = ({ shops, shopId }: Pick<Settings, "shops" | "shopId">) => shops.find((s) => s.id === shopId) ?? shops[0];
+const chosenShop = ({ shops, shopId }: ShopSettings) => shops.find((s) => s.id === shopId) ?? shops[0];
+
+/** Die Kennung des Ladens, dessen Reihenfolge gilt (der gewählte, sonst der erste); ohne Läden "". */
+export const chosenShopId = (settings: ShopSettings) => chosenShop(settings)?.id ?? "";
+
+/** Unverändert: dieselben Werte – der Store erkennt daran, dass es nichts zu speichern und abzugleichen gibt. */
+const unchanged = (settings: ShopSettings): ShopSettings => ({ shops: settings.shops, shopId: settings.shopId });
 
 /** Die Reihenfolge des gewählten Ladens (vollständig); ohne Laden die Standardreihenfolge. */
-export function shopOrder(settings: Pick<Settings, "shops" | "shopId">): Category[] {
+export function shopOrder(settings: ShopSettings): Category[] {
   return readOrder(chosenShop(settings)?.order) ?? [...CATEGORY_ORDER];
 }
 
@@ -73,12 +82,75 @@ export function shopOrder(settings: Pick<Settings, "shops" | "shopId">): Categor
  * Neue Reihenfolge für den gewählten Laden (bzw. den ersten). Ohne Laden legt die erste Änderung einen an und wählt
  * ihn – für die Standardreihenfolge braucht es keinen (unverändert: dieselben Werte).
  */
-export function withShopOrder(settings: Pick<Settings, "shops" | "shopId">, order: readonly Category[]): Pick<Settings, "shops" | "shopId"> {
+export function withShopOrder(settings: ShopSettings, order: readonly Category[]): ShopSettings {
   const complete = readOrder(order) ?? [...CATEGORY_ORDER];
   const shop = chosenShop(settings);
-  if (!shop) return isDefaultOrder(complete) ? { shops: settings.shops, shopId: settings.shopId } : { shops: [{ id: "1", name: "", order: complete }], shopId: "1" };
+  if (!shop) return isDefaultOrder(complete) ? unchanged(settings) : { shops: [{ id: "1", name: "", order: complete }], shopId: "1" };
   const same = complete.length === shop.order.length && complete.every((c, i) => c === shop.order[i]);
   return { shops: same ? settings.shops : settings.shops.map((s) => (s === shop ? { ...s, order: complete } : s)), shopId: shop.id };
+}
+
+/*
+ * Mehrere Läden (V5.4 Teil 2): je Laden ein Chip über der Einkaufsliste, „＋ Laden“ mit Namen, Umbenennen und Löschen
+ * (der letzte bleibt). Der gewählte Laden steht in `Settings.shopId` und gilt mit Konto auf allen Geräten.
+ */
+
+/**
+ * Chips je Laden über der Einkaufsliste: ab zwei Läden oder sobald der einzige einen Namen hat. Den ersten Laden ohne
+ * Namen, den das erste Ändern der Reihenfolge anlegt, zeigt die Liste nicht als Chip – es gibt nichts zu wählen.
+ */
+export const showShopChips = (shops: readonly Shop[]) => shops.length > 1 || shops.some((s) => s.name !== "");
+
+/** Einen Laden wählen; eine unbekannte Kennung oder der Laden, der schon gilt, ändern nichts. */
+export function chooseShop(settings: ShopSettings, id: string): ShopSettings {
+  if (!settings.shops.some((s) => s.id === id) || chosenShopId(settings) === id) return unchanged(settings);
+  return { shops: settings.shops, shopId: id };
+}
+
+/** Name eines Ladens: ohne Leerzeichen am Rand, Leerraum innen als ein Leerzeichen, höchstens `MAX_SHOP_NAME` Zeichen. */
+export const cleanShopName = (name: string) => name.replace(/\s+/g, " ").trim().slice(0, MAX_SHOP_NAME).trim();
+
+/** Zum Vergleichen von Namen: Groß- und Kleinschreibung zählt nicht. */
+const nameKey = (name: string) => cleanShopName(name).toLocaleLowerCase();
+
+/**
+ * Was gegen einen Namen für einen neuen bzw. umbenannten Laden spricht: leer oder schon vergeben (ohne Rücksicht auf
+ * Groß- und Kleinschreibung; `except`: der Laden, der umbenannt wird). Sonst null.
+ */
+export function shopNameProblem(shops: readonly Shop[], name: string, except?: string): "empty" | "duplicate" | null {
+  const key = nameKey(name);
+  if (!key) return "empty";
+  return shops.some((s) => s.id !== except && s.name !== "" && nameKey(s.name) === key) ? "duplicate" : null;
+}
+
+/** Die kleinste freie Zahl als Kennung eines neuen Ladens. */
+function nextShopId(shops: readonly Shop[]): string {
+  for (let n = 1; ; n++) if (!shops.some((s) => s.id === String(n))) return String(n);
+}
+
+/**
+ * „＋ Laden“: ein neuer Laden mit der Standardreihenfolge, gleich gewählt. Ohne Namen, mit einem Namen, den es schon
+ * gibt, oder bei `MAX_SHOPS` Läden ändert sich nichts.
+ */
+export function addShop(settings: ShopSettings, name: string): ShopSettings {
+  if (settings.shops.length >= MAX_SHOPS || shopNameProblem(settings.shops, name)) return unchanged(settings);
+  const id = nextShopId(settings.shops);
+  return { shops: [...settings.shops, { id, name: cleanShopName(name), order: [...CATEGORY_ORDER] }], shopId: id };
+}
+
+/** Einen Laden umbenennen; derselbe, ein leerer oder ein doppelter Name und eine unbekannte Kennung ändern nichts. */
+export function renameShop(settings: ShopSettings, id: string, name: string): ShopSettings {
+  const shop = settings.shops.find((s) => s.id === id);
+  const clean = cleanShopName(name);
+  if (!shop || shop.name === clean || shopNameProblem(settings.shops, name, id)) return unchanged(settings);
+  return { shops: settings.shops.map((s) => (s === shop ? { ...s, name: clean } : s)), shopId: settings.shopId };
+}
+
+/** Einen Laden löschen – nie den letzten. War er gewählt, gilt danach der erste. Eine unbekannte Kennung ändert nichts. */
+export function removeShop(settings: ShopSettings, id: string): ShopSettings {
+  if (settings.shops.length <= 1 || !settings.shops.some((s) => s.id === id)) return unchanged(settings);
+  const shops = settings.shops.filter((s) => s.id !== id);
+  return { shops, shopId: chosenShopId(settings) === id ? shops[0]!.id : settings.shopId };
 }
 
 /**

@@ -1,26 +1,47 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
-import { Badge, Button, Card, Chip, ChipRow, ErrorText, HeroCard, IconBubble, Muted, ProgressBar, Screen, useAppTheme } from "../../components/ui";
+import { Badge, Button, Card, Chip, ChipRow, ErrorText, Field, HeroCard, IconBubble, Input, Muted, ProgressBar, Screen, useAppTheme } from "../../components/ui";
 import { CATEGORY_EMOJI, CATEGORY_ORDER, ingredientEmoji } from "../../lib/emoji";
 import { api, hasServer } from "../../lib/api";
 import { weekOfDay } from "../../lib/catalog";
 import { confirmAction } from "../../lib/confirmDialog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
 import { today } from "../../lib/pantry";
-import { useI18n } from "../../lib/i18n";
+import { useI18n, type I18n } from "../../lib/i18n";
 import { canCheckOrder, checkedToBook, shoppingKey } from "../../lib/shopping";
 import { extraLines, type ExtraLine } from "../../lib/shoppingExtras";
-import { isDefaultOrder, moveCategory, shopGroups, shopOrder, shopSorted, type Category } from "../../lib/shopOrder";
+import {
+  addShop,
+  chooseShop,
+  chosenShopId,
+  cleanShopName,
+  isDefaultOrder,
+  MAX_SHOP_NAME,
+  MAX_SHOPS,
+  moveCategory,
+  removeShop,
+  renameShop,
+  shopGroups,
+  shopNameProblem,
+  shopOrder,
+  shopSorted,
+  showShopChips,
+  type Category,
+  type Shop,
+} from "../../lib/shopOrder";
 import { useStore } from "../../lib/store";
 import type { DeliveryProviderInfo } from "../../lib/types";
 
 export default function ShoppingScreen() {
   const { categories, colors, styles } = useAppTheme();
-  const { plan, orders, saveOrder, receiveOrder, ingredients, settings, shoppingChecked, shoppingBooked, shoppingExtras, toggleShoppingItem, bookCheckedShopping } = useStore();
+  const { plan, orders, saveOrder, receiveOrder, ingredients, settings, shoppingChecked, shoppingBooked, shoppingExtras, toggleShoppingItem, bookCheckedShopping, changeShops } =
+    useStore();
   const [leftoversOpen, setLeftoversOpen] = useState(false);
   /** „🏪 Reihenfolge im Laden“ aufgeklappt (V5.4). */
   const [orderOpen, setOrderOpen] = useState(false);
+  /** „＋ Laden“ aufgeklappt (V5.4 Teil 2). */
+  const [adding, setAdding] = useState(false);
   /** Wie viele Zeilen der letzte Tipp auf „Abgehaktes in den Vorrat“ gebucht hat (für die Bestätigung). */
   const [bookedNow, setBookedNow] = useState<number | null>(null);
   const i18n = useI18n();
@@ -53,6 +74,20 @@ export default function ShoppingScreen() {
   const categoryOf = (item: { ingredientId: string }) => ingredients.get(item.ingredientId)?.category;
   // Bereiche in der Reihenfolge des Ladens (V5.4, lib/shopOrder.ts); ohne eigene Reihenfolge frisch zuerst.
   const order = shopOrder(settings);
+  const chosenId = chosenShopId(settings);
+  const chips = showShopChips(settings.shops);
+  // „＋ Laden“, solange noch Platz ist (höchstens zehn Läden). Nie hervorgehoben: Neben den Läden hieße das „gewählt“ –
+  // ob das Formular offen ist, zeigt die Karte darunter.
+  const addChip =
+    settings.shops.length < MAX_SHOPS ? (
+      <Chip
+        label={t("shopping.shopAdd")}
+        onPress={() => {
+          setAdding((open) => !open);
+          setOrderOpen(false);
+        }}
+      />
+    ) : null;
   const toBuy = (week?.shoppingList.filter((i) => i.packs > 0) ?? []).sort(byName);
   const weekIndex = plan && week ? plan.weeks.indexOf(week) : 0;
   const checkKey = (ingredientId: string) => shoppingKey(weekIndex, ingredientId);
@@ -157,9 +192,43 @@ export default function ShoppingScreen() {
       )}
       {toBuy.length > 0 || extras.length > 0 ? (
         <>
+          {/* Je Laden ein Chip (V5.4 Teil 2): Die Liste folgt dem gewählten. „＋ Laden“ steht bei den Läden; gibt es noch
+              keine Chips, steht es neben „Reihenfolge im Laden“. */}
+          {chips ? (
+            <ChipRow>
+              {settings.shops.map((shop, index) => (
+                <Chip
+                  key={shop.id}
+                  label={shopLabel(t, shop, index)}
+                  accessibilityLabel={t("shopping.shopChip", { name: shopLabel(t, shop, index) })}
+                  selected={shop.id === chosenId}
+                  onPress={() => changeShops((current) => chooseShop(current, shop.id))}
+                />
+              ))}
+              {addChip}
+            </ChipRow>
+          ) : null}
           <ChipRow>
-            <Chip label={t("shopping.orderOpen")} selected={orderOpen} onPress={() => setOrderOpen((open) => !open)} />
+            <Chip
+              label={t("shopping.orderOpen")}
+              selected={orderOpen}
+              onPress={() => {
+                setOrderOpen((open) => !open);
+                setAdding(false);
+              }}
+            />
+            {chips ? null : addChip}
           </ChipRow>
+          {adding ? (
+            <AddShopCard
+              onAdded={() => {
+                // Gleich die Reihenfolge des neuen Ladens einrichten.
+                setAdding(false);
+                setOrderOpen(true);
+              }}
+              onCancel={() => setAdding(false)}
+            />
+          ) : null}
           {orderOpen ? <ShopOrderCard order={order} onDone={() => setOrderOpen(false)} /> : null}
         </>
       ) : null}
@@ -282,14 +351,24 @@ export default function ShoppingScreen() {
   );
 }
 
+/** Name eines Ladens für Chips und Rückfragen; ohne Namen (der erste aus Teil 1) „Laden 1“ nach seinem Platz. */
+const shopLabel = (t: I18n["t"], shop: Shop, index: number) => shop.name || t("shopping.shopUnnamed", { n: index + 1 });
+
 /**
  * „🏪 Reihenfolge im Laden“ (Backlog V5.4, lib/shopOrder.ts): alle Bereiche mit Pfeilen nach oben und unten – die Liste
- * darunter folgt gleich. Die erste Änderung legt den Laden an; „Standardreihenfolge“ fragt vorher nach.
+ * darunter folgt gleich. Die erste Änderung legt den Laden an; „Standardreihenfolge“ fragt vorher nach. Gibt es einen
+ * Laden, steht sein Name oben mit „✏️ Umbenennen“, ab zwei Läden unten „🗑️ Laden löschen“ mit Rückfrage (V5.4 Teil 2).
  */
 function ShopOrderCard({ order, onDone }: { order: Category[]; onDone: () => void }) {
   const { categories, styles } = useAppTheme();
-  const { changeShopOrder } = useStore();
+  const { settings, changeShopOrder, changeShops } = useStore();
   const { t } = useI18n();
+  /** Der Laden, der gerade umbenannt wird – wechselt man den Laden, ist das Umbenennen vorbei. */
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const index = settings.shops.findIndex((s) => s.id === chosenShopId(settings));
+  const shop = settings.shops[index];
+  const name = shop ? shopLabel(t, shop, index) : "";
+  const renaming = !!shop && renamingId === shop.id;
   const reset = async () => {
     const ok = await confirmAction({
       title: t("shopping.orderResetConfirm"),
@@ -299,8 +378,44 @@ function ShopOrderCard({ order, onDone }: { order: Category[]; onDone: () => voi
     });
     if (ok) changeShopOrder(() => [...CATEGORY_ORDER]);
   };
+  const remove = async () => {
+    if (!shop) return;
+    const ok = await confirmAction({
+      title: t("shopping.shopRemoveConfirm", { name }),
+      message: t("shopping.shopRemoveMessage"),
+      confirm: t("common.delete"),
+      cancel: t("common.cancel"),
+    });
+    if (!ok) return;
+    changeShops((current) => removeShop(current, shop.id));
+    onDone();
+  };
   return (
     <Card title={t("shopping.orderTitle")} icon="🏪">
+      {renaming ? (
+        <ShopNameForm
+          shops={settings.shops}
+          initial={shop.name}
+          except={shop.id}
+          placeholder={name}
+          submitLabel={t("common.save")}
+          onSubmit={(newName) => {
+            changeShops((current) => renameShop(current, shop.id, newName));
+            setRenamingId(null);
+          }}
+          onCancel={() => setRenamingId(null)}
+        />
+      ) : shop ? (
+        <View style={styles.row}>
+          <Text style={[styles.text, { flex: 1, fontSize: 17, fontWeight: "700" }]}>{name}</Text>
+          <Button
+            label={t("shopping.shopRename")}
+            accessibilityLabel={t("shopping.shopRenameLabel", { name })}
+            variant="secondary"
+            onPress={() => setRenamingId(shop.id)}
+          />
+        </View>
+      ) : null}
       <Muted>{t("shopping.orderHint")}</Muted>
       {order.map((category, index) => {
         const name = t(`pantry.categories.${category}`);
@@ -324,8 +439,84 @@ function ShopOrderCard({ order, onDone }: { order: Category[]; onDone: () => voi
         );
       })}
       <Button label={t("shopping.orderReset")} variant="secondary" disabled={isDefaultOrder(order)} onPress={reset} />
+      {/* Der letzte Laden bleibt (V5.4 Teil 2). */}
+      {shop && settings.shops.length > 1 ? <Button label={t("shopping.shopRemove")} variant="secondary" onPress={remove} /> : null}
       <Button label={`✓ ${t("common.done")}`} onPress={onDone} />
     </Card>
+  );
+}
+
+/**
+ * „＋ Laden“ (Backlog V5.4 Teil 2): Name eingeben, „Hinzufügen“ legt den Laden mit der Standardreihenfolge an und wählt
+ * ihn; danach geht „Reihenfolge im Laden“ für ihn auf.
+ */
+function AddShopCard({ onAdded, onCancel }: { onAdded: () => void; onCancel: () => void }) {
+  const { settings, changeShops } = useStore();
+  const { t } = useI18n();
+  return (
+    <Card title={t("shopping.shopNewTitle")} icon="🏪">
+      <Muted>{t("shopping.shopNewHint")}</Muted>
+      <ShopNameForm
+        shops={settings.shops}
+        initial=""
+        placeholder={t("shopping.shopNamePlaceholder")}
+        submitLabel={t("shopping.shopAddButton")}
+        onSubmit={(name) => {
+          changeShops((current) => addShop(current, name));
+          onAdded();
+        }}
+        onCancel={onCancel}
+      />
+    </Card>
+  );
+}
+
+/**
+ * Name eines Ladens eingeben – für „＋ Laden“ und „✏️ Umbenennen“: Ohne Namen ist der Knopf gesperrt, einen Namen, den
+ * es schon gibt, meldet das Feld gleich (lib/shopOrder.ts `shopNameProblem`; `except`: der Laden, der umbenannt wird).
+ */
+function ShopNameForm({
+  shops,
+  initial,
+  except,
+  placeholder,
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: {
+  shops: readonly Shop[];
+  initial: string;
+  except?: string;
+  placeholder: string;
+  submitLabel: string;
+  onSubmit: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const [name, setName] = useState(initial);
+  const problem = shopNameProblem(shops, name, except);
+  const submit = () => {
+    if (!problem) onSubmit(name);
+  };
+  return (
+    <>
+      <Field label={t("shopping.shopName")}>
+        <Input
+          value={name}
+          onChangeText={setName}
+          placeholder={placeholder}
+          accessibilityLabel={t("shopping.shopName")}
+          maxLength={MAX_SHOP_NAME}
+          autoFocus
+          autoCapitalize="words"
+          returnKeyType="done"
+          onSubmitEditing={submit}
+        />
+      </Field>
+      <ErrorText message={problem === "duplicate" ? t("shopping.shopNameDuplicate", { name: cleanShopName(name) }) : null} />
+      <Button label={submitLabel} onPress={submit} disabled={problem !== null} />
+      <Button label={t("common.cancel")} variant="secondary" onPress={onCancel} />
+    </>
   );
 }
 

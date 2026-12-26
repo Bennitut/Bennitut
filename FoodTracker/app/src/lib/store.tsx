@@ -79,7 +79,7 @@ import { DIRECTORY_CONSENT_VERSION, directoryStatus, fromServerDirectory, type D
 import { sessionStore } from "./sessionStore";
 import { checkedToBook, deliveryToBook } from "./shopping";
 import { addMissing, bookExtras, readShoppingExtras, removeExtra, toggleExtra, type ShoppingExtra } from "./shoppingExtras";
-import { shopOrder, withShopOrder, type Category } from "./shopOrder";
+import { shopOrder, withShopOrder, type Category, type ShopSettings } from "./shopOrder";
 import {
   DEFAULT_SYNC_CONSENT,
   SYNC_CONSENT_VERSION,
@@ -462,6 +462,11 @@ interface Store extends PersistedState {
    * schnellen Tipps nichts verloren. Die erste Änderung legt den ersten Laden an; mit Konto abgeglichen.
    */
   changeShopOrder: (change: (order: Category[]) => Category[]) => void;
+  /**
+   * Läden ändern (lib/shopOrder.ts, V5.4 Teil 2: wählen, „＋ Laden“, umbenennen, löschen), berechnet aus den aktuellen
+   * Einstellungen; liefert `change` dieselben Werte, ändert sich nichts. Mit Konto abgeglichen.
+   */
+  changeShops: (change: (settings: ShopSettings) => ShopSettings) => void;
   toggleLock: (meal: PlannedMeal) => void;
   /**
    * Ein Gericht eines Tages ersetzen, entfernen oder hinzufügen (Tagesdialog im Plan, lib/dayEdit.ts): Die anderen Tage
@@ -1317,6 +1322,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         update((s) => {
           const next = withShopOrder(s.settings, change(shopOrder(s.settings)));
           return next.shops === s.settings.shops && next.shopId === s.settings.shopId ? s : { ...s, settings: { ...s.settings, ...next } };
+        }),
+      changeShops: (change) =>
+        update((s) => {
+          const next = change({ shops: s.settings.shops, shopId: s.settings.shopId });
+          return next.shops === s.settings.shops && next.shopId === s.settings.shopId ? s : { ...s, settings: { ...s.settings, shops: next.shops, shopId: next.shopId } };
         }),
       toggleLock: (meal) =>
         update((s) =>

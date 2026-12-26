@@ -22,7 +22,8 @@
 //                                     # falschen Code; „Liefern lassen“ nur, wenn der Server einen Anbieter nennt (ohne
 //                                     # DELIVERY_DEMO=1 keiner); Fragebogen, Monatsplan und zwei gebuchte Zeilen kommen in einem
 //                                     # frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurück, eine dort
-//                                     # abgehakte Zeile kommt im ersten an, Wünsche im Plan und Anzeigename von
+//                                     # abgehakte Zeile kommt im ersten an, die Reihenfolge im Laden und ein
+//                                     # zweiter Laden kommen samt Wahl mit (V5.4), Wünsche im Plan und Anzeigename von
 //                                     # dort erscheinen im ersten in offenen Feldern (Aufgabe 13); ein Favorit, eine Kopie mit eigenem
 //                                     # Foto und ein „Nur ich“-Foto der Galerie kommen ebenso mit (die Fotos im
 //                                     # zweiten vom Server, im ersten bleiben sie auf dem Gerät); ein älterer
@@ -923,6 +924,18 @@ async function main() {
     const shopOrderOn = (k) => JSON.stringify(k.settings?.changes?.[0]?.data?.shops?.[0]?.order) === JSON.stringify(shopOrderMoved);
     if (!shopOrderOn(await waitForServer(shopOrderOn))) failures.push("Reihenfolge im Laden nicht im Konto");
     else step("Reihenfolge im Laden: Vorratsschrank eine Stelle nach oben – im Konto bei den Einstellungen");
+    // Mehrere Läden (V5.4 Teil 2): „＋ Laden“ legt „Billa“ an und wählt ihn – beide Läden und die Wahl gehören zu den
+    // Einstellungen und kommen unten im frischen Browser an.
+    await button("＋ Laden").click();
+    await page.getByLabel("Name des Ladens", { exact: true }).fill("Billa");
+    await button("Hinzufügen").click();
+    await button("✓ Fertig").click();
+    const shopsOn = (k) => {
+      const data = k.settings?.changes?.[0]?.data;
+      return data?.shopId === "2" && JSON.stringify(data?.shops?.map((s) => s.name)) === JSON.stringify(["", "Billa"]) && shopOrderOn(k);
+    };
+    if (!shopsOn(await waitForServer(shopsOn))) failures.push("Zweiter Laden bzw. die Wahl des Ladens nicht im Konto");
+    else step("Mehrere Läden: „＋ Laden“ legt „Billa“ an und wählt ihn – beide Läden und die Wahl im Konto bei den Einstellungen");
 
     // Frischer Browser ohne gespeicherte Daten: Im Plan der Hinweis „Anmelden“, danach sind Plan, Häkchen und Vorrat da.
     const freshContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
@@ -943,8 +956,14 @@ async function main() {
     const checkedRows = (p) => p.getByRole("checkbox", { checked: true }).count();
     await other.getByText(/^2 von \d+ im Wagen$/).first().waitFor({ timeout: 5_000 });
     if ((await checkedRows(other)) !== 2) failures.push(`${await checkedRows(other)} abgehakte Zeilen im zweiten Browser statt 2`);
-    const otherShops = await other.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings?.shops);
+    const otherSettings = await other.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings);
+    const otherShops = otherSettings?.shops;
     if (JSON.stringify(otherShops?.[0]?.order) !== JSON.stringify(shopOrderMoved)) failures.push(`Reihenfolge im Laden im zweiten Browser: ${JSON.stringify(otherShops)}`);
+    if (JSON.stringify(otherShops?.map((s) => s.name)) !== JSON.stringify(["", "Billa"]) || otherSettings?.shopId !== "2") {
+      failures.push(`Läden im zweiten Browser: ${JSON.stringify({ names: otherShops?.map((s) => s.name), shopId: otherSettings?.shopId })}`);
+    } else if ((await other.getByRole("button", { name: "Laden: Billa", exact: true }).getAttribute("aria-pressed")) !== "true") {
+      failures.push("Im zweiten Browser ist „Billa“ nicht gewählt");
+    } else step("Mehrere Läden im zweiten Browser: „Laden 1“ und „Billa“, gewählt ist „Billa“ wie im ersten");
     await other.getByText("🧺 Abgehaktes in den Vorrat (0)", { exact: true }).waitFor({ timeout: 5_000 });
     // Dort eine dritte Zeile abhaken (die oberste ist offen) – der erste Browser bekommt sie beim nächsten Start.
     await other.getByRole("checkbox").nth(0).click();
