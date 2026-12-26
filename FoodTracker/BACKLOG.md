@@ -240,8 +240,10 @@ Tagebuch: jedes Glas ein Eintrag mit Menge, Glasgröße und Tagesziel in den Ein
 älterer Server bekommt kein Wasser, es wartet auf dem Gerät; in der App noch nicht sichtbar). Seit 27.12.2026, 5 Uhr ist
 **V5.5 Teil 2 fertig** (Karte „💧 Wasser“ auf „Heute“: ein Tipp gibt ein Glas dazu, „Rückgängig“ nimmt das letzte von heute
 zurück, Glasgröße zum Aufklappen, Fortschritt zum Tagesziel; im Profil das Tagesziel in Schritten zu 250 ml mit dem
-Richtwert der DGE).
-**Jetzt** weiter mit **Vorrang 5** (V5.5 Teil 3: Wasser in der Historie, Hinweis und Datenschutz), dann Vorrang 6, danach Aufgabe 15
+Richtwert der DGE). Seit 27.12.2026, 9 Uhr ist **V5.5 fertig** (Teil 3: Wasser in der Ernährungshistorie – je Tag, im Ø
+an Tagen mit Wasser und mit eigenen Balken samt Tagesziel, Tage nur mit Wasser in der Liste; Hinweis im Profil, solange
+ein älterer Server Wasser nicht annimmt; Wasser in der Datenschutzerklärung, Abschnitt 2 und B5).
+**Jetzt** weiter mit **Vorrang 5** (V5.6 Gewicht und Fortschritt), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1732,11 +1734,13 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   erst ab zwei Läden oder sobald der einzige einen Namen hat – den Laden ohne Namen aus Teil 1 gibt es dann nur in der
   Karte. (3) „Laden löschen“ grau statt rot: Es geht nur die Reihenfolge verloren, die Liste bleibt. (4) „＋ Laden“ ist
   nie hervorgehoben – neben den Läden hieße das „gewählt“.
-- [ ] **V5.5 Wasser trinken.** Auf „Heute“ eine kleine Karte: Glas per Tipp dazu (Größe einstellbar, Standard 250 ml),
+- [x] **V5.5 Wasser trinken.** Auf „Heute“ eine kleine Karte: Glas per Tipp dazu (Größe einstellbar, Standard 250 ml),
   Rückgängig, Tagesziel (Standard 2 l, im Profil änderbar), im Tagebuch und in der Historie mit gespeichert
   (für immer, V4.1) und mit Konto gesichert.
   In drei Teilen (aufgeteilt am 27.12.2026, unten): erst Daten, Speicher und Sicherung, dann die Karte auf „Heute“ samt
-  Tagesziel im Profil, zuletzt Historie, Hinweis im Profil und Datenschutzerklärung.
+  Tagesziel im Profil, zuletzt Historie, Hinweis im Profil und Datenschutzerklärung. – erledigt 27.12.2026: Alle drei
+  Teile fertig – jedes Glas ein Eintrag im Tagebuch (gesichert, abgeglichen, auch mit älteren Servern), die Karte
+  „💧 Wasser“ auf „Heute“ mit Glasgröße und „Rückgängig“, das Tagesziel im Profil und Wasser in der Ernährungshistorie.
 - [x] **V5.5 Teil 1: Wasser im Tagebuch – Daten, Speicher und Sicherung.** Jedes Glas ein Eintrag im Tagebuch
   (`lib/water.ts`), Glasgröße und Tagesziel in den Einstellungen, Sicherung und Abgleich mit dem Server (auch mit älteren
   Servern), Historie und „Heute“ zählen Wasser nicht als Mahlzeit, Spalte in der CSV. In der App noch nicht sichtbar. –
@@ -1789,14 +1793,36 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   (4) Als Richtwert die DGE (rund 1,5 l Getränke) in allen Sprachen statt der EFSA (2 bzw. 2,5 l samt dem Wasser im
   Essen) – die DGE zählt wie die Karte nur Getränke, und die D-A-CH-Werte gelten auch in Österreich; das Standardziel
   bleibt 2 l. (5) Wasser in Blau; der Balken bleibt über dem Ziel blau – mehr Wasser ist kein Zuviel wie bei den Kalorien.
-- [ ] **V5.5 Teil 3: Historie, Hinweis und Datenschutz.** Wasser in der Ernährungshistorie (je Tag in der Liste der
+- [x] **V5.5 Teil 3: Historie, Hinweis und Datenschutz.** Wasser in der Ernährungshistorie (je Tag in der Liste der
   Tage, Durchschnitt je Tag mit Wasser, je Balken), Hinweis im Profil, solange der Server Wasser noch nicht annimmt
   (`diarySync.waitingForServer`), Datenschutzerklärung B5 (Wasser gehört zum Tagebuch), README, `web:account` (ein Glas
-  kommt auf dem zweiten Gerät an). Danach ist V5.5 fertig.
+  kommt auf dem zweiten Gerät an). Danach ist V5.5 fertig. – erledigt 27.12.2026: `historySummary` (`lib/history.ts`)
+  liefert je Tag das Wasser (`water`), den Durchschnitt an Tagen mit Wasser (`water: { days, avg }`) und je Balken die
+  Tage mit Wasser und deren Ø ml (`waterDays`, `water`); `days` bleiben die Tage mit Mahlzeiten, die neue Liste `list`
+  hat auch Tage nur mit Wasser, „Alles“ beginnt mit dem ersten Eintrag, auch einem Glas. Im Profil unter der Auswertung
+  der Kalorien „💧 Wasser“: „Ø 1,42 l an Tagen mit Wasser (Ziel 2 l)“, „An 3 von 4 Tagen eingetragen“, blaue Balken mit
+  dem Tagesziel als Linie (eine Komponente `GoalBars` für beide Diagramme) und Legende je Tag, Woche oder Monat; in der
+  Liste je Tag „💧 0,75 l Wasser“, ein Tag nur mit Wasser ohne Kalorien. Unter 💾 Sicherung „💧 Getrunkenes Wasser bleibt
+  vorerst auf diesem Gerät …“, solange der Server laut seiner letzten Antwort für diesen Besitzer Wasser nicht annimmt
+  (`heldBackByServer` in `lib/diary.ts`, im Store `diarySync.waitingForServer`). Datenschutzerklärung: Abschnitt 2
+  („getrunkenes Wasser“) und B5 (bei Gläsern die Menge, Herkunft „Wasser“), Stand 27. Dezember 2026; README. Fünf
+  Sprachen, 6 neue Tests (930); der Web-Rauchtest prüft die Historie mit Gläsern an drei Tagen und Mahlzeiten an zweien
+  (hell und dunkel, Screenshots), `web:account` ein Glas im Konto und im frischen Browser (Historie und „Heute“), einen
+  nachgestellten älteren Server ohne Wasser (das Glas wartet ohne Anfragen in Schleife, Hinweis im Profil, nach dem
+  Update geht es hoch) und beide Gläser im Export. Nach dem Review (Unter-Agent `sonnet` mit der Rolle `react-reviewer`):
+  „Jours avec de l'eau : {n} sur {total}“ bzw. „Giorni con acqua: …“ statt „1 jours“/„1 giorni“; ein Befund steht unten
+  als Idee. Vorläufige Entscheidungen (im PR): (1) Tage nur mit Wasser stehen in der Liste, zählen aber nicht als
+  erfasste Tage – der Durchschnitt der Kalorien bleibt, wie in Teil 1 entschieden. (2) „Alles“ beginnt mit dem ersten
+  Eintrag, auch einem Glas (vorher nur Mahlzeiten) – sonst fehlten frühe Gläser in der Ansicht. (3) Wasser bekommt eigene,
+  flachere Balken unter den Kalorien statt einer zweiten Farbe im selben Diagramm – andere Einheit, anderes Ziel.
+  (4) Der Einwilligungstext zur Sicherung bleibt in Fassung 1: Wasser gehört zum Tagebuch, B5 nennt es jetzt
+  ausdrücklich; Fassung 2 kommt mit dem Gewicht (V5.6) und nennt beides, damit niemand zweimal neu gefragt wird.
 - [ ] **V5.6 Gewicht und Fortschritt.** Gewicht eintragen (Datum, kg; lb je nach Region), Verlauf als Kurve in der
   Ernährungshistorie neben den Kalorien, mit Export in CSV/JSON. Sind Körperdaten eingetragen (`settings.body`),
   schlägt die App bei deutlicher Änderung vor, das Kalorienziel neu zu berechnen – nur als Vorschlag, nie automatisch.
   Gesundheitsdaten: Datenschutzerklärung (Teil B5 bzw. Abschnitt zur Historie) ergänzen, nur mit Konto auf dem Server.
+  Geht das Gewicht mit der Sicherung des Tagebuchs, die Einwilligung dazu in Fassung 2 (`DIARY_CONSENT_VERSION`, Text
+  `diaryConsent.what`): Gewicht und Wasser nennen – die App fragt dann einmal neu (vorgemerkt bei V5.5 Teil 3).
   Keine Diät-Versprechen, keine extremen Ziele (Mindestkalorien wie bisher).
 - [ ] **V5.7 Erinnerungen.** Lokale Benachrichtigungen (`expo-notifications`; vorher in der Expo-Doku prüfen, was in
   Expo Go auf iPhone und Android geht – lokale Benachrichtigungen ja, Push von außen nicht –, und im Browser ehrlich
@@ -3150,6 +3176,14 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Diagramme der Historie für Screenreader:** Die Balken für Kalorien und Wasser (`GoalBars` im Profil) sind für
+  Screenreader leer; die Werte stehen nur in den Zeilen darüber und in der Liste der Tage. Ein Label mit einer kurzen
+  Zusammenfassung (z. B. höchster Balken und wie viele über dem Ziel liegen) wäre besser, als die Legende zu wiederholen.
+  Gefunden beim Review von V5.5 Teil 3. (27.12.2026)
+- **B6 nennt nicht alle Einstellungen:** Teil B6 der Datenschutzerklärung nennt Sprache, Region und Anzeigename, aber
+  nicht Darstellung, Läden der Einkaufsliste sowie Glasgröße und Tagesziel fürs Wasser, die sich mit den Einstellungen
+  abgleichen. Nichts Sensibles, aber vollständig wäre besser – beim nächsten Durchgang durch B6 ergänzen. Gesehen bei
+  V5.5 Teil 3. (27.12.2026)
 - **Eigene Glasgröße:** Die Karte „💧 Wasser“ bietet sieben feste Größen von 200 ml bis 1 l (`GLASS_CHOICES`); wer eine
   Flasche mit 400 ml oder 1,5 l hat, braucht zwei Tipps. Ein Feld „Eigene Größe“ (50 bis 2000 ml, `readWaterAmount` prüft
   das schon) beim Aufklappen der Glasgröße wäre klein. Gesehen bei V5.5 Teil 2. (27.12.2026)
