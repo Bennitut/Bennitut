@@ -485,7 +485,9 @@ zufälliger Änderungen und nach Neuplanen, Tauschen und „Rest der Woche neu b
 hängen an ihrem Gericht, auch über eine Wochengrenze; im Tagesdialog bietet „🍳 Doppelt kochen“ genau die Plätze ohne
 Grund an, die `cookDouble` annimmt, vorgewählt das Mittagessen am nächsten Tag; Vorrat, den der Plan nicht kennt,
 nimmt ein doppelt gekochtes Gericht auch für die Reste, höchstens seinen Bedarf; nach dem Einplanen sagt die Bestätigung,
-ob es sich doppelt kochen lässt, wo die Reste stehen und was für sie wegfällt),
+ob es sich doppelt kochen lässt, wo die Reste stehen und was für sie wegfällt; mit „Reste einplanen“ kochen die
+Abendessen doppelt für das Mittagessen am nächsten Tag, der Monat bleibt kochbar, und nach dem Tauschen bleiben die
+Reste eines schon gekochten Abendessens stehen),
 die Übersetzungen (gleiche Platzhalter in allen Sprachen, kein doppeltes Emoji in Kartentiteln), die Rezepttexte
 je Sprache (Fallback auf Englisch, wann „Übersetzen“ erscheint, mit KI verbesserte Texte), die langen Rezeptlisten
 („Entdecken“ und Tauschen zeigen zuerst 30 Rezepte, Sortierung nach Bewertung), die Links beim Rezept-Import (Link in
@@ -524,7 +526,9 @@ gleichzeitige Versuche mit dem Code, Umzug aus `users.json`), Community-Rezepte,
 Admin-Änderungen auf beiden Datenbanken (Fotos als Dateien, nur echte Bilder, Bilddateien verschwinden mit dem Foto,
 dem Rezept bzw. dem Konto, Übernahme ins Konto ohne Doppeltes, Umzug aus `community.json`, `feedback.json` und
 `recipe-overrides.json`), die Auslieferung der Bilder, Planer (auch doppelt gekochte Gerichte mit Resten über eine
-Wochengrenze und die Prüfung der Paare in `POST /api/plan`), KI-Anbieter mit nachgebautem Ollama (auch mit Schlüssel
+Wochengrenze und die Prüfung der Paare in `POST /api/plan`; „Reste einplanen“: passende Abendessen kochen für das
+Mittagessen am nächsten Tag mit, fixierte und entfernte Plätze bleiben, Gäste, Einkauf, Kalorien und Abwechslung
+stimmen, ohne die Einstellung genau wie bisher), KI-Anbieter mit nachgebautem Ollama (auch mit Schlüssel
 über die Weiterleitung `ollama:relay`: nur die nötigen Pfade, Laden ohne Prompt, nur mit Schlüssel, nichts davon an Ollama, Größengrenze, Ollama
 aus oder zu langsam, kein Schlüssel über http ins Internet; Modell vor der ersten Antwort mit eigenem Zeitlimit laden,
 nur einmal bei gleichzeitigen Anfragen, Grafikkarte oder Prozessor im Server-Fenster und in `/api/health`), CORS, den Dev-Login (nie über einen Proxy oder Tunnel),
@@ -718,7 +722,7 @@ Teil 3a): Steht danach eine andere Zahl im Fragebogen, ohne dass neu geplant wur
 auf …“ weiter mit der Zahl der Woche, und der Tagesdialog sagt, dass „Neu planen“ die neue übernimmt. Tauschen und „Rest
 der Woche neu berechnen“ planen ihre Wochen für die neue Zahl, die übrigen behalten ihre samt Gästen. Pläne von vor dem
 25.12.2026 ohne die Angabe nehmen die Zahl aus dem Fragebogen.
-**Vorkochen und Reste** (Backlog V5.3 Teile 1 bis 3): „Doppelt kochen“ (`cookDouble` in
+**Vorkochen und Reste** (Backlog V5.3 Teile 1 bis 4a): „Doppelt kochen“ (`cookDouble` in
 `app/src/lib/dayEdit.ts`) kocht ein Gericht zugleich für einen späteren Platz – später am selben Tag oder bis drei Tage
 danach (`LEFTOVER_MAX_DAYS` und `leftoverFits` in `server/src/planner/leftovers.ts`, für App und Planer gleich; im
 Kühlschrank halten Reste allgemein 2–3 Tage). Dort steht es
@@ -743,6 +747,21 @@ Das Gericht bleibt fixiert und kocht nur für sich, der Platz der Reste ist frei
 kocht; zeigt eines ins Leere, ist es ein eigenes Gericht, und die Einkaufsliste rechnet nach. Mit dem Konto übernimmt
 `readPlanRecord` beide Angaben nur als gültiges Paar. Der Verlauf merkt sich beim Gericht, wann es die Reste gab, und bei
 den Resten, von welchem Gericht sie sind (Datum und Mahlzeit, auch im Speicher und im Abgleich).
+**Reste einplanen** (Teil 4a, `PlanRequest.planLeftovers`, in der App `Settings.planLeftovers` über `planOptions`,
+Standard aus): Der Planer bildet solche Paare selbst. Jedes freie Abendessen, auf das am nächsten Tag derselben Woche
+ein freies Mittagessen folgt (`leftoverOptions` in `server/src/planner/zeroWastePlanner.ts`), kocht dafür mit, wenn sein
+Rezept auch zum Mittagessen passt; sonst plant er das Mittagessen wie üblich. Welche Abendessen das sind, entscheidet die
+Belegung bei jeder Bewertung neu (`withLeftovers`) – danach gelten dieselben Regeln wie für fixierte Paare: Das
+Abendessen kauft für beide ein, die Reste kaufen nichts, haben seine Portion je Person (auch mit Gästen) und keine
+Resteverwertung. Beide haben kein 🔒. Fixierte und entfernte Plätze bleiben, wie sie sind; das letzte Abendessen einer
+Woche kocht nur für sich (die nächste Woche hat ihren eigenen Einkauf). Wiederholungen zählen, wie oft ein Gericht
+gekocht wird: Reste zählen dafür nicht – auch bei hoher Abwechslung kocht er doppelt –, für „dasselbe am Vortag“ und „am
+selben Tag“ schon. In Proben mit verschiedenen Essgewohnheiten kochten 25 bis 26 von 30 Abendessen eines Monats doppelt
+(die letzten der vier Wochen nie), der Einkauf wurde günstiger, die Reste der Packungen blieben unter 2 %.
+`POST /api/plan` nimmt `planLeftovers` an (nur Ja oder Nein).
+Beim Neuplanen bleibt ein Paar, sobald eines von beiden bleibt (fixiert, vorbei oder gegessen; `prepareReplan`): Ist das
+Abendessen von gestern schon gekocht, bleiben seine Reste heute Mittag stehen, beide ohne 🔒; kommen beide noch, plant
+der Planer sie neu. Ohne die Einstellung plant er genau wie bisher; in der App einstellen lässt sie sich mit Teil 4b.
 In der App (Teil 3a) hat im Tagesdialog jedes Gericht, das sich doppelt kochen lässt, den Chip „🍳 Doppelt kochen“ (nicht
 bei Resten, Vergangenem, Gegessenem, gelöschten Rezepten, wenn die Reste schon gegessen sind und am Ende des Plans). Er
 öffnet die Auswahl: die Tage später am selben Tag bis drei Tage danach als Chips, darunter die Mahlzeiten des Tages,
