@@ -18,7 +18,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Fotos & Bewertungen** | Zu jedem Rezept eigene Fotos hinzufügen – privat oder (nur mit Konto) öffentlich, mit Konto auf allen eigenen Geräten. Ohne Konto bleibt ein neues Foto „Nur ich“, der Dialog sagt warum (`lib/sharing.ts`). Öffentliche Fotos landen in der Galerie des Rezepts und können bewertet werden; das bestbewertete wird allen als Rezeptbild gezeigt. Rezepte lassen sich mit 1–5 Sternen bewerten: gut bewertete stehen in „Entdecken“ oben und werden im Plan öfter eingeplant. Eigene Sterne für Rezepte und Fotos nimmt „Bewertung zurücknehmen“ wieder zurück (`DELETE /api/recipes/<id>/rating` bzw. `/api/photos/<id>/rating`; die App zeigt den Knopf nur, wenn der Server es in `/api/health` unter `ratings` nennt). |
 | **Konten & Rollen** | Konto mit E-Mail und Passwort oder Anmeldung mit Apple bzw. Google (optional – die App funktioniert auch anonym); Passwort ändern, Konto mit allen Daten löschen, Daten exportieren (im Profil unter „Konto verwalten“). Was das Gerät vorher ohne Konto auf dem Server hatte (Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen, Sicherung des Tagebuchs), gehört nach dem Anmelden dem Konto – ohne Doppeltes. Mit Konto sind **Plan, Einkaufsliste (mit Häkchen), Vorrat und Essgewohnheiten auf allen Geräten gleich** – auch nach dem Löschen der Browserdaten –, sobald man zustimmt („Ja, abgleichen“ – gefragt wird nach der Anmeldung auf „Heute“, im Plan und oben im Profil; das Ja gilt für das Konto auf allen Geräten); „Abgleich ausschalten“ im Profil widerruft, der Server löscht alles Abgeglichene. Ohne Konto bzw. ohne Ja bleiben sie auf dem Gerät. Nutzerverzeichnis nur mit den Konten, die zustimmen (beim Registrieren oder im Profil „👥 Im Nutzerverzeichnis zeigen“, voreingestellt aus; gesucht wird nur nach Namen). **Admins** verwalten im Admin-Bereich Nutzer (Rollen vergeben, sperren), erledigen Meldungen, löschen Fotos und Community-Rezepte und können jedes Katalogrezept bearbeiten oder ausblenden – die Änderungen gelten für alle; als Foto nimmt der Server dabei nur ein Katalogfoto oder ein eigenes (siehe „Sicherheit im Internet“). |
 | **Rezepte verbessern** | „Problem melden“ markiert ein Rezept (Text, Mengen, Foto) zum späteren Verbessern (`GET /api/recipes/flags` listet die Meldungen). „Text mit KI verbessern“ lässt Claude Name, Schritte und Gewürze an Zutaten und Mengen anpassen; der neue Text kann übernommen oder verworfen werden. |
-| **Plan anpassen** | Einzelne Gerichte 🔒 fixieren oder ⇄ gegen ein passendes anderes Rezept tauschen; der Rest wird neu verteilt, damit trotzdem nichts übrig bleibt. Vergangene Tage und Gegessenes bleiben dabei, wie sie waren. Lieblingsrezepte werden bevorzugt eingeplant. |
+| **Plan anpassen** | Einzelne Gerichte 🔒 fixieren oder ⇄ gegen ein passendes anderes Rezept tauschen; der Rest wird neu verteilt, damit trotzdem nichts übrig bleibt. Vergangene Tage und Gegessenes bleiben dabei, wie sie waren. Lieblingsrezepte werden bevorzugt eingeplant. Im Tagesdialog (✏️ Ändern) einzelne Gerichte ersetzen, entfernen oder hinzufügen, Gäste je Mahlzeit und „🍳 Doppelt kochen“: Das Gericht kocht für eine spätere Mahlzeit mit (bis drei Tage danach, vorgewählt das Mittagessen am nächsten Tag), dort stehen „🥡 Reste von …“, die nichts einkaufen. |
 | **Rezepte** | Eigene Rezepte anlegen und bearbeiten, Katalog- und Community-Rezepte als eigene Kopie anpassen, Favoriten markieren. |
 | **Instagram, TikTok & YouTube** | Link zu einem Koch-Video einfügen (Knopf „📋 Einfügen“ für einen kopierten Link, auf dem iPhone ohne Rückfrage; Tracking-Angaben wie `igsh` oder `si` fallen weg) oder über „Teilen“ an die installierte Web-App schicken (Android) → der Server holt die öffentlichen Angaben (Titel, Beschreibung, Vorschaubild), die KI liest daraus und (optional) aus dem gespeicherten Video – auch im Browser – ein Rezept mit Mengen. Das Video lädt die App mit Fortschritt hoch, der Server wertet Standbilder und Ton aus (mit Spracherkennung) und löscht es gleich danach; ältere Server bekommen 6 Einzelbilder daraus. Ohne lesbare Beschreibung rät die KI nicht aus dem Titel, sondern die App bittet um die Caption oder das Video. |
 | **Community** | Eigene Rezepte teilen (nur mit Konto – ohne zeigt das Rezept, wofür es eins braucht, und „Anmelden oder registrieren“), Rezepte anderer entdecken (beliebt/neu) und als Favorit speichern. Favoriten zählen als „Likes“. Was ein Gerät früher ohne Konto geteilt hat, lässt sich weiter entfernen und kommt beim Anmelden ins Konto. |
@@ -482,7 +482,8 @@ aufruft (mit den Einkaufslisten ist jedes Gericht kochbar), Neuplanen und Tausch
 Vergangenes und Gegessenes bleibt ohne 🔒, der Haken „Gegessen“ wandert mit dem Gericht), Änderungen einzelner Tage
 samt Gästen und doppelt gekochten Gerichten (jede Woche wird unabhängig nachgerechnet und ist kochbar, auch nach Serien
 zufälliger Änderungen und nach Neuplanen, Tauschen und „Rest der Woche neu berechnen“; Reste kaufen nichts ein und
-hängen an ihrem Gericht, auch über eine Wochengrenze),
+hängen an ihrem Gericht, auch über eine Wochengrenze; im Tagesdialog bietet „🍳 Doppelt kochen“ genau die Plätze ohne
+Grund an, die `cookDouble` annimmt, vorgewählt das Mittagessen am nächsten Tag),
 die Übersetzungen (gleiche Platzhalter in allen Sprachen, kein doppeltes Emoji in Kartentiteln), die Rezepttexte
 je Sprache (Fallback auf Englisch, wann „Übersetzen“ erscheint, mit KI verbesserte Texte), die langen Rezeptlisten
 („Entdecken“ und Tauschen zeigen zuerst 30 Rezepte, Sortierung nach Bewertung), die Links beim Rezept-Import (Link in
@@ -569,7 +570,10 @@ Woche neu berechnen“ – beide geänderten Gerichte 🔒, der vergangene Tag, 
 danach „Neu planen“: „… entfällt“ und das ersetzte Gericht 🔒 bleiben an ihrem Kalendertag; dazwischen Gäste, das Rezept
 aus dem Plan mit den Mengen für alle und daraus der Kochmodus: Übersicht, Schritte per Knopf, Pfeiltaste und Wischen,
 Bildschirm bleibt an; mit Playwrights Uhr die Timer: Starten, Anhalten, „+1 Min.“, Ton und Vibration beim Ablauf;
-„Als gegessen abhaken“ am Ende, aus dem Plan wie „Gegessen“ im Plan, sonst eine Portion ins Tagebuch; „Was kann ich
+„Als gegessen abhaken“ am Ende, aus dem Plan wie „Gegessen“ im Plan, sonst eine Portion ins Tagebuch; „🍳 Doppelt kochen“
+im Tagesdialog: Auswahl der Tage und Mahlzeiten mit morgen mittags vorgewählt, danach Gericht und Reste im Tagesdialog,
+im Plan und unter „Heute“ (morgen mit Playwrights Uhr), sonst kein Gericht geändert, Rückfragen mit den Resten, Rezept und
+Kochmodus mit den Mengen für beide Mahlzeiten; „Was kann ich
 damit kochen?“ mit Abschnitten, „Mehr anzeigen“, leerem Vorrat und Verplantem, dazu „🛒 Fehlendes auf die Liste“ bis „Zusätzlich“ in der Einkaufsliste, abhaken, buchen und entfernen, ohne und mit Plan),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
@@ -711,7 +715,7 @@ Teil 3a): Steht danach eine andere Zahl im Fragebogen, ohne dass neu geplant wur
 auf …“ weiter mit der Zahl der Woche, und der Tagesdialog sagt, dass „Neu planen“ die neue übernimmt. Tauschen und „Rest
 der Woche neu berechnen“ planen ihre Wochen für die neue Zahl, die übrigen behalten ihre samt Gästen. Pläne von vor dem
 25.12.2026 ohne die Angabe nehmen die Zahl aus dem Fragebogen.
-**Vorkochen und Reste** (Backlog V5.3 Teile 1 und 2, in der App noch nicht sichtbar): „Doppelt kochen“ (`cookDouble` in
+**Vorkochen und Reste** (Backlog V5.3 Teile 1 bis 3a): „Doppelt kochen“ (`cookDouble` in
 `app/src/lib/dayEdit.ts`) kocht ein Gericht zugleich für einen späteren Platz – später am selben Tag oder bis drei Tage
 danach (`LEFTOVER_MAX_DAYS` und `leftoverFits` in `server/src/planner/leftovers.ts`, für App und Planer gleich; im
 Kühlschrank halten Reste allgemein 2–3 Tage). Dort steht es
@@ -736,6 +740,23 @@ Das Gericht bleibt fixiert und kocht nur für sich, der Platz der Reste ist frei
 kocht; zeigt eines ins Leere, ist es ein eigenes Gericht, und die Einkaufsliste rechnet nach. Mit dem Konto übernimmt
 `readPlanRecord` beide Angaben nur als gültiges Paar. Der Verlauf merkt sich beim Gericht, wann es die Reste gab, und bei
 den Resten, von welchem Gericht sie sind (Datum und Mahlzeit, auch im Speicher und im Abgleich).
+In der App (Teil 3a) hat im Tagesdialog jedes Gericht, das sich doppelt kochen lässt, den Chip „🍳 Doppelt kochen“ (nicht
+bei Resten, Vergangenem, Gegessenem, gelöschten Rezepten, wenn die Reste schon gegessen sind und am Ende des Plans). Er
+öffnet die Auswahl: die Tage später am selben Tag bis drei Tage danach als Chips, darunter die Mahlzeiten des Tages,
+vorgewählt, wo die Reste schon stehen, sonst das Mittagessen am nächsten Tag (`leftoverChoices`, `defaultLeftoverChoice`,
+beim Wechsel des Tages `leftoverDayChoice` in `app/src/lib/dayDialog.ts`); darunter, was dort wegfällt („Dafür fällt … weg.“)
+bzw. warum es nicht geht (schon gegessen, dort stehen schon Reste bzw. ein doppelt gekochtes Gericht – genau die Fälle,
+die `cookDouble` ablehnt), und der Hinweis zur Haltbarkeit („🧊 Gekochte Reste halten im
+Kühlschrank allgemein 2–3 Tage …“). Erst der Knopf „🍳 Doppelt kochen“ ändert den Plan; bei einem doppelt gekochten
+Gericht ist der Chip hervorgehoben, und die Reste ziehen um. Danach steht beim Gericht „🍳 Doppelt gekocht · 🥡 Reste:
+Mo., 28.12., Mittagessen“, bei den Resten „🥡 Reste von So., 27.12., Abendessen“ – im Tagesdialog, im Plan und unter
+„Heute“, bei den Resten mit dem Hinweis zur Haltbarkeit (`leftoverLink` in `app/src/lib/dayEdit.ts`, nur bei einem
+gültigen Paar mit demselben Rezept). Die Rückfrage beim Entfernen nennt die Reste („… seine Reste (Mo., 28.12.,
+Mittagessen) entfallen mit.“ bzw. „… dort kochst du dann nur für eine Mahlzeit.“), beim Ersetzen sagt es die
+Auswahl der Rezepte oben. Rezept und Kochmodus aus dem Plan zeigen beim Gericht „Zutaten für 2 Person(en) und die Reste“
+mit den Mengen für beide Mahlzeiten und „🍳 Doppelt gekocht: davon 2 Portion(en) für die Reste (…)“, bei den Resten „🥡
+Reste von … – dort gekocht, hier nur aufwärmen.“ (`PlannedAmounts.link`). Beim „📅 Einplanen“ aus „Was kann ich damit
+kochen?“ kommt „Doppelt kochen“ mit Teil 3b.
 **Das Rezept aus dem Plan** (V4.3 Teil 3b): Ein Tipp aufs Gericht im Plan, unter „Heute“ oder im Tagesdialog öffnet das
 Rezept mit seinem Platz (`/recipe/<id>?slot=2026-12-27:dinner`, Kalendertag und Mahlzeit; `plannedRecipeHref` in
 `app/src/lib/recipeAmounts.ts`). Die Zutaten stehen dann für alle, die dort essen: „Zutaten für 6 Person(en)“, darüber
