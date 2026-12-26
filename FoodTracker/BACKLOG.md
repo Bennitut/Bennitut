@@ -192,9 +192,12 @@ vorerst nur auf dem Gerät). Seit 26.12.2026, 5 Uhr ist **V5.2 fertig** (Teil 4b
 mit dem Konto ab – Abhaken, „✕“ und Buchen kommen auf den anderen Geräten an, eine gebuchte Zeile bucht dort keiner ein
 zweites Mal; im Export, ältere Server lassen sie warten). Seit 26.12.2026, 7 Uhr ist **V5.3 Teil 1 fertig** (Logik für
 „Doppelt kochen“: Das Gericht kocht für Reste an einem späteren Platz mit – bis drei Tage danach –, die Reste kaufen
-nichts ein; Ersetzen, Entfernen und Gäste halten beide stimmig; in der App noch nicht sichtbar). **Jetzt** weiter mit
-**Vorrang 5** (V5.3 Teil 2: Planer, Neuplanen und Abgleich), dann Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät
-löschen“, unter „Aufgaben“);
+nichts ein; Ersetzen, Entfernen und Gäste halten beide stimmig; in der App noch nicht sichtbar). Seit 26.12.2026, 9 Uhr
+ist **V5.3 Teil 2 fertig** (Planer, Neuplanen und Abgleich kennen Gericht und Reste als Paar, auch über eine Wochengrenze:
+Das Gericht kauft für beide ein, die Reste nichts; „Neu planen“, Tauschen und „Rest der Woche neu berechnen“ behalten
+beide – fällt eines weg, ist das andere ein eigenes Gericht; der Abgleich nimmt nur gültige Paare, der Verlauf merkt sich
+Reste; in der App noch nicht sichtbar). **Jetzt** weiter mit **Vorrang 5** (V5.3 Teil 3: In der App), dann Vorrang 6,
+danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -1456,13 +1459,36 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Portion je Person wie das Gericht, für alle an ihrem Platz. (4) Höchstens drei Tage nach dem Kochen; was am Platz der
   Reste geplant war, fällt weg. (5) Ändert man Reste, nachdem das Gericht schon gekocht ist, rechnet die Einkaufsliste
   trotzdem nach – wie bei jeder Änderung von heute.
-- [ ] **V5.3 Teil 2: Planer, Neuplanen und Abgleich.** Der Planer (`server/src/planner/zeroWastePlanner.ts`) kennt
+- [x] **V5.3 Teil 2: Planer, Neuplanen und Abgleich.** Der Planer (`server/src/planner/zeroWastePlanner.ts`) kennt
   fixierte Gerichte mit Resten (`LockedMeal`): Er kauft beim Gericht für die Reste mit, für die Reste nichts, auch über
   eine Wochengrenze; `POST /api/plan` prüft die Angaben. „Neu planen“, Tauschen und „Rest der Woche neu berechnen“
   behalten Gericht und Reste (`lib/replan.ts`, auch wenn sich das Startdatum verschiebt); fällt eines von beiden weg
   (vorbei, getauscht), plant der Planer den anderen Platz wie üblich. Abgleich mit dem Konto: `readPlanRecord` übernimmt
   Reste nur als gültiges Paar; der Verlauf (`lib/planHistory.ts`) merkt sich Reste. Bis dahin plant ein Neuplanen Gericht
-  und Reste wie zwei eigene Gerichte (nicht sichtbar, solange die App keine Reste anlegt).
+  und Reste wie zwei eigene Gerichte (nicht sichtbar, solange die App keine Reste anlegt). – erledigt 26.12.2026: Neue
+  Angaben `LockedMeal.leftovers` und `leftoverOf` (Platz der Reste bzw. des Gerichts); ein Paar gilt nur, wenn beide
+  aufeinander zeigen, dasselbe Rezept haben und die Reste passen (`leftoverPairs` in `server/src/planner/leftovers.ts`,
+  dort jetzt auch `LEFTOVER_MAX_DAYS` und `leftoverFits` für App und Planer). Der Planer kauft beim Gericht für beide ein,
+  die Reste kaufen nichts und zählen nicht für „verdirbt“, sie haben die Portion je Person ihres Gerichts – die übrigen
+  Gerichte ihres Tages gleichen die Kalorien aus –, die Resteverwertung lässt beide, wie sie sind. Über eine Wochengrenze
+  (`planMonth`) kauft die Woche des Gerichts für beide ein, die Reste bekommen in ihrer Woche, was das (auch behaltene)
+  Gericht für sie kocht; schrittweise geplant wie in der App kommt dasselbe heraus wie in einem Zug. `POST /api/plan`
+  lehnt Angaben, die kein Paar sind, mit 400 ab. Pläne ohne Reste plant er genau wie bisher (zwei Monatspläne mit und
+  ohne Tagesänderungen, Gästen und Vorrat mit einem Abzug von vor der Änderung verglichen). `prepareReplan` gibt Paare
+  mit, `linkLeftovers` (`lib/dayEdit.ts`) hält danach auch Wochen stimmig, die beim Neuplanen blieben (Reste bekommen, was
+  ihr Gericht jetzt kocht; zeigt eines ins Leere, ist es ein eigenes Gericht, die Einkaufsliste rechnet nach) – im
+  Plan-Tab nach „Neu planen“ und Tauschen und in `replanWeek`, das für Reste in der nächsten Woche so viele Personen
+  rechnet, wie dort essen. `readPlanRecord` nimmt nur gültige Paare; der Verlauf speichert Datum und Mahlzeit des
+  Gegenstücks (achte Angabe der Zeile, im Abgleich je Tag). 38 neue Tests (16 im Server, 22 in der App; eine Serie aus
+  Doppelt-Kochen und Neuplanen mit unabhängiger Nachrechnung; drei Prüfungen gegengeprüft mit absichtlich eingebauten
+  Fehlern), Web-Rauchtest. Vorläufige Entscheidungen (im PR): (1) Fällt das Gericht weg (vorbei nach „Neu planen“,
+  getauscht, Mahlzeit abgewählt), ist der Platz der Reste frei – sie waren nur seinetwegen fixiert; vorbei oder gegessen
+  bleiben sie wie ein Gericht ohne 🔒. Fallen die Reste weg, bleibt das Gericht fixiert und kocht nur für sich (Idee
+  „Reste nach „Neu planen““ unten). (2) Tauschen eines doppelt gekochten Gerichts kocht das neue nicht doppelt – anders als
+  „Ersetzen“ im Tagesdialog: Tauschen plant den Rest um das neue Gericht herum. (3) Reste in einer Woche, deren Gericht
+  in einer früheren steht, bekommen genau die Portionen, die es für sie kocht. (4) Reste zählen für die Abwechslung wie
+  ein Gericht (Wiederholungen, dasselbe am Vortag): Das Rezept kommt zweimal auf den Tisch. (5) `POST /api/plan` lehnt
+  ungültige Paare ab; App und Planer machen daraus zwei eigene Gerichte.
 - [ ] **V5.3 Teil 3: In der App.** „🍳 Doppelt kochen“ im Tagesdialog und beim „📅 Einplanen“ (Standard: Mittagessen am
   nächsten Tag, wählbar bis drei Tage danach), im Plan, unter „Heute“ und im Tagesdialog „🥡 Reste von …“ mit dem Hinweis
   zur Haltbarkeit im Kühlschrank (allgemein 2–3 Tage), beim Gericht, wann die Reste kommen; Rückfragen beim Entfernen und
@@ -2834,6 +2860,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Reste nach „Neu planen“:** Wurde gestern doppelt gekocht und stehen die Reste heute, beginnt „Neu planen“ heute – das
+  Gericht liegt dann vor dem Plan, und der Platz der Reste ist frei (V5.3 Teil 2, vorläufige Entscheidung 1): Der Planer
+  setzt dort ein neues Gericht und kauft dafür ein, obwohl die Reste im Kühlschrank stehen. Vorschlag: Ist das Gericht als
+  gegessen abgehakt (also gekocht), bleiben die Reste als „Reste von …“ ohne Einkauf – mit `leftoverOf` auf einen Tag vor
+  dem Plan und der Portion, die das Gericht für sie gekocht hat; nicht abgehakt bleibt es wie jetzt. Selten (nur „Neu
+  planen“ zwischen Gericht und Resten), deshalb nach V5.3 Teil 3. Gesehen bei V5.3 Teil 2. (26.12.2026)
 - **Reste einfrieren:** Doppelt gekochte Gerichte lassen sich höchstens drei Tage später einplanen (V5.3 Teil 1, im
   Kühlschrank allgemein 2–3 Tage). Viele Gerichte (Suppen, Eintöpfe, Soßen) lassen sich einfrieren und halten dann
   Wochen. Vorschlag nach V5.3: beim „Doppelt kochen“ zusätzlich „❄️ Einfrieren“ – die Reste kommen in eine Liste
