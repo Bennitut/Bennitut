@@ -488,7 +488,9 @@ nimmt ein doppelt gekochtes Gericht auch für die Reste, höchstens seinen Bedar
 ob es sich doppelt kochen lässt, wo die Reste stehen und was für sie wegfällt; mit „Reste einplanen“ kochen die
 Abendessen doppelt für das Mittagessen am nächsten Tag, der Monat bleibt kochbar, und nach dem Tauschen bleiben die
 Reste eines schon gekochten Abendessens stehen; Fragebogen und Profil sagen „aus“, „an“ bzw. „wirkt nur mit Mittag- und
-Abendessen“),
+Abendessen“; „Neu planen“ am Tag nach dem Doppelt-Kochen behält die Reste als Reste von vor dem Plan – ohne Einkauf, jede
+Woche unabhängig nachgerechnet, auch nach „Rest der Woche neu berechnen“; Gäste teilen sich, was gekocht ist; Reste, die
+nicht passen, sind ein eigenes Gericht),
 die Übersetzungen (gleiche Platzhalter in allen Sprachen, kein doppeltes Emoji in Kartentiteln), die Rezepttexte
 je Sprache (Fallback auf Englisch, wann „Übersetzen“ erscheint, mit KI verbesserte Texte), die langen Rezeptlisten
 („Entdecken“ und Tauschen zeigen zuerst 30 Rezepte, Sortierung nach Bewertung), die Links beim Rezept-Import (Link in
@@ -529,7 +531,8 @@ dem Rezept bzw. dem Konto, Übernahme ins Konto ohne Doppeltes, Umzug aus `commu
 `recipe-overrides.json`), die Auslieferung der Bilder, Planer (auch doppelt gekochte Gerichte mit Resten über eine
 Wochengrenze und die Prüfung der Paare in `POST /api/plan`; „Reste einplanen“: passende Abendessen kochen für das
 Mittagessen am nächsten Tag mit, fixierte und entfernte Plätze bleiben, Gäste, Einkauf, Kalorien und Abwechslung
-stimmen, ohne die Einstellung genau wie bisher), KI-Anbieter mit nachgebautem Ollama (auch mit Schlüssel
+stimmen, ohne die Einstellung genau wie bisher; Reste eines Gerichts von vor dem Monat mit dessen Portionen und ohne
+Einkauf, auch mit Gästen, sonst ein eigenes Gericht, und ihre Prüfung in `POST /api/plan`), KI-Anbieter mit nachgebautem Ollama (auch mit Schlüssel
 über die Weiterleitung `ollama:relay`: nur die nötigen Pfade, Laden ohne Prompt, nur mit Schlüssel, nichts davon an Ollama, Größengrenze, Ollama
 aus oder zu langsam, kein Schlüssel über http ins Internet; Modell vor der ersten Antwort mit eigenem Zeitlimit laden,
 nur einmal bei gleichzeitigen Anfragen, Grafikkarte oder Prozessor im Server-Fenster und in `/api/health`), CORS, den Dev-Login (nie über einen Proxy oder Tunnel),
@@ -584,7 +587,8 @@ Kochmodus mit den Mengen für beide Mahlzeiten, und nach dem „📅 Einplanen�
 Einkaufsliste, Feta aus dem Vorrat für beide Mahlzeiten); „🥡 Reste einplanen“ im Fragebogen (Satz dazu, Hinweis ohne
 Mittag- bzw. Abendessen und zu „Neu planen“, Zeile im Profil; Speichern lässt den Plan, „Neu planen“ kocht die Abendessen
 für das Mittagessen am nächsten Tag mit, Reste im Plan und am Tag danach unter „Heute“, Tauschen des Abendessens dort
-lässt die Reste von gestern stehen); „Was kann ich
+lässt die Reste von gestern stehen, „Neu planen“ dort behält sie als Reste von gestern, ohne 🔒 und mit ihren Portionen,
+Rückfrage beim Entfernen und Hinweis beim Ersetzen „schon gekocht“); „Was kann ich
 damit kochen?“ mit Abschnitten, „Mehr anzeigen“, leerem Vorrat und Verplantem, dazu „🛒 Fehlendes auf die Liste“ bis „Zusätzlich“ in der Einkaufsliste, abhaken, buchen und entfernen, ohne und mit Plan),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
@@ -726,7 +730,7 @@ Teil 3a): Steht danach eine andere Zahl im Fragebogen, ohne dass neu geplant wur
 auf …“ weiter mit der Zahl der Woche, und der Tagesdialog sagt, dass „Neu planen“ die neue übernimmt. Tauschen und „Rest
 der Woche neu berechnen“ planen ihre Wochen für die neue Zahl, die übrigen behalten ihre samt Gästen. Pläne von vor dem
 25.12.2026 ohne die Angabe nehmen die Zahl aus dem Fragebogen.
-**Vorkochen und Reste** (Backlog V5.3 Teile 1 bis 4a): „Doppelt kochen“ (`cookDouble` in
+**Vorkochen und Reste** (Backlog V5.3 Teile 1 bis 5): „Doppelt kochen“ (`cookDouble` in
 `app/src/lib/dayEdit.ts`) kocht ein Gericht zugleich für einen späteren Platz – später am selben Tag oder bis drei Tage
 danach (`LEFTOVER_MAX_DAYS` und `leftoverFits` in `server/src/planner/leftovers.ts`, für App und Planer gleich; im
 Kühlschrank halten Reste allgemein 2–3 Tage). Dort steht es
@@ -766,6 +770,19 @@ selben Tag“ schon. In Proben mit verschiedenen Essgewohnheiten kochten 25 bis 
 Beim Neuplanen bleibt ein Paar, sobald eines von beiden bleibt (fixiert, vorbei oder gegessen; `prepareReplan`): Ist das
 Abendessen von gestern schon gekocht, bleiben seine Reste heute Mittag stehen, beide ohne 🔒; kommen beide noch, plant
 der Planer sie neu. Ohne die Einstellung plant er genau wie bisher.
+**Reste nach „Neu planen“** (Teil 5): Beginnt „Neu planen“ heute und liegt das Gericht davor (gestern bzw. bis drei Tage
+davor), ist es gekocht – mit oder ohne Haken „Gegessen“, wie alles Vergangene im Plan. Seine Reste bleiben Reste statt
+eines neuen Gerichts mit Einkauf: `prepareReplan` gibt sie mit `LockedMeal.leftoverOf` auf den Tag des Gerichts vor dem
+Plan (< 0) und dessen Portionen für sie (`leftoverOf.portions`) an den Planer; `planMonth` (`cookedBefore`) gibt sie wie
+Reste aus einer früheren Woche weiter – sie kaufen nichts, haben genau diese Portionen, die übrigen Gerichte ihres Tages
+gleichen die Kalorien aus. Im Plan stehen sie mit `leftoverOf.day` < 0 (`leftoversBeforePlan` in
+`app/src/lib/leftovers.ts`: nur, wenn sie passen und Portionen haben, sonst ein eigenes Gericht); `linkLeftovers` lässt
+sie, wie sie sind, `leftoverLink` zeigt „🥡 Reste von …“ mit dem Tag vor dem Plan (Plan, „Heute“, Tagesdialog, Rezept),
+noch einmal „Neu planen“ am selben Tag und „Rest der Woche neu berechnen“ behalten sie, bis ihr Tag vorbei ist. Ihr 🔒
+behalten sie, wie sie es hatten. Im Tagesdialog sagen die Rückfrage beim Entfernen und der Hinweis beim Ersetzen, dass das
+Gericht schon gekocht ist; Gäste teilen sich, was gekocht ist (die Portion je Person ändert sich, wie im Planer).
+`POST /api/plan` nimmt Reste von vor dem Monat nur mit Portionen über 0 an, die dorthin passen (sonst 400), und Portionen
+bei Resten eines Gerichts im Monat nicht; mit dem Konto übernimmt `readPlanRecord` sie nur, wenn sie passen.
 Einstellen lässt sie sich im Fragebogen (Teil 4b, Schritt „Dein Alltag“): der Chip „🥡 Reste einplanen“ (Standard aus)
 mit dem Satz, was er tut. Fehlt Mittag- oder Abendessen bei den Mahlzeiten, sagt ein Hinweis, dass er so nicht wirkt
 (`leftoverPlanning` in `app/src/lib/profile.ts`); gibt es schon einen Plan, sagt ein zweiter, dass die Änderung erst mit
