@@ -324,8 +324,10 @@ async function main() {
   };
   const step = (text) => console.log(`✓ ${text}`);
 
-  // Jeder Abgleich des Tagebuchs muss klappen (401 nur, wenn eine Sitzung gerade endet).
-  page.on("response", (r) => r.url().includes("/api/diary/sync") && r.status() !== 200 && r.status() !== 401 && failures.push(`Abgleich des Tagebuchs: HTTP ${r.status()}`));
+  // Jeder Abgleich des Tagebuchs muss klappen (401 nur, wenn eine Sitzung gerade endet) – außer beim nachgestellten
+  // älteren Server ohne Wasser weiter unten, der Gläser mit 400 ablehnt.
+  let olderDiary = false;
+  page.on("response", (r) => r.url().includes("/api/diary/sync") && r.status() !== 200 && r.status() !== 401 && !olderDiary && failures.push(`Abgleich des Tagebuchs: HTTP ${r.status()}`));
   const diaryOf = async (headers) => {
     const res = await fetch(`${API}/api/diary/sync`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ since: 0, changes: [] }) });
     return res.ok ? (await res.json()).changes : [];
@@ -937,6 +939,26 @@ async function main() {
     if (!shopsOn(await waitForServer(shopsOn))) failures.push("Zweiter Laden bzw. die Wahl des Ladens nicht im Konto");
     else step("Mehrere Läden: „＋ Laden“ legt „Billa“ an und wählt ihn – beide Läden und die Wahl im Konto bei den Einstellungen");
 
+    // Wasser (V5.5 Teil 3): ein Glas auf „Heute“ – es geht mit der Sicherung des Tagebuchs ins Konto (zugestimmt hat das
+    // Konto oben) und kommt unten im frischen Browser an.
+    const glassesOf = async () =>
+      (await diaryOf({ Authorization: `Bearer ${await currentToken()}` })).filter((r) => r.entry?.source === "wasser").map((r) => r.entry.water);
+    const glassesBecome = async (expected) => {
+      let glasses = [];
+      for (let i = 0; i < 60; i++) {
+        glasses = await glassesOf();
+        if (JSON.stringify(glasses) === JSON.stringify(expected)) break;
+        await page.waitForTimeout(250);
+      }
+      return glasses;
+    };
+    await page.goto(`${site}/`, { waitUntil: "networkidle" });
+    await button("Ein Glas Wasser mit 250 ml eintragen").click();
+    await see("0,25 von 2 l", "Karte „Wasser“ nach einem Glas");
+    const firstGlass = await glassesBecome([250]);
+    if (JSON.stringify(firstGlass) !== "[250]") failures.push(`Glas Wasser nicht im Konto: ${JSON.stringify(firstGlass)}`);
+    else step("Wasser: ein Glas auf „Heute“ geht mit der Sicherung des Tagebuchs samt Menge ins Konto");
+
     // Frischer Browser ohne gespeicherte Daten: Im Plan der Hinweis „Anmelden“, danach sind Plan, Häkchen und Vorrat da.
     const freshContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
     const other = await freshContext.newPage();
@@ -972,6 +994,17 @@ async function main() {
     await other.goto(`${site}/profile`, { waitUntil: "networkidle" });
     await other.getByText("sind auf allen deinen Geräten gleich", { exact: false }).first().waitFor({ timeout: 15_000 });
     await waitForServer((k) => marksOn(k, "c:") === 3);
+    // Das Glas aus dem ersten Browser ist da: auf „Heute“ in der Karte und im Profil in der Ernährungshistorie (danach
+    // bleibt das Profil offen – Aufgabe 13 unten braucht dort das Feld „Anzeigename“).
+    try {
+      await other.goto(`${site}/`, { waitUntil: "networkidle" });
+      await other.getByText("0,25 von 2 l", { exact: true }).waitFor({ timeout: 15_000 });
+      await other.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await other.getByText("💧 0,25 l Wasser", { exact: true }).first().waitFor({ timeout: 15_000 });
+      step("Wasser im zweiten Browser: das Glas aus dem ersten auf „Heute“ (0,25 von 2 l) und in der Ernährungshistorie");
+    } catch {
+      failures.push("Das Glas Wasser aus dem ersten Browser fehlt im zweiten („Heute“ bzw. Historie)");
+    }
 
     // Aufgabe 13: Wünsche im Plan und Anzeigename kommen vom anderen Gerät auch in Felder, die gerade offen sind. Im
     // ersten Browser ist das Feld offen, im zweiten ändert sich der Wert, im ersten folgt der Abgleich wie beim
@@ -1170,6 +1203,50 @@ async function main() {
     await see("sind auf allen deinen Geräten gleich", "Abgleich nach dem Update des Servers");
     if (await page.getByText("Das kennt dieser Server noch nicht", { exact: false }).count()) failures.push("Hinweis auf den älteren Server nach dem Update noch da");
     step("Server aktualisiert: beim nächsten Öffnen des Profils kommt das wartende Foto an, Hinweis weg");
+
+    // Älterer Server ohne Wasser (bis 27.12.2026, V5.5): nennt keine Quellen und lehnt Gläser ab (400 „invalid_request“)
+    // – nachgestellt über page.route. Kennt die App seine Antwort schon (hier vom Start der Seite), bietet sie das Glas gar
+    // nicht an, sonst höchstens einmal; sie fragt nicht ständig neu, sagt im Profil, dass Wasser vorerst auf dem Gerät
+    // bleibt, und schickt es, sobald der Server es kennt.
+    const olderDiaryRequests = [];
+    olderDiary = true;
+    await page.route(`${API}/api/diary/sync`, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const changes = route.request().postDataJSON()?.changes ?? [];
+      olderDiaryRequests.push(changes.map((r) => r.entry?.source ?? "Löschmarke"));
+      if (changes.some((r) => r.entry?.source === "wasser")) {
+        return route.fulfill({ status: 400, headers: { "Access-Control-Allow-Origin": site }, contentType: "application/json", body: JSON.stringify({ error: "invalid_request" }) });
+      }
+      const response = await route.fetch();
+      const json = await response.json();
+      delete json.sources;
+      return route.fulfill({ response, json });
+    });
+    await page.goto(`${site}/`, { waitUntil: "networkidle" });
+    const beforeGlass = olderDiaryRequests.length;
+    await button("Ein Glas Wasser mit 250 ml eintragen").click();
+    await see("0,5 von 2 l", "Karte „Wasser“ nach dem zweiten Glas");
+    await page.waitForTimeout(3000);
+    const afterGlass = olderDiaryRequests.length;
+    await page.waitForTimeout(3000);
+    if (olderDiaryRequests.length !== afterGlass || afterGlass - beforeGlass > 3) failures.push(`Älterer Server ohne Wasser: ${olderDiaryRequests.length} Anfragen – fragt die App ständig neu? ${JSON.stringify(olderDiaryRequests)}`);
+    const waterOffers = olderDiaryRequests.filter((sources) => sources.includes("wasser")).length;
+    if (waterOffers > 1) failures.push(`Älterer Server ohne Wasser: Glas ${waterOffers}-mal angeboten: ${JSON.stringify(olderDiaryRequests)}`);
+    await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
+    await see("💧 Getrunkenes Wasser bleibt vorerst auf diesem Gerät", "Hinweis auf den älteren Server ohne Wasser im Profil");
+    if (olderDiaryRequests.at(-1)?.includes("wasser")) failures.push(`Älterer Server ohne Wasser: Glas weiter geschickt: ${JSON.stringify(olderDiaryRequests)}`);
+    if (JSON.stringify(await glassesOf()) !== "[250]") failures.push(`Älterer Server ohne Wasser: ${JSON.stringify(await glassesOf())} statt nur des ersten Glases im Konto`);
+    step(`Älterer Server ohne Wasser (lehnt Gläser ab): das zweite Glas wartet auf dem Gerät (${waterOffers}-mal angeboten), keine Anfragen in Schleife, Hinweis im Profil`);
+    // Server aktualisiert: Beim nächsten Öffnen des Profils nennt er „wasser“ – das wartende Glas geht hoch, Hinweis weg.
+    await page.unroute(`${API}/api/diary/sync`);
+    await page.goto(`${site}/plan`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "Profil", exact: true }).click();
+    await page.waitForURL(/\/profile$/);
+    const bothGlasses = await glassesBecome([250, 250]);
+    if (JSON.stringify(bothGlasses) !== "[250,250]") failures.push(`Nach dem Update des Servers: Gläser im Konto ${JSON.stringify(bothGlasses)}`);
+    await page.getByText("💧 Getrunkenes Wasser bleibt vorerst auf diesem Gerät", { exact: false }).waitFor({ state: "detached", timeout: 10_000 }).catch(() => failures.push("Hinweis auf den älteren Server ohne Wasser nach dem Update noch da"));
+    olderDiary = false;
+    step("Server kennt Wasser: beim nächsten Öffnen des Profils geht das wartende Glas hoch, Hinweis weg");
     await see("Angemeldet als Nachtschicht", "zurück im Profil");
 
     const [download] = await Promise.all([page.waitForEvent("download"), button("📦 Meine Daten exportieren").click()]);
@@ -1178,6 +1255,8 @@ async function main() {
     if (exported.format !== "foodtracker-account-export" || exported.account?.email !== email) failures.push("Export ohne Konto");
     if (JSON.stringify(exported).includes("scrypt$")) failures.push("Export enthält den Passwort-Hash");
     if (!exported.diary?.some((e) => e.id === "e2e-tagebuch-1" && e.title === "Kaspressknödel")) failures.push(`Export ohne Tagebuch: ${JSON.stringify(exported.diary)}`);
+    // Beide Gläser Wasser (oben) mit ihrer Menge (V5.5).
+    if (exported.diary?.filter((e) => e.source === "wasser" && e.water === 250).length !== 2) failures.push(`Export ohne die zwei Gläser Wasser: ${JSON.stringify(exported.diary?.filter((e) => e.source === "wasser"))}`);
     if (exported.settings?.onboarded !== true || exported.plan?.checked?.length !== 3 || exported.plan?.booked?.length !== 2 || exported.pantry?.length !== 2) {
       failures.push(`Export ohne Essgewohnheiten, Plan oder Vorrat: ${JSON.stringify({ settings: !!exported.settings, checked: exported.plan?.checked, pantry: exported.pantry })}`);
     }
