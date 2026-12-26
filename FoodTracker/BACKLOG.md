@@ -209,8 +209,11 @@ gleicht sich ab, in der App noch nicht einstellbar). Seit 26.12.2026, 17 Uhr ist
 einplanen“ im Fragebogen unter „Dein Alltag“ mit einem Satz dazu, Hinweisen ohne Mittag- bzw. Abendessen und zu „Neu
 planen“, Zeile bei den Essgewohnheiten im Profil). Seit 26.12.2026, 19 Uhr ist **V5.3 fertig** (Teil 5: Beginnt „Neu
 planen“ heute, bleiben die Reste eines Gerichts von gestern bzw. bis drei Tage davor Reste – ohne Einkauf, mit den
-Portionen, die es für sie gekocht hat, auch ohne Haken „Gegessen“; Tagesdialog mit „… ist schon gekocht“).
-**Jetzt** weiter mit **Vorrang 5** (V5.4: Einkaufsliste nach Laden sortieren), dann Vorrang 6, danach Aufgabe 15
+Portionen, die es für sie gekocht hat, auch ohne Haken „Gegessen“; Tagesdialog mit „… ist schon gekocht“). Seit
+26.12.2026, 21 Uhr ist **V5.4 Teil 1 fertig** („🏪 Reihenfolge im Laden“ in der Einkaufsliste: Bereiche mit Pfeilen
+verschieben, gespeichert und mit Konto abgeglichen, „Standardreihenfolge“ mit Rückfrage; Abgehaktes rutscht in seinem
+Bereich nach unten, ein ganz abgehakter Bereich ans Ende).
+**Jetzt** weiter mit **Vorrang 5** (V5.4 Teil 2: mehrere Läden), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1655,6 +1658,33 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
 - [ ] **V5.4 Einkaufsliste nach Laden sortieren.** Die Reihenfolge der Kategorien lässt sich per Ziehen bzw. Pfeilen
   ändern und wird gespeichert (mit Konto abgeglichen); optional mehrere Läden mit eigener Reihenfolge. Abgehaktes
   rutscht nach unten.
+  In zwei Teilen (aufgeteilt am 26.12.2026, unten): erst die Reihenfolge für einen Laden samt „Abgehaktes rutscht nach
+  unten“, dann mehrere Läden.
+- [x] **V5.4 Teil 1: Reihenfolge im Laden und Abgehaktes unten.** Logik in `lib/shopOrder.ts` mit Tests, die Reihenfolge
+  in den Einstellungen (mit Konto abgeglichen, schon für mehrere Läden angelegt), in der Einkaufsliste „🏪 Reihenfolge im
+  Laden“ mit Pfeilen; Abgehaktes rutscht nach unten. Fünf Sprachen, hell und dunkel, Web-Rauchtest, Screenshots. –
+  erledigt 26.12.2026: Die Bereiche der Einkaufsliste (Kategorien der Zutaten) stehen in der Reihenfolge des gewählten
+  Ladens (`Settings.shops` mit `{ id, name, order }` und `Settings.shopId`; ohne Laden wie bisher frisch zuerst,
+  Vorratsschrank zuletzt). „🏪 Reihenfolge im Laden“ über der Liste klappt alle zehn Bereiche mit Pfeilen nach oben und
+  unten auf (am Rand gesperrt, 44 × 44 groß, „Gemüse nach oben“ für Screenreader); die erste Änderung legt den ersten
+  Laden an (`withShopOrder`, im Store `changeShopOrder` aus der aktuellen Reihenfolge, damit schnelle Tipps nichts
+  verlieren), „Standardreihenfolge“ fragt vorher nach, „✓ Fertig“ klappt zu. In jedem Bereich steht zuerst, was noch
+  fehlt, ganz abgehakte Bereiche rutschen ans Ende (`shopGroups`), in „Zusätzlich“ Abgehaktes ans Ende der Karte
+  (`shopSorted`); der Hinweis oben sagt es. Eine Reihenfolge aus dem Speicher oder von einem anderen Gerät wird ergänzt
+  statt Bereiche zu verlieren (`readOrder`), Läden prüft `readShops` (Kennung, Name bis 40 Zeichen, höchstens zehn),
+  `readSettings` nimmt sie damit an. 25 neue Tests (darunter ein Fall, in dem die Läden unverändert bleiben, damit nichts
+  abgeglichen wird); der Web-Rauchtest schiebt den Vorratsschrank nach oben, prüft Woche und „Zusätzlich“ auch nach dem
+  Neuladen, hakt ab, bis „Gemüse“ ans Ende rutscht, und setzt mit Rückfrage zurück. Rauchtest, Konto-Test und
+  Ende-zu-Ende-Test haken jetzt zweimal die oberste Zeile ab bzw. zählen Abgehaktes, statt feste Plätze zu erwarten.
+  Vorläufige Entscheidungen (im PR): (1) Pfeile statt Ziehen – sie gehen in Expo Go, im Browser und mit Screenreader
+  gleich und brauchen keine weitere Bibliothek (Ziehen unten als Idee). (2) Abgehaktes rutscht in seinem Bereich nach
+  unten, ein ganz abgehakter Bereich ans Ende – Überschriften und Farben bleiben, oben steht, was noch fehlt.
+  (3) Die Reihenfolge gehört zu den Einstellungen und gleicht sich mit ihnen ab – das kann auch der Server bei Render
+  schon vor dem Merge. (4) Der Vorrat bleibt in der Standardreihenfolge (zu Hause zählt der Laden nicht).
+- [ ] **V5.4 Teil 2: Mehrere Läden.** Über der Liste je Laden ein Chip (z. B. „Hofer“, „Billa“) und „＋ Laden“ mit Namen;
+  jeder Laden mit eigener Reihenfolge (Daten aus Teil 1: `Settings.shops`, `shopId`), umbenennen und löschen mit Rückfrage
+  (der letzte bleibt); der gewählte Laden gilt mit Konto auf allen Geräten. Fünf Sprachen, hell und dunkel, Web-Rauchtest,
+  Screenshots.
 - [ ] **V5.5 Wasser trinken.** Auf „Heute“ eine kleine Karte: Glas per Tipp dazu (Größe einstellbar, Standard 250 ml),
   Rückgängig, Tagesziel (Standard 2 l, im Profil änderbar), im Tagebuch und in der Historie mit gespeichert
   (für immer, V4.1) und mit Konto gesichert.
@@ -3015,6 +3045,18 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Reihenfolge im Laden per Ziehen:** Die Bereiche lassen sich bisher nur mit Pfeilen verschieben (V5.4 Teil 1,
+  vorläufige Entscheidung 1) – für den Vorratsschrank ganz nach oben sind das neun Tipps. Ziehen ginge mit
+  `react-native-gesture-handler` und `react-native-reanimated` (beide in Expo Go; vorher die Expo-Doku zu SDK 58 und
+  die Web-Version prüfen); die Pfeile blieben für Screenreader. Erst, wenn es Benjamin beim Testen stört. Gesehen bei
+  V5.4 Teil 1. (26.12.2026)
+- **Abgehakte Zeilen springen sofort:** Hakt man ab, rutscht die Zeile ohne Übergang nach unten (V5.4 Teil 1) – wer
+  schnell zweimal tippt, trifft beim zweiten Mal die Zeile, die nachgerückt ist. Vorschlag, falls es beim Einkaufen
+  stört: eine kurze Animation (`LayoutAnimation`, auf dem Handy prüfen) oder die Zeile erst nach einer Sekunde
+  verschieben. Gesehen bei V5.4 Teil 1. (26.12.2026)
+- **Einzelne Zutaten in einem anderen Bereich des Ladens:** Die Reihenfolge gilt je Bereich (Kategorie der Zutat); in
+  manchen Läden steht etwa Tofu bei den Milchprodukten oder Brot an der Kasse. Vorschlag: je Laden einzelne Zutaten
+  einem anderen Bereich zuordnen (lange tippen → „Steht in diesem Laden bei …“). Gesehen bei V5.4 Teil 1. (26.12.2026)
 - ✅ **Web-Rauchtest: „Doppelt kochen“ im Kochmodus hing vom Tempo ab:** Der Teil aus V5.3 Teil 3a suchte nach „👩‍🍳 Kochen“
   den Hinweis „🍳 Doppelt gekocht: davon …“ ohne auf den Kochmodus zu warten. Das Rezept bleibt darunter geladen
   (unsichtbar): Je nach Tempo fand der Test nur das Rezept – und prüfte den Kochmodus gar nicht – oder beide („strict mode
