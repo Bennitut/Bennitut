@@ -217,6 +217,26 @@ describe("Doppelt kochen: Gericht und Reste anzeigen", () => {
     assert.equal(leftoverLink(other, source), null);
   });
 
+  it("Reste, deren Gericht vor dem Plan liegt (V5.3 Teil 5): zeigen auf dessen Tag vor dem Plan, auch in Tagesdialog und Rezept", () => {
+    // „Neu planen“ am Dienstag, 22.12.: Die Lasagne von Montagabend (Tag -1) steht nicht mehr im Plan, ihre Reste heute Mittag schon.
+    const today = meal({ recipeId: "lasagne", day: 0, mealType: "lunch", portions: 2.4, leftoverOf: { day: -1, mealType: "dinner" } });
+    const replanned = twoWeeks([today]);
+    assert.deepEqual(leftoverLink(replanned, today), { kind: "leftoverOf", day: -1, mealType: "dinner" });
+    const slot = dayOverview(replanned, 0, { ...open, people: 2, hasRecipe: (id) => recipes.has(id) })!.slots.find((s) => s.mealType === "lunch")!;
+    assert.deepEqual([slot.link, slot.cookDouble], [{ kind: "leftoverOf", day: -1, mealType: "dinner" }, false]);
+    // Im Rezept: die Mengen der Reste – gekocht hat sie das Gericht am Montag.
+    const amounts = plannedAmounts(replanned, { date: START, mealType: "lunch" }, recipes.get("lasagne")!, 2)!;
+    assert.deepEqual([amounts.portions, amounts.link], [2.4, { kind: "leftoverOf", date: "2026-12-22", mealType: "dinner" }]);
+    // Zu weit zurück, ohne Portionen oder selbst doppelt gekocht: keine Reste.
+    for (const odd of [
+      { ...today, leftoverOf: { day: -4, mealType: "dinner" as MealType } },
+      { ...today, portions: 0 },
+      { ...today, leftovers: { day: 1, mealType: "lunch" as MealType, portions: 2 } },
+    ]) {
+      assert.equal(leftoverLink(twoWeeks([odd]), odd), null, JSON.stringify(odd));
+    }
+  });
+
   it("der Tagesdialog kennt beide und bietet „Doppelt kochen“ nur, wo es geht", () => {
     const sunday = dayOverview(plan, 4, { ...open, people: 2, hasRecipe: (id) => recipes.has(id) })!;
     const dinner = sunday.slots.find((s) => s.mealType === "dinner")!;

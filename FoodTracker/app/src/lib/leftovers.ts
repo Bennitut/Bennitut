@@ -1,3 +1,4 @@
+import { leftoverFits } from "../../../server/src/planner/leftovers";
 import type { PlannedMeal } from "./types";
 
 /*
@@ -7,6 +8,17 @@ import type { PlannedMeal } from "./types";
  * passen, gilt für App und Planer gleich (server/src/planner/leftovers.ts).
  */
 export { LEFTOVER_MAX_DAYS, leftoverFits } from "../../../server/src/planner/leftovers";
+
+/**
+ * Reste, deren Gericht vor dem Plan liegt (Backlog V5.3 Teil 5): `leftoverOf.day` < 0 – etwa gestern doppelt gekocht,
+ * und „Neu planen“ begann heute. Das Gericht steht nicht im Plan und ist schon gekocht; die Reste haben die Portionen, die
+ * es für sie gekocht hat, und kaufen nichts ein. Nur, wenn sie dorthin passen (höchstens LEFTOVER_MAX_DAYS Tage danach),
+ * Portionen haben und nicht selbst doppelt gekocht sind – sonst sind sie ein eigenes Gericht.
+ */
+export function leftoversBeforePlan(meal: Pick<PlannedMeal, "day" | "mealType" | "portions" | "leftovers" | "leftoverOf">): boolean {
+  const source = meal.leftoverOf;
+  return source !== undefined && source.day < 0 && meal.leftovers === undefined && meal.portions > 0 && leftoverFits(source, meal);
+}
 
 /**
  * Portionen, die an einem Platz gekocht werden: das Gericht samt den Resten für später. Reste werden nicht gekocht (0) –

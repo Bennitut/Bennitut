@@ -155,8 +155,13 @@ export interface LockedMeal {
    * `leftoverPairs`); sonst plant der Planer beide wie eigene Gerichte.
    */
   leftovers?: { day: number; mealType: MealType };
-  /** Reste (Backlog V5.3, `PlannedMeal.leftoverOf`) des fixierten Gerichts an diesem Platz (Tag wie `day`): kaufen nichts ein. */
-  leftoverOf?: { day: number; mealType: MealType };
+  /**
+   * Reste (Backlog V5.3, `PlannedMeal.leftoverOf`) des fixierten Gerichts an diesem Platz (Tag wie `day`): kaufen nichts ein.
+   * Liegt der Tag vor dem Plan (< 0, V5.3 Teil 5 – etwa gestern doppelt gekocht, und „Neu planen“ beginnt heute), steht
+   * das Gericht nicht im Plan: `portions` sagt dann, wie viele Portionen es für die Reste gekocht hat; ohne die Angabe,
+   * bzw. wenn die Reste nicht dorthin passen, sind sie ein eigenes Gericht.
+   */
+  leftoverOf?: { day: number; mealType: MealType; portions?: number };
 }
 
 export interface PlanRequest {
@@ -240,7 +245,9 @@ export interface PlannedMeal {
   leftovers?: { day: number; mealType: MealType; portions: number };
   /**
    * Reste (Backlog V5.3): Das Gericht ist der Rest des Gerichts an diesem Platz (Tag wie `day`), das dafür mitkocht
-   * (`leftovers`). Es kauft nichts ein und nimmt nichts aus dem Vorrat; gegessen wird es wie jedes andere Gericht.
+   * (`leftovers`). Es kauft nichts ein und nimmt nichts aus dem Vorrat; gegessen wird es wie jedes andere Gericht. Liegt
+   * der Tag vor dem Plan (< 0, V5.3 Teil 5), ist das Gericht schon gekocht und steht nicht im Plan; `portions` sind dann
+   * genau die, die es für die Reste gekocht hat.
    */
   leftoverOf?: { day: number; mealType: MealType };
 }

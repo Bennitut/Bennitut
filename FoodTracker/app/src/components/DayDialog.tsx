@@ -128,7 +128,10 @@ export function DayDialog({
   /** Tag und Mahlzeit eines anderen Platzes, z. B. für „🥡 Reste von Mo., 28.12., Abendessen“. */
   const slotWords = (slot: MealSlot) => ({ day: plan ? formatDay(addDays(plan.startDate, slot.day), i18n.language) : "", meal: i18n.mealType(slot.mealType) });
 
-  /** Entfernen mit Rückfrage; bei Gericht bzw. Resten sagt sie, was mit dem anderen geschieht (V5.3). */
+  /**
+   * Entfernen mit Rückfrage; bei Gericht bzw. Resten sagt sie, was mit dem anderen geschieht (V5.3) – liegt das Gericht
+   * der Reste vor dem Plan (Tag < 0, V5.3 Teil 5), ist es schon gekocht, und die Einkaufsliste bleibt.
+   */
   const remove = async (slot: DaySlot) => {
     if (day === null || !slot.meal) return;
     const name = mealName(slot.meal);
@@ -136,7 +139,7 @@ export function DayDialog({
       ? t("plan.dayRemoveMessage", { name })
       : slot.link.kind === "leftovers"
         ? t("plan.dayRemoveDoubled", { name, ...slotWords(slot.link) })
-        : t("plan.dayRemoveLeftovers", { name, ...slotWords(slot.link) });
+        : t(slot.link.day < 0 ? "plan.dayRemoveLeftoversCooked" : "plan.dayRemoveLeftovers", { name, ...slotWords(slot.link) });
     const ok = await confirmAction({
       title: t("plan.dayRemoveConfirm", { meal: i18n.mealType(slot.mealType), day: dayLabel }),
       message,
@@ -302,7 +305,10 @@ export function DayDialog({
           <Muted>
             {replacing.link.kind === "leftovers"
               ? t("plan.dayReplaceDoubled", slotWords(replacing.link))
-              : t("plan.dayReplaceLeftovers", { name: replacing.meal ? mealName(replacing.meal) : "", ...slotWords(replacing.link) })}
+              : t(replacing.link.day < 0 ? "plan.dayReplaceLeftoversCooked" : "plan.dayReplaceLeftovers", {
+                  name: replacing.meal ? mealName(replacing.meal) : "",
+                  ...slotWords(replacing.link),
+                })}
           </Muted>
         ) : null}
         <Input

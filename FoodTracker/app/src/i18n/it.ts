@@ -257,8 +257,10 @@ export const it: Dictionary = {
     leftoverOf: "🥡 Avanzi di {day}, {meal}",
     dayRemoveDoubled: "{name}: vengono tolti anche i suoi avanzi ({day}, {meal}). La lista della spesa viene ricalcolata senza questo piatto.",
     dayRemoveLeftovers: "Avanzi di {name} ({day}, {meal}): lo cucinerai per un solo pasto. La lista della spesa si aggiorna.",
+    dayRemoveLeftoversCooked: "Avanzi di {name} ({day}, {meal}): il piatto è già cucinato, la lista della spesa non cambia.",
     dayReplaceDoubled: "🍳 Anche il nuovo piatto lo cucini doppio, per gli avanzi ({day}, {meal}).",
     dayReplaceLeftovers: "🥡 Al posto degli avanzi: cucinerai {name} ({day}, {meal}) per un solo pasto.",
+    dayReplaceLeftoversCooked: "🥡 Al posto degli avanzi: {name} ({day}, {meal}) è già cucinato – la lista della spesa aggiunge ciò che serve per il nuovo piatto.",
   },
   recipes: {
     watchVideo: "▶ Guarda il video",

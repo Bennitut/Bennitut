@@ -28,7 +28,7 @@ import { ACCOUNT_ONLY_CONSENTS, CONSENT_KINDS, ConsentStore, type ConsentKind } 
 import { DiaryFullError, DiaryStore } from "./diary/store.js";
 import { INGREDIENTS, RECIPES, ingredientById } from "./data/catalog.js";
 import { linesFromShoppingList, pantryFromOrder, type DeliveryProvider } from "./delivery/providers.js";
-import { leftoverPairs, slotKey } from "./planner/leftovers.js";
+import { LEFTOVER_MAX_DAYS, leftoverFits, leftoverPairs, slotKey } from "./planner/leftovers.js";
 import { MAX_MEAL_PEOPLE, MONTH_DAYS, planMonth } from "./planner/monthPlanner.js";
 import { PlanError, matchesPreferences, recipeDiet } from "./planner/zeroWastePlanner.js";
 import { corsMiddleware } from "./http/cors.js";
@@ -138,7 +138,9 @@ const PlanBody = Preferences.extend({
   recipeRatings: z.record(z.string().max(200), z.number().min(1).max(5)).default({}),
   /**
    * Fixierte Gerichte. Ein doppelt gekochtes (`leftovers`) nur zusammen mit seinen fixierten Resten (`leftoverOf`), die
-   * zurückzeigen, mit demselben Rezept und höchstens drei Tage danach (Backlog V5.3, planner/leftovers.ts).
+   * zurückzeigen, mit demselben Rezept und höchstens drei Tage danach (Backlog V5.3, planner/leftovers.ts). Reste eines
+   * Gerichts von vor dem Monat (Tag < 0, V5.3 Teil 5) nur mit den Portionen, die es für sie gekocht hat, und wenn sie
+   * dorthin passen; Portionen bei Resten eines Gerichts im Monat nicht – die kocht das Gericht.
    */
   locked: z
     .array(
@@ -147,15 +149,17 @@ const PlanBody = Preferences.extend({
         mealType: MealType,
         recipeId: z.string(),
         leftovers: z.object({ day: PlanDay, mealType: MealType }).optional(),
-        leftoverOf: z.object({ day: PlanDay, mealType: MealType }).optional(),
+        leftoverOf: z
+          .object({ day: z.number().int().min(-LEFTOVER_MAX_DAYS).max(MONTH_DAYS - 1), mealType: MealType, portions: z.number().positive().max(1000).optional() })
+          .optional(),
       }),
     )
     .default([])
     .refine((locked) => {
       const pairs = leftoverPairs(locked);
-      return locked.every(
-        (l) => (!l.leftovers || pairs.get(slotKey(l)) === slotKey(l.leftovers)) && (!l.leftoverOf || pairs.get(slotKey(l.leftoverOf)) === slotKey(l)),
-      );
+      const rest = (l: (typeof locked)[number], of: NonNullable<(typeof locked)[number]["leftoverOf"]>) =>
+        of.day < 0 ? of.portions !== undefined && !l.leftovers && leftoverFits(of, l) : of.portions === undefined && pairs.get(slotKey(of)) === slotKey(l);
+      return locked.every((l) => (!l.leftovers || pairs.get(slotKey(l)) === slotKey(l.leftovers)) && (!l.leftoverOf || rest(l, l.leftoverOf)));
     }, "Reste ohne passendes Gericht"),
   /** Im Tagesdialog entfernte Plätze („Tag:Mahlzeit“, Tag ab Monatsbeginn): dort plant der Server nichts. */
   skipped: z.array(PlanSlot).max(MONTH_DAYS * 3).default([]),

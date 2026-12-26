@@ -548,6 +548,34 @@ describe("Abgleich: was vom Server kommt", () => {
     }
   });
 
+  it("übernimmt Reste, deren Gericht vor dem Plan liegt (V5.3 Teil 5), nur wenn sie dorthin passen", () => {
+    const s = base();
+    // „Neu planen“ am 27.11.: Die Reste vom Vorabend stehen an Tag 0 zu Mittag, das Gericht (Tag -1) nicht mehr im Plan.
+    const record = (rest: Record<string, unknown>) => {
+      const plan = monthPlan("2026-11-27");
+      const meals = [{ ...meal({ recipeId: "linsen_dal", day: 0, mealType: "lunch", portions: 2.4 }), ...rest }];
+      return [{ id: "plan", updatedAt: at(6000), data: { plan: { ...plan, weeks: [{ ...plan.weeks[0]!, meals }] }, recipes: [] } }];
+    };
+    const meal0 = (next: SyncedState) => next.plan!.weeks[0]!.meals[0]!;
+    const valid = applyRemote(s, "plan", record({ leftoverOf: { day: -1, mealType: "dinner", neu: 1 } }));
+    assert.deepEqual(meal0(valid).leftoverOf, { day: -1, mealType: "dinner" });
+    // Drei Tage davor geht noch, auch zu Mittag nach einem Frühstück.
+    assert.deepEqual(meal0(applyRemote(s, "plan", record({ leftoverOf: { day: -3, mealType: "breakfast" } }))).leftoverOf, { day: -3, mealType: "breakfast" });
+    for (const rest of [
+      { leftoverOf: { day: -4, mealType: "dinner" } },
+      { leftoverOf: { day: -1.5, mealType: "dinner" } },
+      { leftoverOf: { day: -1, mealType: "brunch" } },
+      { leftoverOf: "-1:dinner" },
+      { leftoverOf: { day: -1, mealType: "dinner" }, portions: 0 },
+      { leftoverOf: { day: -1, mealType: "dinner" }, leftovers: { day: 1, mealType: "lunch", portions: 2 } },
+    ]) {
+      const next = applyRemote(s, "plan", record(rest));
+      const label = JSON.stringify(rest);
+      assert.equal(next.plan?.weeks[0]?.meals.length, 1, label);
+      assert.ok(!("leftoverOf" in meal0(next)) && !("leftovers" in meal0(next)), label);
+    }
+  });
+
   it("prüft Einstellungen Feld für Feld", () => {
     const current = settings({ people: 2, language: "de", region: "AT" });
     const read = readSettings({ people: "viele", language: "kl", region: "AT", diet: "vegan", allergens: ["nuesse", 3], body: { sex: "w" }, neu: true }, current);

@@ -257,8 +257,10 @@ export const de = {
     leftoverOf: "🥡 Reste von {day}, {meal}",
     dayRemoveDoubled: "{name} – seine Reste ({day}, {meal}) entfallen mit. Die Einkaufsliste rechnet ohne dieses Gericht nach.",
     dayRemoveLeftovers: "Reste von {name} ({day}, {meal}) – dort kochst du dann nur für eine Mahlzeit. Die Einkaufsliste rechnet nach.",
+    dayRemoveLeftoversCooked: "Reste von {name} ({day}, {meal}) – das Gericht ist schon gekocht, die Einkaufsliste ändert sich nicht.",
     dayReplaceDoubled: "🍳 Das neue Gericht kochst du ebenfalls doppelt – für die Reste ({day}, {meal}).",
     dayReplaceLeftovers: "🥡 Statt der Reste: {name} ({day}, {meal}) kochst du dann nur für eine Mahlzeit.",
+    dayReplaceLeftoversCooked: "🥡 Statt der Reste: {name} ({day}, {meal}) ist schon gekocht – für das neue Gericht kauft die Einkaufsliste ein.",
   },
   recipes: {
     watchVideo: "▶ Video ansehen",

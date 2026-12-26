@@ -218,8 +218,9 @@ export interface PlannerInput {
   recipes: Recipe[];
   ingredients: Map<string, Ingredient>;
   /**
-   * Reste, deren Gericht in einer früheren Woche steht (planMonth): je Platz der Reste („Tag:Mahlzeit“, Tag wie bei
-   * `locked`) die Portionen, die das Gericht für sie gekocht hat. Ohne Angabe sind solche Reste ein eigenes Gericht.
+   * Reste, deren Gericht in einer früheren Woche bzw. vor dem Monat steht (planMonth, Backlog V5.3 Teil 5): je Platz der
+   * Reste („Tag:Mahlzeit“, Tag wie bei `locked`) die Portionen, die das Gericht für sie gekocht hat. Ohne Angabe sind
+   * solche Reste ein eigenes Gericht.
    */
   leftoverPortions?: Record<string, number>;
 }
@@ -402,8 +403,8 @@ function buildSlots(request: PlanRequest, recipes: Recipe[], ingredients: Map<st
 /**
  * Was ein fixiertes Gericht mit Resten zu tun hat (V5.3). Als Gericht eines gültigen Paars (planner/leftovers.ts) – oder
  * mit Resten nach dieser Woche (`leftovers.day` ab `request.days`; planMonth gibt sie nur mit, wenn die nächste Woche sie
- * fixiert hat) – kocht es für deren Personen mit. Als Reste eines Gerichts dieser Woche bzw. einer früheren
- * (`leftoverPortions`) kauft es nichts. Alles andere ist ein eigenes Gericht.
+ * fixiert hat) – kocht es für deren Personen mit. Als Reste eines Gerichts dieser Woche bzw. einer früheren oder von vor
+ * dem Monat (`leftoverPortions`) kauft es nichts. Alles andere ist ein eigenes Gericht.
  */
 function leftoverLink(
   lock: LockedMeal,

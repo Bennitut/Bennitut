@@ -161,6 +161,34 @@ describe("Planung", () => {
     }
   });
 
+  // V5.3 Teil 5: „Neu planen“ ab heute, gestern Abend doppelt gekocht – die Reste stehen heute Mittag.
+  const leftoversFromYesterday = { day: 0, mealType: "lunch", recipeId: "ofengemuese_feta", leftoverOf: { day: -1, mealType: "dinner", portions: 2.4 } };
+
+  it("plant Reste eines Gerichts von vor dem Plan mit den Portionen, die es für sie gekocht hat (V5.3 Teil 5)", async () => {
+    const res = await post("/api/plan", { ...basePlan, locked: [leftoversFromYesterday] });
+    expect(res.status).toBe(200);
+    const { plan } = await res.json();
+    const meals: { day: number; mealType: string; portions: number; leftoverOf?: unknown }[] = plan.weeks.flatMap((w: { meals: unknown[] }) => w.meals);
+    const rest = meals.find((m) => m.day === 0 && m.mealType === "lunch")!;
+    expect(rest).toMatchObject({ portions: 2.4, leftoverOf: { day: -1, mealType: "dinner" } });
+  });
+
+  it("lehnt Reste von vor dem Plan ohne Portionen, zu weit zurück oder neben Portionen im Plan ab", async () => {
+    const [dish, rest] = doubled as unknown as [Record<string, unknown>, Record<string, unknown>];
+    const before = leftoversFromYesterday;
+    for (const locked of [
+      [{ ...before, leftoverOf: { day: -1, mealType: "dinner" } }],
+      [{ ...before, leftoverOf: { day: -1, mealType: "dinner", portions: 0 } }],
+      [{ ...before, leftoverOf: { day: -1, mealType: "dinner", portions: "2" } }],
+      [{ ...before, leftoverOf: { day: -4, mealType: "dinner", portions: 2 } }],
+      [{ ...before, day: 3 }],
+      [{ ...before, leftovers: { day: 1, mealType: "lunch" } }],
+      [dish, { ...rest, leftoverOf: { day: 6, mealType: "dinner", portions: 2 } }],
+    ]) {
+      expect((await post("/api/plan", { ...basePlan, locked })).status, JSON.stringify(locked)).toBe(400);
+    }
+  });
+
   it("akzeptiert eigene Rezepte mit Foto und Videolink", async () => {
     const withMedia = {
       ...ownRecipe,

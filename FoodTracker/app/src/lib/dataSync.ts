@@ -454,7 +454,8 @@ function readSlot(raw: unknown): { day: number; mealType: MealType } | null {
  * Doppelt gekochte Gerichte und ihre Reste (`PlannedMeal.leftovers` bzw. `leftoverOf`, V5.3) von einem anderen Gerät:
  * nur als gültiges Paar – beide im Plan, sie zeigen aufeinander, dasselbe Rezept, die Reste passen (lib/leftovers.ts) und
  * kommen mit einer Menge über 0. Sonst fallen beide Angaben weg: Dann ist jedes ein eigenes Gericht wie in älteren
- * Plänen, statt dass Reste nichts einkaufen, für die kein Gericht kocht.
+ * Plänen, statt dass Reste nichts einkaufen, für die kein Gericht kocht. Reste, deren Gericht vor dem Plan liegt (V5.3
+ * Teil 5: Tag < 0, schon gekocht), nur mit Portionen über 0 und wenn sie dorthin passen.
  */
 function readLeftovers<W extends { meals: Record<string, unknown>[] }>(weeks: W[]): W[] {
   const meals = weeks.flatMap((w) => w.meals);
@@ -471,6 +472,13 @@ function readLeftovers<W extends { meals: Record<string, unknown>[] }>(weeks: W[
     const back = rest ? readSlot(rest.leftoverOf) : null;
     if (!rest || !back || "leftovers" in rest || key(back) !== key(own) || rest.recipeId !== source.recipeId || !leftoverFits(own, target)) continue;
     links.set(source, { leftovers: { ...target, portions } });
+    links.set(rest, { leftoverOf: back });
+  }
+  for (const rest of meals) {
+    const own = readSlot(rest);
+    const raw = rest.leftoverOf;
+    const back = isObject(raw) && Number.isInteger(raw.day) && (raw.day as number) < 0 && MEAL_TYPES.includes(raw.mealType as MealType) ? { day: raw.day as number, mealType: raw.mealType as MealType } : null;
+    if (!own || !back || links.has(rest) || "leftovers" in rest || !isNumber(rest.portions) || rest.portions <= 0 || !leftoverFits(back, own)) continue;
     links.set(rest, { leftoverOf: back });
   }
   return weeks.map((w) => ({

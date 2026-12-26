@@ -414,6 +414,75 @@ describe("Reste einplanen (V5.3 Teil 4)", () => {
   }, 30_000);
 });
 
+describe("Reste eines Gerichts vor dem Plan (V5.3 Teil 5)", () => {
+  type Slot = { day: number; mealType: MealType };
+  const LUNCH: Slot = { day: 0, mealType: "lunch" };
+  const YESTERDAY: Slot = { day: -1, mealType: "dinner" };
+  const noFeta = { excludeIngredients: ["feta"] };
+  /** Reste von gestern Abend heute Mittag; `portions`: so viel hat das Gericht für sie gekocht. */
+  const rest = (leftoverOf: LockedMeal["leftoverOf"], extra: Partial<LockedMeal> = {}): LockedMeal => ({ ...LUNCH, recipeId: "ofengemuese_feta", leftoverOf, ...extra });
+  const at = (p: MonthPlan, slot: Slot) => p.weeks.flatMap((w) => w.meals).find((m) => m.day === slot.day && m.mealType === slot.mealType)!;
+  const fetaIn = (p: MonthPlan) => p.weeks[0]!.shoppingList.find((s) => s.ingredientId === "feta");
+  const kcal = recipeNutrients(RECIPES.find((r) => r.id === "ofengemuese_feta")!, ingredientById).kcal;
+
+  it("„Neu planen“ ab heute: Die Reste von gestern Abend kaufen nichts ein und haben, was das Gericht für sie gekocht hat", () => {
+    const result = month({ ...noFeta, locked: [rest({ ...YESTERDAY, portions: 2.4 })] });
+    const meal = at(result, LUNCH);
+    expect(meal).toMatchObject({ recipeId: "ofengemuese_feta", locked: true, extras: [], portions: 2.4 });
+    expect(meal.leftoverOf).toEqual(YESTERDAY);
+    expect(meal.leftovers).toBeUndefined();
+    expect(fetaIn(result)).toBeUndefined();
+    // 2,4 Portionen für zwei Personen: je Person 1,2 – die Kalorien je Portion passen dazu.
+    expect(Math.abs(meal.nutrientsPerPortion.kcal - kcal * 1.2)).toBeLessThanOrEqual(1);
+  }, 30_000);
+
+  it("Gäste bei den Resten: Es bleibt, was gekocht ist – die Portion je Person wird kleiner", () => {
+    const result = month({ ...noFeta, locked: [rest({ ...YESTERDAY, portions: 2 })], slotPeople: { "0:lunch": 4 } });
+    const meal = at(result, LUNCH);
+    expect(meal.portions).toBe(2);
+    expect(Math.abs(meal.nutrientsPerPortion.kcal - kcal * 0.5)).toBeLessThanOrEqual(1);
+    expect(fetaIn(result)).toBeUndefined();
+  }, 30_000);
+
+  it("bis drei Tage danach, auch für ein Frühstück, das der Fragebogen nicht plant", () => {
+    const result = month({
+      ...noFeta,
+      mealTypes: ["lunch", "dinner"],
+      locked: [rest({ day: -1, mealType: "dinner", portions: 2 }, { day: 2, mealType: "breakfast" })],
+    });
+    expect(at(result, { day: 2, mealType: "breakfast" })).toMatchObject({ portions: 2, leftoverOf: { day: -1, mealType: "dinner" } });
+    expect(fetaIn(result)).toBeUndefined();
+  }, 30_000);
+
+  it("ohne Portionen, zu weit zurück, zugleich doppelt gekocht oder mit Gericht im Plan: ein eigenes Gericht", () => {
+    for (const lock of [
+      rest(YESTERDAY),
+      rest({ ...YESTERDAY, portions: 0 }),
+      rest({ day: -4, mealType: "dinner", portions: 2 }),
+      rest({ day: -1, mealType: "dinner", portions: 2 }, { day: 3 }),
+      rest({ ...YESTERDAY, portions: 2 }, { leftovers: { day: 1, mealType: "lunch" } }),
+    ]) {
+      const result = month({ ...noFeta, locked: [lock] });
+      const meal = at(result, lock);
+      expect(meal.recipeId, JSON.stringify(lock)).toBe("ofengemuese_feta");
+      expect(meal.leftoverOf, JSON.stringify(lock)).toBeUndefined();
+      expect(fetaIn(result)!.needed, JSON.stringify(lock)).toBe(Math.round(100 * meal.portions * 10) / 10);
+    }
+  }, 60_000);
+
+  it("Portionen bei Resten eines Gerichts im Plan zählen nicht: Dort kocht das Gericht", () => {
+    const SUN: Slot = { day: 6, mealType: "dinner" };
+    const MON: Slot = { day: 7, mealType: "lunch" };
+    const locked: LockedMeal[] = [
+      { ...SUN, recipeId: "ofengemuese_feta", leftovers: MON },
+      { ...MON, recipeId: "ofengemuese_feta", leftoverOf: { ...SUN, portions: 9 } },
+    ];
+    const result = month({ ...noFeta, locked });
+    expect(at(result, MON).portions).toBe(at(result, SUN).leftovers!.portions);
+    expect(at(result, MON).portions).not.toBe(9);
+  }, 30_000);
+});
+
 describe("Katalog-Medien", () => {
   it("hat zu jedem Rezept eine Küche und gültige Links zu Foto und Video", () => {
     for (const r of RECIPES) {

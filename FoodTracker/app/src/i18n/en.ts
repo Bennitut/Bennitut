@@ -257,8 +257,10 @@ export const en: Dictionary = {
     leftoverOf: "🥡 Leftovers from {day}, {meal}",
     dayRemoveDoubled: "{name} – its leftovers ({day}, {meal}) are removed too. The shopping list is recalculated without this dish.",
     dayRemoveLeftovers: "Leftovers of {name} ({day}, {meal}) – you'll then cook it for one meal only. The shopping list adjusts.",
+    dayRemoveLeftoversCooked: "Leftovers of {name} ({day}, {meal}) – the dish is already cooked, so the shopping list stays the same.",
     dayReplaceDoubled: "🍳 You'll cook the new dish double as well – for the leftovers ({day}, {meal}).",
     dayReplaceLeftovers: "🥡 Instead of the leftovers: you'll then cook {name} ({day}, {meal}) for one meal only.",
+    dayReplaceLeftoversCooked: "🥡 Instead of the leftovers: {name} ({day}, {meal}) is already cooked – the shopping list adds what the new dish needs.",
   },
   recipes: {
     watchVideo: "▶ Watch video",

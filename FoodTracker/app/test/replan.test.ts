@@ -361,13 +361,81 @@ describe("Doppelt gekochte Gerichte und ihre Reste (V5.3)", () => {
     assert.deepEqual(replan.locked, [...paired({ day: 2, mealType: "dinner" }, { day: 3, mealType: "lunch" }), { day: 8, mealType: "breakfast", recipeId: "porridge" }]);
   });
 
-  it("„Neu planen“, nachdem das Gericht vorbei ist: Der Platz der Reste ist frei – außer sie sind schon gegessen", () => {
+  // V5.3 Teil 5: Beginnt „Neu planen“ heute, liegt ein Gericht von gestern vor dem Plan – seine Reste bleiben Reste.
+  const yesterdaysRest = (portions = 2): LockedMeal => ({ day: 0, mealType: "lunch", recipeId: "lasagne", leftoverOf: { day: -1, mealType: "dinner", portions } });
+
+  it("„Neu planen“, nachdem das Gericht vorbei ist: Die Reste bleiben Reste – mit dem, was es für sie gekocht hat", () => {
     const today = addDays(START, 5);
-    const open = prepareReplan({ plan, fromWeek: 0, mealTypes: MEALS, today, eaten: [], hasRecipe: known });
-    assert.deepEqual(open.locked, [{ day: 5, mealType: "breakfast", recipeId: "porridge" }]);
-    const eaten = prepareReplan({ plan, fromWeek: 0, mealTypes: MEALS, today, eaten: ["5:lunch"], hasRecipe: known });
-    assert.deepEqual(eaten.locked, [{ day: 0, mealType: "lunch", recipeId: "lasagne" }, { day: 5, mealType: "breakfast", recipeId: "porridge" }]);
-    assert.deepEqual(eaten.kept, ["0:lunch"]);
+    for (const eaten of [[], ["4:dinner"], ["5:lunch"]]) {
+      const replan = prepareReplan({ plan, fromWeek: 0, mealTypes: MEALS, today, eaten, hasRecipe: known });
+      assert.equal(replan.startDate, today);
+      assert.deepEqual(replan.locked, [yesterdaysRest(), { day: 5, mealType: "breakfast", recipeId: "porridge" }], `gegessen: ${eaten.join()}`);
+      assert.deepEqual(replan.kept, [], "die Reste behalten ihr 🔒");
+    }
+    // Gäste bei den Resten: Das Gericht hat für sie mitgekocht – so viel bleibt.
+    const guests = monthPlan([{ ...dish(4, "dinner", FRI), leftovers: { ...FRI, portions: 4 } }, { ...rest(5, "lunch", THU), portions: 4 }]);
+    assert.deepEqual(prepareReplan({ plan: guests, fromWeek: 0, mealTypes: MEALS, today, eaten: [], hasRecipe: known }).locked, [yesterdaysRest(4)]);
+  });
+
+  it("Reste bis drei Tage nach dem Gericht; Paare des Planers ohne 🔒", () => {
+    const SAT = { day: 6, mealType: "dinner" as const };
+    const later = monthPlan([dish(4, "dinner", SAT), rest(6, "dinner", THU)]);
+    const replan = prepareReplan({ plan: later, fromWeek: 0, mealTypes: MEALS, today: addDays(START, 6), eaten: [], hasRecipe: known });
+    assert.deepEqual(replan.locked, [{ day: 0, mealType: "dinner", recipeId: "lasagne", leftoverOf: { day: -2, mealType: "dinner", portions: 2 } }]);
+    const auto = monthPlan([{ ...dish(4, "dinner", FRI), locked: false }, { ...rest(5, "lunch", THU), locked: false }]);
+    const free = prepareReplan({ plan: auto, fromWeek: 0, mealTypes: MEALS, today: addDays(START, 5), eaten: [], hasRecipe: known });
+    assert.deepEqual(free.locked, [yesterdaysRest()]);
+    assert.deepEqual(free.kept, ["0:lunch"]);
+  });
+
+  it("Reste, deren Gericht schon vor dem Plan lag: bleiben, bis ihr Tag vorbei ist", () => {
+    const today = addDays(START, 5);
+    // Reste heute Mittag von gestern Abend (mit 🔒) und morgen Mittag von vorgestern Abend (vom Planer, ohne 🔒).
+    const replanned: MonthPlan = {
+      ...monthPlan([{ ...rest(0, "lunch", { day: -1, mealType: "dinner" }), portions: 3 }, { ...rest(1, "lunch", { day: -2, mealType: "dinner" }), locked: false }], today),
+      mealTypes: MEALS,
+    };
+    const tomorrow = (day: number): LockedMeal => ({ day: day + 1, mealType: "lunch", recipeId: "lasagne", leftoverOf: { day: day - 2, mealType: "dinner", portions: 2 } });
+    // Noch einmal „Neu planen“ am selben Tag und „Rest der Woche neu berechnen“: Beide Reste bleiben, wo sie sind.
+    for (const keepStart of [false, true]) {
+      const again = prepareReplan({ plan: replanned, fromWeek: 0, keepStart, mealTypes: MEALS, today, eaten: [], hasRecipe: known });
+      assert.deepEqual(again.locked, [yesterdaysRest(3), tomorrow(0)]);
+      assert.deepEqual(again.kept, ["1:lunch"]);
+    }
+    // Am nächsten Tag: Die Reste von heute sind vorbei, die übrigen liegen jetzt drei Tage nach ihrem Gericht.
+    const next = prepareReplan({ plan: replanned, fromWeek: 0, mealTypes: MEALS, today: addDays(today, 1), eaten: [], hasRecipe: known });
+    assert.deepEqual(next.locked, [tomorrow(-1)]);
+    assert.deepEqual(next.kept, ["0:lunch"]);
+  });
+
+  it("Getauschte Reste, Mahlzeit nicht mehr im Fragebogen, gelöschtes Rezept: Der Platz ist frei", () => {
+    const today = addDays(START, 5);
+    const swapped = { day: 0, mealType: "lunch" as const, recipeId: "curry" };
+    const replanned: MonthPlan = { ...monthPlan([{ ...rest(0, "lunch", { day: -1, mealType: "dinner" }) }], today), mealTypes: MEALS };
+    assert.deepEqual(prepareReplan({ plan: replanned, fromWeek: 0, swapped, mealTypes: MEALS, today, eaten: [], hasRecipe: known }).locked, [swapped]);
+    for (const p of [plan, replanned]) {
+      assert.deepEqual(prepareReplan({ plan: p, fromWeek: 0, mealTypes: ["breakfast", "dinner"], today, eaten: [], hasRecipe: known }).locked.filter((l) => l.recipeId === "lasagne"), []);
+      assert.deepEqual(prepareReplan({ plan: p, fromWeek: 0, mealTypes: MEALS, today, eaten: [], hasRecipe: (id) => id !== "lasagne" }).locked.filter((l) => l.recipeId === "lasagne"), []);
+    }
+  });
+
+  it("Reste, die nicht zu ihrem Gericht passen, sind wie bisher ein eigenes Gericht", () => {
+    const today = addDays(START, 5);
+    const odd = monthPlan([
+      // Das Gericht kocht für einen anderen Platz, hat ein anderes Rezept bzw. die Reste lägen vier Tage danach.
+      dish(4, "dinner", { day: 5, mealType: "dinner" }),
+      rest(5, "lunch", THU),
+      { ...dish(3, "dinner", { day: 6, mealType: "lunch" }), recipeId: "curry" },
+      rest(6, "lunch", { day: 3, mealType: "dinner" }),
+      dish(1, "dinner", { day: 5, mealType: "breakfast" }),
+      rest(5, "breakfast", { day: 1, mealType: "dinner" }),
+    ]);
+    const replan = prepareReplan({ plan: odd, fromWeek: 0, mealTypes: MEALS, today, eaten: ["5:breakfast"], hasRecipe: known });
+    // Nur gegessen bleibt eines – als eigenes Gericht ohne 🔒.
+    assert.deepEqual(replan.locked, [{ day: 0, mealType: "breakfast", recipeId: "lasagne" }]);
+    assert.deepEqual(replan.kept, ["0:breakfast"]);
+    const replanned: MonthPlan = { ...monthPlan([{ ...rest(0, "lunch", { day: -4, mealType: "dinner" }) }, { ...rest(1, "lunch", { day: -1, mealType: "dinner" }), portions: 0 }], today), mealTypes: MEALS };
+    assert.deepEqual(prepareReplan({ plan: replanned, fromWeek: 0, mealTypes: MEALS, today, eaten: [], hasRecipe: known }).locked, []);
   });
 
   it("Tauschen des Gerichts: Das neue Rezept kommt an seinen Platz, der Platz der Reste ist frei", () => {

@@ -1,6 +1,6 @@
 import { MONTH_DAYS } from "./catalog";
 import { daysBetween } from "./dates";
-import { leftoverFits } from "./leftovers";
+import { leftoverFits, leftoversBeforePlan } from "./leftovers";
 import { MAX_MEAL_PEOPLE, type LockedMeal, type MealType, type MonthPlan, type PlannedMeal, type WeekPlan } from "./types";
 
 /** Platz eines Gerichts im Plan („Tag:Mahlzeit“, Tag ab Planbeginn) – so stehen Gegessenes und Fixiertes im Store. */
@@ -50,10 +50,15 @@ export interface Replan {
  *   `leftoverOf`), wenn beide im neuen Plan noch da sind, aufeinander zeigen und eines von beiden bleibt (fixiert, vorbei
  *   oder gegessen) – auch über eine Wochengrenze und an ihren Kalendertagen, wenn der Plan heute beginnt. Paare, die der
  *   Planer mit „Reste einplanen“ selbst bildet (V5.3 Teil 4), haben kein 🔒: Ist das Gericht schon vorbei oder gegessen,
- *   bleiben seine Reste bei ihm (beide ohne 🔒); kommen beide noch, plant er sie neu. Fällt eines von beiden weg (vorbei,
- *   getauscht, Mahlzeit nicht mehr im Fragebogen), plant der Planer den anderen Platz wie üblich: Das Gericht bleibt
+ *   bleiben seine Reste bei ihm (beide ohne 🔒); kommen beide noch, plant er sie neu. Fällt eines von beiden weg
+ *   (getauscht, Mahlzeit nicht mehr im Fragebogen), plant der Planer den anderen Platz wie üblich: Das Gericht bleibt
  *   fixiert und kocht nur für sich; Reste waren nur wegen ihres Gerichts fixiert – ihr Platz ist frei, außer er ist vorbei
  *   oder gegessen (dann bleibt das Gericht ohne 🔒).
+ * - Beginnt „Neu planen“ heute und liegt das Gericht davor (gestern bzw. bis drei Tage davor, V5.3 Teil 5), ist es
+ *   gekocht – mit oder ohne Haken „Gegessen“, wie alles Vergangene im Plan: Seine Reste bleiben Reste, mit den Portionen,
+ *   die es für sie gekocht hat (`LockedMeal.leftoverOf.portions`, Tag des Gerichts vor dem Plan), und kaufen nichts ein.
+ *   Ebenso Reste, deren Gericht schon vor dem bisherigen Plan lag (lib/leftovers.ts `leftoversBeforePlan`). Ihr 🔒
+ *   behalten sie, wie sie es hatten. Wer nicht gekocht hat, ersetzt sie im Tagesdialog oder tauscht sie.
  */
 export function prepareReplan({
   plan,
@@ -103,6 +108,20 @@ export function prepareReplan({
     .filter((m) => inMonth(m.day - shift));
   const stays = (m: PlannedMeal) => m.locked || isKept(m);
   const bySlot = new Map(candidates.map((m) => [mealKey(m), m]));
+  const oldSlots = new Map(plan.weeks.flatMap((w) => w.meals).map((m) => [mealKey(m), m]));
+  /**
+   * Reste, deren Gericht vor dem neuen Plan liegt (V5.3 Teil 5): die Portionen, die es für sie gekocht hat – aus dem
+   * bisherigen Plan nur, wenn es mit demselben Rezept auf sie zeigt und sie dorthin passen. Sonst undefined.
+   */
+  const cookedBefore = (m: PlannedMeal): number | undefined => {
+    const of = m.leftoverOf;
+    if (!of || of.day - shift >= 0 || !hasRecipe(m.recipeId)) return undefined;
+    if (of.day < 0) return leftoversBeforePlan(m) ? m.portions : undefined;
+    const source = oldSlots.get(mealKey(of));
+    const target = source?.leftovers;
+    if (!source || !target || source.leftoverOf || m.leftovers || source.recipeId !== m.recipeId || mealKey(target) !== mealKey(m)) return undefined;
+    return leftoverFits(source, m) && target.portions > 0 ? target.portions : undefined;
+  };
   /**
    * Das andere Gericht eines Paars aus Gericht und Resten – nur, wenn beide noch da sind, aufeinander zeigen und eines von
    * beiden bleibt (fixiert, vorbei oder gegessen): Dann bleibt das andere bei ihm. Paare des Planers („Reste einplanen“,
@@ -117,6 +136,11 @@ export function prepareReplan({
     return linked && leftoverFits(source, rest) ? other : undefined;
   };
   const fixed = candidates.flatMap((m) => {
+    const cooked = cookedBefore(m);
+    if (cooked !== undefined) {
+      const rest: LockedMeal = { ...shifted(m), recipeId: m.recipeId, leftoverOf: { ...shifted(m.leftoverOf!), portions: cooked } };
+      return [{ meal: rest, kept: !m.locked }];
+    }
     const paired = partner(m) !== undefined;
     // Reste ohne ihr Gericht: wie ein Gericht ohne 🔒 – sie bleiben nur, wenn sie vorbei oder gegessen sind.
     const alone = !paired && m.leftoverOf !== undefined;

@@ -257,8 +257,10 @@ export const fr: Dictionary = {
     leftoverOf: "🥡 Restes du repas : {day}, {meal}",
     dayRemoveDoubled: "{name} – ses restes ({day}, {meal}) sont retirés aussi. La liste de courses est recalculée sans ce plat.",
     dayRemoveLeftovers: "Restes de {name} ({day}, {meal}) – vous ne le cuisinerez alors que pour un repas. La liste de courses s'ajuste.",
+    dayRemoveLeftoversCooked: "Restes de {name} ({day}, {meal}) – le plat est déjà cuisiné, la liste de courses ne change pas.",
     dayReplaceDoubled: "🍳 Vous cuisinerez aussi le nouveau plat en double – pour les restes ({day}, {meal}).",
     dayReplaceLeftovers: "🥡 À la place des restes : vous ne cuisinerez alors {name} ({day}, {meal}) que pour un repas.",
+    dayReplaceLeftoversCooked: "🥡 À la place des restes : {name} ({day}, {meal}) est déjà cuisiné – la liste de courses ajoute ce qu'il faut pour le nouveau plat.",
   },
   recipes: {
     watchVideo: "▶ Voir la vidéo",

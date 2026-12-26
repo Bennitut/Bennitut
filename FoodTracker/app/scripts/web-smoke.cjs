@@ -22,7 +22,9 @@
 //                                     # ins Tagebuch), „Reste einplanen“ (Fragebogen mit Hinweisen, Zeile im Profil,
 //                                     # Speichern lässt den Plan, „Neu planen“ kocht Abendessen für das Mittagessen am
 //                                     # nächsten Tag mit, Reste im Plan und unter „Heute“, Tauschen am Tag danach lässt
-//                                     # sie stehen), „Was kann ich damit kochen?“ (Abschnitte, Wege dorthin, leerer
+//                                     # sie stehen, „Neu planen“ am Tag danach behält sie als Reste von gestern samt
+//                                     # Rückfrage und Hinweis „schon gekocht“), „Was kann ich damit kochen?“
+//                                     # (Abschnitte, Wege dorthin, leerer
 //                                     # Vorrat) mit „📅 Einplanen“ (Tag und Mahlzeit, Warnung bei bald Ablaufendem, die
 //                                     # Einkaufsliste rechnet nach, „Im Plan ansehen“; Vorrat, der erst nach dem Planen
 //                                     # dazukam, kauft sie nicht noch einmal – auch nach „Rest der Woche neu
@@ -1498,6 +1500,78 @@ async function main() {
     await next.getByText(restOf, { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
     console.log(
       `Reste einplanen: im Fragebogen standardmäßig aus, Satz dazu, Hinweis ohne Mittag- bzw. Abendessen und zu „Neu planen“, im Profil „aus“ bzw. „an“; Speichern lässt den Plan, „Neu planen“ (${seconds} s) kocht ${dinners.length} Abendessen für das Mittagessen am nächsten Tag mit, alle ohne 🔒; Plan mit „🍳 Doppelt gekocht“ und „🥡 Reste von …“, am Tag danach die Reste unter „Heute“; Tauschen des Abendessens dort („${target.recipeName}“) lässt die Reste von gestern („${first.recipeName}“) stehen; Kontrast hell und dunkel.`,
+    );
+
+    // „Neu planen“ am Tag danach (V5.3 Teil 5): Der neue Plan beginnt heute, das Abendessen von gestern liegt davor – seine
+    // Reste bleiben Reste (ohne 🔒, mit den Portionen, die es für sie gekocht hat, Tag des Gerichts -1) statt eines neuen
+    // Gerichts mit Einkauf. Im Plan, unter „Heute“ und im Tagesdialog „🥡 Reste von …“; die Rückfrage beim Entfernen und der
+    // Hinweis beim Ersetzen sagen, dass das Gericht schon gekocht ist (beides abgebrochen, der Plan bleibt).
+    const replanStarted = Date.now();
+    await next.getByRole("button", { name: "Neu planen", exact: true }).filter({ visible: true }).click();
+    await next.waitForFunction((old) => JSON.stringify(JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan) !== old, JSON.stringify(swapped.plan), { timeout: 60_000 });
+    await next.getByRole("button", { name: "Neu planen", exact: true }).filter({ visible: true }).waitFor({ timeout: 60_000 });
+    const replanSeconds = ((Date.now() - replanStarted) / 1000).toFixed(1);
+    const replanned = await next.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const shiftDays = first.day + 1;
+    const restToday = at(replanned, 0, "lunch");
+    const expectedStart = await next.evaluate(
+      ([start, n]) => {
+        const [y, m, d] = start.split("-").map(Number);
+        const date = new Date(y, m - 1, d + n);
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      },
+      [planned.plan.startDate, shiftDays],
+    );
+    if (replanned.plan.startDate !== expectedStart) throw new Error(`neuer Plan ab ${replanned.plan.startDate} statt ${expectedStart}`);
+    const restOk =
+      restToday?.recipeId === first.recipeId &&
+      JSON.stringify(restToday.leftoverOf) === JSON.stringify({ day: -1, mealType: "dinner" }) &&
+      restToday.portions === first.leftovers.portions &&
+      !restToday.locked &&
+      !restToday.leftovers &&
+      restToday.extras.length === 0;
+    if (!restOk) throw new Error(`nach „Neu planen“ am Tag danach steht mittags ${JSON.stringify(restToday)} statt der Reste von „${first.recipeName}“`);
+    await next.getByText(restOf, { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+    if (screens) {
+      await next.getByText(restOf, { exact: true }).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await next.waitForTimeout(300);
+      await next.screenshot({ path: path.join(screens, "42-reste-nach-neu-planen-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    // Tagesdialog von heute: Entfernen fragt nach (abgebrochen), Ersetzen zeigt den Hinweis (zurück); der Plan bleibt.
+    const order = ["breakfast", "lunch", "dinner"];
+    const todayMeals = meals(replanned)
+      .filter((m) => m.day === 0)
+      .sort((a, b) => order.indexOf(a.mealType) - order.indexOf(b.mealType));
+    const lunchIndex = todayMeals.findIndex((m) => m.mealType === "lunch");
+    const dialog = next.getByRole("dialog");
+    await next.getByRole("button", { name: /✏️ Ändern$/ }).first().click();
+    await dialog.getByText(restOf, { exact: true }).waitFor({ timeout: 5_000 });
+    const COOKED_REMOVE = `Reste von ${first.recipeName} (${cookDay}, Abendessen) – das Gericht ist schon gekocht, die Einkaufsliste ändert sich nicht.`;
+    let asked = "";
+    next.once("dialog", (d) => {
+      asked = d.message();
+      d.dismiss();
+    });
+    await dialog.getByRole("button", { name: "🗑️ Entfernen", exact: true }).nth(lunchIndex).click();
+    await next.waitForTimeout(500);
+    if (!asked.includes(COOKED_REMOVE)) throw new Error(`Rückfrage beim Entfernen der Reste: „${asked}“`);
+    await dialog.getByRole("button", { name: "⇄ Ersetzen", exact: true }).nth(lunchIndex).click();
+    const COOKED_REPLACE = `🥡 Statt der Reste: ${first.recipeName} (${cookDay}, Abendessen) ist schon gekocht – für das neue Gericht kauft die Einkaufsliste ein.`;
+    await dialog.getByText(COOKED_REPLACE, { exact: true }).waitFor({ timeout: 5_000 });
+    for (const [scheme, file] of [["light", null], ["dark", "43-reste-ersetzen-dunkel.jpg"]]) {
+      await next.emulateMedia({ colorScheme: scheme });
+      await next.waitForTimeout(400);
+      for (const low of (await next.evaluate(contrastScan)).low) failures.push(`Reste nach „Neu planen“ ${scheme}: Kontrast ${low}`);
+      if (screens && file) await next.screenshot({ path: path.join(screens, file), type: "jpeg", quality: 75 });
+    }
+    await next.emulateMedia({ colorScheme: "light" });
+    await dialog.getByRole("button", { name: "Zurück", exact: true }).filter({ visible: true }).first().click();
+    const unchanged = await next.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    if (JSON.stringify(unchanged.plan) !== JSON.stringify(replanned.plan)) throw new Error("Abbrechen bzw. Zurück im Tagesdialog hat den Plan geändert");
+    await next.goto(site + "/", { waitUntil: "networkidle" });
+    await next.getByText(restOf, { exact: true }).filter({ visible: true }).waitFor({ timeout: 10_000 });
+    console.log(
+      `Reste nach „Neu planen“: am Tag danach (${replanSeconds} s) beginnt der Plan heute, mittags bleiben die Reste von „${first.recipeName}“ (${restToday.portions} Portionen, Gericht an Tag -1, ohne 🔒) statt eines neuen Gerichts; „🥡 Reste von ${cookDay}, Abendessen“ im Plan, unter „Heute“ und im Tagesdialog, Rückfrage beim Entfernen und Hinweis beim Ersetzen „schon gekocht“; Kontrast hell und dunkel.`,
     );
     await rest.close();
   } catch (e) {

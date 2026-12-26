@@ -10,7 +10,8 @@ import { planMeals } from "./zeroWastePlanner.js";
  *
  * Doppelt gekochte Gerichte (Backlog V5.3) dürfen ihre Reste in der nächsten Woche haben: Das Gericht kauft in seiner
  * Woche für beide ein, die Reste kaufen in ihrer nichts und bekommen, was es für sie gekocht hat – auch wenn seine Woche
- * schon geplant war und bleibt (`keepWeeks`).
+ * schon geplant war und bleibt (`keepWeeks`). Ebenso Reste eines Gerichts von vor dem Monat (V5.3 Teil 5, etwa gestern
+ * gekocht und „Neu planen“ ab heute): Sie bekommen die Portionen, die es laut `LockedMeal.leftoverOf.portions` gekocht hat.
  */
 export const MONTH_WEEKS = [7, 7, 8, 8];
 export const MONTH_DAYS = MONTH_WEEKS.reduce((a, b) => a + b, 0);
@@ -63,8 +64,9 @@ export function planMonth({ request, recipes, ingredients, startDate, keepWeeks 
           if (leftovers.day >= startDay + days && people !== undefined) slotPeople[slotKey(shift(leftovers))] = people;
         }
         if (leftoverOf && leftoverOf.day >= startDay && pairs.get(slotKey(leftoverOf)) === slotKey(l)) meal.leftoverOf = shift(leftoverOf);
-        // Reste eines Gerichts aus einer früheren Woche (geplant oder behalten): so viel, wie es für sie kocht.
-        const cooked = leftoverOf && leftoverOf.day < startDay ? cookedFor(weeks, leftoverOf, l) : undefined;
+        // Reste eines Gerichts aus einer früheren Woche (geplant oder behalten) bzw. von vor dem Monat: so viel, wie es für
+        // sie kocht bzw. gekocht hat.
+        const cooked = !leftoverOf || leftoverOf.day >= startDay ? undefined : leftoverOf.day < 0 ? cookedBefore(leftoverOf, l) : cookedFor(weeks, leftoverOf, l);
         if (cooked !== undefined) {
           meal.leftoverOf = shift(leftoverOf!);
           leftoverPortions[slotKey(meal)] = cooked;
@@ -148,6 +150,17 @@ function cookedFor(weeks: WeekPlan[], source: MealSlot, rest: LockedMeal): numbe
   if (!meal || !target || meal.leftoverOf || meal.recipeId !== rest.recipeId || rest.leftovers) return undefined;
   if (slotKey(target) !== slotKey(rest) || !leftoverFits(source, rest) || !(target.portions > 0)) return undefined;
   return target.portions;
+}
+
+/**
+ * Portionen, die ein Gericht von vor dem Monat (`source.day` < 0, V5.3 Teil 5) für die Reste `rest` gekocht hat – nur mit
+ * einer Angabe über 0 und wenn die Reste dorthin passen; sonst sind sie ein eigenes Gericht. Das Gericht selbst steht
+ * nicht im Plan und kauft nichts mehr ein: Gekocht ist es schon.
+ */
+function cookedBefore(source: NonNullable<LockedMeal["leftoverOf"]>, rest: LockedMeal): number | undefined {
+  const { portions } = source;
+  if (rest.leftovers || portions === undefined || !(portions > 0) || !leftoverFits(source, rest)) return undefined;
+  return portions;
 }
 
 /** „Tag:Mahlzeit“ wie in `MonthPlan.skipped`. */

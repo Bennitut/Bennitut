@@ -1,5 +1,5 @@
 import { MAX_PORTION, MIN_PORTION, keepsAfterPlan, planMonth, weekOfDay, type PlanRequest } from "./catalog";
-import { cookedPortions, leftoverFits } from "./leftovers";
+import { cookedPortions, leftoverFits, leftoversBeforePlan } from "./leftovers";
 import { recipeNutrients } from "./nutrition";
 import { finishReplan, mealKey, prepareReplan } from "./replan";
 import {
@@ -116,7 +116,9 @@ export function addMeal(plan: MonthPlan, slot: MealSlot, recipe: Recipe, ctx: Da
  * der Plan die Zahl für eines, das dort hinzukommt. Die Zahl, für die die Woche geplant ist (`basePeople`), nimmt den
  * Platz wieder heraus. Was das Gericht aus Vorrat nimmt, den der Plan nicht kennt (`fromStock`), bleibt höchstens sein
  * neuer Bedarf – mit mehr Personen kauft die Liste den Rest. Stehen am Platz Reste (Backlog V5.3), kocht das Gericht, von
- * dem sie sind, für die neue Zahl mit; Gäste bei einem doppelt gekochten Gericht ändern seine Reste nicht.
+ * dem sie sind, für die neue Zahl mit; Gäste bei einem doppelt gekochten Gericht ändern seine Reste nicht. Liegt das
+ * Gericht vor dem Plan (V5.3 Teil 5), ist es schon gekocht: Alle am Platz teilen sich seine Reste, die Portion je Person
+ * ändert sich – wie im Planer.
  */
 export function setMealPeople(plan: MonthPlan, slot: MealSlot, people: number, ctx: DayEditContext): DayEditResult {
   const w = weekIndex(plan, slot.day);
@@ -134,7 +136,10 @@ export function setMealPeople(plan: MonthPlan, slot: MealSlot, people: number, c
   if (old && recipe && people !== current) {
     const factor = old.portions / current;
     const portions = round3(factor * people);
-    if (old.leftoverOf) {
+    if (leftoversBeforePlan(old)) {
+      // Das Gericht liegt vor dem Plan und ist gekocht (V5.3 Teil 5): Alle teilen sich, was es für die Reste gekocht hat.
+      setSlot(plan, changes, slot, { ...old, nutrientsPerPortion: roundNutrients(recipeNutrients(recipe, ctx.ingredients), old.portions / people) }, ctx.recipe);
+    } else if (old.leftoverOf) {
       setSlot(plan, changes, slot, { ...old, portions }, ctx.recipe);
       const source = linkedSource(plan, old);
       if (source?.leftovers) setSlot(plan, changes, source, { ...source, leftovers: { ...source.leftovers, portions } }, ctx.recipe);
@@ -309,6 +314,8 @@ export function leftoverLink(plan: MonthPlan, meal: PlannedMeal): LeftoverLink |
   }
   const source = linkedSource(plan, meal);
   if (meal.leftoverOf && source?.recipeId === meal.recipeId) return { kind: "leftoverOf", day: source.day, mealType: source.mealType };
+  // Das Gericht liegt vor dem Plan (V5.3 Teil 5): Tag vor dem Plan (< 0) und Mahlzeit, gekocht ist es schon.
+  if (meal.leftoverOf && leftoversBeforePlan(meal)) return { kind: "leftoverOf", day: meal.leftoverOf.day, mealType: meal.leftoverOf.mealType };
   return null;
 }
 
@@ -386,11 +393,14 @@ function editDay(plan: MonthPlan, slot: MealSlot, recipe: Recipe | null, ctx: Da
  * `keepLaterWeeks`): Zeigen beide aufeinander, bekommen die Reste, was ihr Gericht jetzt für sie kocht (Portionen und
  * Kalorien je Person wie beim Gericht). Zeigt eines ins Leere – sein Gegenstück ist getauscht, vorbei oder fällt mit
  * seiner Mahlzeit weg –, ist es ein eigenes Gericht: Das Gericht kocht nur noch für sich, die Reste kaufen selbst ein. Die
- * Einkaufsliste rechnet nach wie nach einer Änderung im Tagesdialog. Ohne solche Fälle derselbe Plan.
+ * Einkaufsliste rechnet nach wie nach einer Änderung im Tagesdialog. Ohne solche Fälle derselbe Plan. Reste, deren
+ * Gericht vor dem Plan liegt (V5.3 Teil 5, lib/leftovers.ts `leftoversBeforePlan`), bleiben, wie sie sind: Gekocht ist
+ * es schon.
  */
 export function linkLeftovers(plan: MonthPlan, ctx: Pick<DayEditContext, "ingredients" | "recipe">): MonthPlan {
   const changes: Changes = new Map();
   for (const meal of plan.weeks.flatMap((w) => w.meals)) {
+    if (leftoversBeforePlan(meal)) continue;
     if (meal.leftovers) {
       const rest = linkedLeftover(plan, meal);
       if (!rest || rest.recipeId !== meal.recipeId) {
