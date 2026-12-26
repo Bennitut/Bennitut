@@ -237,8 +237,11 @@ Bereich nach unten, ein ganz abgehakter Bereich ans Ende). Seit 26.12.2026, 23 U
 Läden – je Laden ein Chip über der Liste, „＋ Laden“ mit Namen, Umbenennen und Löschen mit Rückfrage, der letzte bleibt;
 der gewählte Laden gilt mit Konto auf allen Geräten). Seit 27.12.2026, 1 Uhr ist **V5.5 Teil 1 fertig** (Wasser im
 Tagebuch: jedes Glas ein Eintrag mit Menge, Glasgröße und Tagesziel in den Einstellungen, Sicherung und Abgleich – ein
-älterer Server bekommt kein Wasser, es wartet auf dem Gerät; in der App noch nicht sichtbar).
-**Jetzt** weiter mit **Vorrang 5** (V5.5 Teil 2: die Karte auf „Heute“), dann Vorrang 6, danach Aufgabe 15
+älterer Server bekommt kein Wasser, es wartet auf dem Gerät; in der App noch nicht sichtbar). Seit 27.12.2026, 5 Uhr ist
+**V5.5 Teil 2 fertig** (Karte „💧 Wasser“ auf „Heute“: ein Tipp gibt ein Glas dazu, „Rückgängig“ nimmt das letzte von heute
+zurück, Glasgröße zum Aufklappen, Fortschritt zum Tagesziel; im Profil das Tagesziel in Schritten zu 250 ml mit dem
+Richtwert der DGE).
+**Jetzt** weiter mit **Vorrang 5** (V5.5 Teil 3: Wasser in der Historie, Hinweis und Datenschutz), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1758,11 +1761,34 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Tagebuchs („Ja, sichern“), nicht mit dem Abgleich des Kontos; Glasgröße und Ziel gleichen sich mit den Einstellungen
   ab. (3) Ein Tag nur mit Wasser ist kein erfasster Tag der Historie. (4) Titel „💧 250 ml“, damit ältere Fassungen keinen
   leeren Eintrag zeigen (Idee „Wasser in älteren App-Fassungen“ unten).
-- [ ] **V5.5 Teil 2: Karte auf „Heute“ und Tagesziel im Profil.** Karte „💧 Wasser“ auf „Heute“: ein Tipp gibt ein Glas
+- [x] **V5.5 Teil 2: Karte auf „Heute“ und Tagesziel im Profil.** Karte „💧 Wasser“ auf „Heute“: ein Tipp gibt ein Glas
   dazu (Größe per Auswahl aus `GLASS_CHOICES`, gemerkt in `waterGlassMl`), „Rückgängig“ nimmt das zuletzt eingetragene
   Glas des Tages zurück (`waterOfDay`), Fortschritt zum Tagesziel („1,25 von 2 l“). Tagesziel im Profil (Schritte zu
   250 ml, 0,5 bis 6 l) mit einem sachlichen Satz zum Richtwert (Quelle prüfen und nennen; wer wegen einer Erkrankung
-  weniger trinken soll, folgt der ärztlichen Vorgabe). Fünf Sprachen, hell und dunkel, Web-Rauchtest, Screenshots.
+  weniger trinken soll, folgt der ärztlichen Vorgabe). Fünf Sprachen, hell und dunkel, Web-Rauchtest, Screenshots. –
+  erledigt 27.12.2026: Karte „💧 Wasser“ (`components/WaterCard.tsx`) auf „Heute“ unter den Gerichten des Tages:
+  „1,25 von 2 l“ (`formatLiters`, Liter im Format der Sprache) mit blauem Balken, darunter „Noch 0,75 l bis zum
+  Tagesziel.“ bzw. „✓ Tagesziel erreicht“ (`waterGoalStatus`). „＋ 250 ml“ trägt ein Glas in der eingestellten Größe ein
+  (`addGlass` in `lib/diary.ts`, im Store `drinkWater`; eine Menge außerhalb von 50 bis 2000 ml zählt nicht),
+  „↩️ Rückgängig“ löscht das zuletzt eingetragene Glas von heute mit Löschmarke (`undoGlass`, im Store `undoWater`, am
+  aktuellen Stand gerechnet; ohne Glas gesperrt). „🥛 Glasgröße: 250 ml“ klappt die sieben Größen auf, die Wahl schließt
+  sie und gilt mit Konto auf allen Geräten. Im Profil die Karte „💧 Wasser“: „Tagesziel: 2 l“ mit „－“ und „＋“ in
+  Schritten zu 250 ml (`stepWaterGoal`: ein Ziel zwischen den Schritten rastet ein, bei 0,5 bzw. 6 l gesperrt), darunter
+  der Richtwert der DGE – „Trinken Sie täglich rund 1,5 Liter kalorienfreie/-arme Getränke“, mehr an heißen Tagen und
+  nach dem Sport (geprüft am 27.12.2026 auf dge.de, Seite „Getränke“; Referenzwerte für Erwachsene 1230–1470 ml aus
+  Getränken je nach Alter) – und der Satz zur ärztlichen Vorgabe. Neue Farben `water` und `waterTint` (hell und dunkel, mindestens 3 : 1
+  auf Karte und leerem Balken), `ProgressBar` nimmt eine eigene Farbe. Fünf Sprachen, 9 neue Tests (924); der
+  Web-Rauchtest prüft „Rückgängig“ gesperrt, zwei Gläser und „Rückgängig“ samt Löschmarke im Speicher, Glasgröße 500 ml,
+  Neuladen, „✓ Tagesziel erreicht“, das Ziel im Profil (bei 0,5 l gesperrt) und „Heute“ mit dem neuen Ziel, hell und
+  dunkel; Screenshots für den Tagesbericht. Nach dem Review (Unter-Agent mit der Rolle `react-reviewer`): Menge und Ziel
+  mit `aria-live`, `Chip` meldet „aufgeklappt“ (`expanded`); zwei Befunde stehen unten als Ideen. Vorläufige
+  Entscheidungen (im PR): (1) Die Karte steht unter den Gerichten
+  des Tages und über den Mahlzeiten – der Plan bleibt oben, ohne Plan steht sie gleich unter den Kalorien. (2) Die
+  Glasgröße klappt in der Karte auf, statt dauerhaft sieben Chips zu zeigen; der Knopf nennt die Größe. (3) „Rückgängig“
+  bleibt den ganzen Tag da und nimmt auch ein Glas von einem anderen Gerät zurück (wie in Teil 1 entschieden).
+  (4) Als Richtwert die DGE (rund 1,5 l Getränke) in allen Sprachen statt der EFSA (2 bzw. 2,5 l samt dem Wasser im
+  Essen) – die DGE zählt wie die Karte nur Getränke, und die D-A-CH-Werte gelten auch in Österreich; das Standardziel
+  bleibt 2 l. (5) Wasser in Blau; der Balken bleibt über dem Ziel blau – mehr Wasser ist kein Zuviel wie bei den Kalorien.
 - [ ] **V5.5 Teil 3: Historie, Hinweis und Datenschutz.** Wasser in der Ernährungshistorie (je Tag in der Liste der
   Tage, Durchschnitt je Tag mit Wasser, je Balken), Hinweis im Profil, solange der Server Wasser noch nicht annimmt
   (`diarySync.waitingForServer`), Datenschutzerklärung B5 (Wasser gehört zum Tagebuch), README, `web:account` (ein Glas
@@ -3124,6 +3150,19 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Eigene Glasgröße:** Die Karte „💧 Wasser“ bietet sieben feste Größen von 200 ml bis 1 l (`GLASS_CHOICES`); wer eine
+  Flasche mit 400 ml oder 1,5 l hat, braucht zwei Tipps. Ein Feld „Eigene Größe“ (50 bis 2000 ml, `readWaterAmount` prüft
+  das schon) beim Aufklappen der Glasgröße wäre klein. Gesehen bei V5.5 Teil 2. (27.12.2026)
+- **Wasser-Karte ausblenden:** Wer nicht mitzählen will, sieht die Karte trotzdem jeden Tag auf „Heute“. Ein Schalter in
+  der Karte „💧 Wasser“ im Profil („Auf „Heute“ zeigen“, Standard an, mit den Einstellungen abgeglichen) hielte „Heute“
+  kurz; Gläser im Tagebuch blieben. Gesehen bei V5.5 Teil 2. (27.12.2026)
+- **„Heute“ über Mitternacht:** Bleibt „Heute“ offen, zeigen Kalorien, Mahlzeiten und die Karte „💧 Wasser“ den alten Tag,
+  bis sich etwas ändert; „↩️ Rückgängig“ sucht dann schon im neuen Tag und tut nichts, „＋“ bucht richtig auf den neuen
+  Tag. Abhilfe: das Datum beim Zurückkehren in die App (AppState „active“) und um Mitternacht neu lesen, etwa mit einem
+  kleinen Hook für alle Bildschirme mit „heute“. Gefunden beim Review von V5.5 Teil 2. (27.12.2026)
+- **Fokus nach der Wahl der Glasgröße im Browser:** Nach dem Tipp auf eine Größe klappt die Auswahl zu; der Chip mit dem
+  Fokus verschwindet, und Tastatur bzw. Screenreader landen am Seitenanfang statt wieder auf „🥛 Glasgröße“. Abhilfe: den
+  Fokus auf den Chip zurücklegen (Ref durch `Chip` reichen). Gefunden beim Review von V5.5 Teil 2. (27.12.2026)
 - **Wasser in älteren App-Fassungen:** Eine App von vor V5.5 liest ein Glas als Mahlzeit „💧 250 ml“ mit 0 kcal (unbekannte
   Quelle gilt dort als „von Hand“) und speichert es beim nächsten Mal so; zurück in der neuen Fassung bleibt es eine
   Mahlzeit, weil sich sein Zeitpunkt nicht ändert. Das betrifft nur, wer auf demselben Gerät bzw. im selben Browser zu
