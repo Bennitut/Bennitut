@@ -11,6 +11,27 @@ bei Web-relevanten Änderungen zusätzlich `cd app && npm run web:export && npm 
 `node --test reports/make-report.test.cjs` – prüft, dass der Tagesbericht alles Erledigte findet. Erledigtes
 heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen und Erkenntnisse“ enden mit „(TT.MM.JJJJ)“
 (Einzelheiten im Kopf von `reports/make-report.cjs`).
+**Arbeitsweise: Modelle und ECC (Benjamins Wunsch vom 27.12.2026, im Chat).** Ziel: weniger Nutzungslimit je Lauf. Gilt
+für jeden Lauf und ersetzt das bisherige Verbot von Unter-Agenten für das, was hier steht; alle übrigen Regeln bleiben.
+(1) **Das Hauptmodell** plant, teilt die Arbeit auf, entscheidet, prüft jedes Ergebnis am Diff und an den Checks und
+schreibt schwierige Logik selbst (Planer, Abgleich, Anmeldung, Datenbank, Datenschutz).
+(2) **Abgeben** mit dem Agent-Werkzeug und ausdrücklich gesetztem `model`: `haiku` für Suchen im Code, lange Checks
+und Rauchtests ausführen und nur Fehler melden, README und Tagesbericht; `sonnet` für klar beschriebene
+Umsetzung nach Muster, Tests, Übersetzungen, Screenshots und Review. Nie ein stärkeres Modell als das Hauptmodell.
+(3) **Sparsam:** ein Unter-Agent nach dem anderen, höchstens etwa vier je Lauf, mit genauem Auftrag (Dateien, Ziel, Checks)
+und kurzer Antwort (höchstens 15 Zeilen). Kleinigkeiten selbst erledigen – ein neuer Agent liest sich erst ein. Unter-Agenten
+committen und pushen nicht.
+(4) **ECC** liegt in `.claude/` (`.claude/ECC.md`): Nach dem Auschecken von `claude/nightly` mit register_repo_root laden. Sind
+Skills oder Agents danach nicht gelistet, die passende Datei lesen (`.claude/skills/<Name>/SKILL.md`,
+`.claude/agents/<Name>.md`) und einem `general-purpose`-Agenten als Rolle mitgeben. Je Lauf nur ein bis drei passende
+Skills, nie alle. Passend sind oft `ecc-react-native-rules`, `i18n-sync`, `database-migrations`, `accessibility`,
+`security-review` sowie die Agents `code-explorer`, `react-reviewer`, `typescript-reviewer` und `security-reviewer`.
+(5) **Vorrang:** Die Anweisungen der Nachtschicht und dieses Repo gehen ECC vor: nichts global installieren, keine
+MCP-Server einrichten, keine Rückfragen im Lauf, deutsche Commit-Messages, nicht mergen, kein `package-lock.json` löschen.
+(6) In der Abschlusszusammenfassung eine Zeile „Modelle/ECC: …“ (welche Unter-Agenten mit welchem Modell, welche Skills).
+Die Nachtschicht läuft seit 27.12.2026 alle 4 Stunden (Benjamins Entscheidung); PR #3 ist am 27.12.2026 gemergt, die
+Adresse des Render-Servers steht seitdem als Vorgabe im Pages-Workflow (Variable `FOODTRACKER_API_URL` nicht mehr nötig).
+
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
 PR #2 (Nachtschicht KW 48) ist am 08.12.2026 gemergt, PR #3 (KW 50) am 27.12.2026 um 0:22 Uhr; seitdem ist #4 (KW 52,
