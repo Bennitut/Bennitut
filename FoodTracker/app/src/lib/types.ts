@@ -1,6 +1,7 @@
 // Domain-Typen des Backends; reine Typ-Importe, im Bundle entfällt der Import.
 import type { Allergen, Cuisine, Diet, FoodRule, MealType, Nutrients, Recipe } from "../../../server/src/types";
 import type { Region, UILanguage } from "../i18n";
+import type { Shop } from "./shopOrder";
 import type { ThemePreference } from "./theme";
 
 export type {
@@ -231,4 +232,11 @@ export interface Settings {
    * doppelt für das Mittagessen am nächsten Tag (`PlanRequest.planLeftovers`).
    */
   planLeftovers: boolean;
+  /**
+   * Läden mit eigener Reihenfolge der Bereiche für die Einkaufsliste (Backlog V5.4, lib/shopOrder.ts); leer = die
+   * Standardreihenfolge. Die erste Änderung der Reihenfolge legt den ersten Laden an.
+   */
+  shops: Shop[];
+  /** Der gewählte Laden (Kennung aus `shops`); fehlt er, gilt der erste. */
+  shopId: string;
 }

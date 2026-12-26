@@ -71,6 +71,8 @@ export function settings(patch: Partial<Settings> = {}): Settings {
     variety: "normal",
     theme: "auto",
     planLeftovers: false,
+    shops: [],
+    shopId: "",
     ...patch,
   };
 }

@@ -5,18 +5,22 @@ import { Badge, Button, Card, Chip, ChipRow, ErrorText, HeroCard, IconBubble, Mu
 import { CATEGORY_EMOJI, CATEGORY_ORDER, ingredientEmoji } from "../../lib/emoji";
 import { api, hasServer } from "../../lib/api";
 import { weekOfDay } from "../../lib/catalog";
+import { confirmAction } from "../../lib/confirmDialog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
 import { today } from "../../lib/pantry";
 import { useI18n } from "../../lib/i18n";
 import { canCheckOrder, checkedToBook, shoppingKey } from "../../lib/shopping";
 import { extraLines, type ExtraLine } from "../../lib/shoppingExtras";
+import { isDefaultOrder, moveCategory, shopGroups, shopOrder, shopSorted, type Category } from "../../lib/shopOrder";
 import { useStore } from "../../lib/store";
 import type { DeliveryProviderInfo } from "../../lib/types";
 
 export default function ShoppingScreen() {
   const { categories, colors, styles } = useAppTheme();
-  const { plan, orders, saveOrder, receiveOrder, ingredients, shoppingChecked, shoppingBooked, shoppingExtras, toggleShoppingItem, bookCheckedShopping } = useStore();
+  const { plan, orders, saveOrder, receiveOrder, ingredients, settings, shoppingChecked, shoppingBooked, shoppingExtras, toggleShoppingItem, bookCheckedShopping } = useStore();
   const [leftoversOpen, setLeftoversOpen] = useState(false);
+  /** „🏪 Reihenfolge im Laden“ aufgeklappt (V5.4). */
+  const [orderOpen, setOrderOpen] = useState(false);
   /** Wie viele Zeilen der letzte Tipp auf „Abgehaktes in den Vorrat“ gebucht hat (für die Bestätigung). */
   const [bookedNow, setBookedNow] = useState<number | null>(null);
   const i18n = useI18n();
@@ -44,18 +48,19 @@ export default function ShoppingScreen() {
       .catch(() => setProviders([]));
   }, [i18n]);
 
-  const toBuy = (week?.shoppingList.filter((i) => i.packs > 0) ?? []).sort((a, b) =>
-    i18n.ingredientName(a.ingredientId).localeCompare(i18n.ingredientName(b.ingredientId), i18n.language),
-  );
+  const byName = (a: { ingredientId: string }, b: { ingredientId: string }) =>
+    i18n.ingredientName(a.ingredientId).localeCompare(i18n.ingredientName(b.ingredientId), i18n.language);
+  const categoryOf = (item: { ingredientId: string }) => ingredients.get(item.ingredientId)?.category;
+  // Bereiche in der Reihenfolge des Ladens (V5.4, lib/shopOrder.ts); ohne eigene Reihenfolge frisch zuerst.
+  const order = shopOrder(settings);
+  const toBuy = (week?.shoppingList.filter((i) => i.packs > 0) ?? []).sort(byName);
   const weekIndex = plan && week ? plan.weeks.indexOf(week) : 0;
   const checkKey = (ingredientId: string) => shoppingKey(weekIndex, ingredientId);
-  const checkedCount = toBuy.filter((i) => shoppingChecked.includes(checkKey(i.ingredientId))).length;
-  // Zeilen „Zusätzlich“ (V5.2 Teil 4): unabhängig von Plan und Woche, nach Kategorie wie im Laden, dann nach Namen.
-  const extras = extraLines(shoppingExtras, ingredients).sort(
-    (a, b) =>
-      CATEGORY_ORDER.indexOf(ingredients.get(a.ingredientId)!.category) - CATEGORY_ORDER.indexOf(ingredients.get(b.ingredientId)!.category) ||
-      i18n.ingredientName(a.ingredientId).localeCompare(i18n.ingredientName(b.ingredientId), i18n.language),
-  );
+  const isChecked = (item: { ingredientId: string }) => shoppingChecked.includes(checkKey(item.ingredientId));
+  const checkedCount = toBuy.filter(isChecked).length;
+  // Zeilen „Zusätzlich“ (V5.2 Teil 4): unabhängig von Plan und Woche, nach Bereich wie im Laden, dann nach Namen;
+  // Abgehaktes unten.
+  const extras = shopSorted(extraLines(shoppingExtras, ingredients).sort(byName), categoryOf, (line) => line.checked, order);
   // Abgehakt, aber noch nicht im Vorrat – das bucht der Knopf unter der Liste (mit den abgehakten Zeilen „Zusätzlich“).
   const toBook =
     (week ? checkedToBook(week.shoppingList, weekIndex, shoppingChecked, shoppingBooked).keys.length : 0) + extras.filter((e) => e.checked && e.packs > 0).length;
@@ -71,10 +76,8 @@ export default function ShoppingScreen() {
     bookCheckedShopping(plan && week ? weekIndex : null);
     setBookedNow(toBook);
   };
-  const groups = CATEGORY_ORDER.map((category) => ({
-    category,
-    items: toBuy.filter((i) => ingredients.get(i.ingredientId)?.category === category),
-  })).filter((g) => g.items.length > 0);
+  // In jedem Bereich zuerst, was noch fehlt; ganz abgehakte Bereiche rutschen ans Ende.
+  const groups = shopGroups(toBuy, categoryOf, isChecked, order);
 
   // Reste nach der Woche: angebrochen, deshalb zählt die kürzere Haltbarkeit nach dem Öffnen.
   const carryOver = (week?.shoppingList.filter((i) => i.durable && i.leftover > 0 && i.packs > 0) ?? [])
@@ -142,53 +145,59 @@ export default function ShoppingScreen() {
           <Muted>{t("shopping.allThere")}</Muted>
         </Card>
       ) : (
-        <>
-          <HeroCard>
-            <Text style={styles.heroMuted}>🛒 {t("shopping.weekTitle", { n: weekIndex + 1 })}</Text>
-            <Text style={styles.heroHeading}>{t("plan.approx", { price: i18n.price(week!.totalPrice) })}</Text>
-            <ProgressBar value={checkedCount} max={toBuy.length} light />
-            <Text style={styles.heroText}>{t("shopping.inCart", { done: checkedCount, total: toBuy.length })}</Text>
-            <Text style={styles.heroMuted}>
-              {t("shopping.tapHint")} {t("common.estimatedPrices")}
-            </Text>
-          </HeroCard>
-          {groups.map(({ category, items }) => {
-            const style = { emoji: CATEGORY_EMOJI[category], ...categories[category] };
-            return (
-              <Card key={category} title={t(`pantry.categories.${category}`)} icon={style.emoji} tint={style.tint}>
-                {items.map((item) => {
-                  const checked = shoppingChecked.includes(checkKey(item.ingredientId));
-                  const inPantry = shoppingBooked.includes(checkKey(item.ingredientId));
-                  return (
-                    <Pressable
-                      key={item.ingredientId}
-                      accessibilityRole="checkbox"
-                      // aria-* statt accessibilityState: Das versteht auch die Web-Version (react-native-web 0.21
-                      // übergeht accessibilityState), Screenreader im Browser hören dann „angehakt“.
-                      aria-checked={checked}
-                      onPress={() => toggleShoppingItem(checkKey(item.ingredientId))}
-                      style={[styles.row, { paddingVertical: 4, opacity: checked ? 0.5 : 1 }]}
-                    >
-                      <IconBubble emoji={ingredientEmoji(ingredients.get(item.ingredientId))} tint={style.tint} size={40} />
-                      <View style={{ flex: 1, gap: 1 }}>
-                        <Text style={[styles.text, { fontWeight: "600" }, checked && { textDecorationLine: "line-through" }]}>
-                          {i18n.ingredientName(item.ingredientId)}
-                        </Text>
-                        <Muted>
-                          {t("shopping.packs", { packs: item.packs, size: i18n.number(item.packSize), unit: i18n.unit(item.unit) })}
-                          {inPantry ? ` · 🧺 ${t("shopping.inPantry")}` : ""}
-                        </Muted>
-                      </View>
-                      <Text style={[styles.text, { color: style.color, fontWeight: "700" }]}>{i18n.price(item.price)}</Text>
-                      <CheckMark checked={checked} />
-                    </Pressable>
-                  );
-                })}
-              </Card>
-            );
-          })}
-        </>
+        <HeroCard>
+          <Text style={styles.heroMuted}>🛒 {t("shopping.weekTitle", { n: weekIndex + 1 })}</Text>
+          <Text style={styles.heroHeading}>{t("plan.approx", { price: i18n.price(week!.totalPrice) })}</Text>
+          <ProgressBar value={checkedCount} max={toBuy.length} light />
+          <Text style={styles.heroText}>{t("shopping.inCart", { done: checkedCount, total: toBuy.length })}</Text>
+          <Text style={styles.heroMuted}>
+            {t("shopping.tapHint")} {t("common.estimatedPrices")}
+          </Text>
+        </HeroCard>
       )}
+      {toBuy.length > 0 || extras.length > 0 ? (
+        <>
+          <ChipRow>
+            <Chip label={t("shopping.orderOpen")} selected={orderOpen} onPress={() => setOrderOpen((open) => !open)} />
+          </ChipRow>
+          {orderOpen ? <ShopOrderCard order={order} onDone={() => setOrderOpen(false)} /> : null}
+        </>
+      ) : null}
+      {groups.map(({ category, items }) => {
+        const style = { emoji: CATEGORY_EMOJI[category], ...categories[category] };
+        return (
+          <Card key={category} title={t(`pantry.categories.${category}`)} icon={style.emoji} tint={style.tint}>
+            {items.map((item) => {
+              const checked = shoppingChecked.includes(checkKey(item.ingredientId));
+              const inPantry = shoppingBooked.includes(checkKey(item.ingredientId));
+              return (
+                <Pressable
+                  key={item.ingredientId}
+                  accessibilityRole="checkbox"
+                  // aria-* statt accessibilityState: Das versteht auch die Web-Version (react-native-web 0.21
+                  // übergeht accessibilityState), Screenreader im Browser hören dann „angehakt“.
+                  aria-checked={checked}
+                  onPress={() => toggleShoppingItem(checkKey(item.ingredientId))}
+                  style={[styles.row, { paddingVertical: 4, opacity: checked ? 0.5 : 1 }]}
+                >
+                  <IconBubble emoji={ingredientEmoji(ingredients.get(item.ingredientId))} tint={style.tint} size={40} />
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Text style={[styles.text, { fontWeight: "600" }, checked && { textDecorationLine: "line-through" }]}>
+                      {i18n.ingredientName(item.ingredientId)}
+                    </Text>
+                    <Muted>
+                      {t("shopping.packs", { packs: item.packs, size: i18n.number(item.packSize), unit: i18n.unit(item.unit) })}
+                      {inPantry ? ` · 🧺 ${t("shopping.inPantry")}` : ""}
+                    </Muted>
+                  </View>
+                  <Text style={[styles.text, { color: style.color, fontWeight: "700" }]}>{i18n.price(item.price)}</Text>
+                  <CheckMark checked={checked} />
+                </Pressable>
+              );
+            })}
+          </Card>
+        );
+      })}
       {extras.length > 0 ? <ExtrasCard lines={extras} /> : null}
       {/* Nach dem Buchen bleibt die Bestätigung stehen, auch wenn danach nichts mehr auf der Liste steht. */}
       {toBuy.length > 0 || extras.length > 0 || bookedNow ? (
@@ -270,6 +279,72 @@ export default function ShoppingScreen() {
 
       <Button label={`🧺 ${t("shopping.pantry")} ›`} variant="secondary" onPress={() => router.push("/pantry")} />
     </Screen>
+  );
+}
+
+/**
+ * „🏪 Reihenfolge im Laden“ (Backlog V5.4, lib/shopOrder.ts): alle Bereiche mit Pfeilen nach oben und unten – die Liste
+ * darunter folgt gleich. Die erste Änderung legt den Laden an; „Standardreihenfolge“ fragt vorher nach.
+ */
+function ShopOrderCard({ order, onDone }: { order: Category[]; onDone: () => void }) {
+  const { categories, styles } = useAppTheme();
+  const { changeShopOrder } = useStore();
+  const { t } = useI18n();
+  const reset = async () => {
+    const ok = await confirmAction({
+      title: t("shopping.orderResetConfirm"),
+      message: t("shopping.orderResetMessage"),
+      confirm: t("shopping.orderResetButton"),
+      cancel: t("common.cancel"),
+    });
+    if (ok) changeShopOrder(() => [...CATEGORY_ORDER]);
+  };
+  return (
+    <Card title={t("shopping.orderTitle")} icon="🏪">
+      <Muted>{t("shopping.orderHint")}</Muted>
+      {order.map((category, index) => {
+        const name = t(`pantry.categories.${category}`);
+        return (
+          <View key={category} style={[styles.row, { paddingVertical: 2 }]}>
+            <IconBubble emoji={CATEGORY_EMOJI[category]} tint={categories[category].tint} size={36} />
+            <Text style={[styles.text, { flex: 1 }]}>{name}</Text>
+            <OrderArrow
+              label="↑"
+              accessibilityLabel={t("shopping.orderUp", { name })}
+              disabled={index === 0}
+              onPress={() => changeShopOrder((current) => moveCategory(current, category, -1))}
+            />
+            <OrderArrow
+              label="↓"
+              accessibilityLabel={t("shopping.orderDown", { name })}
+              disabled={index === order.length - 1}
+              onPress={() => changeShopOrder((current) => moveCategory(current, category, 1))}
+            />
+          </View>
+        );
+      })}
+      <Button label={t("shopping.orderReset")} variant="secondary" disabled={isDefaultOrder(order)} onPress={reset} />
+      <Button label={`✓ ${t("common.done")}`} onPress={onDone} />
+    </Card>
+  );
+}
+
+/** Pfeil nach oben bzw. unten in „Reihenfolge im Laden“ – groß genug zum Tippen (44 × 44). */
+function OrderArrow({ label, accessibilityLabel, disabled, onPress }: { label: string; accessibilityLabel: string; disabled: boolean; onPress: () => void }) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.selected },
+        disabled ? { opacity: 0.35 } : pressed ? { opacity: 0.6 } : null,
+      ]}
+    >
+      <Text style={{ fontSize: 20, fontWeight: "800", color: colors.primary }}>{label}</Text>
+    </Pressable>
   );
 }
 

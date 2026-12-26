@@ -79,6 +79,7 @@ import { DIRECTORY_CONSENT_VERSION, directoryStatus, fromServerDirectory, type D
 import { sessionStore } from "./sessionStore";
 import { checkedToBook, deliveryToBook } from "./shopping";
 import { addMissing, bookExtras, readShoppingExtras, removeExtra, toggleExtra, type ShoppingExtra } from "./shoppingExtras";
+import { shopOrder, withShopOrder, type Category } from "./shopOrder";
 import {
   DEFAULT_SYNC_CONSENT,
   SYNC_CONSENT_VERSION,
@@ -225,6 +226,8 @@ function defaultSettings(): Settings {
     variety: "normal",
     theme: "auto",
     planLeftovers: false,
+    shops: [],
+    shopId: "",
   };
 }
 
@@ -454,6 +457,11 @@ interface Store extends PersistedState {
   toggleShoppingExtra: (ingredientId: string) => void;
   /** Eine Zeile „Zusätzlich“ von der Einkaufsliste nehmen. */
   removeShoppingExtra: (ingredientId: string) => void;
+  /**
+   * Neue Reihenfolge der Bereiche im gewählten Laden (lib/shopOrder.ts, V5.4), berechnet aus der aktuellen – so geht bei
+   * schnellen Tipps nichts verloren. Die erste Änderung legt den ersten Laden an; mit Konto abgeglichen.
+   */
+  changeShopOrder: (change: (order: Category[]) => Category[]) => void;
   toggleLock: (meal: PlannedMeal) => void;
   /**
    * Ein Gericht eines Tages ersetzen, entfernen oder hinzufügen (Tagesdialog im Plan, lib/dayEdit.ts): Die anderen Tage
@@ -1304,6 +1312,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         update((s) => {
           const shoppingExtras = removeExtra(s.shoppingExtras, ingredientId);
           return shoppingExtras === s.shoppingExtras ? s : { ...s, shoppingExtras };
+        }),
+      changeShopOrder: (change) =>
+        update((s) => {
+          const next = withShopOrder(s.settings, change(shopOrder(s.settings)));
+          return next.shops === s.settings.shops && next.shopId === s.settings.shopId ? s : { ...s, settings: { ...s.settings, ...next } };
         }),
       toggleLock: (meal) =>
         update((s) =>

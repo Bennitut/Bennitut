@@ -104,9 +104,10 @@ const CLIPS = [
       await page.waitForTimeout(2000);
       await scroll(page, 260);
       caption("Abhaken, was im\nWagen liegt");
-      // Preise je nach Region „2,84 €“ (DE) oder „€ 2,84“ (AT).
+      // Preise je nach Region „2,84 €“ (DE) oder „€ 2,84“ (AT). Abgehaktes rutscht nach unten (V5.4): Oben steht
+      // danach die nächste offene Zeile, also dreimal die oberste.
       const prices = page.getByText(/^(€\s?\d+,\d\d|\d+,\d\d\s?€)$/);
-      for (let i = 0; i < 3; i++) await tap(page, prices.nth(i), 650);
+      for (let i = 0; i < 3; i++) await tap(page, prices.nth(0), 650);
       await page.waitForTimeout(800);
       caption("Passende Packungen –\nkaum Reste");
       await scroll(page, 420);

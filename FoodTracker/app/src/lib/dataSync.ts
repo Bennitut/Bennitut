@@ -32,6 +32,7 @@ import { readPhotoQuota, type PhotoQuotaReport } from "./photoSpace";
 import { isPastDate, keepPastDays, readPastDay, withPastDay, type PlanHistory } from "./planHistory";
 import { SERVER_IMAGE_PATH } from "./serverImages";
 import { readShoppingExtra, type ShoppingExtra } from "./shoppingExtras";
+import { readShops } from "./shopOrder";
 import { isThemePreference } from "./theme";
 import { MAX_MEAL_PEOPLE, MEAL_TYPES, type MealType, type MonthPlan, type MyPhoto, type Recipe, type RecipeText, type Settings } from "./types";
 
@@ -409,6 +410,14 @@ const SETTINGS_CHECKS: Partial<Record<keyof Settings, (value: unknown) => boolea
   body: (value) =>
     value === null ||
     (isObject(value) && isNumber(value.age) && isNumber(value.heightCm) && isNumber(value.weightKg) && typeof value.sex === "string" && typeof value.activity === "string"),
+  // Kennung eines Ladens wie in lib/shopOrder.ts; leer = der erste (V5.4).
+  shopId: (value) => typeof value === "string" && /^[a-z0-9]{0,20}$/.test(value),
+};
+
+/** Einstellungen, die geprüft und dabei ergänzt werden (undefined: unbrauchbar). */
+const SETTINGS_READERS: Partial<Record<keyof Settings, (value: unknown) => unknown>> = {
+  // Läden mit vollständiger Reihenfolge der Bereiche (V5.4); Unbrauchbares fällt einzeln weg.
+  shops: (value) => readShops(value) ?? undefined,
 };
 
 /**
@@ -421,6 +430,12 @@ export function readSettings(raw: unknown, current: Settings): Settings {
   for (const key of Object.keys(current) as (keyof Settings)[]) {
     if (!(key in raw)) continue;
     const value = raw[key];
+    const reader = SETTINGS_READERS[key];
+    if (reader) {
+      const read = reader(value);
+      if (read !== undefined) next[key] = read;
+      continue;
+    }
     const check = SETTINGS_CHECKS[key];
     const ok = check
       ? check(value)

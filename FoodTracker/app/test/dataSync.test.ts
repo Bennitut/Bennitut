@@ -604,6 +604,22 @@ describe("Abgleich: was vom Server kommt", () => {
     assert.equal(readSettings({ people: 3 }, settings({ planLeftovers: true })).planLeftovers, true);
   });
 
+  it("übernimmt Läden mit ihrer Reihenfolge geprüft und ergänzt; Unbrauchbares behält die eigenen (V5.4)", () => {
+    const own = settings({ shops: [{ id: "1", name: "", order: ["vorrat", "gemuese", "obst", "milch_ei", "fleisch", "fisch", "pflanzlich", "getreide", "huelsenfruechte", "nuesse_samen"] }], shopId: "1" });
+    // Vom anderen Gerät: ein zweiter Laden mit unvollständiger Reihenfolge und einem Feld einer neueren App.
+    const read = readSettings({ shops: [{ id: "1", name: " Hofer ", order: ["obst"] }, { id: "2", name: "Markt", order: ["fisch", "gemuese"], neu: 1 }], shopId: "2" }, own);
+    assert.deepEqual(read.shops, [
+      { id: "1", name: "Hofer", order: ["gemuese", "obst", "milch_ei", "fleisch", "fisch", "pflanzlich", "getreide", "huelsenfruechte", "nuesse_samen", "vorrat"] },
+      { id: "2", name: "Markt", order: ["fisch", "pflanzlich", "getreide", "huelsenfruechte", "nuesse_samen", "vorrat", "gemuese", "obst", "milch_ei", "fleisch"] },
+    ]);
+    assert.equal(read.shopId, "2");
+    for (const broken of ["Hofer", null, { id: "1" }, 3]) assert.deepEqual(readSettings({ shops: broken }, own).shops, own.shops, String(broken));
+    for (const broken of ["Laden 2", "x".repeat(21), 2, null]) assert.equal(readSettings({ shopId: broken }, own).shopId, "1", String(broken));
+    // Ein älteres Gerät kennt keine Läden und schickt sie nicht mit: Die eigenen bleiben.
+    assert.deepEqual(readSettings({ people: 3 }, own).shops, own.shops);
+    assert.equal(readSettings({ shopId: "" }, own).shopId, "");
+  });
+
   it("liest einen gespeicherten Abgleich-Stand und ergänzt fehlende Zeitpunkte", () => {
     const d = new Device({ settings: settings(), pantry: [post("reis", 500)] }).state;
     const saved = { pantry: { at: { "milch@2026-11-01": 7, kaputt: "x" }, pending: ["milch@2026-11-01", "unbekannt", 3], mark: { owner: "user:1", rev: 4, at: "2026-11-27T08:00:00.000Z" } } };

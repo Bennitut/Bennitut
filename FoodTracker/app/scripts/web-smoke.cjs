@@ -313,9 +313,10 @@ async function main() {
     const shoppingPath = new URL(page.url()).pathname;
     if (shoppingPath !== `${base}/shopping`) throw new Error(`Tab „Einkauf“ führt zu ${shoppingPath} statt ${base}/shopping`);
     // Zwei Zeilen abhaken und mit „Abgehaktes in den Vorrat“ buchen; danach ist nichts mehr zu buchen (nichts doppelt).
+    // Abgehaktes rutscht nach unten (V5.4): Oben steht danach die nächste offene Zeile.
     const rows = page.getByRole("checkbox");
     await rows.nth(0).click();
-    await rows.nth(1).click();
+    await rows.nth(0).click();
     await tap("🧺 Abgehaktes in den Vorrat (2)");
     await page.getByText("✓ 2 Lebensmittel in den Vorrat gebucht.", { exact: true }).waitFor({ timeout: 5_000 });
     await page.getByText("🧺 Abgehaktes in den Vorrat (0)", { exact: true }).waitFor({ timeout: 5_000 });
@@ -2654,7 +2655,14 @@ async function main() {
     const secondName = nameOf(second);
     const firstPacks = packsOf(first);
     await extraRows.first().click();
-    if ((await extraRows.first().getAttribute("aria-checked")) !== "true") throw new Error("Zeile „Zusätzlich“ nach dem Tipp nicht abgehakt");
+    // Abgehaktes rutscht ans Ende der Karte (V5.4): die Zeile über ihren Namen finden.
+    const checkedOf = (rowName) =>
+      p.evaluate((rowName) => {
+        const box = [...document.querySelectorAll('[role="checkbox"]')].find((b) => b.innerText.split("\n").map((l) => l.trim()).find((l) => /\p{L}/u.test(l)) === rowName);
+        return box?.getAttribute("aria-checked") ?? null;
+      }, rowName);
+    if ((await checkedOf(firstName)) !== "true") throw new Error("Zeile „Zusätzlich“ nach dem Tipp nicht abgehakt");
+    if (missingCount > 1 && (await extraRows.last().getAttribute("aria-checked")) !== "true") throw new Error("Abgehakte Zeile „Zusätzlich“ steht nicht am Ende der Karte");
     const before = await saved();
     const checkedRow = before.shoppingExtras.find((e) => e.checked);
     if (!checkedRow) throw new Error(`Haken nicht gespeichert: ${JSON.stringify(before.shoppingExtras)}`);
@@ -2708,6 +2716,172 @@ async function main() {
     );
   } catch (e) {
     failures.push(`Fehlendes auf die Einkaufsliste: ${e.message.split("\n")[0]}`);
+  }
+
+  // Einkaufsliste nach Laden sortieren (V5.4): „🏪 Reihenfolge im Laden“ zeigt alle Bereiche mit Pfeilen (oben bzw. unten
+  // am Rand gesperrt); „Vorratsschrank“ ganz nach oben legt den ersten Laden an, die Liste – Woche und „Zusätzlich“ – folgt
+  // gleich und nach dem Neuladen. Abgehaktes rutscht in seinem Bereich nach unten, ein ganz abgehakter Bereich ans Ende,
+  // in „Zusätzlich“ ans Ende der Karte. „Standardreihenfolge“ fragt nach: Abbrechen ändert nichts, Zurücksetzen stellt die
+  // Standardreihenfolge her. Hell und dunkel ohne Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    // Ein Plan mit bekanntem Wocheneinkauf (je eine Packung) und drei Zeilen „Zusätzlich“, davon eine abgehakt.
+    const week = [
+      ["karotten", "g", 1000, 1.29],
+      ["zwiebel", "stk", 6, 1.29],
+      ["apfel", "stk", 6, 2.49],
+      ["milch", "ml", 1000, 1.09],
+      ["eier", "stk", 10, 2.79],
+      ["reis", "g", 500, 1.69],
+      ["linsen", "g", 500, 1.99],
+      ["tofu", "g", 400, 2.29],
+      ["olivenoel", "ml", 500, 5.99],
+    ].map(([ingredientId, unit, packSize, price]) => ({ ingredientId, unit, needed: packSize, fromPantry: 0, packs: 1, packSize, price, leftover: 0, durable: false }));
+    const extras = [
+      ["banane", 3, false],
+      ["honig", 100, false],
+      ["haferflocken", 200, true],
+    ].map(([ingredientId, amount, checked]) => ({ ingredientId, needs: { porridge_beeren: amount }, checked, addedAt: "2026-12-26T09:00:00.000Z" }));
+    await ctx.addInitScript(
+      ([week, extras]) => {
+        if (localStorage.getItem("smoke/shopOrderSeeded")) return;
+        localStorage.setItem("smoke/shopOrderSeeded", "1");
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        const plan = {
+          startDate: today,
+          weeks: [{ meals: [], shoppingList: week, totalPrice: 21.91, wasteRatio: 0, unusedPantry: [], dailyKcalPerPerson: [], spoilageWarnings: [], startDay: 0, days: 7, endPantry: [], people: 1 }],
+        };
+        localStorage.setItem(
+          "foodtracker/state/v2",
+          JSON.stringify({ deviceId: "smoke-device-shop-order", settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1 }, plan, shoppingExtras: extras }),
+        );
+      },
+      [week, extras],
+    );
+    const p = await ctx.newPage();
+    watch(p, "Einkaufsliste nach Laden sortieren");
+    const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    /** Die Zeilen der Einkaufsliste von oben nach unten: Name, abgehakt, Wocheneinkauf oder „Zusätzlich“. */
+    const rows = () =>
+      p.evaluate(() => {
+        const heading = [...document.querySelectorAll("div")].find((el) => el.childElementCount === 0 && el.textContent === "Zusätzlich");
+        let extrasCard = heading;
+        while (extrasCard && !extrasCard.querySelector('[role="checkbox"]')) extrasCard = extrasCard.parentElement;
+        const all = [...document.querySelectorAll('[role="checkbox"]')].map((box) => ({
+          // Der Name ist die erste Zeile mit Buchstaben (davor steht das Emoji der Zutat).
+          name: box.innerText.split("\n").map((l) => l.trim()).find((l) => /\p{L}/u.test(l)),
+          checked: box.getAttribute("aria-checked") === "true",
+          extra: !!extrasCard?.contains(box),
+        }));
+        const label = (r) => `${r.name}${r.checked ? " ✓" : ""}`;
+        return { week: all.filter((r) => !r.extra).map(label), extras: all.filter((r) => r.extra).map(label) };
+      });
+    const expectRows = async (what, want) => {
+      const got = await rows();
+      if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: ${JSON.stringify(got)} statt ${JSON.stringify(want)}`);
+    };
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    const DEFAULT = ["gemuese", "obst", "milch_ei", "fleisch", "fisch", "pflanzlich", "getreide", "huelsenfruechte", "nuesse_samen", "vorrat"];
+
+    await p.goto(site + "/shopping", { waitUntil: "networkidle" });
+    await p.getByText("Einkauf Woche 1", { exact: false }).first().waitFor({ timeout: 10_000 });
+    // Ohne eigene Reihenfolge: frisch zuerst, Vorratsschrank zuletzt; je Bereich nach Namen, Abgehaktes unten.
+    await expectRows("Standardreihenfolge", {
+      week: ["Karotten", "Zwiebeln", "Äpfel", "Eier", "Milch 1,5 %", "Tofu natur", "Basmatireis", "Rote Linsen", "Olivenöl"],
+      extras: ["Bananen", "Honig", "Haferflocken ✓"],
+    });
+    await p.getByText(/^Tippe auf einen Artikel, sobald er im Wagen ist – Abgehaktes rutscht nach unten\./).waitFor({ timeout: 5_000 });
+
+    // „🏪 Reihenfolge im Laden“: alle zehn Bereiche, am Rand gesperrt, „Standardreihenfolge“ gesperrt.
+    await button("🏪 Reihenfolge im Laden").click();
+    await p.getByText("Reihenfolge im Laden", { exact: true }).waitFor({ timeout: 5_000 });
+    await p.getByText(/^Ordne die Bereiche so, wie du durch deinen Laden gehst/).waitFor({ timeout: 5_000 });
+    const arrows = await p.getByRole("button", { name: / nach (oben|unten)$/ }).count();
+    if (arrows !== 20) throw new Error(`${arrows} Pfeile statt 20 (zehn Bereiche)`);
+    const disabled = async (...names) => (await Promise.all(names.map((name) => button(name).isDisabled()))).join(" ");
+    if ((await disabled("Gemüse nach oben", "Gemüse nach unten", "Vorratsschrank nach unten", "Standardreihenfolge")) !== "true false true true") {
+      throw new Error(`Gesperrt am Anfang: ${await disabled("Gemüse nach oben", "Gemüse nach unten", "Vorratsschrank nach unten", "Standardreihenfolge")}`);
+    }
+    // Den Vorratsschrank ganz nach oben: Das legt den ersten Laden an.
+    for (let i = 0; i < 9; i++) await button("Vorratsschrank nach oben").click();
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings?.shops?.[0]?.order?.[0] === "vorrat", null, { timeout: 5_000 });
+    let state = await saved();
+    const moved = ["vorrat", ...DEFAULT.slice(0, 9)];
+    if (JSON.stringify(state.settings.shops) !== JSON.stringify([{ id: "1", name: "", order: moved }]) || state.settings.shopId !== "1") {
+      throw new Error(`Gespeichert: ${JSON.stringify({ shops: state.settings.shops, shopId: state.settings.shopId })}`);
+    }
+    if ((await disabled("Vorratsschrank nach oben", "Gemüse nach oben", "Nüsse & Samen nach unten", "Standardreihenfolge")) !== "true false true false") {
+      throw new Error(`Gesperrt nach dem Verschieben: ${await disabled("Vorratsschrank nach oben", "Gemüse nach oben", "Nüsse & Samen nach unten", "Standardreihenfolge")}`);
+    }
+    const reordered = {
+      week: ["Olivenöl", "Karotten", "Zwiebeln", "Äpfel", "Eier", "Milch 1,5 %", "Tofu natur", "Basmatireis", "Rote Linsen"],
+      extras: ["Honig", "Bananen", "Haferflocken ✓"],
+    };
+    await expectRows("Nach dem Verschieben", reordered);
+    await p.getByText("Reihenfolge im Laden", { exact: true }).scrollIntoViewIfNeeded();
+    for (const scheme of ["dark", "light"]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Reihenfolge im Laden ${scheme}: Kontrast ${low}`);
+      if (screens && scheme === "light") await p.screenshot({ path: path.join(screens, "44-reihenfolge-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    await button(`✓ Fertig`).click();
+    await p.getByText("Reihenfolge im Laden", { exact: true }).waitFor({ state: "hidden", timeout: 5_000 });
+    // Nach dem Neuladen bleibt die Reihenfolge.
+    await p.reload({ waitUntil: "networkidle" });
+    await p.getByText("Einkauf Woche 1", { exact: false }).first().waitFor({ timeout: 10_000 });
+    await expectRows("Nach dem Neuladen", reordered);
+
+    // Abgehaktes rutscht in seinem Bereich nach unten, ein ganz abgehakter Bereich ans Ende.
+    const row = (name) => p.getByRole("checkbox").filter({ hasText: name });
+    await row("Karotten").click();
+    await expectRows("Karotten abgehakt", { ...reordered, week: ["Olivenöl", "Zwiebeln", "Karotten ✓", "Äpfel", "Eier", "Milch 1,5 %", "Tofu natur", "Basmatireis", "Rote Linsen"] });
+    await row("Zwiebeln").click();
+    await expectRows("Gemüse ganz abgehakt", { ...reordered, week: ["Olivenöl", "Äpfel", "Eier", "Milch 1,5 %", "Tofu natur", "Basmatireis", "Rote Linsen", "Karotten ✓", "Zwiebeln ✓"] });
+    // „Zusätzlich“: Abhaken schiebt die Zeile ans Ende der Karte.
+    await row("Honig").click();
+    await expectRows("Honig abgehakt", {
+      week: ["Olivenöl", "Äpfel", "Eier", "Milch 1,5 %", "Tofu natur", "Basmatireis", "Rote Linsen", "Karotten ✓", "Zwiebeln ✓"],
+      extras: ["Bananen", "Honig ✓", "Haferflocken ✓"],
+    });
+    await row("Zwiebeln").scrollIntoViewIfNeeded();
+    for (const scheme of ["dark", "light"]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Abgehaktes unten ${scheme}: Kontrast ${low}`);
+      if (screens && scheme === "dark") await p.screenshot({ path: path.join(screens, "45-abgehakt-unten-dunkel.jpg"), type: "jpeg", quality: 75 });
+    }
+
+    // „Standardreihenfolge“ fragt nach: Abbrechen ändert nichts, Zurücksetzen stellt sie her (der Laden bleibt).
+    await button("🏪 Reihenfolge im Laden").click();
+    let asked = "";
+    p.once("dialog", (d) => {
+      asked = d.message();
+      d.dismiss();
+    });
+    await button("Standardreihenfolge").click();
+    await p.waitForTimeout(300);
+    if (!asked.startsWith("Reihenfolge zurücksetzen?")) throw new Error(`Rückfrage „${asked}“`);
+    if (JSON.stringify((await saved()).settings.shops[0].order) !== JSON.stringify(moved)) throw new Error("„Abbrechen“ hat die Reihenfolge zurückgesetzt");
+    p.once("dialog", (d) => d.accept());
+    await button("Standardreihenfolge").click();
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings?.shops?.[0]?.order?.[0] === "gemuese", null, { timeout: 5_000 });
+    state = await saved();
+    if (JSON.stringify(state.settings.shops) !== JSON.stringify([{ id: "1", name: "", order: DEFAULT }])) throw new Error(`Nach dem Zurücksetzen: ${JSON.stringify(state.settings.shops)}`);
+    if (!(await button("Standardreihenfolge").isDisabled())) throw new Error("Nach dem Zurücksetzen ist „Standardreihenfolge“ nicht gesperrt");
+    // Abgehaktes in „Zusätzlich“ wieder in der Standardreihenfolge: Haferflocken (Getreide) vor Honig (Vorratsschrank).
+    await expectRows("Nach dem Zurücksetzen", {
+      week: ["Äpfel", "Eier", "Milch 1,5 %", "Tofu natur", "Basmatireis", "Rote Linsen", "Olivenöl", "Karotten ✓", "Zwiebeln ✓"],
+      extras: ["Bananen", "Haferflocken ✓", "Honig ✓"],
+    });
+    await ctx.close();
+    console.log(
+      "Einkaufsliste nach Laden sortieren: „🏪 Reihenfolge im Laden“ mit 20 Pfeilen (am Rand gesperrt), „Vorratsschrank“ nach oben legt den ersten Laden an, Woche und „Zusätzlich“ folgen – auch nach dem Neuladen; Abgehaktes rutscht im Bereich nach unten, ganz abgehaktes „Gemüse“ ans Ende, in „Zusätzlich“ ans Ende der Karte; „Standardreihenfolge“ mit Rückfrage (Abbrechen ändert nichts); Kontrast hell und dunkel.",
+    );
+  } catch (e) {
+    failures.push(`Einkaufsliste nach Laden sortieren: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“

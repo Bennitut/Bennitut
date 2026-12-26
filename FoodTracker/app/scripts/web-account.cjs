@@ -904,8 +904,9 @@ async function main() {
     if ((await button("Einkauf bestellen").count()) !== 1) failures.push("Kein „Einkauf bestellen“ unter „Liefern lassen“");
     await page.unroute(providersPath);
     step("Einkauf: ohne Anbieter des Servers kein „Liefern lassen“, mit Anbieter die Karte samt „Einkauf bestellen“");
+    // Abgehaktes rutscht nach unten (V5.4): Oben steht danach die nächste offene Zeile.
     await page.getByRole("checkbox").nth(0).click();
-    await page.getByRole("checkbox").nth(1).click();
+    await page.getByRole("checkbox").nth(0).click();
     await tapOn(page, "🧺 Abgehaktes in den Vorrat (2)");
     await see("✓ 2 Lebensmittel in den Vorrat gebucht.", "Abgehaktes in den Vorrat");
     const onServer = await waitForServer((k) => k.settings?.changes?.length === 1 && marksOn(k, "c:") === 2 && marksOn(k, "b:") === 2 && (k.pantry?.changes ?? []).filter((r) => r.data).length === 2);
@@ -914,6 +915,14 @@ async function main() {
     if (marksOn(onServer, "c:") !== 2 || marksOn(onServer, "b:") !== 2) failures.push(`Häkchen nicht im Konto: ${JSON.stringify((onServer.plan?.changes ?? []).map((r) => r.id).filter((id) => id !== "plan"))}`);
     if ((onServer.pantry?.changes ?? []).filter((r) => r.data).length !== 2) failures.push(`Vorrat nicht im Konto: ${JSON.stringify(onServer.pantry)}`);
     step("Fragebogen, Monatsplan, zwei abgehakte und gebuchte Zeilen: Essgewohnheiten, Plan, Häkchen und Vorrat im Konto");
+    // Reihenfolge im Laden (V5.4): gehört zu den Einstellungen – ins Konto und unten in den frischen Browser.
+    const shopOrderMoved = ["gemuese", "obst", "milch_ei", "fleisch", "fisch", "pflanzlich", "getreide", "huelsenfruechte", "vorrat", "nuesse_samen"];
+    await button("🏪 Reihenfolge im Laden").click();
+    await button("Vorratsschrank nach oben").click();
+    await button("✓ Fertig").click();
+    const shopOrderOn = (k) => JSON.stringify(k.settings?.changes?.[0]?.data?.shops?.[0]?.order) === JSON.stringify(shopOrderMoved);
+    if (!shopOrderOn(await waitForServer(shopOrderOn))) failures.push("Reihenfolge im Laden nicht im Konto");
+    else step("Reihenfolge im Laden: Vorratsschrank eine Stelle nach oben – im Konto bei den Einstellungen");
 
     // Frischer Browser ohne gespeicherte Daten: Im Plan der Hinweis „Anmelden“, danach sind Plan, Häkchen und Vorrat da.
     const freshContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
@@ -931,12 +940,14 @@ async function main() {
     if (await other.getByText("Mit deinem Konto abgleichen?", { exact: true }).count()) failures.push("Frage nach dem Abgleich im zweiten Browser, obwohl das Konto zugestimmt hat");
     await tapOn(other, "Einkauf");
     await other.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });
-    const otherRows = other.getByRole("checkbox");
+    const checkedRows = (p) => p.getByRole("checkbox", { checked: true }).count();
     await other.getByText(/^2 von \d+ im Wagen$/).first().waitFor({ timeout: 5_000 });
-    if (!(await otherRows.nth(0).isChecked()) || !(await otherRows.nth(1).isChecked())) failures.push("Abgehakte Zeilen fehlen im zweiten Browser");
+    if ((await checkedRows(other)) !== 2) failures.push(`${await checkedRows(other)} abgehakte Zeilen im zweiten Browser statt 2`);
+    const otherShops = await other.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings?.shops);
+    if (JSON.stringify(otherShops?.[0]?.order) !== JSON.stringify(shopOrderMoved)) failures.push(`Reihenfolge im Laden im zweiten Browser: ${JSON.stringify(otherShops)}`);
     await other.getByText("🧺 Abgehaktes in den Vorrat (0)", { exact: true }).waitFor({ timeout: 5_000 });
-    // Dort eine dritte Zeile abhaken – der erste Browser bekommt sie beim nächsten Start.
-    await otherRows.nth(2).click();
+    // Dort eine dritte Zeile abhaken (die oberste ist offen) – der erste Browser bekommt sie beim nächsten Start.
+    await other.getByRole("checkbox").nth(0).click();
     await tapOn(other, "Vorrat");
     await other.getByText("2 Lebensmittel", { exact: true }).first().waitFor({ timeout: 10_000 });
     await other.goto(`${site}/profile`, { waitUntil: "networkidle" });
@@ -996,7 +1007,7 @@ async function main() {
     } catch {
       failures.push("Im zweiten Browser abgehakte Zeile fehlt im ersten");
     }
-    if (!(await page.getByRole("checkbox").nth(2).isChecked())) failures.push("Dritte Zeile im ersten Browser nicht als angehakt markiert");
+    if ((await checkedRows(page)) !== 3) failures.push(`${await checkedRows(page)} abgehakte Zeilen im ersten Browser statt 3`);
     step("Frischer Browser: Hinweis „Anmelden“ im Plan, danach ohne neue Frage (Einwilligung des Kontos) Plan, Häkchen und Vorrat da; Häkchen von dort kommt im ersten an");
 
     // Eigene Rezepte mit Foto und Favoriten mit dem Konto (9.2 Teil 5): hier ein Katalogrezept favorisieren und als

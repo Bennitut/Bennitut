@@ -421,8 +421,9 @@ async function main() {
     await page.getByText("Tagebuch auf dem Server sichern?", { exact: true }).waitFor({ state: "detached", timeout: 15_000 });
     await tab("Einkauf");
     await page.getByText(/Einkauf Woche 1/).first().waitFor({ timeout: 10_000 });
+    // Abgehaktes rutscht nach unten (V5.4): Oben steht danach die nächste offene Zeile.
     await page.getByRole("checkbox").nth(0).click();
-    await page.getByRole("checkbox").nth(1).click();
+    await page.getByRole("checkbox").nth(0).click();
     await tab("🧺 Abgehaktes in den Vorrat (2)");
     await see("✓ 2 Lebensmittel in den Vorrat gebucht.", "Abgehaktes in den Vorrat");
     const cart = await page.getByText(/^2 von \d+ im Wagen$/).first().textContent();
