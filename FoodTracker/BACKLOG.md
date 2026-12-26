@@ -207,8 +207,11 @@ Mittagessen am nächsten Tag, wenn das Rezept dazu passt – Reste ohne Einkauf,
 Wiederholung; Neuplanen behält die Reste eines schon gekochten Abendessens; die Einstellung steht in den Daten und
 gleicht sich ab, in der App noch nicht einstellbar). Seit 26.12.2026, 17 Uhr ist **V5.3 Teil 4 fertig** (Teil 4b: „🥡 Reste
 einplanen“ im Fragebogen unter „Dein Alltag“ mit einem Satz dazu, Hinweisen ohne Mittag- bzw. Abendessen und zu „Neu
-planen“, Zeile bei den Essgewohnheiten im Profil). **Jetzt** weiter mit **Vorrang 5** (V5.3 Teil 5: Reste nach „Neu
-planen“), dann Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+planen“, Zeile bei den Essgewohnheiten im Profil). Seit 26.12.2026, 19 Uhr ist **V5.3 fertig** (Teil 5: Beginnt „Neu
+planen“ heute, bleiben die Reste eines Gerichts von gestern bzw. bis drei Tage davor Reste – ohne Einkauf, mit den
+Portionen, die es für sie gekocht hat, auch ohne Haken „Gegessen“; Tagesdialog mit „… ist schon gekocht“).
+**Jetzt** weiter mit **Vorrang 5** (V5.4: Einkaufsliste nach Laden sortieren), dann Vorrang 6, danach Aufgabe 15
+(„Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -1442,12 +1445,14 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   ergänzen zwei Geräte ohne Verbindung dieselbe Zutat für verschiedene Rezepte, zählt nur die neuere (Idee unten).
   (2) Beim ersten Abgleich gilt bei derselben Zutat die Zeile des ersten Geräts (Zeitpunkt 0 wie beim Plan). (3) Die
   Zeilen gehen nur mit Konto auf den Server, wie Plan und Vorrat.
-- [ ] **V5.3 Vorkochen und Reste einplanen.** Beim Einplanen bzw. im Tagesdialog „Doppelt kochen“: Menge für zwei
+- [x] **V5.3 Vorkochen und Reste einplanen.** Beim Einplanen bzw. im Tagesdialog „Doppelt kochen“: Menge für zwei
   Mahlzeiten einkaufen und kochen, die zweite Portion als „Reste von …“ auf einen späteren Tag (Standard: Mittagessen am
   nächsten Tag) – dort ohne eigene Einkäufe. Der Planer kann das auf Wunsch selbst vorschlagen (Einstellung „Reste
   einplanen“, Standard aus). Hinweis zur Haltbarkeit im Kühlschrank (allgemein, z. B. 2–3 Tage).
   In vier Teilen (aufgeteilt am 26.12.2026, unten): erst die Logik, dann Planer, Neuplanen und Abgleich, dann die App,
-  zuletzt die Vorschläge des Planers.
+  zuletzt die Vorschläge des Planers. – erledigt 26.12.2026: alle Teile fertig, dazu Teil 5 (Reste nach „Neu planen“) –
+  doppelt kochen im Tagesdialog und nach dem „📅 Einplanen“, „🥡 Reste einplanen“ im Fragebogen, Reste ohne Einkauf auch
+  über eine Wochengrenze und nach „Neu planen“.
 - [x] **V5.3 Teil 1: Logik in `lib/dayEdit.ts` und `lib/leftovers.ts`.** „Doppelt kochen“: Das Gericht kocht für einen
   späteren Platz mit, dort stehen Reste mit derselben Portion je Person, die nichts einkaufen; die Einkaufsliste kauft beim
   Gericht mit ein, auch über eine Wochengrenze. Ersetzen, Entfernen und Gäste halten beide stimmig; „Gegessen“, „Was kann
@@ -1622,12 +1627,31 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   (2) Ohne Mittag- oder Abendessen bleibt der Chip antippbar: Die Wahl bleibt erhalten und wirkt, sobald beide Mahlzeiten
   wieder im Plan sind. (3) Den Hinweis zu „Neu planen“ gibt es nur bei dieser Einstellung, weil sie den Plan sichtbar
   umbaut; ein allgemeiner Hinweis für alle Essgewohnheiten steht unter „Ideen und Erkenntnisse“.
-- [ ] **V5.3 Teil 5: Reste nach „Neu planen“** (aus „Ideen und Erkenntnisse“ vorgezogen am 26.12.2026, weil „Reste
+- [x] **V5.3 Teil 5: Reste nach „Neu planen“** (aus „Ideen und Erkenntnisse“ vorgezogen am 26.12.2026, weil „Reste
   einplanen“ den Fall alltäglich macht): Beginnt „Neu planen“ heute und stehen heute die Reste eines Gerichts von gestern
   bzw. von vorher, bleiben sie „Reste von …“ ohne Einkauf, wenn das Gericht gekocht ist (gegessen abgehakt; mit „Reste
   einplanen“ auch ohne Haken? – vorher abwägen und im PR begründen); der Planer bekommt sie mit `leftoverOf` auf einen Tag
   vor dem Plan und der Portion, die das Gericht für sie gekocht hat. Mit Tests (Planer, `prepareReplan`, Plan-Tab) und
-  Web-Rauchtest. Danach ist V5.3 fertig.
+  Web-Rauchtest. Danach ist V5.3 fertig. – erledigt 26.12.2026: Liegt das Gericht vor dem neuen Plan (gestern bzw. bis
+  drei Tage davor), gilt es als gekocht – mit oder ohne Haken, mit oder ohne „Reste einplanen“ –, und seine Reste bleiben
+  Reste: `prepareReplan` gibt sie mit `LockedMeal.leftoverOf` auf den Tag vor dem Plan (< 0) und den Portionen, die das
+  Gericht für sie gekocht hat (`leftoverOf.portions`), an den Planer; `planMonth` (`cookedBefore`) behandelt sie wie Reste
+  aus einer früheren Woche (kein Einkauf, genau diese Portionen, die übrigen Gerichte des Tages gleichen die Kalorien aus).
+  Im Plan stehen sie mit `leftoverOf.day` < 0 (`leftoversBeforePlan` in `lib/leftovers.ts`, nur wenn sie passen und
+  Portionen haben): `linkLeftovers` lässt sie, `leftoverLink` zeigt „🥡 Reste von …“ mit dem Tag vor dem Plan im Plan,
+  unter „Heute“, im Tagesdialog, Rezept und Kochmodus; noch einmal „Neu planen“ am selben Tag und „Rest der Woche neu
+  berechnen“ behalten sie, bis ihr Tag vorbei ist; der Abgleich (`readPlanRecord`) übernimmt sie nur, wenn sie passen.
+  Im Tagesdialog sagen Rückfrage beim Entfernen und Hinweis beim Ersetzen „… ist schon gekocht“ (fünf Sprachen), Gäste
+  teilen sich, was gekocht ist (die Portion je Person ändert sich, wie im Planer). `POST /api/plan` nimmt solche Reste
+  nur mit Portionen über 0 an, die passen, sonst 400. 7 Server- und 9 App-Tests (die unabhängige Nachrechnung in
+  `dayEdit.test.ts` kennt solche Reste; Prüfung der Schnittstelle und des Abgleichs gegengeprüft, indem die neue Prüfung
+  abgeschwächt bzw. entfernt wurde); der Web-Rauchtest tippt am Tag nach „Reste einplanen“ „Neu planen“ (Reste von gestern
+  mittags, ohne 🔒, mit ihren Portionen; Texte im Tagesdialog, abgebrochen). Vorläufige Entscheidungen (im PR):
+  (1) Ohne Haken bleiben sie auch – alles Vergangene gilt im Plan als so gegessen, wie es geplant war; wer nicht gekocht
+  hat, sieht „🥡 Reste von …“ und ersetzt sie im Tagesdialog, verlorene Reste ließen sich dagegen nicht zurückholen
+  (Idee unten). (2) Ihr 🔒 behalten sie, wie sie es hatten (doppelt gekocht von Hand mit, vom Planer ohne); sie bleiben
+  ohnehin, bis ihr Tag vorbei ist. (3) Gäste bei solchen Resten teilen sich, was gekocht ist, statt dass die App mehr
+  Reste annimmt.
 - [ ] **V5.4 Einkaufsliste nach Laden sortieren.** Die Reihenfolge der Kategorien lässt sich per Ziehen bzw. Pfeilen
   ändern und wird gespeichert (mit Konto abgeglichen); optional mehrere Läden mit eigener Reihenfolge. Abgehaktes
   rutscht nach unten.
@@ -3034,7 +3058,18 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   Teil 3a. (26.12.2026) Nachtrag 26.12.2026 (V5.3 Teil 4a): Ein Paar bleibt jetzt, solange eines von beiden fixiert,
   vorbei oder gegessen ist – löst man eines, bleibt das Paar; erst wenn beide gelöst sind und noch kommen, plant „Neu
   planen“ beide neu (mit „Reste einplanen“ oft wieder als Paar). Der Hinweis beim Lösen fehlt weiter.
-- **Reste nach „Neu planen“:** Wurde gestern doppelt gekocht und stehen die Reste heute, beginnt „Neu planen“ heute – das
+- **Reste nach „Neu planen“: „Nicht gekocht“ mit einem Tipp:** Seit V5.3 Teil 5 bleiben Reste nach „Neu planen“ stehen,
+  wenn ihr Gericht vor dem Plan liegt – auch ohne Haken „Gegessen“ (vorläufige Entscheidung 1). Wer gestern doch nicht
+  gekocht hat, ersetzt sie heute im Tagesdialog. Vorschlag, falls es beim Testen stört: Bei solchen Resten, deren Gericht
+  nicht abgehakt war, ein Chip „Nicht gekocht“, der den Platz wie „Entfernen“ freigibt und gleich „＋ Hinzufügen“ bzw. ein
+  passendes Rezept anbietet. Gesehen bei V5.3 Teil 5. (26.12.2026)
+- **Reste eines vergangenen Gerichts im Plan:** Liegt das Gericht vor heute, aber noch im Plan (der Plan begann früher),
+  sagen Entfernen und Ersetzen der Reste weiter „… dort kochst du dann nur für eine Mahlzeit“, und die Einkaufsliste
+  seiner Woche rechnet nach, obwohl schon gekocht ist (V5.3 Teil 1, vorläufige Entscheidung 5). Nach „Neu planen“ heißt
+  es dort seit V5.3 Teil 5 „… ist schon gekocht“, und die Liste bleibt. Vorschlag: Reste eines vergangenen Gerichts im
+  Plan genauso behandeln – Text „schon gekocht“, die Liste der vergangenen Woche bleibt, Gäste teilen sich die Reste.
+  Gesehen bei V5.3 Teil 5. (26.12.2026)
+- ✅ **Reste nach „Neu planen“:** Wurde gestern doppelt gekocht und stehen die Reste heute, beginnt „Neu planen“ heute – das
   Gericht liegt dann vor dem Plan, und der Platz der Reste ist frei (V5.3 Teil 2, vorläufige Entscheidung 1): Der Planer
   setzt dort ein neues Gericht und kauft dafür ein, obwohl die Reste im Kühlschrank stehen. Vorschlag: Ist das Gericht als
   gegessen abgehakt (also gekocht), bleiben die Reste als „Reste von …“ ohne Einkauf – mit `leftoverOf` auf einen Tag vor
@@ -3042,7 +3077,8 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   planen“ zwischen Gericht und Resten), deshalb nach V5.3 Teil 3. Gesehen bei V5.3 Teil 2. (26.12.2026) Nachtrag
   26.12.2026 (V5.3 Teil 4a): Mit „Reste einplanen“ ist das nicht mehr selten – fast jeden Tag stehen mittags die Reste vom
   Vorabend. Tauschen und „Rest der Woche neu berechnen“ behalten sie jetzt (das Startdatum bleibt), nur „Neu planen“ ab
-  heute nicht; deshalb als V5.3 Teil 5 gleich nach Teil 4b eingeplant.
+  heute nicht; deshalb als V5.3 Teil 5 gleich nach Teil 4b eingeplant. erledigt 26.12.2026 als V5.3 Teil 5: Die Reste
+  bleiben, sobald ihr Gericht vor dem neuen Plan liegt – auch ohne Haken (Begründung dort).
 - **Reste einfrieren:** Doppelt gekochte Gerichte lassen sich höchstens drei Tage später einplanen (V5.3 Teil 1, im
   Kühlschrank allgemein 2–3 Tage). Viele Gerichte (Suppen, Eintöpfe, Soßen) lassen sich einfrieren und halten dann
   Wochen. Vorschlag nach V5.3: beim „Doppelt kochen“ zusätzlich „❄️ Einfrieren“ – die Reste kommen in eine Liste
