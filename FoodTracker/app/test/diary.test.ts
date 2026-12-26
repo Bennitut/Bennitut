@@ -8,6 +8,7 @@ import {
   addEntry,
   emptyDiary,
   loadDiary,
+  heldBackByServer,
   mergeRecords,
   normalizeEntry,
   pendingUploads,
@@ -409,6 +410,19 @@ describe("Tagebuch: Wasser trinken (V5.5)", () => {
     assert.deepEqual(state.pending, []);
     assert.deepEqual(pendingUploads(state), { send: [], waiting: [] });
     assert.equal(await store.count("user:1"), 2);
+  });
+
+  it("sagt dem Profil, wie viele Gläser ein älterer Server nicht annimmt – erst nach seiner Antwort für diesen Besitzer (V5.5 Teil 3)", async () => {
+    const store = await serverStore();
+    let state = addEntry(addEntry(emptyDiary(), meal("hm", "2026-12-27")), glass("hw", "2026-12-27"));
+    assert.equal(heldBackByServer(state, "user:1"), 0, "vor der ersten Antwort weiß die App nicht, was der Server annimmt");
+    state = await runWith(state, older(store));
+    assert.equal(heldBackByServer(state, "user:1"), 1);
+    assert.equal(heldBackByServer(addEntry(state, glass("hw2", "2026-12-27")), "user:1"), 2);
+    assert.equal(heldBackByServer(state, "device:abcd1234"), 0, "die Antwort galt einem anderen Besitzer");
+    // Der Server wird aktualisiert: Nach dem nächsten Abgleich wartet nichts mehr.
+    state = await runWith(state, newer(store));
+    assert.equal(heldBackByServer(state, "user:1"), 0);
   });
 
   it("merkt sich bei einem Abgleich von vorn, welches Glas ein älterer Server nicht bekommen hat", async () => {

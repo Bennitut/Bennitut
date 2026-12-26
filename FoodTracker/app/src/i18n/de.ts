@@ -960,6 +960,13 @@ export const de = {
     sourcePlan: "Plan",
     sourceManuell: "von Hand",
     sourceWasser: "Wasser",
+    waterAvg: "Ø {liters} l an Tagen mit Wasser (Ziel {goal} l)",
+    waterDays: "An {n} von {total} Tagen eingetragen",
+    waterBarsDay: "Ein Balken pro Tag, die Linie ist dein Tagesziel.",
+    waterBarsWeek: "Ein Balken pro Woche: Ø Liter an Tagen mit Wasser. Die Linie ist dein Tagesziel.",
+    waterBarsMonth: "Ein Balken pro Monat: Ø Liter an Tagen mit Wasser. Die Linie ist dein Tagesziel.",
+    dayWater: "💧 {liters} l Wasser",
+    waterWaiting: "💧 Getrunkenes Wasser bleibt vorerst auf diesem Gerät: Dieser Server kennt es noch nicht (er ist älter als die App). Es wird gesichert, sobald der Server aktualisiert ist.",
   },
   storage: {
     diaryUnreadable: "⚠️ Dein Tagebuch konnte nicht gelesen werden. Damit nichts überschrieben wird, speichert FoodTracker gerade keine neuen Einträge – bitte die App neu starten.",

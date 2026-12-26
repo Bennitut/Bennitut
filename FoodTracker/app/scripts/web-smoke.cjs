@@ -32,6 +32,7 @@
 //                                     # im Tagesdialog), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
+//                                     # Wasser in der Ernährungshistorie (Ø an Tagen mit Wasser, Balken, je Tag),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
 //                                     # gespeichert“, merkt sich die Wahl, Umzug aus dem alten Speicherort,
 //                                     # Export (JSON, CSV), Import nach gelöschten Browserdaten ohne Duplikate und
@@ -3109,6 +3110,74 @@ async function main() {
     );
   } catch (e) {
     failures.push(`Wasser trinken: ${e.message.split("\n")[0]}`);
+  }
+
+  // Wasser in der Ernährungshistorie (V5.5 Teil 3): Gläser an drei Tagen, Mahlzeiten an zweien (eigener Speicher, je
+  // Jahr ein Schlüssel). „Alles“ zeigt den Durchschnitt an Tagen mit Wasser samt Tagesziel, wie viele Tage Wasser haben,
+  // eigene Balken und in der Liste je Tag das Wasser – auch den Tag nur mit Wasser, ohne Kalorien. Die Kalorien zählen
+  // nur die Tage mit Mahlzeiten. Hell und dunkel ohne Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("smoke/waterHistorySeeded")) return;
+      localStorage.setItem("smoke/waterHistorySeeded", "1");
+      const day = (offset) => {
+        const d = new Date();
+        d.setDate(d.getDate() - offset);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      };
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({ deviceId: "smoke-device-water-history", settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1 } }),
+      );
+      // Zeilen wie in lib/diary.ts: ID, Tag, Uhrzeit, Titel, kcal, Eiweiß, KH, Fett, Quelle, geändert, bei Wasser die Menge.
+      const glass = (id, date, time, ml) => [id, date, time, `💧 ${ml} ml`, 0, 0, 0, 0, "wasser", `${date}T08:00:00.000Z`, ml];
+      const rows = [
+        ["m3", day(3), "12:30", "Linsen-Dal", 600, 25, 70, 15, "plan", `${day(3)}T11:00:00.000Z`],
+        glass("w3a", day(3), "09:00", 1000),
+        glass("w3b", day(3), "15:00", 500),
+        glass("w2", day(2), "10:00", 2000),
+        ["m1", day(1), "19:00", "Rösti", 700, 12, 80, 30, "manuell", `${day(1)}T18:00:00.000Z`],
+        glass("w1", day(1), "11:00", 750),
+      ];
+      const years = [...new Set(rows.map((row) => row[1].slice(0, 4)))].sort();
+      for (const year of years) localStorage.setItem(`foodtracker/diary/v1/${year}`, JSON.stringify(rows.filter((row) => row[1].startsWith(year))));
+      localStorage.setItem("foodtracker/diary/v1", JSON.stringify({ version: 1, years, deleted: [], pending: [], sync: null }));
+    });
+    const p = await ctx.newPage();
+    watch(p, "Wasser in der Historie");
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText("2 von 4 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
+    // Ø (1,5 + 2 + 0,75 l) / 3 Tage = 1,42 l; das Ziel ist das aus dem Profil (Standard 2 l).
+    await p.getByText("Ø 1,42 l an Tagen mit Wasser (Ziel 2 l)", { exact: true }).waitFor({ timeout: 5_000 });
+    await p.getByText("An 3 von 4 Tagen eingetragen", { exact: true }).waitFor({ timeout: 5_000 });
+    await p.getByText("Ein Balken pro Tag, die Linie ist dein Tagesziel.", { exact: true }).waitFor({ timeout: 5_000 });
+    const perDay = (await p.getByText(/^💧 [\d,]+ l Wasser$/).allTextContents()).join(" · ");
+    if (perDay !== "💧 0,75 l Wasser · 💧 2 l Wasser · 💧 1,5 l Wasser") throw new Error(`Wasser je Tag in der Liste: „${perDay}“`);
+    const kcalLines = await p.getByText(/^\d+ kcal · \d+ Einträge$/).count();
+    if (kcalLines !== 2) throw new Error(`${kcalLines} Tage mit Kalorien in der Liste statt 2 – der Tag nur mit Wasser hat keine`);
+    for (const scheme of ["dark", "light"]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Wasser in der Historie ${scheme}: Kontrast ${low}`);
+    }
+    if (screens) {
+      for (const [file, scheme] of [["50-historie-wasser-hell.jpg", "light"], ["51-historie-wasser-dunkel.jpg", "dark"]]) {
+        await p.emulateMedia({ colorScheme: scheme });
+        await p.getByText("💧 Wasser", { exact: true }).evaluate((label) => label.scrollIntoView({ block: "start" }));
+        await p.waitForTimeout(600);
+        await p.screenshot({ path: path.join(screens, file), type: "jpeg", quality: 75 });
+      }
+      await p.emulateMedia({ colorScheme: "light" });
+    }
+    await ctx.close();
+    console.log(
+      "Wasser in der Ernährungshistorie: Ø 1,42 l an Tagen mit Wasser mit Tagesziel, 3 von 4 Tagen, eigene Balken, je Tag das Wasser – auch der Tag nur mit Wasser ohne Kalorien –, Kalorien weiter nur an Tagen mit Mahlzeiten; Kontrast hell und dunkel.",
+    );
+  } catch (e) {
+    failures.push(`Wasser in der Historie: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“

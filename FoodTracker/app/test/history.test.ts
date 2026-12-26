@@ -167,8 +167,7 @@ describe("Ernährungshistorie: Wasser ist keine Mahlzeit (V5.5)", () => {
     assert.equal(h.avg.kcal, 1800, "ein Tag nur mit Wasser zieht den Durchschnitt nicht nach unten");
     assert.deepEqual(h.top, [["Linsen-Bolognese", 1]]);
     assert.deepEqual(h.bars.map((b) => b.logged), [0, 0, 0, 0, 0, 0, 1]);
-    // „Alles“ beginnt mit der ersten Mahlzeit, nicht mit dem ersten Glas.
-    assert.equal(historySummary([water("w0", "2026-11-01"), ...entries], "all", TODAY).from, "2026-11-24");
+    // Wo „Alles“ beginnt, steht seit V5.5 Teil 3 unten: mit dem ersten Eintrag, auch einem Glas.
   });
 
   it("CSV: Gläser als eigene Zeilen mit der Menge in der Spalte „Wasser (ml)“", () => {
@@ -184,5 +183,42 @@ describe("Ernährungshistorie: Wasser ist keine Mahlzeit (V5.5)", () => {
     assert.ok(restored.ok);
     assert.deepEqual(restored.state.entries, phone.entries);
     assert.equal(restored.state.entries.find((e) => e.id === "w")?.water, 330);
+  });
+});
+
+describe("Ernährungshistorie: Wasser je Tag, im Durchschnitt und je Balken (V5.5 Teil 3)", () => {
+  const water = (id: string, date: string, ml = 500): DiaryEntry => ({ ...waterEntry(id, date, "09:00", ml), updatedAt: `${date}T08:00:00.000Z` });
+
+  it("nennt je Tag das Wasser und listet auch Tage nur mit Wasser – erfasste Tage bleiben die mit Mahlzeiten", () => {
+    const entries = [entry("a", "2026-11-24", 1800), water("w1", "2026-11-24", 750), water("w2", "2026-11-23", 250), water("w3", "2026-11-23", 330), water("vorher", "2026-11-10")];
+    const h = historySummary(entries, 7, TODAY);
+    assert.deepEqual(h.list.map((d) => [d.date, d.water, d.entries.length]), [["2026-11-24", 750, 1], ["2026-11-23", 580, 0]], "neueste zuerst, nur im Zeitraum");
+    assert.deepEqual(h.days.map((d) => [d.date, d.water]), [["2026-11-24", 750]]);
+    assert.deepEqual(h.list[1]?.total, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+    assert.equal(h.avg.kcal, 1800, "ein Tag nur mit Wasser zieht den Durchschnitt der Kalorien nicht nach unten");
+  });
+
+  it("Durchschnitt je Tag mit Wasser: Tage ohne Glas zählen nicht mit", () => {
+    const h = historySummary([entry("a", "2026-11-22", 1800), water("w1", "2026-11-24", 2000), water("w2", "2026-11-23", 1000)], 30, TODAY);
+    assert.deepEqual(h.water, { days: 2, avg: 1500 });
+    assert.deepEqual(historySummary([entry("a", "2026-11-24", 1800)], 7, TODAY).water, { days: 0, avg: 0 });
+  });
+
+  it("je Balken: Tage mit Wasser und Ø ml pro Tag mit Wasser – pro Tag wie pro Woche, die Kalorien bleiben", () => {
+    const daily = historySummary([water("w1", "2026-11-24", 500), water("w2", "2026-11-24", 500), water("w3", "2026-11-22", 1500)], 7, TODAY);
+    assert.deepEqual(
+      daily.bars.map((b) => [b.waterDays, b.water]),
+      [[0, 0], [0, 0], [0, 0], [0, 0], [1, 1500], [0, 0], [1, 1000]],
+    );
+    // 1 Jahr: Die Woche ab Montag, 23.11., hat 2 l und 1 l an zwei Tagen – Ø 1,5 l; die Mahlzeit zählt wie bisher.
+    const weekly = historySummary([water("w1", "2026-11-24", 1000), water("w2", "2026-11-23", 2000), entry("a", "2026-11-23", 1800)], 365, TODAY);
+    const week = weekly.bars.at(-1);
+    assert.deepEqual([week?.start, week?.waterDays, week?.water, week?.logged, week?.kcal], ["2026-11-23", 2, 1500, 1, 1800]);
+  });
+
+  it("„Alles“ beginnt mit dem ersten Eintrag, auch einem Glas; nur mit Wasser gibt es keinen erfassten Tag", () => {
+    assert.equal(historySummary([water("w0", "2026-11-01"), entry("a", "2026-11-24", 1800)], "all", TODAY).from, "2026-11-01");
+    const onlyWater = historySummary([water("w0", "2026-11-20")], "all", TODAY);
+    assert.deepEqual([onlyWater.from, onlyWater.days.length, onlyWater.list.length, onlyWater.water.days], ["2026-11-20", 0, 1, 1]);
   });
 });

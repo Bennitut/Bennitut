@@ -960,6 +960,13 @@ export const fr: Dictionary = {
     sourcePlan: "Menu",
     sourceManuell: "Manuel",
     sourceWasser: "Eau",
+    waterAvg: "Ø {liters} l les jours avec de l'eau (objectif {goal} l)",
+    waterDays: "Jours avec de l'eau : {n} sur {total}",
+    waterBarsDay: "Une barre par jour ; la ligne indique votre objectif du jour.",
+    waterBarsWeek: "Une barre par semaine : moyenne en litres les jours avec de l'eau. La ligne indique votre objectif du jour.",
+    waterBarsMonth: "Une barre par mois : moyenne en litres les jours avec de l'eau. La ligne indique votre objectif du jour.",
+    dayWater: "💧 {liters} l d'eau",
+    waterWaiting: "💧 L'eau saisie reste pour l'instant sur cet appareil : ce serveur ne la connaît pas encore (il est plus ancien que l'app). Elle sera sauvegardée dès que le serveur sera mis à jour.",
   },
   storage: {
     diaryUnreadable: "⚠️ Votre journal n'a pas pu être lu. Pour ne rien écraser, FoodTracker n'enregistre pas de nouvelles entrées pour l'instant – redémarrez l'app.",

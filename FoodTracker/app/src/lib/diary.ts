@@ -292,6 +292,15 @@ export function pendingUploads(state: DiaryState): { send: string[]; waiting: st
 }
 
 /**
+ * Einträge, die der Server laut seiner letzten Antwort für diesen Besitzer nicht annimmt (Wasser bei einem älteren
+ * Server) – für den Hinweis im Profil (V5.5 Teil 3). Vor der ersten Antwort für diesen Besitzer (erster Abgleich,
+ * An- oder Abmelden) weiß die App das noch nicht: dann 0, auch wenn Gläser bis zur Antwort warten.
+ */
+export function heldBackByServer(state: DiaryState, owner: string): number {
+  return state.sync?.owner === owner ? pendingUploads(state).waiting.length : 0;
+}
+
+/**
  * Gleicht das Tagebuch mit dem Server ab: lädt Neues, Geändertes und Gelöschtes hoch und holt, was die App noch nicht
  * kennt. Ist der Besitzer neu (erster Abgleich, An- oder Abmelden), geht alles hoch und alles kommt zurück – so landet
  * die Historie im Konto und kommt auf einem neuen Gerät zurück. Genauso, wenn der Server eine andere Datenbank hat als

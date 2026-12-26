@@ -34,7 +34,7 @@ import { applyDayEdit, type DayEdit, type DayEditRefusal, type DayEditResult } f
 import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, withPastDaysKept, type DataKind, type DataSync } from "./dataSync";
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
-import { addEntry, addGlass, emptyDiary, loadDiary, pendingUploads, removeEntry, saveDiary, syncDiary, undoGlass, type DiaryState } from "./diary";
+import { addEntry, addGlass, emptyDiary, heldBackByServer, loadDiary, pendingUploads, removeEntry, saveDiary, syncDiary, undoGlass, type DiaryState } from "./diary";
 import {
   DEFAULT_DIARY_BACKUP,
   DIARY_CONSENT_VERSION,
@@ -351,8 +351,9 @@ export interface DiarySyncStatus {
   state: "off" | "unasked" | "disabled" | "waiting" | "syncing" | "synced" | "offline";
   pending: number;
   /**
-   * Einträge, die der Server noch nicht annimmt (Wasser bei einem älteren Server, lib/diary.ts): Sie bleiben auf dem
-   * Gerät, bis er sie kennt; `state` und `pending` gelten für die übrigen.
+   * Einträge, die der Server laut seiner letzten Antwort für diesen Besitzer nicht annimmt (Wasser bei einem älteren
+   * Server, lib/diary.ts): Sie bleiben auf dem Gerät, bis er sie kennt – das Profil sagt es; `state` und `pending`
+   * gelten für die übrigen.
    */
   waitingForServer: number;
   /** Letzter erfolgreicher Abgleich (ISO). */
@@ -1254,7 +1255,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                     ? "waiting"
                     : "synced",
         pending: pendingCount,
-        waitingForServer: uploads.waiting.length,
+        // Erst nach der Antwort des Servers für diesen Besitzer bekannt (lib/diary.ts) – vorher kein Hinweis im Profil.
+        waitingForServer: heldBackByServer(diary, owner),
         at: diary.sync?.at ?? null,
       },
       dataSyncStatus: {
@@ -1556,7 +1558,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setDataSyncRequest((n) => n + 1);
       },
     };
-  }, [state, session, diary, meals, uploads, pendingCount, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, photoQuotaNotice, syncOn, owner, deviceId, backupStatus, syncStatus, aiStatus, directory, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
+  }, [state, session, diary, meals, pendingCount, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, photoQuotaNotice, syncOn, owner, deviceId, backupStatus, syncStatus, aiStatus, directory, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
