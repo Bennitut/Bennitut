@@ -24,7 +24,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Community** | Eigene Rezepte teilen (nur mit Konto – ohne zeigt das Rezept, wofür es eins braucht, und „Anmelden oder registrieren“), Rezepte anderer entdecken (beliebt/neu) und als Favorit speichern. Favoriten zählen als „Likes“. Was ein Gerät früher ohne Konto geteilt hat, lässt sich weiter entfernen und kommt beim Anmelden ins Konto. |
 | **Zero Waste** | Rezepte werden so kombiniert, dass gekaufte Packungen aufgebraucht werden; vorhandene Vorräte kommen zuerst dran; Verderbliches wird nur innerhalb der Haltbarkeit eingeplant; Reste geöffneter Dosen zählen als Verschwendung. Was trotzdem übrig wäre, wird als „♻️ Reste mitverwenden“ auf passende Gerichte verteilt. |
 | **Vorrat** | Eigener Tab mit dem aktuellen Lagerbestand der Küche, nach Kategorien sortiert, mit geschätzter Resthaltbarkeit („bald verbrauchen“), Mengen zum Nachzählen und Rezeptvorschlägen aus dem, was der Plan nicht mehr braucht – passend zu den Essgewohnheiten, bald Ablaufendes zuerst („Damit kannst du kochen“); alle zeigt der Bildschirm „Was kann ich damit kochen?“ (auch über „🧺 Mit dem Vorrat kochen“ unter Rezepte) mit dem, was bald abläuft, was fehlt und was für den Plan verplant ist; „📅 Einplanen“ setzt einen Vorschlag an einen Tag und eine Mahlzeit des Plans, die Einkaufsliste rechnet nach – was erst nach dem Planen in den Vorrat kam, kauft sie dabei nicht noch einmal –, und danach lässt „🍳 Doppelt kochen“ ihn gleich für eine spätere Mahlzeit mitkochen; „🛒 Fehlendes auf die Liste“ setzt, was einem Vorschlag fehlt, unter „Zusätzlich“ auf die Einkaufsliste – auch ohne Plan, vorerst nur auf dem Gerät. Was man in der Einkaufsliste abhakt, bucht ein Tipp auf „Abgehaktes in den Vorrat“ als ganze Packungen in den Vorrat – auch ohne Server; was später doch geliefert wird, kommt nicht doppelt dazu. |
-| **Einkaufsliste** | Je Woche des Plans, nach Bereichen (Gemüse, Obst, Milchprodukte & Eier …) in der Reihenfolge des eigenen Ladens: „🏪 Reihenfolge im Laden“ verschiebt die Bereiche mit Pfeilen nach oben und unten, die Liste folgt gleich – gespeichert und mit Konto auf allen Geräten gleich; „Standardreihenfolge“ (frisch zuerst, Vorratsschrank zuletzt) fragt vorher nach. Abgehaktes rutscht in seinem Bereich nach unten, ein ganz abgehakter Bereich ans Ende – oben steht immer, was noch fehlt. |
+| **Einkaufsliste** | Je Woche des Plans, nach Bereichen (Gemüse, Obst, Milchprodukte & Eier …) in der Reihenfolge des eigenen Ladens: „🏪 Reihenfolge im Laden“ verschiebt die Bereiche mit Pfeilen nach oben und unten, die Liste folgt gleich – gespeichert und mit Konto auf allen Geräten gleich; „Standardreihenfolge“ (frisch zuerst, Vorratsschrank zuletzt) fragt vorher nach. Mehrere Läden mit eigener Reihenfolge: je Laden ein Chip über der Liste, „＋ Laden“ mit Namen, Umbenennen und Löschen mit Rückfrage (der letzte bleibt); der gewählte Laden gilt mit Konto auf allen Geräten. Abgehaktes rutscht in seinem Bereich nach unten, ein ganz abgehakter Bereich ans Ende – oben steht immer, was noch fehlt. |
 | **Lieferdienst** | Vorbereitet, aber noch ohne echten Anbieter (dafür braucht es einen Partnervertrag): „Liefern lassen“ unter der Einkaufsliste erscheint nur, wenn der Server einen Anbieter nennt. Zum Testen gibt es den Demo-Lieferdienst mit `DELIVERY_DEMO=1` in `server/.env` – er bestellt die Einkaufsliste mit einem Tipp nur zum Schein, die „gelieferte“ Ware landet im Vorrat. |
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
@@ -477,7 +477,7 @@ Sekunden – ohne Simulator und ohne native Module. Sie prüfen die Datumslogik 
 der Zeitumstellung), Vorrat und Haltbarkeit, „Was kann ich damit kochen?“ (was der Plan noch braucht, zählt nicht;
 Essgewohnheiten; bald Ablaufendes zuerst; was fehlt, in ganzen Packungen; die Abschnitte des Bildschirms und der Hinweis
 auf Verplantes; beim Einplanen die Tage ab heute, was ein Tipp je Mahlzeit tut, was bis zum gewählten Tag abläuft,
-was sich auf der Einkaufsliste ändert und welcher Vorrat dem Plan unbekannt ist; Fehlendes auf der Einkaufsliste: je Zutat eine Zeile „Zusätzlich“, dasselbe Rezept nicht doppelt, ganze Packungen, abhaken und buchen, mit dem Konto abgeglichen – Buchen und „✕“ als Löschmarke, nichts zweimal im Vorrat; die Einkaufsliste nach Laden sortiert: Reihenfolge lesen und ergänzen, verschieben, je Laden speichern, Läden vom anderen Gerät, Abgehaktes unten), Nährwerte und Kalorienbedarf, den
+was sich auf der Einkaufsliste ändert und welcher Vorrat dem Plan unbekannt ist; Fehlendes auf der Einkaufsliste: je Zutat eine Zeile „Zusätzlich“, dasselbe Rezept nicht doppelt, ganze Packungen, abhaken und buchen, mit dem Konto abgeglichen – Buchen und „✕“ als Löschmarke, nichts zweimal im Vorrat; die Einkaufsliste nach Laden sortiert: Reihenfolge lesen und ergänzen, verschieben, je Laden speichern, Läden vom anderen Gerät, Abgehaktes unten; mehrere Läden: wählen, Chips, Namen prüfen, hinzufügen, umbenennen, löschen – der letzte bleibt), Nährwerte und Kalorienbedarf, den
 Planer so, wie die App ihn ohne Server
 aufruft (mit den Einkaufslisten ist jedes Gericht kochbar), Neuplanen und Tauschen (Startdatum, fixierte Gerichte,
 Vergangenes und Gegessenes bleibt ohne 🔒, der Haken „Gegessen“ wandert mit dem Gericht), Änderungen einzelner Tage
@@ -590,7 +590,7 @@ Mittag- bzw. Abendessen und zu „Neu planen“, Zeile im Profil; Speichern läs
 für das Mittagessen am nächsten Tag mit, Reste im Plan und am Tag danach unter „Heute“, Tauschen des Abendessens dort
 lässt die Reste von gestern stehen, „Neu planen“ dort behält sie als Reste von gestern, ohne 🔒 und mit ihren Portionen,
 Rückfrage beim Entfernen und Hinweis beim Ersetzen „schon gekocht“); „Was kann ich
-damit kochen?“ mit Abschnitten, „Mehr anzeigen“, leerem Vorrat und Verplantem, dazu „🛒 Fehlendes auf die Liste“ bis „Zusätzlich“ in der Einkaufsliste, abhaken, buchen und entfernen, ohne und mit Plan; „🏪 Reihenfolge im Laden“ mit Pfeilen, die Liste folgt auch nach dem Neuladen, Abgehaktes rutscht nach unten, „Standardreihenfolge“ mit Rückfrage),
+damit kochen?“ mit Abschnitten, „Mehr anzeigen“, leerem Vorrat und Verplantem, dazu „🛒 Fehlendes auf die Liste“ bis „Zusätzlich“ in der Einkaufsliste, abhaken, buchen und entfernen, ohne und mit Plan; „🏪 Reihenfolge im Laden“ mit Pfeilen, die Liste folgt auch nach dem Neuladen, Abgehaktes rutscht nach unten, „Standardreihenfolge“ mit Rückfrage; mehrere Läden: umbenennen, „＋ Laden“, wechseln, löschen mit Rückfrage),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
 vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
@@ -964,6 +964,20 @@ jedem Bereich steht zuerst, was noch fehlt, dann Abgehaktes; ganz abgehakte Bere
 übrigen Einstellungen ab (Eintrag `settings`, `readSettings` prüft die Läden). Der Web-Rauchtest schiebt den
 Vorratsschrank ganz nach oben, prüft die Reihenfolge von Woche und „Zusätzlich“ (auch nach dem Neuladen), hakt ab, bis
 „Gemüse“ ans Ende rutscht, und setzt mit Rückfrage zurück.
+**Mehrere Läden** (V5.4 Teil 2, ebenfalls `lib/shopOrder.ts`): Über der Liste steht je Laden ein Chip, sobald es zwei
+Läden gibt oder der einzige einen Namen hat (`showShopChips` – den Laden ohne Namen, den die erste Änderung der
+Reihenfolge anlegt, zeigt die Liste nicht als Chip, in der Karte heißt er „Laden 1“); ein Tipp wählt ihn (`chooseShop`),
+die Liste folgt seiner Reihenfolge. „＋ Laden“ (bei den Chips, sonst neben „🏪 Reihenfolge im Laden“; höchstens zehn)
+fragt nach dem Namen und legt den Laden mit der Standardreihenfolge an, wählt ihn und klappt seine Reihenfolge auf
+(`addShop`, Kennung die kleinste freie Zahl). In der Karte „Reihenfolge im Laden“ steht der Name des gewählten Ladens mit
+„✏️ Umbenennen“ (`renameShop`), ab zwei Läden unten „🗑️ Laden löschen“ mit Rückfrage (`removeShop`: nie den letzten; war
+er gewählt, gilt der erste). Namen ohne Leerraum am Rand und bis 40 Zeichen (`cleanShopName`); einen leeren oder schon
+vergebenen Namen (Groß- und Kleinschreibung zählt nicht) meldet das Feld gleich und sperrt den Knopf (`shopNameProblem`).
+Im Store ändert `changeShops` die Läden aus den aktuellen Einstellungen; bleibt alles gleich, wird nichts gespeichert oder
+abgeglichen. Läden und Wahl (`shopId`) gehören zu den Einstellungen und gelten mit Konto auf allen Geräten. Der
+Web-Rauchtest benennt den Laden ohne Namen in „Hofer“ um, legt „Billa“ an (ohne Namen und mit doppeltem Namen gesperrt),
+wechselt zwischen beiden (auch nach dem Neuladen) und löscht mit Rückfrage, bis nur einer bleibt; `web:account` prüft
+zwei Läden samt Wahl im Konto und im frischen Browser.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
@@ -1070,7 +1084,7 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   (bei Postgres sperrt die Zeile in `sync_revisions`). Arten:
   - `diary` – das Tagebuch (`POST /api/diary/sync`, pro Konto, ohne Konto pro Gerät).
   - `settings`, `plan` und `pantry` – nur mit Konto (`POST /api/sync`, `src/sync/userData.ts`, in der App
-    `lib/dataSync.ts`): ein Eintrag `settings` mit Profil, Fragebogen, Darstellung und der Reihenfolge im Laden (erst nach dem Fragebogen, damit die
+    `lib/dataSync.ts`): ein Eintrag `settings` mit Profil, Fragebogen, Darstellung und den Läden samt Namen, Reihenfolge und Wahl (erst nach dem Fragebogen, damit die
     Voreinstellungen eines neuen Geräts nie die des Kontos ersetzen); `plan` mit dem Monatsplan und seinen
     KI-Rezepten (ohne Fotos vom Gerät), dazu je Häkchen ein kleiner Eintrag mit dem Startdatum des Plans in der ID
     (`e:<Start>:<Tag>:<Mahlzeit>` gegessen, `c:…:<Woche>:<Zutat>` abgehakt, `b:…` in den Vorrat gebucht) – so geht kein
