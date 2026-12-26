@@ -404,6 +404,40 @@ describe("Doppelt gekochte Gerichte und ihre Reste (V5.3)", () => {
     assert.deepEqual(noDinner.locked, [{ day: 10, mealType: "breakfast", recipeId: "porridge" }]);
   });
 
+  // Reste einplanen (V5.3 Teil 4): Paare, die der Planer selbst bildet, haben kein 🔒.
+  const auto = (m: PlannedMeal): PlannedMeal => ({ ...m, locked: false });
+  const porridge = { day: 10, mealType: "breakfast" as const, recipeId: "porridge" };
+  const planned: MonthPlan = { ...monthPlan([auto(dish(4, "dinner", FRI)), auto(rest(5, "lunch", THU)), locked(10, "breakfast", "porridge")]), mealTypes: MEALS };
+
+  it("Paar des Planers (ohne 🔒): Ist das Gericht vorbei oder gegessen, bleiben seine Reste bei ihm – beide ohne 🔒", () => {
+    // Tauschen am Freitag (Tag 5): Das Abendessen am Donnerstag ist vorbei, seine Reste am Freitagmittag kommen noch.
+    const swapped = { day: 6, mealType: "dinner" as const, recipeId: "curry" };
+    const past = prepareReplan({ plan: planned, fromWeek: 0, swapped, mealTypes: MEALS, today: addDays(START, 5), eaten: [], hasRecipe: known });
+    assert.deepEqual(past.locked, [...paired(THU, FRI), porridge, swapped]);
+    assert.deepEqual(past.kept, ["4:dinner", "5:lunch"]);
+    // Am Donnerstag schon gegessen: ebenso.
+    const eaten = prepareReplan({ plan: planned, fromWeek: 0, swapped, mealTypes: MEALS, today: addDays(START, 4), eaten: ["4:dinner"], hasRecipe: known });
+    assert.deepEqual(eaten.locked, [...paired(THU, FRI), porridge, swapped]);
+    assert.deepEqual(eaten.kept, ["4:dinner", "5:lunch"]);
+  });
+
+  it("Paar des Planers, das noch kommt: plant er neu (mit „Reste einplanen“ bildet er dabei selbst wieder Paare)", () => {
+    const replan = prepareReplan({ plan: planned, fromWeek: 0, mealTypes: MEALS, today: START, eaten: [], hasRecipe: known });
+    assert.deepEqual(replan.locked, [porridge]);
+    assert.deepEqual(replan.kept, []);
+  });
+
+  it("Fixiert man eines von beiden (🔒), bleibt das andere bei ihm – ohne 🔒", () => {
+    const dishLocked = monthPlan([dish(4, "dinner", FRI), auto(rest(5, "lunch", THU))]);
+    const a = prepareReplan({ plan: dishLocked, fromWeek: 0, mealTypes: MEALS, today: START, eaten: [], hasRecipe: known });
+    assert.deepEqual(a.locked, paired(THU, FRI));
+    assert.deepEqual(a.kept, ["5:lunch"]);
+    const restLocked = monthPlan([auto(dish(4, "dinner", FRI)), rest(5, "lunch", THU)]);
+    const b = prepareReplan({ plan: restLocked, fromWeek: 0, mealTypes: MEALS, today: START, eaten: [], hasRecipe: known });
+    assert.deepEqual(b.locked, paired(THU, FRI));
+    assert.deepEqual(b.kept, ["4:dinner"]);
+  });
+
   it("Angaben, die kein Paar ergeben, gehen ohne Reste an den Planer", () => {
     const odd = monthPlan([
       dish(4, "dinner", FRI),

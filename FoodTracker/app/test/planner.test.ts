@@ -237,6 +237,73 @@ describe("Planer in der App (ohne Server)", () => {
   });
 });
 
+describe("Reste einplanen (V5.3 Teil 4)", () => {
+  // Wie im Plan-Tab mit der Einstellung „Reste einplanen“ bei den Essgewohnheiten.
+  const answers = settings({ people: 2, planLeftovers: true });
+  let month: MonthPlan;
+  before(() => {
+    month = planLikeApp(answers);
+  });
+  const at = (plan: MonthPlan, day: number, mealType: string) => plan.weeks.flatMap((w) => w.meals).find((m) => m.day === day && m.mealType === mealType)!;
+  const hasRecipe = (id: string) => recipeById.has(id);
+
+  it("das Abendessen kocht doppelt für das Mittagessen am nächsten Tag; beide ohne 🔒", () => {
+    const dinners = month.weeks.flatMap((w) => w.meals).filter((m) => m.leftovers);
+    // Höchstens 26: Das letzte Abendessen jeder Woche kocht nur für sich.
+    assert.ok(dinners.length >= 24, `${dinners.length} Paare`);
+    for (const dinner of dinners) {
+      const rest = at(month, dinner.day + 1, "lunch");
+      assert.equal(rest.recipeId, dinner.recipeId);
+      assert.deepEqual(rest.leftoverOf, { day: dinner.day, mealType: "dinner" });
+      assert.deepEqual(dinner.leftovers, { day: dinner.day + 1, mealType: "lunch", portions: rest.portions });
+      assert.equal(dinner.locked || rest.locked, false, `Tag ${dinner.day}`);
+    }
+  });
+
+  it("Einkaufen und Kochen: Mit den Einkaufslisten ist jedes Gericht des Monats kochbar, Reste brauchen nichts", () => {
+    let stock: StockItem[] = [];
+    for (const week of month.weeks) {
+      stock = addToPantry(stock, buy(week), addDays(START, week.startDay));
+      for (const meal of [...week.meals].sort((a, b) => a.day - b.day)) {
+        const recipe = recipeById.get(meal.recipeId)!;
+        // Das Gericht kocht für seine Reste mit (`consumeMeal` bucht beides), die Reste brauchen nichts.
+        if (!meal.leftoverOf) {
+          const cooked = { ...meal, portions: meal.portions + (meal.leftovers?.portions ?? 0) };
+          for (const [id, need] of mealNeeds(cooked, recipe)) {
+            const have = totalOf(stock, id);
+            assert.ok(have >= need - TOLERANCE, `Tag ${meal.day} (${meal.recipeId}): braucht ${need} ${id}, im Vorrat ${have}`);
+          }
+        }
+        stock = consumeMeal(stock, meal, recipe);
+      }
+    }
+  });
+
+  it("Tauschen am Tag nach einem doppelt gekochten Abendessen: Dessen Reste bleiben stehen, ohne 🔒", () => {
+    // Gestern Abend doppelt gekocht, heute Mittag die Reste; getauscht wird das Abendessen morgen.
+    const day = [1, 2, 3, 4].find((d) => at(month, d, "dinner").leftovers)!;
+    const today = addDays(START, day + 1);
+    const options = planOptions(answers);
+    const tomorrow = at(month, day + 2, "dinner");
+    const alternative = RECIPES.find((r) => r.mealTypes.includes("dinner") && r.id !== tomorrow.recipeId && matchesPreferences(r, options, ingredients))!;
+    const swapped = { day: day + 2, mealType: "dinner" as const, recipeId: alternative.id };
+    const replan = prepareReplan({ plan: month, fromWeek: weekOfDay(swapped.day), swapped, mealTypes: answers.mealTypes, today, eaten: [], hasRecipe });
+    const next = finishReplan(
+      planMonth({ request: { ...requestFor(answers), locked: replan.locked }, recipes: RECIPES, ingredients, startDate: replan.startDate, keepWeeks: replan.keepWeeks }),
+      replan,
+    );
+    const dinner = at(next, day, "dinner");
+    const rest = at(next, day + 1, "lunch");
+    assert.equal(dinner.recipeId, at(month, day, "dinner").recipeId);
+    assert.equal(rest.recipeId, dinner.recipeId);
+    assert.deepEqual(rest.leftoverOf, { day, mealType: "dinner" });
+    assert.deepEqual(dinner.leftovers, { day: day + 1, mealType: "lunch", portions: rest.portions });
+    assert.equal(dinner.locked || rest.locked, false);
+    assert.equal(at(next, swapped.day, "dinner").recipeId, alternative.id);
+    assert.ok(at(next, swapped.day, "dinner").locked);
+  });
+});
+
 describe("Wochen im Monatsplan", () => {
   it("ordnet jeden Tag seiner Woche zu, auch nach Monatsende", () => {
     assert.deepEqual(MONTH_WEEKS, [7, 7, 8, 8]);

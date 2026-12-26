@@ -226,4 +226,9 @@ export interface Settings {
   variety: Variety;
   /** Darstellung unter 👤 Profil: hell, dunkel oder wie das Gerät (lib/theme.ts). */
   theme: ThemePreference;
+  /**
+   * Reste einplanen (Backlog V5.3 Teil 4, bei den Essgewohnheiten; Standard aus): Der Planer kocht passende Abendessen
+   * doppelt für das Mittagessen am nächsten Tag (`PlanRequest.planLeftovers`).
+   */
+  planLeftovers: boolean;
 }

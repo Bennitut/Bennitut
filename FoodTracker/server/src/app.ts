@@ -127,6 +127,8 @@ const PlanBody = Preferences.extend({
   preferredTags: z.array(z.enum(CUISINES)).default([]),
   priceFocus: z.number().min(0).max(5).default(1),
   proteinFocus: z.boolean().default(false),
+  /** Reste einplanen (Backlog V5.3 Teil 4): Abendessen kochen doppelt für das Mittagessen am nächsten Tag. */
+  planLeftovers: z.boolean().default(false),
   people: z.number().int().min(1).max(10),
   kcalPerPersonPerDay: z.number().min(1000).max(5000),
   mealTypes: z.array(MealType).min(1),

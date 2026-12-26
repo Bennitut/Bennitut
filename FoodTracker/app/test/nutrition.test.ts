@@ -106,4 +106,9 @@ describe("Planer-Optionen aus dem Fragebogen", () => {
     assert.equal(planOptions(settings({ variety: "hoch" })).maxRepeats, 1);
     assert.equal(planOptions(settings({ variety: "normal" })).maxRepeats, 2);
   });
+
+  it("gibt „Reste einplanen“ an den Planer weiter, standardmäßig aus (V5.3 Teil 4)", () => {
+    assert.equal(planOptions(settings()).planLeftovers, false);
+    assert.equal(planOptions(settings({ planLeftovers: true })).planLeftovers, true);
+  });
 });

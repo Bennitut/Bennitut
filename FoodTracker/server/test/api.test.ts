@@ -124,6 +124,27 @@ describe("Planung", () => {
     expect(rest.leftoverOf).toEqual(sunday);
   });
 
+  it("plant mit „Reste einplanen“ die Abendessen doppelt für das Mittagessen am nächsten Tag (V5.3 Teil 4)", async () => {
+    type Meal = { day: number; mealType: string; recipeId: string; leftovers?: { day: number; mealType: string }; leftoverOf?: unknown };
+    const mealsOf = async (body: unknown) => {
+      const res = await post("/api/plan", body);
+      expect(res.status).toBe(200);
+      const { plan } = await res.json();
+      return plan.weeks.flatMap((w: { meals: Meal[] }) => w.meals) as Meal[];
+    };
+    const meals = await mealsOf({ ...basePlan, planLeftovers: true });
+    const dinners = meals.filter((m) => m.leftovers);
+    expect(dinners.length).toBeGreaterThanOrEqual(20);
+    for (const dinner of dinners) {
+      const rest = meals.find((m) => m.day === dinner.day + 1 && m.mealType === "lunch")!;
+      expect(dinner.leftovers).toMatchObject({ day: dinner.day + 1, mealType: "lunch" });
+      expect(rest).toMatchObject({ recipeId: dinner.recipeId, leftoverOf: { day: dinner.day, mealType: "dinner" } });
+    }
+    // Ohne die Angabe wie bisher; etwas anderes als Ja oder Nein nimmt der Server nicht an.
+    expect((await mealsOf(basePlan)).some((m) => m.leftovers || m.leftoverOf)).toBe(false);
+    expect((await post("/api/plan", { ...basePlan, planLeftovers: "ja" })).status).toBe(400);
+  }, 30_000);
+
   it("lehnt Reste ab, die kein gültiges Paar mit ihrem Gericht ergeben", async () => {
     const [dish, rest] = doubled as unknown as [Record<string, unknown>, Record<string, unknown>];
     for (const locked of [

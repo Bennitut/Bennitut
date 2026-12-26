@@ -28,7 +28,9 @@ import { addNutrients, nutrientsFor, recipeNutrients, roundNutrients } from "./n
  *
  * Fixierte Paare aus doppelt gekochtem Gericht und seinen Resten (Backlog V5.3, planner/leftovers.ts) bleiben zusammen:
  * Das Gericht kauft für die Reste mit und kocht sie an seinem Tag, die Reste kaufen nichts und haben die Portion je Person
- * ihres Gerichts – die übrigen Gerichte ihres Tages gleichen die Kalorien aus.
+ * ihres Gerichts – die übrigen Gerichte ihres Tages gleichen die Kalorien aus. Mit „Reste einplanen“
+ * (`PlanRequest.planLeftovers`, V5.3 Teil 4) bildet der Planer solche Paare selbst: Ein freies Abendessen, dessen Rezept
+ * auch zum Mittagessen passt, kocht für das freie Mittagessen am nächsten Tag mit (`leftoverOptions`, `withLeftovers`).
  *
  * Das ist ein kombinatorisches Problem (Rezepte teilen sich Packungen). Gelöst wird es
  * per lokaler Suche mit mehreren Neustarts und festem Seed, damit Ergebnisse reproduzierbar sind.
@@ -252,9 +254,16 @@ export function planMeals({ request, recipes, ingredients, leftoverPortions }: P
   const layout = buildLayout(slots, request);
   const pantry = aggregatePantry(request.pantry);
   const rng = mulberry32(request.seed ?? 42);
+  // Reste einplanen (V5.3 Teil 4): Welche Abendessen für das Mittagessen danach mitkochen, hängt vom Rezept ab – die
+  // Belegung entscheidet es bei jeder Bewertung neu. Ohne die Einstellung bleibt alles, wie es war.
+  const options = leftoverOptions(slots, request);
+  const fitsLunch = usable.map((r) => r.mealTypes.includes("lunch"));
+  const resolve = (assignment: number[]) => withLeftovers(assignment, slots, options, fitsLunch);
 
-  const evaluate = (assignment: number[]): Evaluation =>
-    evaluateAssignment(assignment, slots, layout, usable, recipeKcal, isFavorite, slotBonus, ingredients, pantry, request);
+  const evaluate = (assignment: number[]): Evaluation => {
+    const resolved = resolve(assignment);
+    return evaluateAssignment(resolved.assignment, resolved.slots, layout, usable, recipeKcal, isFavorite, slotBonus, ingredients, pantry, request);
+  };
 
   let best: number[] = slots.map((s) => s.candidates[0]!);
   let bestEval: Evaluation | undefined = evaluate(best);
@@ -295,7 +304,61 @@ export function planMeals({ request, recipes, ingredients, leftoverPortions }: P
     }
   }
 
-  return buildPlan(best, bestEval!, slots, layout, usable, ingredients, pantry, request);
+  const resolved = resolve(best);
+  return buildPlan(resolved.assignment, bestEval!, resolved.slots, layout, usable, ingredients, pantry, request);
+}
+
+/** Ein freies Abendessen und das freie Mittagessen am nächsten Tag derselben Woche (Indizes in `slots`). */
+interface LeftoverOption {
+  dinner: number;
+  lunch: number;
+}
+
+/**
+ * Reste einplanen (V5.3 Teil 4, `PlanRequest.planLeftovers`): wo der Planer selbst doppelt kochen darf – je freies
+ * Abendessen, auf das am nächsten Tag derselben Woche ein freies Mittagessen folgt (ein Tag danach passt immer, siehe
+ * `leftoverFits`). Fixierte Plätze bleiben, wie sie sind (auch Vergangenes, das die App fixiert mitgibt), entfernte gibt
+ * es nicht. Ohne die Einstellung keine.
+ */
+function leftoverOptions(slots: Slot[], request: PlanRequest): LeftoverOption[] {
+  if (!request.planLeftovers) return [];
+  const options: LeftoverOption[] = [];
+  slots.forEach((slot, dinner) => {
+    if (slot.mealType !== "dinner" || slot.locked) return;
+    const lunch = slots.findIndex((s) => s.day === slot.day + 1 && s.mealType === "lunch");
+    if (lunch >= 0 && !slots[lunch]!.locked) options.push({ dinner, lunch });
+  });
+  return options;
+}
+
+/**
+ * Die Belegung mit den Resten, die sie ergibt (V5.3 Teil 4): Passt das Rezept eines Abendessens aus `options` auch zum
+ * Mittagessen, kocht es dafür mit, und am Mittag danach stehen seine Reste – nach denselben Regeln wie bei einem fixierten
+ * Paar (`leftovers` bzw. `leftoverOf` der Plätze). Sonst plant der Planer das Mittagessen wie üblich. Ohne solche Paare
+ * dieselben Arrays.
+ */
+function withLeftovers(
+  assignment: number[],
+  slots: Slot[],
+  options: readonly LeftoverOption[],
+  fitsLunch: readonly boolean[],
+): { assignment: number[]; slots: Slot[] } {
+  let paired = assignment;
+  let linked = slots;
+  for (const { dinner, lunch } of options) {
+    const recipe = assignment[dinner]!;
+    if (!fitsLunch[recipe]) continue;
+    if (paired === assignment) {
+      paired = [...assignment];
+      linked = [...slots];
+    }
+    const source = slots[dinner]!;
+    const rest = slots[lunch]!;
+    paired[lunch] = recipe;
+    linked[dinner] = { ...source, leftovers: { day: rest.day, mealType: rest.mealType, people: rest.people } };
+    linked[lunch] = { ...rest, leftoverOf: { day: source.day, mealType: source.mealType, source: dinner } };
+  }
+  return { assignment: paired, slots: linked };
 }
 
 /**
@@ -443,10 +506,11 @@ function evaluateAssignment(
   const counts = new Map<number, number>();
   assignment.forEach((r, i) => {
     const slot = slots[i]!;
-    counts.set(r, (counts.get(r) ?? 0) + 1);
     cost -= slotBonus[r]!;
     // Reste (V5.3) kaufen nichts ein und zählen nicht als letzte Verwendung: Ihr Gericht kocht sie an seinem Tag mit.
+    // Als Wiederholung zählen sie auch nicht – gekocht wird einmal (für „dasselbe am Vortag“ bzw. „am selben Tag“ schon).
     if (slot.leftoverOf) return;
+    counts.set(r, (counts.get(r) ?? 0) + 1);
     const portion = portions[slot.day]!;
     const people = cooksFor(slot);
     // Vorrat, den der Plan nicht kennt (fixierte Gerichte, V5.2 Teil 3b): dafür nichts einkaufen. Kommt eine Zutat ganz

@@ -47,10 +47,13 @@ export interface Replan {
  *   Vorwoche, „Rest der Woche neu berechnen“ mit `weekStartPantry`). Plant er ab der ersten Woche mit dem Vorrat von
  *   heute, kennt er diesen Vorrat schon; mitgegeben zählte er doppelt.
  * - Doppelt gekochte Gerichte und ihre Reste (Backlog V5.3) gehen als Paar an den Planer (`LockedMeal.leftovers` bzw.
- *   `leftoverOf`), wenn beide bleiben und aufeinander zeigen – auch über eine Wochengrenze und an ihren Kalendertagen,
- *   wenn der Plan heute beginnt. Fällt eines von beiden weg (vorbei, getauscht, Mahlzeit nicht mehr im Fragebogen), plant
- *   der Planer den anderen Platz wie üblich: Das Gericht bleibt fixiert und kocht nur für sich; Reste waren nur wegen
- *   ihres Gerichts fixiert – ihr Platz ist frei, außer er ist vorbei oder gegessen (dann bleibt das Gericht ohne 🔒).
+ *   `leftoverOf`), wenn beide im neuen Plan noch da sind, aufeinander zeigen und eines von beiden bleibt (fixiert, vorbei
+ *   oder gegessen) – auch über eine Wochengrenze und an ihren Kalendertagen, wenn der Plan heute beginnt. Paare, die der
+ *   Planer mit „Reste einplanen“ selbst bildet (V5.3 Teil 4), haben kein 🔒: Ist das Gericht schon vorbei oder gegessen,
+ *   bleiben seine Reste bei ihm (beide ohne 🔒); kommen beide noch, plant er sie neu. Fällt eines von beiden weg (vorbei,
+ *   getauscht, Mahlzeit nicht mehr im Fragebogen), plant der Planer den anderen Platz wie üblich: Das Gericht bleibt
+ *   fixiert und kocht nur für sich; Reste waren nur wegen ihres Gerichts fixiert – ihr Platz ist frei, außer er ist vorbei
+ *   oder gegessen (dann bleibt das Gericht ohne 🔒).
  */
 export function prepareReplan({
   plan,
@@ -100,10 +103,14 @@ export function prepareReplan({
     .filter((m) => inMonth(m.day - shift));
   const stays = (m: PlannedMeal) => m.locked || isKept(m);
   const bySlot = new Map(candidates.map((m) => [mealKey(m), m]));
-  /** Das andere Gericht eines Paars aus Gericht und Resten – nur, wenn beide bleiben und aufeinander zeigen. */
+  /**
+   * Das andere Gericht eines Paars aus Gericht und Resten – nur, wenn beide noch da sind, aufeinander zeigen und eines von
+   * beiden bleibt (fixiert, vorbei oder gegessen): Dann bleibt das andere bei ihm. Paare des Planers („Reste einplanen“,
+   * V5.3 Teil 4) haben kein 🔒 – kommen beide noch, plant er sie neu.
+   */
   const partner = (m: PlannedMeal): PlannedMeal | undefined => {
     const other = m.leftovers ? bySlot.get(mealKey(m.leftovers)) : m.leftoverOf ? bySlot.get(mealKey(m.leftoverOf)) : undefined;
-    if (!other || other.recipeId !== m.recipeId || !stays(m) || !stays(other)) return undefined;
+    if (!other || other.recipeId !== m.recipeId || !(stays(m) || stays(other))) return undefined;
     const [source, rest] = m.leftovers ? [m, other] : [other, m];
     const linked =
       !source.leftoverOf && !rest.leftovers && source.leftovers && rest.leftoverOf && mealKey(source.leftovers) === mealKey(rest) && mealKey(rest.leftoverOf) === mealKey(source);

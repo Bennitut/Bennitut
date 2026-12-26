@@ -15,7 +15,16 @@ export function dailyKcal(body: Body, goal: Goal): number {
 /** Planer-Optionen aus den gespeicherten Essgewohnheiten. */
 export function planOptions(settings: Settings): Pick<
   PlanRequest,
-  "diet" | "allergens" | "excludeIngredients" | "maxCookMinutes" | "rules" | "preferredTags" | "priceFocus" | "proteinFocus" | "maxRepeats"
+  | "diet"
+  | "allergens"
+  | "excludeIngredients"
+  | "maxCookMinutes"
+  | "rules"
+  | "preferredTags"
+  | "priceFocus"
+  | "proteinFocus"
+  | "maxRepeats"
+  | "planLeftovers"
 > {
   return {
     diet: settings.diet,
@@ -27,5 +36,7 @@ export function planOptions(settings: Settings): Pick<
     priceFocus: settings.budget === "guenstig" ? 3 : settings.budget === "egal" ? 0.2 : 1,
     proteinFocus: settings.goal === "muskelaufbau",
     maxRepeats: settings.variety === "hoch" ? 1 : 2,
+    // Reste einplanen (V5.3 Teil 4): Abendessen kochen doppelt für das Mittagessen am nächsten Tag.
+    planLeftovers: settings.planLeftovers,
   };
 }

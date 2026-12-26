@@ -70,6 +70,7 @@ export function settings(patch: Partial<Settings> = {}): Settings {
     budget: "normal",
     variety: "normal",
     theme: "auto",
+    planLeftovers: false,
     ...patch,
   };
 }

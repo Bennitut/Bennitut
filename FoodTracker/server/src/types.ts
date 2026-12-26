@@ -200,6 +200,12 @@ export interface PlanRequest {
   priceFocus?: number;
   /** Eiweißreiche Gerichte bevorzugen (z. B. Muskelaufbau). */
   proteinFocus?: boolean;
+  /**
+   * Reste einplanen (Backlog V5.3 Teil 4): Freie Abendessen kochen doppelt für das freie Mittagessen am nächsten Tag
+   * derselben Woche, wenn ihr Rezept auch zum Mittagessen passt – dort stehen dann seine Reste wie bei einem fixierten
+   * Paar (`PlannedMeal.leftovers` bzw. `leftoverOf`, beide ohne 🔒). Fixierte und entfernte Plätze bleiben, wie sie sind.
+   */
+  planLeftovers?: boolean;
   /** Rezepte, die kürzlich dran waren und seltener vorkommen sollen. */
   recentRecipeIds?: string[];
   /** Durchschnittliche Bewertung (1–5 Sterne) je Rezept; gut bewertete werden öfter eingeplant. */

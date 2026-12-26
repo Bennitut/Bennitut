@@ -322,6 +322,142 @@ describe("Doppelt gekochte Gerichte mit Resten (V5.3 Teil 2)", () => {
   });
 });
 
+describe("Reste einplanen (V5.3 Teil 4)", () => {
+  // Mit `planLeftovers` kocht der Planer freie Abendessen doppelt für das freie Mittagessen am nächsten Tag derselben
+  // Woche – wenn das Rezept auch zum Mittagessen passt.
+  const at = (result: MealPlan, day: number, mealType: MealType) => result.meals.find((m) => m.day === day && m.mealType === mealType);
+  const fitsLunch = (id: string) => recipeOf(id).mealTypes.includes("lunch");
+  /** Tage, deren Abendessen für das Mittagessen am nächsten Tag mitkocht. */
+  const pairedDays = (result: MealPlan) => result.meals.filter((m) => m.leftovers).map((m) => m.day);
+
+  it("kocht passende Abendessen doppelt für das Mittagessen am nächsten Tag", () => {
+    const result = plan({ planLeftovers: true });
+    expect(result.meals).toHaveLength(21);
+    for (let day = 0; day < 6; day++) {
+      const dinner = at(result, day, "dinner")!;
+      const lunch = at(result, day + 1, "lunch")!;
+      if (!fitsLunch(dinner.recipeId)) {
+        expect(dinner.leftovers, `${day}`).toBeUndefined();
+        expect(lunch.leftoverOf, `${day}`).toBeUndefined();
+        continue;
+      }
+      expect(dinner, `${day}`).toMatchObject({ locked: false, extras: [], leftovers: { day: day + 1, mealType: "lunch", portions: lunch.portions } });
+      expect(lunch, `${day}`).toMatchObject({ recipeId: dinner.recipeId, locked: false, extras: [], leftoverOf: { day, mealType: "dinner" } });
+      expect(lunch.portions).toBe(dinner.portions);
+      expect(lunch.nutrientsPerPortion).toEqual(dinner.nutrientsPerPortion);
+    }
+    // Passende Gerichte gibt es genug: Alle sechs Abendessen vor einem Mittagessen derselben Woche kochen doppelt.
+    expect(pairedDays(result)).toEqual([0, 1, 2, 3, 4, 5]);
+    // Mittags am ersten Tag gibt es keine Reste, das letzte Abendessen der Woche kocht nur für sich, sonst nichts.
+    expect(at(result, 0, "lunch")!.leftoverOf).toBeUndefined();
+    expect(at(result, 6, "dinner")!.leftovers).toBeUndefined();
+    for (const meal of result.meals) {
+      if (meal.mealType !== "dinner") expect(meal.leftovers).toBeUndefined();
+      if (meal.mealType !== "lunch") expect(meal.leftoverOf).toBeUndefined();
+    }
+  });
+
+  it("die Reste kaufen nichts ein: Das Abendessen kauft für beide Mahlzeiten, Kalorien und Haltbarkeit stimmen", () => {
+    for (const people of [1, 2, 4]) {
+      const result = plan({ planLeftovers: true, people });
+      expect(pairedDays(result).length, `${people}`).toBeGreaterThanOrEqual(5);
+      const needed = new Map<string, number>();
+      for (const meal of result.meals) {
+        if (meal.leftoverOf) continue;
+        const cooked = meal.portions + (meal.leftovers?.portions ?? 0);
+        for (const ri of recipeOf(meal.recipeId).ingredients) needed.set(ri.ingredientId, (needed.get(ri.ingredientId) ?? 0) + ri.amount * cooked);
+      }
+      expect(result.shoppingList.map((i) => i.ingredientId).sort()).toEqual([...needed.keys()].sort());
+      for (const item of result.shoppingList) expect(item.needed, item.ingredientId).toBeCloseTo(needed.get(item.ingredientId)!, 0);
+      for (const kcal of result.dailyKcalPerPerson) {
+        expect(kcal).toBeGreaterThan(1700);
+        expect(kcal).toBeLessThanOrEqual(2000 * 1.15 + 1);
+      }
+      expect(result.spoilageWarnings).toEqual([]);
+      expect(result.wasteRatio).toBeLessThan(0.05);
+    }
+  });
+
+  it("Gäste beim Mittagessen: Das Abendessen kocht für alle mit, jede Person bekommt dieselbe Portion", () => {
+    const result = plan({ planLeftovers: true, slotPeople: { "3:lunch": 5 } });
+    const dinner = at(result, 2, "dinner")!;
+    const lunch = at(result, 3, "lunch")!;
+    expect(lunch.leftoverOf).toEqual({ day: 2, mealType: "dinner" });
+    expect(lunch.portions / 5).toBeCloseTo(dinner.portions / 2, 9);
+    expect(dinner.leftovers).toEqual({ day: 3, mealType: "lunch", portions: lunch.portions });
+  });
+
+  it("fixierte und entfernte Plätze bleiben, wie sie sind; fixierte Paare auch", () => {
+    const locked: LockedMeal[] = [
+      { day: 1, mealType: "dinner", recipeId: "kaesespaetzle" },
+      { day: 4, mealType: "lunch", recipeId: "linsen_bolognese" },
+      { day: 5, mealType: "dinner", recipeId: "ofengemuese_feta", leftovers: { day: 6, mealType: "dinner" } },
+      { day: 6, mealType: "dinner", recipeId: "ofengemuese_feta", leftoverOf: { day: 5, mealType: "dinner" } },
+    ];
+    const result = plan({ planLeftovers: true, locked, skipped: ["3:lunch"] });
+    // Fixiertes Abendessen: kocht nur für sich. Fixiertes Mittagessen: keine Reste vom Vortag.
+    expect(at(result, 1, "dinner")).toMatchObject({ recipeId: "kaesespaetzle", locked: true });
+    expect(at(result, 1, "dinner")!.leftovers).toBeUndefined();
+    expect(at(result, 2, "lunch")!.leftoverOf).toBeUndefined();
+    expect(at(result, 4, "lunch")).toMatchObject({ recipeId: "linsen_bolognese", locked: true });
+    expect(at(result, 4, "lunch")!.leftoverOf).toBeUndefined();
+    expect(at(result, 3, "dinner")!.leftovers).toBeUndefined();
+    // Entferntes Mittagessen: Das Abendessen davor kocht nur für sich.
+    expect(at(result, 3, "lunch")).toBeUndefined();
+    expect(at(result, 2, "dinner")!.leftovers).toBeUndefined();
+    // Das fixierte Paar bleibt (mittags danach keine Reste vom fixierten Abendessen); die freien Abendessen vor einem
+    // freien Mittagessen kochen doppelt.
+    expect(at(result, 5, "dinner")!.leftovers).toEqual({ day: 6, mealType: "dinner", portions: at(result, 6, "dinner")!.portions });
+    expect(at(result, 6, "dinner")!.leftoverOf).toEqual({ day: 5, mealType: "dinner" });
+    expect(at(result, 6, "lunch")!.leftoverOf).toBeUndefined();
+    expect(pairedDays(result)).toEqual([0, 4, 5]);
+    expect(at(result, 1, "lunch")!.leftoverOf).toEqual({ day: 0, mealType: "dinner" });
+    expect(at(result, 5, "lunch")!.leftoverOf).toEqual({ day: 4, mealType: "dinner" });
+  });
+
+  it("ohne Mittag- oder Abendessen im Fragebogen und ohne die Einstellung plant er genau wie bisher", () => {
+    expect(plan({ planLeftovers: false })).toEqual(plan());
+    for (const mealTypes of [["breakfast", "dinner"], ["breakfast", "lunch"], ["dinner"]] as MealType[][]) {
+      expect(plan({ planLeftovers: true, mealTypes }), mealTypes.join()).toEqual(plan({ mealTypes }));
+    }
+  });
+
+  it("nur Mittag- und Abendessen: Auch ohne Frühstück kocht jedes Abendessen für das Mittagessen danach", () => {
+    const result = plan({ planLeftovers: true, mealTypes: ["lunch", "dinner"] });
+    expect(pairedDays(result)).toEqual([0, 1, 2, 3, 4, 5]);
+    for (const kcal of result.dailyKcalPerPerson) {
+      expect(kcal).toBeGreaterThan(1700);
+      expect(kcal).toBeLessThanOrEqual(2000 * 1.15 + 1);
+    }
+  });
+
+  it("Abwechslung: Die Reste zählen nicht als Wiederholung – auch bei hoher Abwechslung kocht er doppelt", () => {
+    const result = plan({ planLeftovers: true, maxRepeats: 1 });
+    expect(pairedDays(result)).toEqual([0, 1, 2, 3, 4, 5]);
+    const cooked = new Map<string, number>();
+    for (const meal of result.meals) if (!meal.leftoverOf) cooked.set(meal.recipeId, (cooked.get(meal.recipeId) ?? 0) + 1);
+    for (const [id, count] of cooked) expect(count, id).toBe(1);
+  });
+
+  it("Rezepte nur fürs Abendessen kochen nicht doppelt: mittags kommt dann ein eigenes Gericht", () => {
+    // Ein eigenes Rezept nur fürs Abendessen, fixiert ist es nicht: Wählt der Planer es, gibt es am Mittag danach keine Reste.
+    const own: Recipe = { ...recipeOf("kaesespaetzle"), id: "eigen_abend", mealTypes: ["dinner"], source: { kind: "eigen" } };
+    const result = planMeals({
+      request: { ...baseRequest, planLeftovers: true, mealTypes: ["lunch", "dinner"], favoriteRecipeIds: ["eigen_abend"] },
+      recipes: [...RECIPES, own],
+      ingredients: ingredientById,
+    });
+    const dinners = result.meals.filter((m) => m.recipeId === "eigen_abend");
+    expect(dinners.length).toBeGreaterThanOrEqual(1);
+    expect(pairedDays(result).length).toBeGreaterThanOrEqual(6 - dinners.length);
+    for (const dinner of dinners) {
+      expect(dinner.leftovers).toBeUndefined();
+      const lunch = at(result, dinner.day + 1, "lunch");
+      if (lunch) expect(lunch.leftoverOf).toBeUndefined();
+    }
+  });
+});
+
 describe("Katalog", () => {
   it("hat eindeutige IDs und vollständige Namen in allen Sprachen", () => {
     expect(new Set(INGREDIENTS.map((i) => i.id)).size).toBe(INGREDIENTS.length);

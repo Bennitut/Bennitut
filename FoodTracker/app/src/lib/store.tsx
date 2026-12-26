@@ -224,6 +224,7 @@ function defaultSettings(): Settings {
     budget: "normal",
     variety: "normal",
     theme: "auto",
+    planLeftovers: false,
   };
 }
 

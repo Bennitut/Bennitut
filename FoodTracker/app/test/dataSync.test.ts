@@ -569,6 +569,13 @@ describe("Abgleich: was vom Server kommt", () => {
     assert.equal(readSettings({ people: 3 }, settings({ theme: "dark" })).theme, "dark");
   });
 
+  it("übernimmt „Reste einplanen“ nur als Ja oder Nein; ein älteres Gerät ohne die Angabe ändert nichts (V5.3 Teil 4)", () => {
+    assert.equal(readSettings({ planLeftovers: true }, settings()).planLeftovers, true);
+    assert.equal(readSettings({ planLeftovers: false }, settings({ planLeftovers: true })).planLeftovers, false);
+    for (const broken of ["ja", 1, null, {}]) assert.equal(readSettings({ planLeftovers: broken }, settings()).planLeftovers, false, String(broken));
+    assert.equal(readSettings({ people: 3 }, settings({ planLeftovers: true })).planLeftovers, true);
+  });
+
   it("liest einen gespeicherten Abgleich-Stand und ergänzt fehlende Zeitpunkte", () => {
     const d = new Device({ settings: settings(), pantry: [post("reis", 500)] }).state;
     const saved = { pantry: { at: { "milch@2026-11-01": 7, kaputt: "x" }, pending: ["milch@2026-11-01", "unbekannt", 3], mark: { owner: "user:1", rev: 4, at: "2026-11-27T08:00:00.000Z" } } };

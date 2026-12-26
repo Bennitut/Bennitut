@@ -373,6 +373,47 @@ describe("Doppelt gekochte Gerichte über eine Wochengrenze", () => {
   }, 30_000);
 });
 
+describe("Reste einplanen (V5.3 Teil 4)", () => {
+  const withLeftovers = month({ planLeftovers: true });
+  const meals = withLeftovers.weeks.flatMap((w) => w.meals);
+  const at = (day: number, mealType: MealType) => meals.find((m) => m.day === day && m.mealType === mealType)!;
+
+  it("kocht in jeder Woche die Abendessen doppelt für das Mittagessen am nächsten Tag – Tage ab Monatsbeginn", () => {
+    for (const week of withLeftovers.weeks) {
+      const paired = week.meals.filter((m) => m.leftovers);
+      // Das letzte Abendessen einer Woche kocht nur für sich: Die nächste Woche hat ihren eigenen Einkauf.
+      expect(paired.length, `Woche ab ${week.startDay}`).toBeGreaterThanOrEqual(week.days - 2);
+      for (const dinner of paired) {
+        expect(dinner.mealType).toBe("dinner");
+        expect(dinner.leftovers).toMatchObject({ day: dinner.day + 1, mealType: "lunch" });
+        expect(dinner.day + 1).toBeLessThan(week.startDay + week.days);
+        const rest = at(dinner.day + 1, "lunch");
+        expect(rest).toMatchObject({ recipeId: dinner.recipeId, leftoverOf: { day: dinner.day, mealType: "dinner" }, portions: dinner.leftovers!.portions });
+        expect(week.meals).toContain(rest);
+      }
+      const rests = week.meals.filter((m) => m.leftoverOf);
+      expect(rests).toHaveLength(paired.length);
+    }
+    expect(at(0, "lunch").leftoverOf).toBeUndefined();
+  }, 30_000);
+
+  it("Wochen, die beim Neuplanen bleiben, behalten ihre Reste; die neu geplanten bekommen eigene", () => {
+    const again = planMonth({
+      request: { ...request, planLeftovers: true, seed: 7 },
+      recipes: RECIPES,
+      ingredients: ingredientById,
+      startDate: "2026-11-01",
+      keepWeeks: withLeftovers.weeks.slice(0, 2),
+    });
+    expect(again.weeks.slice(0, 2)).toEqual(withLeftovers.weeks.slice(0, 2));
+    for (const week of again.weeks.slice(2)) expect(week.meals.filter((m) => m.leftovers).length).toBeGreaterThanOrEqual(week.days - 2);
+  }, 30_000);
+
+  it("ohne die Einstellung genau wie bisher", () => {
+    expect(month({ planLeftovers: false })).toEqual(month());
+  }, 30_000);
+});
+
 describe("Katalog-Medien", () => {
   it("hat zu jedem Rezept eine Küche und gültige Links zu Foto und Video", () => {
     for (const r of RECIPES) {
