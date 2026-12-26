@@ -487,7 +487,8 @@ Grund an, die `cookDouble` annimmt, vorgewählt das Mittagessen am nächsten Tag
 nimmt ein doppelt gekochtes Gericht auch für die Reste, höchstens seinen Bedarf; nach dem Einplanen sagt die Bestätigung,
 ob es sich doppelt kochen lässt, wo die Reste stehen und was für sie wegfällt; mit „Reste einplanen“ kochen die
 Abendessen doppelt für das Mittagessen am nächsten Tag, der Monat bleibt kochbar, und nach dem Tauschen bleiben die
-Reste eines schon gekochten Abendessens stehen),
+Reste eines schon gekochten Abendessens stehen; Fragebogen und Profil sagen „aus“, „an“ bzw. „wirkt nur mit Mittag- und
+Abendessen“),
 die Übersetzungen (gleiche Platzhalter in allen Sprachen, kein doppeltes Emoji in Kartentiteln), die Rezepttexte
 je Sprache (Fallback auf Englisch, wann „Übersetzen“ erscheint, mit KI verbesserte Texte), die langen Rezeptlisten
 („Entdecken“ und Tauschen zeigen zuerst 30 Rezepte, Sortierung nach Bewertung), die Links beim Rezept-Import (Link in
@@ -580,7 +581,10 @@ Bildschirm bleibt an; mit Playwrights Uhr die Timer: Starten, Anhalten, „+1 Mi
 im Tagesdialog: Auswahl der Tage und Mahlzeiten mit morgen mittags vorgewählt, danach Gericht und Reste im Tagesdialog,
 im Plan und unter „Heute“ (morgen mit Playwrights Uhr), sonst kein Gericht geändert, Rückfragen mit den Resten, Rezept und
 Kochmodus mit den Mengen für beide Mahlzeiten, und nach dem „📅 Einplanen“ in der Bestätigung (Reste, was wegfällt,
-Einkaufsliste, Feta aus dem Vorrat für beide Mahlzeiten); „Was kann ich
+Einkaufsliste, Feta aus dem Vorrat für beide Mahlzeiten); „🥡 Reste einplanen“ im Fragebogen (Satz dazu, Hinweis ohne
+Mittag- bzw. Abendessen und zu „Neu planen“, Zeile im Profil; Speichern lässt den Plan, „Neu planen“ kocht die Abendessen
+für das Mittagessen am nächsten Tag mit, Reste im Plan und am Tag danach unter „Heute“, Tauschen des Abendessens dort
+lässt die Reste von gestern stehen); „Was kann ich
 damit kochen?“ mit Abschnitten, „Mehr anzeigen“, leerem Vorrat und Verplantem, dazu „🛒 Fehlendes auf die Liste“ bis „Zusätzlich“ in der Einkaufsliste, abhaken, buchen und entfernen, ohne und mit Plan),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
@@ -761,7 +765,13 @@ selben Tag“ schon. In Proben mit verschiedenen Essgewohnheiten kochten 25 bis 
 `POST /api/plan` nimmt `planLeftovers` an (nur Ja oder Nein).
 Beim Neuplanen bleibt ein Paar, sobald eines von beiden bleibt (fixiert, vorbei oder gegessen; `prepareReplan`): Ist das
 Abendessen von gestern schon gekocht, bleiben seine Reste heute Mittag stehen, beide ohne 🔒; kommen beide noch, plant
-der Planer sie neu. Ohne die Einstellung plant er genau wie bisher; in der App einstellen lässt sie sich mit Teil 4b.
+der Planer sie neu. Ohne die Einstellung plant er genau wie bisher.
+Einstellen lässt sie sich im Fragebogen (Teil 4b, Schritt „Dein Alltag“): der Chip „🥡 Reste einplanen“ (Standard aus)
+mit dem Satz, was er tut. Fehlt Mittag- oder Abendessen bei den Mahlzeiten, sagt ein Hinweis, dass er so nicht wirkt
+(`leftoverPlanning` in `app/src/lib/profile.ts`); gibt es schon einen Plan, sagt ein zweiter, dass die Änderung erst mit
+„Neu planen“ gilt – Speichern ändert den Plan nicht, wie bei den übrigen Essgewohnheiten. Im Profil steht bei den
+Essgewohnheiten „🥡 Reste einplanen: an“, „aus“ bzw. „an, wirkt aber nur mit Mittag- und Abendessen“. Mit Konto gleicht
+sich die Einstellung mit den übrigen Essgewohnheiten ab.
 In der App (Teil 3a) hat im Tagesdialog jedes Gericht, das sich doppelt kochen lässt, den Chip „🍳 Doppelt kochen“ (nicht
 bei Resten, Vergangenem, Gegessenem, gelöschten Rezepten, wenn die Reste schon gegessen sind und am Ende des Plans). Er
 öffnet die Auswahl: die Tage später am selben Tag bis drei Tage danach als Chips, darunter die Mahlzeiten des Tages,
