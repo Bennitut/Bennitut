@@ -11,7 +11,7 @@ import { ApiError, hasServer, api } from "../../lib/api";
 import { MONTH_WEEKS, PlanError, matchesPreferences, planMonth, weekOfDay } from "../../lib/catalog";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
 import { dayOverview } from "../../lib/dayDialog";
-import { basePeople, linkLeftovers, peopleAt, replanWeek, type DayEditRefusal } from "../../lib/dayEdit";
+import { basePeople, leftoverLink, linkLeftovers, peopleAt, replanWeek, type DayEditRefusal } from "../../lib/dayEdit";
 import { useI18n } from "../../lib/i18n";
 import { aggregatePantry, today } from "../../lib/pantry";
 import { pastPlanDays, type PastMeal } from "../../lib/planHistory";
@@ -256,6 +256,8 @@ export default function PlanScreen() {
     // Gäste (V4.3): „👥 6“ an Gerichten für andere als die Zahl ihrer Woche.
     const people = peopleAt(plan!, meal, settings.people);
     const base = basePeople(plan!, meal.day, settings.people);
+    // Doppelt gekocht bzw. Reste (V5.3): wann die Reste kommen bzw. von welchem Gericht sie sind.
+    const link = leftoverLink(plan!, meal);
     return (
       <View key={mealKey(meal)} style={{ gap: 4, paddingVertical: 6, borderTopWidth: 1, borderColor: colors.border }}>
         {/* Das Rezept mit dem Platz: Zutaten für alle, die dort essen, samt Resteverwertung (V4.3 Teil 3b). */}
@@ -272,6 +274,15 @@ export default function PlanScreen() {
             <Muted>
               {t("common.portions", { n: i18n.number(meal.portions) })} · {t("common.perPerson", { kcal: meal.nutrientsPerPortion.kcal })}
             </Muted>
+            {link ? (
+              <Text style={[styles.muted, { color: colors.primary, fontWeight: "600" }]}>
+                {t(link.kind === "leftovers" ? "plan.doubled" : "plan.leftoverOf", {
+                  day: formatDay(addDays(plan!.startDate, link.day), i18n.language),
+                  meal: i18n.mealType(link.mealType),
+                })}
+              </Text>
+            ) : null}
+            {link?.kind === "leftoverOf" && !eaten && meal.day >= todayIndex ? <Muted>{t("plan.fridgeShort")}</Muted> : null}
           </View>
         </Pressable>
         {meal.extras.length > 0 ? (

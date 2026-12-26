@@ -4,6 +4,7 @@ import { Image, Linking, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
 import { AiStarting } from "../../components/AiStarting";
 import { ComingSoonNote } from "../../components/ComingSoon";
+import { LeftoverNote } from "../../components/LeftoverNote";
 import { Button, Card, Chip, ChipRow, ErrorText, Muted, NutrientRow, Screen, useAppTheme } from "../../components/ui";
 import { api, hasServer } from "../../lib/api";
 import { ImproveCard, PhotoGallery, RatingCard } from "../../components/RecipeFeedback";
@@ -221,12 +222,13 @@ export default function RecipeDetailScreen() {
 
       <RatingCard recipe={recipe} removable={removableRatings} />
 
-      <Card title={showPlanned ? t("recipes.ingredientsFor", { n: planned.people }) : t("recipes.ingredients")} icon="🧺">
+      <Card title={showPlanned ? t(planned.link?.kind === "leftovers" ? "recipes.ingredientsForDouble" : "recipes.ingredientsFor", { n: planned.people }) : t("recipes.ingredients")} icon="🧺">
         {planned ? (
           <>
             <Muted>
               {t("recipes.planSlot", { day: formatDay(planned.date, i18n.language), meal: i18n.mealType(planned.mealType), portions: i18n.number(planned.portions) })}
             </Muted>
+            <LeftoverNote link={planned.link} />
             <ChipRow>
               <Chip label={t("recipes.amountsPeople", { n: planned.people })} selected={!perPortion} onPress={() => setPerPortion(false)} />
               <Chip label={t("recipes.amountsPortion")} selected={perPortion} onPress={() => setPerPortion(true)} />

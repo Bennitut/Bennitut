@@ -4,8 +4,18 @@ import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { weekOfDay } from "../lib/catalog";
 import { confirmAction } from "../lib/confirmDialog";
 import { addDays, daysBetween, formatDay } from "../lib/dates";
-import { dayOverview, peopleRange, preferenceConflicts, recipeChoices, type DaySlot, type PreferenceConflicts } from "../lib/dayDialog";
-import type { DayEdit, DayEditRefusal } from "../lib/dayEdit";
+import {
+  dayOverview,
+  defaultLeftoverChoice,
+  leftoverChoices,
+  leftoverDayChoice,
+  peopleRange,
+  preferenceConflicts,
+  recipeChoices,
+  type DaySlot,
+  type PreferenceConflicts,
+} from "../lib/dayDialog";
+import type { DayEdit, DayEditRefusal, MealSlot } from "../lib/dayEdit";
 import { useI18n } from "../lib/i18n";
 import { today } from "../lib/pantry";
 import { unknownStock } from "../lib/planRecipe";
@@ -21,6 +31,8 @@ import { Button, Chip, ChipRow, ErrorText, Input, Muted, ShowMore, useAppTheme }
 type Picking = { mealType: MealType; kind: "replace"; current: string } | { mealType: MealType; kind: "add" };
 /** Wofür gerade die Personen gewählt werden (V4.3): eine Mahlzeit oder der ganze Tag (`null`). */
 type PeoplePick = { mealType: MealType | null };
+/** „🍳 Doppelt kochen“ (V5.3 Teil 3): für welches Gericht gerade der Platz der Reste gewählt wird – und welcher gewählt ist. */
+type DoublePick = { mealType: MealType; target: MealSlot | null };
 
 /**
  * Tagesdialog im Plan (Backlog V4.2 Teil 2): die Mahlzeiten eines Tages – je Gericht „Ersetzen“ und „Entfernen“, für
@@ -29,6 +41,9 @@ type PeoplePick = { mealType: MealType | null };
  * „Rest der Woche neu berechnen“ (Teil 3b): Der Plan-Tab plant die Woche des Tages um die Änderungen herum neu.
  * Gäste (V4.3 Teil 3a): je Gericht „👥 2“ und oben „Personen am Tag“ – Auswahl von 1 bis 20, zurück auf die Zahl der Woche.
  * Ein Tipp aufs Gericht schließt den Dialog und öffnet das Rezept mit den Mengen für alle am Platz (Teil 3b).
+ * „🍳 Doppelt kochen“ (V5.3 Teil 3): Das Gericht kocht für eine spätere Mahlzeit mit – später am selben Tag oder bis drei
+ * Tage danach, vorgewählt das Mittagessen am nächsten Tag –, dort stehen „🥡 Reste von …“ mit dem Hinweis zur Haltbarkeit;
+ * beim Gericht steht, wann die Reste kommen, und Entfernen bzw. Ersetzen sagen, was mit den Resten geschieht.
  */
 export function DayDialog({
   day,
@@ -50,6 +65,7 @@ export function DayDialog({
   const { t } = i18n;
   const [picking, setPicking] = useState<Picking | null>(null);
   const [peoplePick, setPeoplePick] = useState<PeoplePick | null>(null);
+  const [doublePick, setDoublePick] = useState<DoublePick | null>(null);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [error, setError] = useState<string | null>(null);
@@ -61,10 +77,9 @@ export function DayDialog({
     openDay.current = day;
   });
 
+  const todayIndex = plan ? daysBetween(plan.startDate, today()) : 0;
   const view =
-    plan && day !== null
-      ? dayOverview(plan, day, { todayIndex: daysBetween(plan.startDate, today()), eaten: eatenMeals, people: settings.people, hasRecipe: (id) => recipes.has(id) })
-      : null;
+    plan && day !== null ? dayOverview(plan, day, { todayIndex, eaten: eatenMeals, people: settings.people, hasRecipe: (id) => recipes.has(id) }) : null;
   const dayLabel = plan && day !== null ? formatDay(addDays(plan.startDate, day), i18n.language) : "";
   const options = planOptions(settings);
   const week = day !== null ? weekOfDay(day) + 1 : 0;
@@ -72,6 +87,7 @@ export function DayDialog({
   const close = () => {
     setPicking(null);
     setPeoplePick(null);
+    setDoublePick(null);
     setQuery("");
     setError(null);
     setReplanned(null);
@@ -89,6 +105,7 @@ export function DayDialog({
     const refused: DayEditRefusal | null = store.editPlanDay(edit);
     setPicking(null);
     setPeoplePick(null);
+    setDoublePick(null);
     if (!refused) setError(null);
     else setError(t(refused === "past" || refused === "eaten" ? `plan.dayRefused_${refused}` : "plan.dayRefused_changed"));
   };
@@ -103,16 +120,39 @@ export function DayDialog({
     else setReplanned(weekOfDay(day) + 1);
   };
 
+  /** Name des Rezepts in der gewählten Sprache – ist es gelöscht, wie im Plan gespeichert. */
+  const mealName = (meal: PlannedMeal) => {
+    const recipe = recipes.get(meal.recipeId);
+    return recipe ? i18n.recipe(recipe).name : meal.recipeName;
+  };
+  /** Tag und Mahlzeit eines anderen Platzes, z. B. für „🥡 Reste von Mo., 28.12., Abendessen“. */
+  const slotWords = (slot: MealSlot) => ({ day: plan ? formatDay(addDays(plan.startDate, slot.day), i18n.language) : "", meal: i18n.mealType(slot.mealType) });
+
+  /** Entfernen mit Rückfrage; bei Gericht bzw. Resten sagt sie, was mit dem anderen geschieht (V5.3). */
   const remove = async (slot: DaySlot) => {
     if (day === null || !slot.meal) return;
-    const recipe = recipes.get(slot.meal.recipeId);
+    const name = mealName(slot.meal);
+    const message = !slot.link
+      ? t("plan.dayRemoveMessage", { name })
+      : slot.link.kind === "leftovers"
+        ? t("plan.dayRemoveDoubled", { name, ...slotWords(slot.link) })
+        : t("plan.dayRemoveLeftovers", { name, ...slotWords(slot.link) });
     const ok = await confirmAction({
       title: t("plan.dayRemoveConfirm", { meal: i18n.mealType(slot.mealType), day: dayLabel }),
-      message: t("plan.dayRemoveMessage", { name: recipe ? i18n.recipe(recipe).name : slot.meal.recipeName }),
+      message,
       confirm: t("plan.dayRemove"),
       cancel: t("common.cancel"),
     });
     if (ok) apply({ kind: "remove", slot: { day, mealType: slot.mealType } });
+  };
+
+  /** „🍳 Doppelt kochen“: vorgewählt, wo die Reste schon stehen, sonst das Mittagessen am nächsten Tag (lib/dayDialog.ts). */
+  const pickDouble = (mealType: MealType) => {
+    if (!plan || day === null) return;
+    const from = { day, mealType };
+    setError(null);
+    setReplanned(null);
+    setDoublePick({ mealType, target: defaultLeftoverChoice(leftoverChoices(plan, from, { todayIndex, eaten: eatenMeals }), from) });
   };
 
   const choose = (recipe: Recipe) => {
@@ -194,9 +234,16 @@ export function DayDialog({
             <Muted>
               {t("common.portions", { n: i18n.number(meal.portions) })} · {t("common.perPerson", { kcal: meal.nutrientsPerPortion.kcal })}
             </Muted>
+            {/* Doppelt gekocht bzw. Reste (V5.3): wann die Reste kommen bzw. von welchem Gericht sie sind. */}
+            {slot.link ? (
+              <Text style={[styles.muted, { color: colors.primary, fontWeight: "600" }]}>
+                {t(slot.link.kind === "leftovers" ? "plan.doubled" : "plan.leftoverOf", slotWords(slot.link))}
+              </Text>
+            ) : null}
             {slot.eaten ? <Text style={[styles.muted, { color: colors.primary, fontWeight: "600" }]}>{t("plan.historyEaten")}</Text> : null}
           </View>
         </Pressable>
+        {slot.link?.kind === "leftoverOf" && !slot.eaten && !view?.past ? <Muted>{t("plan.fridgeHint")}</Muted> : null}
         {slot.editable ? (
           <ChipRow>
             <Chip
@@ -205,6 +252,15 @@ export function DayDialog({
               disabled={replanning}
             />
             <Chip label={`🗑️ ${t("plan.dayRemove")}`} onPress={() => remove(slot)} disabled={replanning} />
+            {/* Doppelt kochen (V5.3): hervorgehoben, wenn das Gericht schon für Reste mitkocht – ein Tipp lässt sie umziehen. */}
+            {slot.cookDouble ? (
+              <Chip
+                label={`🍳 ${t("plan.cookDouble")}`}
+                selected={slot.link?.kind === "leftovers"}
+                onPress={() => pickDouble(slot.mealType)}
+                disabled={replanning}
+              />
+            ) : null}
             {/* Gäste (V4.3): nicht bei einem Gericht, dessen Rezept es nicht mehr gibt – die Liste ließe sich nicht nachrechnen. */}
             {slot.peopleEditable ? (
               <Chip
@@ -232,6 +288,7 @@ export function DayDialog({
     });
     // Alle Rezepte wären über 200 Fotos auf einmal: zuerst nur einen Teil (wie beim Tauschen).
     const page = firstPage(choices, limit);
+    const replacing = current.kind === "replace" ? view?.slots.find((s) => s.mealType === current.mealType) : undefined;
     return (
       <>
         <View style={styles.row}>
@@ -240,6 +297,14 @@ export function DayDialog({
           </Text>
           <Button label={t("common.back")} variant="secondary" onPress={() => setPicking(null)} />
         </View>
+        {/* Ersetzen eines doppelt gekochten Gerichts bzw. seiner Reste (V5.3): was mit dem anderen geschieht. */}
+        {replacing?.link ? (
+          <Muted>
+            {replacing.link.kind === "leftovers"
+              ? t("plan.dayReplaceDoubled", slotWords(replacing.link))
+              : t("plan.dayReplaceLeftovers", { name: replacing.meal ? mealName(replacing.meal) : "", ...slotWords(replacing.link) })}
+          </Muted>
+        ) : null}
         <Input
           placeholder={t("plan.daySearch")}
           value={query}
@@ -319,6 +384,85 @@ export function DayDialog({
     );
   };
 
+  /**
+   * „🍳 Doppelt kochen“ (V5.3 Teil 3): Tag (später am selben Tag bis drei Tage danach) und Mahlzeit für die Reste,
+   * vorgewählt wie in `defaultLeftoverChoice`; darunter, was dort wegfällt bzw. warum es nicht geht, und der Hinweis zur
+   * Haltbarkeit im Kühlschrank. Erst der Knopf ändert den Plan (lib/dayEdit.ts `cookDouble`).
+   */
+  const renderDoublePicker = (current: DoublePick) => {
+    if (!plan || day === null || !view) return null;
+    const source = view.slots.find((s) => s.mealType === current.mealType)?.meal;
+    const choices = leftoverChoices(plan, { day, mealType: current.mealType }, { todayIndex, eaten: eatenMeals });
+    const days = [...new Set(choices.map((c) => c.day))];
+    const target = current.target;
+    const chosen = target ? choices.find((c) => c.day === target.day && c.mealType === target.mealType) : undefined;
+    const chooseTarget = (next: MealSlot | null) => setDoublePick({ ...current, target: next });
+    const status = !chosen
+      ? null
+      : chosen.current
+        ? { text: t("plan.cookDoubleCurrent"), warn: false }
+        : chosen.blocked
+          ? {
+              text: t(chosen.blocked === "eaten" ? "plan.cookDoubleEaten" : chosen.meal?.leftoverOf ? "plan.cookDoubleOccupiedRest" : "plan.cookDoubleOccupiedDish"),
+              warn: true,
+            }
+          : { text: chosen.meal ? t("plan.cookDoubleReplaces", { name: mealName(chosen.meal) }) : t("plan.cookDoubleFree"), warn: false };
+    return (
+      <>
+        <View style={styles.row}>
+          <Text style={[styles.cardTitle, { flex: 1 }]} accessibilityRole="header">
+            {t("plan.cookDoubleTitle", { name: source ? mealName(source) : "" })}
+          </Text>
+          <Button label={t("common.back")} variant="secondary" onPress={() => setDoublePick(null)} />
+        </View>
+        <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 40 }}>
+          <Muted>{t("plan.cookDoubleIntro")}</Muted>
+          <Text style={styles.label} accessibilityRole="header">
+            {t("plan.cookDoubleWhen")}
+          </Text>
+          <ChipRow>
+            {days.map((d) => (
+              <Chip
+                key={d}
+                label={formatDay(addDays(plan.startDate, d), i18n.language)}
+                selected={chosen?.day === d}
+                onPress={() => chooseTarget(leftoverDayChoice(choices, d, target?.mealType ?? "lunch"))}
+                disabled={replanning}
+              />
+            ))}
+          </ChipRow>
+          <Text style={styles.label} accessibilityRole="header">
+            {t("plan.cookDoubleMeal")}
+          </Text>
+          <ChipRow>
+            {choices
+              .filter((c) => c.day === chosen?.day)
+              .map((c) => (
+                <Chip
+                  key={c.mealType}
+                  label={i18n.mealType(c.mealType)}
+                  selected={c.mealType === chosen?.mealType}
+                  onPress={() => chooseTarget({ day: c.day, mealType: c.mealType })}
+                  disabled={replanning}
+                />
+              ))}
+          </ChipRow>
+          {status ? (
+            <Text style={status.warn ? styles.warning : [styles.text, chosen?.current ? { color: colors.primary, fontWeight: "600" } : null]} accessibilityLiveRegion="polite">
+              {status.text}
+            </Text>
+          ) : null}
+          <Button
+            label={`🍳 ${t("plan.cookDouble")}`}
+            onPress={() => chosen && apply({ kind: "leftovers", slot: { day, mealType: current.mealType }, target: { day: chosen.day, mealType: chosen.mealType } })}
+            disabled={!chosen || !!chosen.blocked || chosen.current || replanning}
+          />
+          <Muted>{t("plan.fridgeHint")}</Muted>
+        </ScrollView>
+      </>
+    );
+  };
+
   // Vergangene Tage: nur, was geplant war oder entfallen ist.
   const slots = view ? (view.past ? view.slots.filter((s) => s.meal || s.skipped) : view.slots) : [];
   const range = view ? peopleRange(view) : null;
@@ -327,13 +471,15 @@ export function DayDialog({
       visible={view !== null}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={() => (picking ? setPicking(null) : peoplePick ? setPeoplePick(null) : close())}
+      onRequestClose={() => (picking ? setPicking(null) : peoplePick ? setPeoplePick(null) : doublePick ? setDoublePick(null) : close())}
     >
       <View style={[styles.screen, { padding: 16, gap: 12 }]}>
         {view && picking ? (
           renderPicker(picking)
         ) : view && peoplePick ? (
           renderPeoplePicker(peoplePick)
+        ) : view && doublePick ? (
+          renderDoublePicker(doublePick)
         ) : view ? (
           <>
             <View style={styles.row}>

@@ -283,9 +283,26 @@ function mealAt(plan: MonthPlan, slot: MealSlot): PlannedMeal | undefined {
 }
 
 /** Die Reste eines doppelt gekochten Gerichts (Backlog V5.3) – nur, wenn sie auf das Gericht zurückzeigen. */
-function linkedLeftover(plan: MonthPlan, meal: PlannedMeal): PlannedMeal | undefined {
+export function linkedLeftover(plan: MonthPlan, meal: PlannedMeal): PlannedMeal | undefined {
   const rest = meal.leftovers ? mealAt(plan, meal.leftovers) : undefined;
   return rest?.leftoverOf && rest.leftoverOf.day === meal.day && rest.leftoverOf.mealType === meal.mealType ? rest : undefined;
+}
+
+/**
+ * Wozu ein Gericht gehört (Backlog V5.3 Teil 3, für Plan, „Heute“, Tagesdialog und Rezept): ein doppelt gekochtes
+ * Gericht zu seinen Resten (wann sie kommen und wie viele Portionen es dafür mitkocht), Reste zu ihrem Gericht. Nur bei
+ * einem gültigen Paar – beide zeigen aufeinander und haben dasselbe Rezept –, sonst null.
+ */
+export type LeftoverLink = ({ kind: "leftovers"; portions: number } | { kind: "leftoverOf" }) & MealSlot;
+
+export function leftoverLink(plan: MonthPlan, meal: PlannedMeal): LeftoverLink | null {
+  const rest = linkedLeftover(plan, meal);
+  if (meal.leftovers && rest?.recipeId === meal.recipeId) {
+    return { kind: "leftovers", day: rest.day, mealType: rest.mealType, portions: meal.leftovers.portions };
+  }
+  const source = linkedSource(plan, meal);
+  if (meal.leftoverOf && source?.recipeId === meal.recipeId) return { kind: "leftoverOf", day: source.day, mealType: source.mealType };
+  return null;
 }
 
 /** Das Gericht, von dem Reste sind (Backlog V5.3) – nur, wenn es auf sie zeigt. */

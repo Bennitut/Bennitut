@@ -7,7 +7,8 @@ import { RecipeThumb } from "../../components/RecipeThumb";
 import { StorageWarning } from "../../components/StorageWarning";
 import { SyncConsentCard } from "../../components/SyncConsent";
 import { Card, Chip, HeroCard, Muted, ProgressBar, Screen, useAppTheme } from "../../components/ui";
-import { daysBetween } from "../../lib/dates";
+import { addDays, daysBetween, formatDay } from "../../lib/dates";
+import { leftoverLink } from "../../lib/dayEdit";
 import { useI18n } from "../../lib/i18n";
 import { sumNutrients, today } from "../../lib/pantry";
 import { plannedRecipeHref } from "../../lib/recipeAmounts";
@@ -61,6 +62,8 @@ export default function TodayScreen() {
             const name = recipe ? i18n.recipe(recipe).name : meal.recipeName;
             const eaten = eatenMeals.includes(mealKey(meal));
             const image = recipe ? imageFor(recipe) : undefined;
+            // Doppelt gekocht bzw. Reste (V5.3): wann die Reste kommen bzw. von welchem Gericht sie sind.
+            const link = leftoverLink(plan!, meal);
             return (
               <View key={mealKey(meal)} style={[styles.row, { paddingVertical: 4 }]}>
                 <RecipeThumb image={image} />
@@ -68,6 +71,15 @@ export default function TodayScreen() {
                 <Pressable style={{ flex: 1, gap: 2 }} onPress={() => router.push(plannedRecipeHref(plan!.startDate, meal))}>
                   <Muted>{i18n.mealType(meal.mealType)}</Muted>
                   <Text style={styles.text}>{name}</Text>
+                  {link ? (
+                    <Text style={[styles.muted, { color: colors.primary, fontWeight: "600" }]}>
+                      {t(link.kind === "leftovers" ? "plan.doubled" : "plan.leftoverOf", {
+                        day: formatDay(addDays(plan!.startDate, link.day), i18n.language),
+                        meal: i18n.mealType(link.mealType),
+                      })}
+                    </Text>
+                  ) : null}
+                  {link?.kind === "leftoverOf" && !eaten ? <Muted>{t("plan.fridgeShort")}</Muted> : null}
                 </Pressable>
                 <Chip label={eaten ? t("plan.eaten") : t("plan.markEaten")} selected={eaten} disabled={eaten} onPress={() => markMealEaten(meal, name)} />
               </View>

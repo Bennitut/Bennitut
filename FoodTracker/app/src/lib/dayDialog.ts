@@ -1,12 +1,14 @@
 import { matchesPreferences, type PlanRequest } from "./catalog";
-import { basePeople, peopleAt } from "./dayEdit";
+import { basePeople, leftoverLink, linkedLeftover, peopleAt, type LeftoverLink, type MealSlot } from "./dayEdit";
+import { LEFTOVER_MAX_DAYS, leftoverFits } from "./leftovers";
 import { mealKey } from "./replan";
 import { MEAL_TYPES, type Allergen, type FoodRule, type Ingredient, type MealType, type MonthPlan, type PlannedMeal, type Recipe } from "./types";
 
 /*
  * Tagesdialog im Plan (Backlog V4.2 Teil 2): was er je Mahlzeit eines Tages zeigt, welche Rezepte er zum Ersetzen bzw.
  * Hinzufügen anbietet und wann er darauf hinweist, dass ein Rezept nicht zu den Angaben im Fragebogen passt. Die
- * Änderungen selbst rechnet lib/dayEdit.ts.
+ * Änderungen selbst rechnet lib/dayEdit.ts. „🍳 Doppelt kochen“ (Backlog V5.3 Teil 3): wohin die Reste eines Gerichts
+ * können (`leftoverChoices`) und welcher Platz vorgewählt ist (`defaultLeftoverChoice`).
  */
 
 export interface DaySlot {
@@ -25,6 +27,13 @@ export interface DaySlot {
    * Einkaufsliste nicht nachrechnen (lib/dayEdit.ts lehnt mit `unknown` ab).
    */
   peopleEditable: boolean;
+  /** Doppelt gekocht bzw. Reste (Backlog V5.3): wo die Reste stehen bzw. von welchem Gericht sie sind. */
+  link?: LeftoverLink;
+  /**
+   * „🍳 Doppelt kochen“ geht: wie `peopleEditable`, und es gibt einen Platz für die Reste (`leftoverChoices`) – nicht bei
+   * Resten selbst, nicht, wenn die Reste schon gegessen sind, und nicht am Ende des Plans.
+   */
+  cookDouble: boolean;
 }
 
 export interface DayOverview {
@@ -61,9 +70,93 @@ export function dayOverview(
     const eaten = !!meal && ctx.eaten.includes(key);
     const editable = !past && !eaten;
     const known = !meal || (ctx.hasRecipe?.(meal.recipeId) ?? true);
-    return { mealType, meal, skipped: !meal && skipped.has(key), eaten, editable, people: peopleAt(plan, { day, mealType }, ctx.people), peopleEditable: editable && known };
+    const link = meal ? leftoverLink(plan, meal) : null;
+    const cookDouble = editable && known && !!meal && leftoverChoices(plan, { day, mealType }, ctx).some((c) => !c.blocked);
+    return {
+      mealType,
+      meal,
+      skipped: !meal && skipped.has(key),
+      eaten,
+      editable,
+      people: peopleAt(plan, { day, mealType }, ctx.people),
+      peopleEditable: editable && known,
+      ...(link ? { link } : {}),
+      cookDouble,
+    };
   });
   return { past, slots, kcal: Math.round(meals.reduce((sum, m) => sum + m.nutrientsPerPortion.kcal, 0)), people: basePeople(plan, day, ctx.people) };
+}
+
+/** Ein Platz, an dem die Reste eines doppelt gekochten Gerichts stehen können („🍳 Doppelt kochen“, Backlog V5.3 Teil 3). */
+export interface LeftoverChoice extends MealSlot {
+  /** Was dort steht und dafür wegfällt; fehlt an einem freien Platz (nicht geplant oder entfernt). */
+  meal?: PlannedMeal;
+  /** Die Reste stehen schon dort. */
+  current: boolean;
+  /**
+   * Warum die Reste nicht dorthin können: Dort ist schon gegessen, oder dort stehen schon Reste bzw. ein doppelt
+   * gekochtes Gericht – wie lib/dayEdit.ts (`cookDouble`) ablehnt.
+   */
+  blocked?: "eaten" | "occupied";
+}
+
+/**
+ * Wohin die Reste des Gerichts an `slot` können: später am selben Tag und bis LEFTOVER_MAX_DAYS Tage danach (im
+ * Kühlschrank halten sie allgemein 2–3 Tage), soweit der Plan reicht – auch über eine Wochengrenze –, je Tag Frühstück,
+ * Mittag- und Abendessen. Auch Plätze, die nicht gehen, mit dem Grund. Leer, wenn sich das Gericht nicht doppelt kochen
+ * lässt: kein Gericht, vergangen, gegessen, selbst Reste oder seine Reste schon gegessen. Ob es das Rezept noch gibt,
+ * weiß nur der Tagesdialog (`DaySlot.cookDouble`).
+ */
+export function leftoverChoices(plan: MonthPlan, slot: MealSlot, ctx: { todayIndex: number; eaten: readonly string[] }): LeftoverChoice[] {
+  const source = mealIn(plan, slot);
+  if (!source || slot.day < ctx.todayIndex || ctx.eaten.includes(mealKey(slot)) || source.leftoverOf) return [];
+  const before = linkedLeftover(plan, source);
+  if (before && ctx.eaten.includes(mealKey(before))) return [];
+  const choices: LeftoverChoice[] = [];
+  for (let day = slot.day; day <= slot.day + LEFTOVER_MAX_DAYS; day++) {
+    if (!inPlan(plan, day)) continue;
+    for (const mealType of MEAL_TYPES) {
+      const target = { day, mealType };
+      if (!leftoverFits(slot, target)) continue;
+      const meal = mealIn(plan, target);
+      const current = before !== undefined && before.day === day && before.mealType === mealType;
+      const blocked = ctx.eaten.includes(mealKey(target)) ? "eaten" : !current && (meal?.leftovers || meal?.leftoverOf) ? "occupied" : undefined;
+      choices.push({ day, mealType, ...(meal ? { meal } : {}), current, ...(blocked ? { blocked } : {}) });
+    }
+  }
+  return choices;
+}
+
+/**
+ * Vorgewählter Platz für die Reste: wo sie schon stehen, sonst das Mittagessen am nächsten Tag, sonst der erste Platz,
+ * der geht; null, wenn keiner geht.
+ */
+export function defaultLeftoverChoice(choices: readonly LeftoverChoice[], slot: MealSlot): MealSlot | null {
+  const open = choices.filter((c) => !c.blocked);
+  const pick = open.find((c) => c.current) ?? open.find((c) => c.day === slot.day + 1 && c.mealType === "lunch") ?? open[0];
+  return pick ? { day: pick.day, mealType: pick.mealType } : null;
+}
+
+/**
+ * Ein anderer Tag für die Reste: dieselbe Mahlzeit, sonst das Mittagessen, sonst die erste, die geht – geht keine, die
+ * erste des Tages, damit der Dialog sagt, warum. null, wenn der Tag nicht zur Wahl steht.
+ */
+export function leftoverDayChoice(choices: readonly LeftoverChoice[], day: number, mealType: MealType): MealSlot | null {
+  const ofDay = choices.filter((c) => c.day === day);
+  const pick =
+    ofDay.find((c) => c.mealType === mealType && !c.blocked) ?? ofDay.find((c) => c.mealType === "lunch" && !c.blocked) ?? ofDay.find((c) => !c.blocked) ?? ofDay[0];
+  return pick ? { day: pick.day, mealType: pick.mealType } : null;
+}
+
+/** Ob ein Tag (ab Planbeginn) im Plan liegt. */
+function inPlan(plan: MonthPlan, day: number): boolean {
+  return Number.isInteger(day) && plan.weeks.some((w) => day >= w.startDay && day < w.startDay + w.days);
+}
+
+/** Das Gericht an einem Platz, falls dort eines steht (in der Woche des Tages, wie lib/dayEdit.ts). */
+function mealIn(plan: MonthPlan, slot: MealSlot): PlannedMeal | undefined {
+  const week = plan.weeks.find((w) => slot.day >= w.startDay && slot.day < w.startDay + w.days);
+  return week?.meals.find((m) => m.day === slot.day && m.mealType === slot.mealType);
 }
 
 /**

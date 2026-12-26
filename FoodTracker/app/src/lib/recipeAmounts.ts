@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "./dates";
-import { peopleAt } from "./dayEdit";
+import { leftoverLink, peopleAt } from "./dayEdit";
 import { cookedPortions } from "./leftovers";
 import { MEAL_TYPES, type MealType, type MonthPlan, type PlannedMeal, type Recipe } from "./types";
 
@@ -36,6 +36,11 @@ export interface PlannedAmounts {
   /** Portionen des Rezepts für alle zusammen, wie im Plan – bei einem doppelt gekochten Gericht samt den Resten. */
   portions: number;
   lines: AmountLine[];
+  /**
+   * Doppelt gekocht bzw. Reste (Backlog V5.3 Teil 3): Kalendertag und Mahlzeit der Reste samt den Portionen, die das
+   * Gericht für sie mitkocht, bzw. des Gerichts, von dem die Reste sind.
+   */
+  link?: { kind: "leftovers"; date: string; mealType: MealType; portions: number } | { kind: "leftoverOf"; date: string; mealType: MealType };
 }
 
 /** Wert für `?slot=` im Link zum Rezept. */
@@ -80,7 +85,14 @@ export function plannedAmounts(plan: MonthPlan | null, ref: PlanSlotRef | null, 
   // Reste einer Zutat, die das Rezept seit dem Planen nicht mehr hat (eigenes Rezept geändert), bleiben sichtbar.
   for (const [ingredientId, extra] of extras) lines.push({ ingredientId, amount: round1(extra), extra: round1(extra) });
 
-  return { date: ref.date, day, mealType: ref.mealType, people: peopleAt(plan, { day, mealType: ref.mealType }, people), portions, lines };
+  const linked = leftoverLink(plan, meal);
+  const at = linked ? addDays(plan.startDate, linked.day) : "";
+  const link: PlannedAmounts["link"] = !linked
+    ? undefined
+    : linked.kind === "leftovers"
+      ? { kind: "leftovers", date: at, mealType: linked.mealType, portions: linked.portions }
+      : { kind: "leftoverOf", date: at, mealType: linked.mealType };
+  return { date: ref.date, day, mealType: ref.mealType, people: peopleAt(plan, { day, mealType: ref.mealType }, people), portions, lines, ...(link ? { link } : {}) };
 }
 
 /**

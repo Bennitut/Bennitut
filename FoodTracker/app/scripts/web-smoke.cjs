@@ -1123,6 +1123,210 @@ async function main() {
     failures.push(`Tagesdialog: ${e.message.split("\n")[0]}`);
   }
 
+  // „🍳 Doppelt kochen“ (V5.3 Teil 3): Im Tagesdialog kocht das Abendessen von heute für Reste mit – vorgewählt das
+  // Mittagessen von morgen, wählbar bis drei Tage danach (Tage und Mahlzeiten als Chips, darunter, was dort wegfällt, und
+  // der Hinweis zur Haltbarkeit). Danach steht beim Gericht „🍳 Doppelt gekocht · 🥡 Reste: …“ (im Tagesdialog, im Plan
+  // und unter „Heute“), bei den Resten „🥡 Reste von …“ mit dem Hinweis – morgen auch unter „Heute“; die übrigen Gerichte
+  // bleiben, wie sie waren. Entfernen fragt mit den Resten nach, Ersetzen sagt vorher, was mit ihnen geschieht. Rezept und
+  // Kochmodus zeigen die Mengen für beide Mahlzeiten. Vorher gab es „Doppelt kochen“ nur in der Logik.
+  try {
+    const dbl = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+    const p = await dbl.newPage();
+    watch(p, "Doppelt kochen");
+    await p.goto(site + "/plan", { waitUntil: "networkidle" });
+    await p.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const key = (m) => `${m.day}:${m.mealType}`;
+    const meals = (state) => state.plan.weeks.flatMap((w) => w.meals);
+    const mealOrder = ["breakfast", "lunch", "dinner"];
+    const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const before = await saved();
+    // Tag ab Planbeginn und Kalendertag wie in der App („Mo., 28.12.“).
+    const todayIndex = await p.evaluate((start) => {
+      const [y, m, d] = start.split("-").map(Number);
+      const now = new Date();
+      return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(y, m - 1, d)) / 86_400_000);
+    }, before.plan.startDate);
+    const dayLabel = (d) =>
+      p.evaluate(([start, n]) => {
+        const [y, m, x] = start.split("-").map(Number);
+        return new Date(y, m - 1, x + n).toLocaleDateString("de", { weekday: "short", day: "numeric", month: "numeric" });
+      }, [before.plan.startDate, d]);
+    const eaten = new Set(before.eatenMeals ?? []);
+    // Das Abendessen von heute – ist es schon gegessen, das von morgen.
+    const source = [todayIndex, todayIndex + 1].map((d) => meals(before).find((m) => m.day === d && m.mealType === "dinner")).find((m) => m && !eaten.has(key(m)));
+    if (!source) throw new Error("kein Abendessen heute oder morgen, das noch nicht gegessen ist");
+    const target = { day: source.day + 1, mealType: "lunch" };
+    const replaced = meals(before).find((m) => key(m) === key(target));
+    if (!replaced) throw new Error(`kein Mittagessen an Tag ${target.day + 1}`);
+    const [srcDate, targetDate] = [await dayLabel(source.day), await dayLabel(target.day)];
+    const edits = p.getByRole("button", { name: /✏️ Ändern$/ });
+    const dialog = p.getByRole("dialog");
+    const pressed = (name, scope = dialog) => scope.getByRole("button", { name, exact: true }).getAttribute("aria-pressed");
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+
+    // Die Auswahl: drei Tage nach dem Abendessen (am selben Tag kommt keine Mahlzeit mehr), vorgewählt morgen mittags.
+    await edits.nth(source.day - todayIndex).click();
+    await dialog.getByText(/^🔥 /).first().waitFor({ timeout: 5_000 });
+    await dialog.getByRole("button", { name: "🍳 Doppelt kochen", exact: true }).last().click();
+    await dialog.getByRole("heading", { name: /^🍳 Doppelt kochen: / }).waitFor({ timeout: 5_000 });
+    await dialog.getByText("Wann gibt es die Reste?", { exact: true }).waitFor({ timeout: 5_000 });
+    const days = [];
+    for (let d = source.day + 1; d <= source.day + 3; d++) days.push(await dayLabel(d));
+    for (const label of days) if (!(await dialog.getByRole("button", { name: label, exact: true }).count())) throw new Error(`Doppelt kochen: Tag „${label}“ fehlt`);
+    if (await dialog.getByRole("button", { name: srcDate, exact: true }).count()) throw new Error(`Doppelt kochen: der Tag des Abendessens (${srcDate}) steht zur Wahl`);
+    if ((await pressed(targetDate)) !== "true" || (await pressed("Mittagessen")) !== "true") throw new Error("Doppelt kochen: nicht morgen mittags vorgewählt");
+    await dialog.getByText(new RegExp(`^Dafür fällt .+ weg\\.$`)).waitFor({ timeout: 5_000 });
+    await dialog.getByText(/^🧊 Gekochte Reste halten im Kühlschrank allgemein 2–3 Tage/).waitFor({ timeout: 5_000 });
+    // Ein anderer Tag behält die Mahlzeit, eine andere Mahlzeit lässt sich wählen; zurück auf morgen mittags.
+    await dialog.getByRole("button", { name: days[2], exact: true }).click();
+    if ((await pressed(days[2])) !== "true" || (await pressed("Mittagessen")) !== "true") throw new Error("Doppelt kochen: nach dem Wechsel des Tages nicht mittags");
+    await dialog.getByRole("button", { name: "Abendessen", exact: true }).click();
+    if ((await pressed("Abendessen")) !== "true") throw new Error("Doppelt kochen: Abendessen lässt sich nicht wählen");
+    await dialog.getByRole("button", { name: targetDate, exact: true }).click();
+    await dialog.getByRole("button", { name: "Mittagessen", exact: true }).click();
+    if ((await pressed(targetDate)) !== "true" || (await pressed("Mittagessen")) !== "true") throw new Error("Doppelt kochen: zurück auf morgen mittags klappt nicht");
+    for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Doppelt kochen light: Kontrast ${low}`);
+    if (screens) await p.screenshot({ path: path.join(screens, "35-doppelt-kochen-hell.jpg"), type: "jpeg", quality: 75 });
+
+    // Doppelt kochen: Das Gericht merkt sich die Reste, dort stehen sie – sonst ändert sich kein Gericht.
+    await dialog.getByRole("button", { name: "🍳 Doppelt kochen", exact: true }).click();
+    await p.waitForFunction(
+      ([k, t]) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.weeks.flatMap((w) => w.meals).find((m) => `${m.day}:${m.mealType}` === k)?.leftovers?.day === t,
+      [key(source), target.day],
+      { timeout: 10_000 },
+    );
+    const after = await saved();
+    const cooked = meals(after).find((m) => key(m) === key(source));
+    const rest = meals(after).find((m) => key(m) === key(target));
+    if (cooked.leftovers.mealType !== "lunch" || !cooked.locked) throw new Error(`Gericht: ${JSON.stringify({ leftovers: cooked.leftovers, locked: cooked.locked })}`);
+    if (rest?.recipeId !== source.recipeId || rest.leftoverOf?.day !== source.day || rest.leftoverOf.mealType !== "dinner" || rest.portions !== cooked.leftovers.portions) {
+      throw new Error(`Reste: ${JSON.stringify(rest)}`);
+    }
+    const now = new Map(meals(after).map((m) => [key(m), m]));
+    const changed = meals(before).filter((m) => ![key(source), key(target)].includes(key(m)) && JSON.stringify([now.get(key(m))?.recipeId, now.get(key(m))?.portions]) !== JSON.stringify([m.recipeId, m.portions]));
+    if (changed.length) throw new Error(`geändert, obwohl nicht gewählt: ${changed.map(key).join(", ")}`);
+    const doubled = `🍳 Doppelt gekocht · 🥡 Reste: ${targetDate}, Mittagessen`;
+    const restOf = `🥡 Reste von ${srcDate}, Abendessen`;
+    await dialog.getByText(doubled, { exact: true }).waitFor({ timeout: 5_000 });
+    if ((await dialog.getByRole("button", { name: "🍳 Doppelt kochen", exact: true }).last().getAttribute("aria-pressed")) !== "true") {
+      throw new Error("Tagesdialog: „🍳 Doppelt kochen“ beim doppelt gekochten Gericht nicht hervorgehoben");
+    }
+
+    // Rückfragen: Entfernen nennt die Reste, Ersetzen sagt es vorher – beides abgebrochen.
+    const sourceMeals = meals(after).filter((m) => m.day === source.day).sort((a, b) => mealOrder.indexOf(a.mealType) - mealOrder.indexOf(b.mealType));
+    const editableIndex = (list, m) => list.filter((x) => !eaten.has(key(x))).findIndex((x) => key(x) === key(m));
+    let asked = "";
+    p.once("dialog", (d) => {
+      asked = d.message();
+      d.dismiss();
+    });
+    await dialog.getByRole("button", { name: "🗑️ Entfernen", exact: true }).nth(editableIndex(sourceMeals, cooked)).click();
+    await p.waitForTimeout(300);
+    if (!asked.includes(`seine Reste (${targetDate}, Mittagessen) entfallen mit.`)) throw new Error(`Rückfrage beim Gericht: „${asked}“`);
+    await dialog.getByRole("button", { name: "⇄ Ersetzen", exact: true }).nth(editableIndex(sourceMeals, cooked)).click();
+    await dialog.getByText(`🍳 Das neue Gericht kochst du ebenfalls doppelt – für die Reste (${targetDate}, Mittagessen).`, { exact: true }).waitFor({ timeout: 5_000 });
+    await dialog.getByRole("button", { name: "Zurück", exact: true }).click();
+    await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+
+    // Im Plan: beim Gericht wann die Reste kommen, bei den Resten von welchem Gericht – mit dem Hinweis zur Haltbarkeit.
+    await p.getByText(doubled, { exact: true }).first().waitFor({ timeout: 5_000 });
+    await p.getByText(restOf, { exact: true }).first().waitFor({ timeout: 5_000 });
+    await p.getByText("🧊 Hält im Kühlschrank allgemein 2–3 Tage.", { exact: true }).first().waitFor({ timeout: 5_000 });
+    for (const [scheme, file] of [["light", null], ["dark", "36-reste-plan-dunkel.jpg"]]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Reste im Plan ${scheme}: Kontrast ${low}`);
+      if (screens && file) {
+        await p.getByText(doubled, { exact: true }).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: path.join(screens, file), type: "jpeg", quality: 75 });
+      }
+    }
+    await p.emulateMedia({ colorScheme: "light" });
+
+    // Der Tagesdialog der Reste: „🥡 Reste von …“ mit dem Hinweis, dort kein „🍳 Doppelt kochen“; Entfernen und Ersetzen
+    // sagen, dass das Gericht dann nur für sich kocht.
+    await edits.nth(target.day - todayIndex).click();
+    await dialog.getByText(restOf, { exact: true }).waitFor({ timeout: 5_000 });
+    await dialog.getByText(/^🧊 Gekochte Reste halten im Kühlschrank allgemein 2–3 Tage/).waitFor({ timeout: 5_000 });
+    const targetMeals = meals(after).filter((m) => m.day === target.day).sort((a, b) => mealOrder.indexOf(a.mealType) - mealOrder.indexOf(b.mealType));
+    const restCard = dialog.getByText(restOf, { exact: true }).locator("xpath=ancestor::div[.//*[normalize-space()='🗑️ Entfernen']][1]");
+    if (await restCard.getByRole("button", { name: "🍳 Doppelt kochen", exact: true }).count()) throw new Error("Tagesdialog: „🍳 Doppelt kochen“ bei den Resten");
+    asked = "";
+    p.once("dialog", (d) => {
+      asked = d.message();
+      d.dismiss();
+    });
+    await dialog.getByRole("button", { name: "🗑️ Entfernen", exact: true }).nth(editableIndex(targetMeals, rest)).click();
+    await p.waitForTimeout(300);
+    if (!asked.includes(`(${srcDate}, Abendessen) – dort kochst du dann nur für eine Mahlzeit.`)) throw new Error(`Rückfrage bei den Resten: „${asked}“`);
+    await dialog.getByRole("button", { name: "⇄ Ersetzen", exact: true }).nth(editableIndex(targetMeals, rest)).click();
+    await dialog.getByText(new RegExp(`^🥡 Statt der Reste: .+ \\(${literal(srcDate)}, Abendessen\\) kochst du dann nur für eine Mahlzeit\\.$`)).waitFor({ timeout: 5_000 });
+    await dialog.getByRole("button", { name: "Zurück", exact: true }).click();
+    await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+    if (JSON.stringify(meals(await saved())) !== JSON.stringify(meals(after))) throw new Error("abgebrochene Rückfragen haben den Plan geändert");
+
+    // Das Rezept aus dem Plan: Zutaten für alle am Platz und die Reste – je Zeile so viel wie eine Portion × beide.
+    const people = after.plan.weeks.find((w) => source.day >= w.startDay && source.day < w.startDay + w.days).people ?? after.settings.people;
+    const title = `Zutaten für ${people} Person(en) und die Reste`;
+    await p.getByText(doubled, { exact: true }).first().click();
+    await p.getByText(title, { exact: true }).waitFor({ timeout: 10_000 });
+    const num = (n) => new Intl.NumberFormat("de", { maximumFractionDigits: 1 }).format(n);
+    await p.getByText(`🍳 Doppelt gekocht: davon ${num(cooked.leftovers.portions)} Portion(en) für die Reste (${targetDate}, Mittagessen)`, { exact: true }).waitFor({ timeout: 5_000 });
+    const amountsUnder = async (heading) =>
+      (await p.getByText(heading, { exact: true }).locator("xpath=../..").getByText(/^\d[\d.,]* (g|ml|Stk\.)$/).allInnerTexts()).map((text) =>
+        Number(text.replace(/ (g|ml|Stk\.)$/, "").replace(/\./g, "").replace(",", ".")),
+      );
+    const all = await amountsUnder(title);
+    await p.getByRole("button", { name: "1 Portion", exact: true }).click();
+    await p.getByText("Zutaten pro Portion", { exact: true }).waitFor({ timeout: 5_000 });
+    const one = await amountsUnder("Zutaten pro Portion");
+    const both = cooked.portions + cooked.leftovers.portions;
+    const off = one.filter((amount, i) => Math.abs(all[i] - amount * both) > 0.06 * both + 0.1);
+    if (one.length === 0 || all.length !== one.length || off.length) throw new Error(`Rezept: ${JSON.stringify(all)} statt ${JSON.stringify(one)} × ${both}`);
+    // Der Kochmodus aus dem Rezept: dieselbe Überschrift und derselbe Hinweis.
+    await p.getByRole("button", { name: `👥 ${people} Person(en)`, exact: true }).click();
+    await p.getByText(title, { exact: true }).waitFor({ timeout: 5_000 });
+    if (await p.getByRole("button", { name: "👩‍🍳 Kochen", exact: true }).count()) {
+      await p.getByRole("button", { name: "👩‍🍳 Kochen", exact: true }).click();
+      await p.getByText(title, { exact: true }).waitFor({ timeout: 10_000 });
+      await p.getByText(/^🍳 Doppelt gekocht: davon /).waitFor({ timeout: 5_000 });
+    }
+    // Die Reste im Rezept: von welchem Gericht – gekocht wird dort.
+    await p.goto(`${site}/recipe/${encodeURIComponent(rest.recipeId)}?slot=${await p.evaluate(([start, n]) => {
+      const [y, m, x] = start.split("-").map(Number);
+      const d = new Date(y, m - 1, x + n);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }, [after.plan.startDate, target.day])}:lunch`, { waitUntil: "networkidle" });
+    await p.getByText(`🥡 Reste von ${srcDate}, Abendessen – dort gekocht, hier nur aufwärmen.`, { exact: true }).waitFor({ timeout: 10_000 });
+
+    // „Heute“: heute beim Gericht, wann die Reste kommen; morgen (Playwrights Uhr) die Reste mit dem Hinweis.
+    if (source.day === todayIndex) {
+      await p.goto(site + "/", { waitUntil: "networkidle" });
+      await p.getByText(doubled, { exact: true }).waitFor({ timeout: 10_000 });
+    }
+    const tomorrow = await dbl.newPage();
+    watch(tomorrow, "Doppelt kochen (morgen)");
+    await tomorrow.clock.setFixedTime(new Date(Date.now() + (target.day - todayIndex) * 86_400_000));
+    await tomorrow.goto(site + "/", { waitUntil: "networkidle" });
+    await tomorrow.getByText(restOf, { exact: true }).waitFor({ timeout: 10_000 });
+    await tomorrow.getByText("🧊 Hält im Kühlschrank allgemein 2–3 Tage.", { exact: true }).waitFor({ timeout: 5_000 });
+    for (const low of (await tomorrow.evaluate(contrastScan)).low) failures.push(`Reste unter „Heute“ light: Kontrast ${low}`);
+    if (screens) {
+      await tomorrow.getByText(restOf, { exact: true }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await tomorrow.waitForTimeout(300);
+      await tomorrow.screenshot({ path: path.join(screens, "37-reste-heute-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    console.log(
+      `Doppelt kochen: „${source.recipeName}“ (Tag ${source.day + 1}, Abendessen) – Auswahl mit ${days.length} Tagen, vorgewählt ${targetDate} mittags (statt „${replaced.recipeName}“), Tag und Mahlzeit wählbar, Hinweis zur Haltbarkeit; danach ${num(cooked.leftovers.portions)} Portionen Reste dort, sonst kein Gericht geändert; „🍳 Doppelt gekocht“ und „🥡 Reste von …“ im Tagesdialog, im Plan und unter „Heute“ (morgen mit Hinweis); Rückfragen bei Entfernen und Ersetzen nennen die Reste; Rezept und Kochmodus mit den Mengen für beide Mahlzeiten (× ${num(both)}); Kontrast hell und dunkel.`,
+    );
+    await dbl.close();
+  } catch (e) {
+    failures.push(`Doppelt kochen: ${e.message.split("\n")[0]}`);
+  }
+
   // Timer im Kochmodus (V5.1 Teil 3): Jede Zeitangabe eines Schritts ist eine Taste „⏱ 5:00“ (die Angabe im Text fett).
   // Ein Tipp startet den Timer – er steht dann in der Leiste über allen Schritten, mit dem Hinweis, dass Timer nur bei
   // offener App klingeln –, der nächste hält ihn an, die Leiste setzt fort und gibt „+1 Min.“ dazu. Läuft er ab, klingelt

@@ -12,6 +12,7 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LeftoverNote } from "../../components/LeftoverNote";
 import { Button, Card, Chip, ChipRow, Muted, ProgressBar, Screen, useAppTheme } from "../../components/ui";
 import { communityCache } from "../../lib/communityCache";
 import {
@@ -342,13 +343,14 @@ export default function CookScreen() {
         testID="cook-pages"
       >
         <ScrollView style={pageStyle} contentContainerStyle={styles.screenContent}>
-          <Card title={showPlanned ? t("recipes.ingredientsFor", { n: planned.people }) : t("recipes.ingredients")} icon="🧺">
+          <Card title={showPlanned ? t(planned.link?.kind === "leftovers" ? "recipes.ingredientsForDouble" : "recipes.ingredientsFor", { n: planned.people }) : t("recipes.ingredients")} icon="🧺">
             <Muted>{steps.length > 0 ? t("cook.prepare") : t("cook.noSteps")}</Muted>
             {planned ? (
               <>
                 <Muted>
                   {t("recipes.planSlot", { day: formatDay(planned.date, i18n.language), meal: i18n.mealType(planned.mealType), portions: i18n.number(planned.portions) })}
                 </Muted>
+                <LeftoverNote link={planned.link} />
                 <ChipRow>
                   <Chip label={t("recipes.amountsPeople", { n: planned.people })} selected={!perPortion} onPress={() => setPerPortion(false)} />
                   <Chip label={t("recipes.amountsPortion")} selected={perPortion} onPress={() => setPerPortion(true)} />
