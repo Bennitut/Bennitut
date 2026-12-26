@@ -23,7 +23,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Instagram, TikTok & YouTube** | Link zu einem Koch-Video einfügen (Knopf „📋 Einfügen“ für einen kopierten Link, auf dem iPhone ohne Rückfrage; Tracking-Angaben wie `igsh` oder `si` fallen weg) oder über „Teilen“ an die installierte Web-App schicken (Android) → der Server holt die öffentlichen Angaben (Titel, Beschreibung, Vorschaubild), die KI liest daraus und (optional) aus dem gespeicherten Video – auch im Browser – ein Rezept mit Mengen. Das Video lädt die App mit Fortschritt hoch, der Server wertet Standbilder und Ton aus (mit Spracherkennung) und löscht es gleich danach; ältere Server bekommen 6 Einzelbilder daraus. Ohne lesbare Beschreibung rät die KI nicht aus dem Titel, sondern die App bittet um die Caption oder das Video. |
 | **Community** | Eigene Rezepte teilen (nur mit Konto – ohne zeigt das Rezept, wofür es eins braucht, und „Anmelden oder registrieren“), Rezepte anderer entdecken (beliebt/neu) und als Favorit speichern. Favoriten zählen als „Likes“. Was ein Gerät früher ohne Konto geteilt hat, lässt sich weiter entfernen und kommt beim Anmelden ins Konto. |
 | **Zero Waste** | Rezepte werden so kombiniert, dass gekaufte Packungen aufgebraucht werden; vorhandene Vorräte kommen zuerst dran; Verderbliches wird nur innerhalb der Haltbarkeit eingeplant; Reste geöffneter Dosen zählen als Verschwendung. Was trotzdem übrig wäre, wird als „♻️ Reste mitverwenden“ auf passende Gerichte verteilt. |
-| **Vorrat** | Eigener Tab mit dem aktuellen Lagerbestand der Küche, nach Kategorien sortiert, mit geschätzter Resthaltbarkeit („bald verbrauchen“), Mengen zum Nachzählen und Rezeptvorschlägen aus dem, was der Plan nicht mehr braucht – passend zu den Essgewohnheiten, bald Ablaufendes zuerst („Damit kannst du kochen“); alle zeigt der Bildschirm „Was kann ich damit kochen?“ (auch über „🧺 Mit dem Vorrat kochen“ unter Rezepte) mit dem, was bald abläuft, was fehlt und was für den Plan verplant ist; „📅 Einplanen“ setzt einen Vorschlag an einen Tag und eine Mahlzeit des Plans, die Einkaufsliste rechnet nach – was erst nach dem Planen in den Vorrat kam, kauft sie dabei nicht noch einmal; „🛒 Fehlendes auf die Liste“ setzt, was einem Vorschlag fehlt, unter „Zusätzlich“ auf die Einkaufsliste – auch ohne Plan, vorerst nur auf dem Gerät. Was man in der Einkaufsliste abhakt, bucht ein Tipp auf „Abgehaktes in den Vorrat“ als ganze Packungen in den Vorrat – auch ohne Server; was später doch geliefert wird, kommt nicht doppelt dazu. |
+| **Vorrat** | Eigener Tab mit dem aktuellen Lagerbestand der Küche, nach Kategorien sortiert, mit geschätzter Resthaltbarkeit („bald verbrauchen“), Mengen zum Nachzählen und Rezeptvorschlägen aus dem, was der Plan nicht mehr braucht – passend zu den Essgewohnheiten, bald Ablaufendes zuerst („Damit kannst du kochen“); alle zeigt der Bildschirm „Was kann ich damit kochen?“ (auch über „🧺 Mit dem Vorrat kochen“ unter Rezepte) mit dem, was bald abläuft, was fehlt und was für den Plan verplant ist; „📅 Einplanen“ setzt einen Vorschlag an einen Tag und eine Mahlzeit des Plans, die Einkaufsliste rechnet nach – was erst nach dem Planen in den Vorrat kam, kauft sie dabei nicht noch einmal –, und danach lässt „🍳 Doppelt kochen“ ihn gleich für eine spätere Mahlzeit mitkochen; „🛒 Fehlendes auf die Liste“ setzt, was einem Vorschlag fehlt, unter „Zusätzlich“ auf die Einkaufsliste – auch ohne Plan, vorerst nur auf dem Gerät. Was man in der Einkaufsliste abhakt, bucht ein Tipp auf „Abgehaktes in den Vorrat“ als ganze Packungen in den Vorrat – auch ohne Server; was später doch geliefert wird, kommt nicht doppelt dazu. |
 | **Lieferdienst** | Vorbereitet, aber noch ohne echten Anbieter (dafür braucht es einen Partnervertrag): „Liefern lassen“ unter der Einkaufsliste erscheint nur, wenn der Server einen Anbieter nennt. Zum Testen gibt es den Demo-Lieferdienst mit `DELIVERY_DEMO=1` in `server/.env` – er bestellt die Einkaufsliste mit einem Tipp nur zum Schein, die „gelieferte“ Ware landet im Vorrat. |
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
@@ -483,7 +483,9 @@ Vergangenes und Gegessenes bleibt ohne 🔒, der Haken „Gegessen“ wandert mi
 samt Gästen und doppelt gekochten Gerichten (jede Woche wird unabhängig nachgerechnet und ist kochbar, auch nach Serien
 zufälliger Änderungen und nach Neuplanen, Tauschen und „Rest der Woche neu berechnen“; Reste kaufen nichts ein und
 hängen an ihrem Gericht, auch über eine Wochengrenze; im Tagesdialog bietet „🍳 Doppelt kochen“ genau die Plätze ohne
-Grund an, die `cookDouble` annimmt, vorgewählt das Mittagessen am nächsten Tag),
+Grund an, die `cookDouble` annimmt, vorgewählt das Mittagessen am nächsten Tag; Vorrat, den der Plan nicht kennt,
+nimmt ein doppelt gekochtes Gericht auch für die Reste, höchstens seinen Bedarf; nach dem Einplanen sagt die Bestätigung,
+ob es sich doppelt kochen lässt, wo die Reste stehen und was für sie wegfällt),
 die Übersetzungen (gleiche Platzhalter in allen Sprachen, kein doppeltes Emoji in Kartentiteln), die Rezepttexte
 je Sprache (Fallback auf Englisch, wann „Übersetzen“ erscheint, mit KI verbesserte Texte), die langen Rezeptlisten
 („Entdecken“ und Tauschen zeigen zuerst 30 Rezepte, Sortierung nach Bewertung), die Links beim Rezept-Import (Link in
@@ -573,7 +575,8 @@ Bildschirm bleibt an; mit Playwrights Uhr die Timer: Starten, Anhalten, „+1 Mi
 „Als gegessen abhaken“ am Ende, aus dem Plan wie „Gegessen“ im Plan, sonst eine Portion ins Tagebuch; „🍳 Doppelt kochen“
 im Tagesdialog: Auswahl der Tage und Mahlzeiten mit morgen mittags vorgewählt, danach Gericht und Reste im Tagesdialog,
 im Plan und unter „Heute“ (morgen mit Playwrights Uhr), sonst kein Gericht geändert, Rückfragen mit den Resten, Rezept und
-Kochmodus mit den Mengen für beide Mahlzeiten; „Was kann ich
+Kochmodus mit den Mengen für beide Mahlzeiten, und nach dem „📅 Einplanen“ in der Bestätigung (Reste, was wegfällt,
+Einkaufsliste, Feta aus dem Vorrat für beide Mahlzeiten); „Was kann ich
 damit kochen?“ mit Abschnitten, „Mehr anzeigen“, leerem Vorrat und Verplantem, dazu „🛒 Fehlendes auf die Liste“ bis „Zusätzlich“ in der Einkaufsliste, abhaken, buchen und entfernen, ohne und mit Plan),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
 Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
@@ -715,7 +718,7 @@ Teil 3a): Steht danach eine andere Zahl im Fragebogen, ohne dass neu geplant wur
 auf …“ weiter mit der Zahl der Woche, und der Tagesdialog sagt, dass „Neu planen“ die neue übernimmt. Tauschen und „Rest
 der Woche neu berechnen“ planen ihre Wochen für die neue Zahl, die übrigen behalten ihre samt Gästen. Pläne von vor dem
 25.12.2026 ohne die Angabe nehmen die Zahl aus dem Fragebogen.
-**Vorkochen und Reste** (Backlog V5.3 Teile 1 bis 3a): „Doppelt kochen“ (`cookDouble` in
+**Vorkochen und Reste** (Backlog V5.3 Teile 1 bis 3): „Doppelt kochen“ (`cookDouble` in
 `app/src/lib/dayEdit.ts`) kocht ein Gericht zugleich für einen späteren Platz – später am selben Tag oder bis drei Tage
 danach (`LEFTOVER_MAX_DAYS` und `leftoverFits` in `server/src/planner/leftovers.ts`, für App und Planer gleich; im
 Kühlschrank halten Reste allgemein 2–3 Tage). Dort steht es
@@ -755,8 +758,11 @@ gültigen Paar mit demselben Rezept). Die Rückfrage beim Entfernen nennt die Re
 Mittagessen) entfallen mit.“ bzw. „… dort kochst du dann nur für eine Mahlzeit.“), beim Ersetzen sagt es die
 Auswahl der Rezepte oben. Rezept und Kochmodus aus dem Plan zeigen beim Gericht „Zutaten für 2 Person(en) und die Reste“
 mit den Mengen für beide Mahlzeiten und „🍳 Doppelt gekocht: davon 2 Portion(en) für die Reste (…)“, bei den Resten „🥡
-Reste von … – dort gekocht, hier nur aufwärmen.“ (`PlannedAmounts.link`). Beim „📅 Einplanen“ aus „Was kann ich damit
-kochen?“ kommt „Doppelt kochen“ mit Teil 3b.
+Reste von … – dort gekocht, hier nur aufwärmen.“ (`PlannedAmounts.link`). Die Auswahl ist eine eigene Komponente
+(`app/src/components/LeftoverPicker.tsx`), dieselbe im Tagesdialog und beim „📅 Einplanen“ (Teil 3b, unten bei „Reste
+verwerten“). Vorrat, den der Plan nicht kennt und der noch frei ist, nimmt das Gericht beim Doppelt-Kochen auch für die
+Reste (`cookDouble` mit `stock`, `cookDoubleEdit` in `app/src/lib/planRecipe.ts`; zu dem, was es schon daraus nimmt, je
+Zutat höchstens sein Bedarf) – im Tagesdialog wie beim Einplanen.
 **Das Rezept aus dem Plan** (V4.3 Teil 3b): Ein Tipp aufs Gericht im Plan, unter „Heute“ oder im Tagesdialog öffnet das
 Rezept mit seinem Platz (`/recipe/<id>?slot=2026-12-27:dinner`, Kalendertag und Mahlzeit; `plannedRecipeHref` in
 `app/src/lib/recipeAmounts.ts`). Die Zutaten stehen dann für alle, die dort essen: „Zutaten für 6 Person(en)“, darüber
@@ -870,7 +876,19 @@ zählte er doppelt. Mit dem Konto gleicht sich die Angabe mit dem Plan ab (`read
 einer Menge über 0). Der Web-Rauchtest legt nach dem Planen 5 kg Feta in den Vorrat, plant einen Vorschlag mit Feta
 morgen zum Frühstück ein und prüft: Das Gericht nimmt den Feta, die Einkaufsliste kauft keinen dazu, die Bestätigung
 nennt genau die übrigen Änderungen, nach „Rest der Woche neu berechnen“ bleibt es dabei, und ein Gericht mit Feta, das
-im Tagesdialog das Abendessen ersetzt, nimmt ihn ebenso.
+im Tagesdialog das Abendessen ersetzt, nimmt ihn ebenso – auch doppelt gekocht.
+**Doppelt kochen nach dem Einplanen** (Backlog V5.3 Teil 3b): Unter der Bestätigung steht „Gleich für eine spätere
+Mahlzeit mitkochen? Dort isst du dann die Reste.“ und der Chip „🍳 Doppelt kochen“ (`plannedDish`: wie im Tagesdialog,
+solange das Rezept dort steht und es einen Platz für Reste gibt). Er öffnet dieselbe Auswahl wie im Tagesdialog
+(`LeftoverPicker`: später am selben Tag bis drei Tage danach, vorgewählt das Mittagessen am nächsten Tag); erst der Knopf
+ändert den Plan, mit dem Vorrat, der noch frei ist (`cookDoubleEdit`). Danach nennt die Bestätigung die Reste („🍳 Doppelt
+gekocht · 🥡 Reste: Mo., 28.12., Mittagessen“), was für sie wegfällt („Dafür entfällt … (Mo., 28.12., Mittagessen).“ –
+`droppedMeals`: auch der frühere Platz, wenn die Reste umziehen, nicht die Reste eines ersetzten Gerichts, die jetzt zum
+neuen gehören), den Hinweis zur Haltbarkeit und die Änderungen der Einkaufsliste seit dem Einplanen; der Chip ist dann
+hervorgehoben, und ein weiterer Tipp lässt die Reste umziehen. Der Web-Rauchtest spielt das mit dem Feta-Vorschlag durch:
+die Auswahl (morgen nur Mittag- und Abendessen, dazu drei Tage, vorgewählt übermorgen mittags), danach Gericht und Reste
+im gespeicherten Plan, sonst kein Gericht geändert, die Zeilen der Bestätigung mit den Packungen (unabhängig
+nachgerechnet), Feta für beide Mahlzeiten aus dem Vorrat, hell und dunkel.
 **Fehlendes auf die Einkaufsliste** (Teil 4a, `app/src/lib/shoppingExtras.ts`): Fehlt einem Vorschlag etwas, steht
 darunter neben „📅 Einplanen“ „🛒 Fehlendes auf die Liste“. Ein Tipp setzt es in eigene Zeilen „Zusätzlich“ der
 Einkaufsliste (`addMissing`, im Store `shoppingExtras`) – neben dem Wocheneinkauf des Plans und auch ohne Plan; darunter
