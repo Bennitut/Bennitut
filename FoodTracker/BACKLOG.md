@@ -212,8 +212,10 @@ planen“ heute, bleiben die Reste eines Gerichts von gestern bzw. bis drei Tage
 Portionen, die es für sie gekocht hat, auch ohne Haken „Gegessen“; Tagesdialog mit „… ist schon gekocht“). Seit
 26.12.2026, 21 Uhr ist **V5.4 Teil 1 fertig** („🏪 Reihenfolge im Laden“ in der Einkaufsliste: Bereiche mit Pfeilen
 verschieben, gespeichert und mit Konto abgeglichen, „Standardreihenfolge“ mit Rückfrage; Abgehaktes rutscht in seinem
-Bereich nach unten, ein ganz abgehakter Bereich ans Ende).
-**Jetzt** weiter mit **Vorrang 5** (V5.4 Teil 2: mehrere Läden), dann Vorrang 6, danach Aufgabe 15
+Bereich nach unten, ein ganz abgehakter Bereich ans Ende). Seit 26.12.2026, 23 Uhr ist **V5.4 fertig** (Teil 2: mehrere
+Läden – je Laden ein Chip über der Liste, „＋ Laden“ mit Namen, Umbenennen und Löschen mit Rückfrage, der letzte bleibt;
+der gewählte Laden gilt mit Konto auf allen Geräten).
+**Jetzt** weiter mit **Vorrang 5** (V5.5: Wasser trinken), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1655,11 +1657,13 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   (Idee unten). (2) Ihr 🔒 behalten sie, wie sie es hatten (doppelt gekocht von Hand mit, vom Planer ohne); sie bleiben
   ohnehin, bis ihr Tag vorbei ist. (3) Gäste bei solchen Resten teilen sich, was gekocht ist, statt dass die App mehr
   Reste annimmt.
-- [ ] **V5.4 Einkaufsliste nach Laden sortieren.** Die Reihenfolge der Kategorien lässt sich per Ziehen bzw. Pfeilen
+- [x] **V5.4 Einkaufsliste nach Laden sortieren.** Die Reihenfolge der Kategorien lässt sich per Ziehen bzw. Pfeilen
   ändern und wird gespeichert (mit Konto abgeglichen); optional mehrere Läden mit eigener Reihenfolge. Abgehaktes
   rutscht nach unten.
   In zwei Teilen (aufgeteilt am 26.12.2026, unten): erst die Reihenfolge für einen Laden samt „Abgehaktes rutscht nach
-  unten“, dann mehrere Läden.
+  unten“, dann mehrere Läden – erledigt 26.12.2026: Beide Teile fertig – die Einkaufsliste folgt der Reihenfolge des
+  gewählten Ladens (Pfeile, gespeichert und mit Konto abgeglichen), Abgehaktes rutscht nach unten, mehrere Läden mit
+  Chips, „＋ Laden“, Umbenennen und Löschen.
 - [x] **V5.4 Teil 1: Reihenfolge im Laden und Abgehaktes unten.** Logik in `lib/shopOrder.ts` mit Tests, die Reihenfolge
   in den Einstellungen (mit Konto abgeglichen, schon für mehrere Läden angelegt), in der Einkaufsliste „🏪 Reihenfolge im
   Laden“ mit Pfeilen; Abgehaktes rutscht nach unten. Fünf Sprachen, hell und dunkel, Web-Rauchtest, Screenshots. –
@@ -1681,10 +1685,27 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   unten, ein ganz abgehakter Bereich ans Ende – Überschriften und Farben bleiben, oben steht, was noch fehlt.
   (3) Die Reihenfolge gehört zu den Einstellungen und gleicht sich mit ihnen ab – das kann auch der Server bei Render
   schon vor dem Merge. (4) Der Vorrat bleibt in der Standardreihenfolge (zu Hause zählt der Laden nicht).
-- [ ] **V5.4 Teil 2: Mehrere Läden.** Über der Liste je Laden ein Chip (z. B. „Hofer“, „Billa“) und „＋ Laden“ mit Namen;
+- [x] **V5.4 Teil 2: Mehrere Läden.** Über der Liste je Laden ein Chip (z. B. „Hofer“, „Billa“) und „＋ Laden“ mit Namen;
   jeder Laden mit eigener Reihenfolge (Daten aus Teil 1: `Settings.shops`, `shopId`), umbenennen und löschen mit Rückfrage
   (der letzte bleibt); der gewählte Laden gilt mit Konto auf allen Geräten. Fünf Sprachen, hell und dunkel, Web-Rauchtest,
-  Screenshots.
+  Screenshots. – erledigt 26.12.2026: Über der Einkaufsliste steht je Laden ein Chip, sobald es zwei Läden gibt oder der
+  einzige einen Namen hat (`showShopChips` in `lib/shopOrder.ts`); ein Tipp wählt ihn (`chooseShop`), die Liste folgt
+  seiner Reihenfolge. „＋ Laden“ (bei den Chips, sonst neben „🏪 Reihenfolge im Laden“; höchstens zehn) fragt nach dem
+  Namen, legt den Laden mit der Standardreihenfolge an, wählt ihn und klappt seine Reihenfolge auf (`addShop`, Kennung die
+  kleinste freie Zahl). In der Karte „Reihenfolge im Laden“ steht der Name des gewählten Ladens mit „✏️ Umbenennen“
+  (`renameShop`; der Laden ohne Namen aus Teil 1 heißt dort „Laden 1“), ab zwei Läden „🗑️ Laden löschen“ mit Rückfrage
+  (`removeShop`: nie den letzten; war er gewählt, gilt danach der erste). Leere und doppelte Namen (Groß- und
+  Kleinschreibung zählt nicht) meldet das Feld gleich und sperrt den Knopf (`shopNameProblem`; `cleanShopName`: ohne
+  Leerraum am Rand, bis 40 Zeichen). Im Store `changeShops` – bleibt alles gleich, wird nichts gespeichert oder
+  abgeglichen; Läden und Wahl gleichen sich mit den Einstellungen ab. Fünf Sprachen, 16 neue Tests (896); der
+  Web-Rauchtest benennt „Laden 1“ in „Hofer“ um, legt „Billa“ an (ohne Namen und mit doppeltem Namen gesperrt), wechselt
+  zwischen beiden (auch nach dem Neuladen) und löscht mit Rückfrage bis zum letzten, Kontrast hell und dunkel;
+  `web:account` prüft zwei Läden samt Wahl im Konto und im frischen Browser. Vorläufige Entscheidungen (im PR): (1) Ein
+  neuer Laden beginnt mit der Standardreihenfolge, nicht mit der des gewählten – das ist vorhersehbar, und seine
+  Reihenfolge klappt gleich zum Einrichten auf (Idee „Neuer Laden mit der Reihenfolge eines anderen“ unten). (2) Chips
+  erst ab zwei Läden oder sobald der einzige einen Namen hat – den Laden ohne Namen aus Teil 1 gibt es dann nur in der
+  Karte. (3) „Laden löschen“ grau statt rot: Es geht nur die Reihenfolge verloren, die Liste bleibt. (4) „＋ Laden“ ist
+  nie hervorgehoben – neben den Läden hieße das „gewählt“.
 - [ ] **V5.5 Wasser trinken.** Auf „Heute“ eine kleine Karte: Glas per Tipp dazu (Größe einstellbar, Standard 250 ml),
   Rückgängig, Tagesziel (Standard 2 l, im Profil änderbar), im Tagebuch und in der Historie mit gespeichert
   (für immer, V4.1) und mit Konto gesichert.
@@ -3045,6 +3066,14 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Neuer Laden mit der Reihenfolge eines anderen:** „＋ Laden“ beginnt mit der Standardreihenfolge (V5.4 Teil 2,
+  vorläufige Entscheidung 1). Sind sich zwei Läden ähnlich (etwa zwei Filialen derselben Kette), ginge „Reihenfolge von
+  … übernehmen“ beim Anlegen schneller. Erst, wenn es Benjamin beim Testen fehlt. Gesehen bei V5.4 Teil 2. (26.12.2026)
+- **Laden wechseln und andere Einstellungen gleichzeitig auf zwei Geräten:** Die Einstellungen gleichen sich als ein
+  Eintrag ab, die neuere Fassung gewinnt (seit 9.2). Den Laden wechselt man öfter als andere Einstellungen: Wählt man
+  ihn im Laden am Handy ohne Verbindung, während am Laptop etwa die Darstellung geändert wird, gilt danach nur eine der
+  beiden Änderungen. Vorschlag, falls es auffällt: Läden und Wahl als eigene Art im Abgleich oder die Einstellungen Feld
+  für Feld zusammenführen. Gesehen bei V5.4 Teil 2. (26.12.2026)
 - **Reihenfolge im Laden per Ziehen:** Die Bereiche lassen sich bisher nur mit Pfeilen verschieben (V5.4 Teil 1,
   vorläufige Entscheidung 1) – für den Vorratsschrank ganz nach oben sind das neun Tipps. Ziehen ginge mit
   `react-native-gesture-handler` und `react-native-reanimated` (beide in Expo Go; vorher die Expo-Doku zu SDK 58 und
