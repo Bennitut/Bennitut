@@ -40,3 +40,12 @@ export function planOptions(settings: Settings): Pick<
     planLeftovers: settings.planLeftovers,
   };
 }
+
+/**
+ * „Reste einplanen“ für Fragebogen und Profil (V5.3 Teil 4b): aus, an oder an ohne Wirkung („needsMeals“) – der Planer
+ * kocht nur Abendessen für das Mittagessen am nächsten Tag doppelt, dafür müssen beide Mahlzeiten in den Plan kommen.
+ */
+export function leftoverPlanning(settings: Pick<Settings, "planLeftovers" | "mealTypes">): "off" | "on" | "needsMeals" {
+  if (!settings.planLeftovers) return "off";
+  return settings.mealTypes.includes("lunch") && settings.mealTypes.includes("dinner") ? "on" : "needsMeals";
+}

@@ -21,6 +21,7 @@ import { HISTORY_RANGES, backupFileName, diaryCsv, diaryJson, historySummary, ty
 import { offerFile, pickBackupFile } from "../lib/historyFiles";
 import { useI18n } from "../lib/i18n";
 import { photoSpaceMb, type PhotoUsage } from "../lib/photoSpace";
+import { leftoverPlanning } from "../lib/profile";
 import { serverLine, type ServerHealth } from "../lib/serverStatus";
 import { today } from "../lib/pantry";
 import { useStore } from "../lib/store";
@@ -39,6 +40,12 @@ const KIND_LABELS: Record<DataKind, TKey> = {
   photos: "history.kindPhotos",
   history: "history.kindHistory",
   extras: "history.kindExtras",
+};
+/** Zeile „Reste einplanen“ bei den Essgewohnheiten (V5.3 Teil 4b). */
+const LEFTOVER_PLANNING: Record<ReturnType<typeof leftoverPlanning>, TKey> = {
+  off: "profile.leftoversOff",
+  on: "profile.leftoversOn",
+  needsMeals: "profile.leftoversNeedsMeals",
 };
 /** Tage pro Seite in der Liste der vergangenen Tage. */
 const DAYS_PAGE = 30;
@@ -386,6 +393,8 @@ export default function ProfileScreen() {
         <Muted>
           {t("onboarding.budgetTitle")}: {t(`budget.${settings.budget}`)} · {t(`variety.${settings.variety}`)}
         </Muted>
+        {/* Reste einplanen (V5.3 Teil 4b): an, aus oder an ohne Mittag- bzw. Abendessen im Plan. */}
+        <Muted>{t(LEFTOVER_PLANNING[leftoverPlanning(settings)])}</Muted>
         <Button label={t("profile.editHabits")} onPress={() => router.push("/onboarding")} />
       </Card>
 

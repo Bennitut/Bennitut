@@ -19,7 +19,10 @@
 //                                     # Timer: Starten, Anhalten, „+1 Min.“, Ton und Vibration beim Ablauf, Wiederholung
 //                                     # nach 10 Sekunden, Ruhe nach dem Beenden, klingelt auch im Rezept; „Als gegessen
 //                                     # abhaken“ am Ende: aus dem Plan wie „Gegessen“ im Plan, sonst eine Portion
-//                                     # ins Tagebuch), „Was kann ich damit kochen?“ (Abschnitte, Wege dorthin, leerer
+//                                     # ins Tagebuch), „Reste einplanen“ (Fragebogen mit Hinweisen, Zeile im Profil,
+//                                     # Speichern lässt den Plan, „Neu planen“ kocht Abendessen für das Mittagessen am
+//                                     # nächsten Tag mit, Reste im Plan und unter „Heute“, Tauschen am Tag danach lässt
+//                                     # sie stehen), „Was kann ich damit kochen?“ (Abschnitte, Wege dorthin, leerer
 //                                     # Vorrat) mit „📅 Einplanen“ (Tag und Mahlzeit, Warnung bei bald Ablaufendem, die
 //                                     # Einkaufsliste rechnet nach, „Im Plan ansehen“; Vorrat, der erst nach dem Planen
 //                                     # dazukam, kauft sie nicht noch einmal – auch nach „Rest der Woche neu
@@ -1329,6 +1332,176 @@ async function main() {
     await dbl.close();
   } catch (e) {
     failures.push(`Doppelt kochen: ${e.message.split("\n")[0]}`);
+  }
+
+  // „Reste einplanen“ (V5.3 Teil 4b): Im Fragebogen (Schritt „Dein Alltag“) der Chip „🥡 Reste einplanen“ mit einem Satz,
+  // was er tut – standardmäßig aus; ohne Mittag- oder Abendessen ein Hinweis, bei bestehendem Plan, dass er erst mit „Neu
+  // planen“ gilt. Das Profil nennt die Einstellung. Speichern ändert den Plan nicht; „Neu planen“ lässt freie Abendessen
+  // für das Mittagessen am nächsten Tag derselben Woche mitkochen (Plan: „🍳 Doppelt gekocht“ und „🥡 Reste von …“), am Tag
+  // danach stehen die Reste unter „Heute“. Tauscht man dann das Abendessen, bleiben die Reste von gestern stehen.
+  try {
+    const rest = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", storageState: await context.storageState() });
+    const p = await rest.newPage();
+    watch(p, "Reste einplanen");
+    const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const key = (m) => `${m.day}:${m.mealType}`;
+    const meals = (state) => state.plan.weeks.flatMap((w) => w.meals);
+    const visible = (name) => p.getByRole("button", { name, exact: true }).filter({ visible: true });
+    const text = (t) => p.getByText(t, { exact: true }).filter({ visible: true });
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const CHIP = "🥡 Reste einplanen";
+    const SENTENCE = "Passende Abendessen kochst du dann gleich für das Mittagessen am nächsten Tag mit – mittags nur aufwärmen, ohne eigenen Einkauf.";
+    const MEALS = "Wirkt nur, wenn Mittag- und Abendessen in den Plan kommen.";
+    const REPLAN = "Für deinen Plan gilt das ab dem nächsten „Neu planen“.";
+
+    // Profil: standardmäßig aus; der Fragebogen über „Essgewohnheiten bearbeiten“, Schritt 4.
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await text("🥡 Reste einplanen: aus").waitFor({ timeout: 10_000 });
+    const before = await saved();
+    if (before.settings.planLeftovers !== false || !before.plan) throw new Error(`vorher: planLeftovers ${before.settings.planLeftovers}, Plan ${!!before.plan}`);
+    await visible("Essgewohnheiten bearbeiten").click();
+    await text("Schritt 1 von 6").waitFor({ timeout: 10_000 });
+    for (let i = 0; i < 3; i++) await visible("Weiter").click();
+    await text("Abends gleich für morgen mitkochen?").waitFor({ timeout: 5_000 });
+    await text(SENTENCE).waitFor({ timeout: 5_000 });
+    const pressed = () => visible(CHIP).getAttribute("aria-pressed");
+    if ((await pressed()) !== "false") throw new Error(`„${CHIP}“ meldet vor dem Tipp „${await pressed()}“`);
+    if ((await text(REPLAN).count()) || (await text(MEALS).count())) throw new Error("Hinweise stehen schon vor dem Einschalten");
+    await visible(CHIP).click();
+    if ((await pressed()) !== "true") throw new Error(`„${CHIP}“ meldet nach dem Tipp „${await pressed()}“`);
+    await text(REPLAN).waitFor({ timeout: 5_000 });
+    if (await text(MEALS).count()) throw new Error("Hinweis zu Mittag- und Abendessen, obwohl beide gewählt sind");
+    // Ohne Mittag- bzw. Abendessen wirkt es nicht: der Hinweis, hell und dunkel lesbar; mit beiden wieder weg.
+    for (const meal of ["Mittagessen", "Abendessen"]) {
+      await visible(meal).click();
+      await text(MEALS).waitFor({ timeout: 5_000 });
+      if (meal === "Mittagessen") {
+        for (const scheme of ["light", "dark"]) {
+          await p.emulateMedia({ colorScheme: scheme });
+          await p.waitForTimeout(400);
+          for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Reste einplanen ${scheme}: Kontrast ${low}`);
+        }
+        await p.emulateMedia({ colorScheme: "light" });
+      }
+      await visible(meal).click();
+      await p.waitForTimeout(300);
+      if (await text(MEALS).count()) throw new Error(`Hinweis bleibt, nachdem ${meal} wieder gewählt ist`);
+    }
+    if (screens) {
+      await text(SENTENCE).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await p.waitForTimeout(300);
+      await p.screenshot({ path: path.join(screens, "40-reste-einplanen-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+
+    // Speichern: im Profil „an“, der Plan bleibt, wie er war – wie die übrigen Essgewohnheiten erst mit „Neu planen“.
+    await visible("Speichern").click();
+    await text("🥡 Reste einplanen: an").waitFor({ timeout: 10_000 });
+    const stored = await saved();
+    if (stored.settings.planLeftovers !== true) throw new Error(`gespeichert: planLeftovers ${stored.settings.planLeftovers}`);
+    if (JSON.stringify(stored.plan) !== JSON.stringify(before.plan)) throw new Error("Speichern hat den Plan geändert");
+
+    // „Neu planen“: freie Abendessen kochen für das Mittagessen am nächsten Tag derselben Woche mit, beide ohne 🔒.
+    await p.goto(site + "/plan", { waitUntil: "networkidle" });
+    await p.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const started = Date.now();
+    await visible("Neu planen").click();
+    await p.waitForFunction((old) => JSON.stringify(JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan) !== old, JSON.stringify(stored.plan), { timeout: 60_000 });
+    await p.getByText(/^Woche 1/).first().waitFor({ timeout: 60_000 });
+    await visible("Neu planen").waitFor({ timeout: 60_000 });
+    const planned = await saved();
+    const at = (state, day, mealType) => meals(state).find((m) => m.day === day && m.mealType === mealType);
+    const weekOf = (state, day) => state.plan.weeks.findIndex((w) => day >= w.startDay && day < w.startDay + w.days);
+    const dinners = meals(planned)
+      .filter((m) => m.leftovers)
+      .sort((a, b) => a.day - b.day);
+    if (dinners.length < 15) throw new Error(`nur ${dinners.length} doppelt gekochte Abendessen im Monat`);
+    for (const dinner of dinners) {
+      const leftover = at(planned, dinner.day + 1, "lunch");
+      const ok =
+        dinner.mealType === "dinner" &&
+        dinner.leftovers.day === dinner.day + 1 &&
+        dinner.leftovers.mealType === "lunch" &&
+        weekOf(planned, dinner.day) === weekOf(planned, dinner.day + 1) &&
+        leftover?.recipeId === dinner.recipeId &&
+        leftover.leftoverOf?.day === dinner.day &&
+        leftover.leftoverOf.mealType === "dinner" &&
+        leftover.portions === dinner.leftovers.portions &&
+        !dinner.locked &&
+        !leftover.locked;
+      if (!ok) throw new Error(`Paar ab Tag ${dinner.day + 1}: ${JSON.stringify({ dinner, leftover })}`);
+    }
+    const dayLabel = (state, d) =>
+      p.evaluate(([start, n]) => {
+        const [y, m, x] = start.split("-").map(Number);
+        return new Date(y, m - 1, x + n).toLocaleDateString("de", { weekday: "short", day: "numeric", month: "numeric" });
+      }, [state.plan.startDate, d]);
+    const first = dinners[0];
+    const [cookDay, restDay] = [await dayLabel(planned, first.day), await dayLabel(planned, first.day + 1)];
+    const doubled = `🍳 Doppelt gekocht · 🥡 Reste: ${restDay}, Mittagessen`;
+    const restOf = `🥡 Reste von ${cookDay}, Abendessen`;
+    // Im Plan steht die Woche des ersten Paars (sie beginnt heute, Neu planen startet mit dem heutigen Tag).
+    await text(doubled).first().waitFor({ timeout: 10_000 });
+    await text(restOf).first().waitFor({ timeout: 5_000 });
+    for (const [scheme, file] of [["light", null], ["dark", "41-reste-einplanen-plan-dunkel.jpg"]]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Reste einplanen im Plan ${scheme}: Kontrast ${low}`);
+      if (screens && file) {
+        await text(doubled).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await p.waitForTimeout(300);
+        await p.screenshot({ path: path.join(screens, file), type: "jpeg", quality: 75 });
+      }
+    }
+    await p.emulateMedia({ colorScheme: "light" });
+    const seconds = ((Date.now() - started) / 1000).toFixed(1);
+
+    // Am Tag danach (Playwrights Uhr): die Reste unter „Heute“; Tauschen des Abendessens lässt sie stehen.
+    const todayIndex = await p.evaluate((start) => {
+      const [y, m, d] = start.split("-").map(Number);
+      const now = new Date();
+      return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(y, m - 1, d)) / 86_400_000);
+    }, planned.plan.startDate);
+    const next = await rest.newPage();
+    watch(next, "Reste einplanen (Tag danach)");
+    await next.clock.setFixedTime(new Date(Date.now() + (first.day + 1 - todayIndex) * 86_400_000));
+    await next.goto(site + "/", { waitUntil: "networkidle" });
+    await next.getByText(restOf, { exact: true }).filter({ visible: true }).waitFor({ timeout: 10_000 });
+    await next.getByText("🧊 Hält im Kühlschrank allgemein 2–3 Tage.", { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 5_000 });
+    await next.goto(site + "/plan", { waitUntil: "networkidle" });
+    await next.getByText(/^Woche 1/).first().waitFor({ timeout: 10_000 });
+    const target = at(planned, first.day + 1, "dinner");
+    if (!target) throw new Error(`kein Abendessen an Tag ${first.day + 2}`);
+    const mealOrder = ["breakfast", "lunch", "dinner"];
+    const week = planned.plan.weeks[weekOf(planned, target.day)].meals.slice().sort((a, b) => a.day - b.day || mealOrder.indexOf(a.mealType) - mealOrder.indexOf(b.mealType));
+    // Ein Knopf „⇄ Tauschen“ je Gericht, in der Reihenfolge des Plans (Tage, darin Frühstück, Mittag- und Abendessen).
+    await next.getByRole("button", { name: "⇄ Tauschen", exact: true }).nth(week.findIndex((m) => key(m) === key(target))).click();
+    // Die Auswahl kann das Rezept selbst enthalten – das erste andere nehmen.
+    const choices = next.getByRole("dialog").getByRole("button", { name: / Min\.$/ });
+    await choices.first().waitFor({ timeout: 10_000 });
+    const other = (await choices.allInnerTexts()).findIndex((name) => !name.replace(/^♥ /, "").startsWith(target.recipeName));
+    if (other < 0) throw new Error(`keine Alternative zu „${target.recipeName}“`);
+    await choices.nth(other).click();
+    await next.waitForFunction(
+      (k) => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.weeks.flatMap((w) => w.meals).find((m) => `${m.day}:${m.mealType}` === k)?.locked === true,
+      key(target),
+      { timeout: 60_000 },
+    );
+    await next.getByRole("button", { name: "Neu planen", exact: true }).filter({ visible: true }).waitFor({ timeout: 60_000 });
+    const swapped = await next.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}"));
+    const [dinnerNow, restNow, targetNow] = [at(swapped, first.day, "dinner"), at(swapped, first.day + 1, "lunch"), at(swapped, target.day, "dinner")];
+    if (dinnerNow.recipeId !== first.recipeId || restNow.recipeId !== first.recipeId || restNow.leftoverOf?.day !== first.day || dinnerNow.leftovers?.day !== first.day + 1) {
+      throw new Error(`nach dem Tauschen: ${JSON.stringify({ dinner: dinnerNow, leftover: restNow })}`);
+    }
+    if (dinnerNow.locked || restNow.locked) throw new Error("nach dem Tauschen: Gericht oder Reste mit 🔒");
+    if (targetNow.recipeId === target.recipeId || targetNow.leftovers) throw new Error(`das getauschte Abendessen: ${JSON.stringify(targetNow)}`);
+    await next.getByText(restOf, { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+    console.log(
+      `Reste einplanen: im Fragebogen standardmäßig aus, Satz dazu, Hinweis ohne Mittag- bzw. Abendessen und zu „Neu planen“, im Profil „aus“ bzw. „an“; Speichern lässt den Plan, „Neu planen“ (${seconds} s) kocht ${dinners.length} Abendessen für das Mittagessen am nächsten Tag mit, alle ohne 🔒; Plan mit „🍳 Doppelt gekocht“ und „🥡 Reste von …“, am Tag danach die Reste unter „Heute“; Tauschen des Abendessens dort („${target.recipeName}“) lässt die Reste von gestern („${first.recipeName}“) stehen; Kontrast hell und dunkel.`,
+    );
+    await rest.close();
+  } catch (e) {
+    failures.push(`Reste einplanen: ${e.message.split("\n")[0]}`);
   }
 
   // Timer im Kochmodus (V5.1 Teil 3): Jede Zeitangabe eines Schritts ist eine Taste „⏱ 5:00“ (die Angabe im Text fett).

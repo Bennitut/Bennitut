@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { recipeNutrients as plannerNutrients } from "../../server/src/planner/nutrition";
 import { INGREDIENTS, RECIPES } from "../src/lib/catalog";
 import { recipeNutrients } from "../src/lib/nutrition";
-import { dailyKcal, planOptions } from "../src/lib/profile";
+import { dailyKcal, leftoverPlanning, planOptions } from "../src/lib/profile";
 import type { Body } from "../src/lib/types";
 import { ingredient, recipe, settings } from "./fixtures";
 
@@ -110,5 +110,25 @@ describe("Planer-Optionen aus dem Fragebogen", () => {
   it("gibt „Reste einplanen“ an den Planer weiter, standardmäßig aus (V5.3 Teil 4)", () => {
     assert.equal(planOptions(settings()).planLeftovers, false);
     assert.equal(planOptions(settings({ planLeftovers: true })).planLeftovers, true);
+  });
+});
+
+describe("„Reste einplanen“ im Fragebogen und im Profil (V5.3 Teil 4b)", () => {
+  // Der Planer kocht Abendessen für das Mittagessen am nächsten Tag doppelt – ohne eine der beiden Mahlzeiten im Plan
+  // wirkt die Einstellung nicht, Fragebogen und Profil sagen es dann.
+  it("ist standardmäßig aus, mit oder ohne Mittag- und Abendessen", () => {
+    assert.equal(leftoverPlanning(settings()), "off");
+    assert.equal(leftoverPlanning(settings({ mealTypes: ["dinner"] })), "off");
+  });
+
+  it("wirkt eingeschaltet, wenn Mittag- und Abendessen in den Plan kommen – mit oder ohne Frühstück", () => {
+    assert.equal(leftoverPlanning(settings({ planLeftovers: true })), "on");
+    assert.equal(leftoverPlanning(settings({ planLeftovers: true, mealTypes: ["lunch", "dinner"] })), "on");
+  });
+
+  it("braucht eingeschaltet beide Mahlzeiten, sonst wirkt sie nicht", () => {
+    for (const mealTypes of [["breakfast", "dinner"], ["breakfast", "lunch"], ["dinner"], ["lunch"], ["breakfast"]] as const) {
+      assert.equal(leftoverPlanning(settings({ planLeftovers: true, mealTypes: [...mealTypes] })), "needsMeals", mealTypes.join(", "));
+    }
   });
 });
