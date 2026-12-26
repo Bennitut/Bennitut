@@ -199,8 +199,11 @@ beide – fällt eines weg, ist das andere ein eigenes Gericht; der Abgleich nim
 Reste; in der App noch nicht sichtbar). Seit 26.12.2026, 11 Uhr ist **V5.3 Teil 3a fertig** („🍳 Doppelt kochen“ im
 Tagesdialog: Auswahl bis drei Tage danach, vorgewählt das Mittagessen am nächsten Tag; „🥡 Reste von …“ mit dem Hinweis zur
 Haltbarkeit im Tagesdialog, im Plan und unter „Heute“; Rückfragen nennen die Reste; Rezept und Kochmodus zeigen die Mengen
-für beide Mahlzeiten). **Jetzt** weiter mit **Vorrang 5** (V5.3 Teil 3b: „Doppelt kochen“ beim „📅 Einplanen“), dann
-Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+für beide Mahlzeiten). Seit 26.12.2026, 13 Uhr ist **V5.3 Teil 3 fertig** (Teil 3b: „🍳 Doppelt kochen“ in der
+Bestätigung nach dem „📅 Einplanen“ – dieselbe Auswahl wie im Tagesdialog, danach Reste, was dafür wegfällt, und die
+Änderungen der Einkaufsliste; freien Vorrat, den der Plan nicht kennt, nimmt das Gericht auch für die Reste). **Jetzt**
+weiter mit **Vorrang 5** (V5.3 Teil 4: Der Planer schlägt Reste selbst vor), dann Vorrang 6, danach Aufgabe 15 („Daten
+auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -1492,13 +1495,15 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   in einer früheren steht, bekommen genau die Portionen, die es für sie kocht. (4) Reste zählen für die Abwechslung wie
   ein Gericht (Wiederholungen, dasselbe am Vortag): Das Rezept kommt zweimal auf den Tisch. (5) `POST /api/plan` lehnt
   ungültige Paare ab; App und Planer machen daraus zwei eigene Gerichte.
-- [ ] **V5.3 Teil 3: In der App.** „🍳 Doppelt kochen“ im Tagesdialog und beim „📅 Einplanen“ (Standard: Mittagessen am
+- [x] **V5.3 Teil 3: In der App.** „🍳 Doppelt kochen“ im Tagesdialog und beim „📅 Einplanen“ (Standard: Mittagessen am
   nächsten Tag, wählbar bis drei Tage danach), im Plan, unter „Heute“ und im Tagesdialog „🥡 Reste von …“ mit dem Hinweis
   zur Haltbarkeit im Kühlschrank (allgemein 2–3 Tage), beim Gericht, wann die Reste kommen; Rückfragen beim Entfernen und
   Ersetzen nennen die Reste; Rezept und Kochmodus zeigen die Mengen für beide Mahlzeiten. Fünf Sprachen, hell und dunkel,
   Web-Rauchtest, Screenshots für den Tagesbericht.
   In zwei Teilen (aufgeteilt am 26.12.2026, unten): erst der Tagesdialog samt allem, was Gericht und Reste anzeigt, dann
-  „Doppelt kochen“ beim „📅 Einplanen“.
+  „Doppelt kochen“ beim „📅 Einplanen“. – erledigt 26.12.2026: Beide Teile fertig – „🍳 Doppelt kochen“ im Tagesdialog und
+  in der Bestätigung nach dem „📅 Einplanen“ (dieselbe Auswahl), Gericht und Reste im Tagesdialog, im Plan, unter „Heute“,
+  im Rezept und im Kochmodus.
 - [x] **V5.3 Teil 3a: Tagesdialog, Plan, „Heute“, Rezept und Kochmodus.** „🍳 Doppelt kochen“ im Tagesdialog mit Auswahl
   (Standard: Mittagessen am nächsten Tag, bis drei Tage danach), „🥡 Reste von …“ mit dem Hinweis zur Haltbarkeit, beim
   Gericht, wann die Reste kommen, Rückfragen mit den Resten, Mengen für beide Mahlzeiten in Rezept und Kochmodus. Fünf
@@ -1529,10 +1534,34 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Resten, ohne eigenen Knopf (Idee unten). (4) Der Hinweis zur Haltbarkeit steht ausführlich im Tagesdialog und in der
   Auswahl, im Plan und unter „Heute“ kurz („🧊 Hält im Kühlschrank allgemein 2–3 Tage.“). (5) Reste gehen auch zum
   Frühstück und an Mahlzeiten, die der Fragebogen nicht plant – wie Hinzufügen im Tagesdialog.
-- [ ] **V5.3 Teil 3b: „Doppelt kochen“ beim „📅 Einplanen“.** Im Dialog „📅 Einplanen“ aus „Was kann ich damit kochen?“
+- [x] **V5.3 Teil 3b: „Doppelt kochen“ beim „📅 Einplanen“.** Im Dialog „📅 Einplanen“ aus „Was kann ich damit kochen?“
   dieselbe Auswahl wie im Tagesdialog (Standard: Mittagessen am nächsten Tag, bis drei Tage danach) – etwa als „🍳 Doppelt
   kochen“ in der Bestätigung nach dem Einplanen; danach nennt sie die Reste und die Änderungen der Einkaufsliste. Fünf
-  Sprachen, hell und dunkel, Web-Rauchtest, Screenshots. Danach ist V5.3 Teil 3 fertig.
+  Sprachen, hell und dunkel, Web-Rauchtest, Screenshots. Danach ist V5.3 Teil 3 fertig. – erledigt 26.12.2026: Unter der
+  Bestätigung „✓ Eingeplant: …“ steht „Gleich für eine spätere Mahlzeit mitkochen? Dort isst du dann die Reste.“ mit dem
+  Chip „🍳 Doppelt kochen“ (`plannedDish` in `lib/planRecipe.ts`: wie im Tagesdialog, solange das Rezept dort steht und es
+  einen Platz für Reste gibt). Er öffnet dieselbe Auswahl wie im Tagesdialog – sie ist jetzt eine eigene Komponente
+  (`components/LeftoverPicker.tsx`), die beide Dialoge nutzen –, vorgewählt das Mittagessen am nächsten Tag; „Zurück“ führt
+  zur Bestätigung. Danach nennt sie „🍳 Doppelt gekocht · 🥡 Reste: Mo., 28.12., Mittagessen“, was für die Reste wegfällt
+  („Dafür entfällt … (Mo., 28.12., Mittagessen).“, `droppedMeals`: auch der frühere Platz, wenn die Reste umziehen, nicht
+  die Reste eines ersetzten Gerichts, die jetzt zum neuen gehören), „🧊 Hält im Kühlschrank allgemein 2–3 Tage.“ und die
+  Änderungen der Einkaufsliste seit dem Einplanen; der Chip ist dann hervorgehoben, ein weiterer Tipp lässt die Reste
+  umziehen. Dazu nimmt ein doppelt gekochtes Gericht Vorrat, den der Plan nicht kennt und der noch frei ist, auch für die
+  Reste (`cookDouble` mit `stock`, `cookDoubleEdit`; zu dem, was es schon daraus nimmt, je Zutat höchstens sein Bedarf) –
+  in der Bestätigung wie im Tagesdialog; vorher kaufte die Liste z. B. Feta für die Reste, obwohl 5 kg im Vorrat lagen.
+  Fünf Sprachen, hell und dunkel ohne Schrift unter 4,5 : 1, 14 neue Tests (gegengeprüft mit drei absichtlich eingebauten
+  Fehlern; die Serie zufälliger Änderungen mit Vorrat kocht jetzt auch doppelt); der Web-Rauchtest plant den Feta-Vorschlag
+  morgen zum Frühstück ein und kocht ihn in der Bestätigung doppelt (morgen nur Mittag- und Abendessen zur Wahl, dazu drei
+  Tage, vorgewählt übermorgen mittags; danach Gericht und Reste im gespeicherten Plan, sonst kein Gericht geändert, die
+  Zeilen der Bestätigung mit den Packungen unabhängig nachgerechnet, Feta für beide Mahlzeiten aus dem Vorrat), prüft
+  „Rest der Woche neu berechnen“ samt Resten und kocht im Tagesdialog ein Abendessen mit Feta doppelt – ohne Feta auf der
+  Liste; Bundles für iOS und Android gebaut. Vorläufige Entscheidungen (im PR): (1) „🍳 Doppelt kochen“ steht in der
+  Bestätigung, nicht schon in der Auswahl vor dem Einplanen – erst steht das Gericht, dann kommen die Reste, wie im
+  Tagesdialog. (2) Die Bestätigung nennt die Änderungen der Einkaufsliste seit dem Einplanen, Einplanen und Doppelt-Kochen
+  zusammen. (3) Doppelt kochen nimmt auch im Tagesdialog freien Vorrat, den der Plan nicht kennt, für die Reste – wie
+  Ersetzen und Hinzufügen (V5.2 Teil 3b, Entscheidung 1): Der Vorrat liegt da, egal, wo man es tippt. (4) Was das Gericht
+  am Platz der Reste aus dem Vorrat genommen hätte, zählt dabei noch als verplant – im Zweifel kauft die Liste einmal zu
+  viel (Idee unten).
 - [ ] **V5.3 Teil 4: Der Planer schlägt Reste selbst vor.** Einstellung „Reste einplanen“ (Standard aus, bei den
   Essgewohnheiten im Profil, mit Konto abgeglichen): Der Planer kocht passende Gerichte doppelt für das Mittagessen am
   nächsten Tag, nach denselben Regeln wie Teil 1. Danach ist V5.3 fertig.
@@ -2899,6 +2928,20 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- ✅ **Web-Rauchtest: „Doppelt kochen“ im Kochmodus hing vom Tempo ab:** Der Teil aus V5.3 Teil 3a suchte nach „👩‍🍳 Kochen“
+  den Hinweis „🍳 Doppelt gekocht: davon …“ ohne auf den Kochmodus zu warten. Das Rezept bleibt darunter geladen
+  (unsichtbar): Je nach Tempo fand der Test nur das Rezept – und prüfte den Kochmodus gar nicht – oder beide („strict mode
+  violation“, beim zweiten Lauf am 26.12.2026). erledigt 26.12.2026: Der Test wartet jetzt auf `/recipe/cook` und zählt nur
+  Sichtbares, wie der Test des Kochmodus aus V5.1; danach bestanden.
+- **Doppelt kochen: Vorrat des Gerichts, das für die Reste wegfällt:** Kochen die Reste an einem Platz, an dem ein
+  Gericht mit Zutaten aus dem Vorrat stand, rechnet „🍳 Doppelt kochen“ den freien Vorrat noch mit dem Plan davor
+  (`cookDoubleEdit` → `unknownStock`): Was das wegfallende Gericht verplant hatte, zählt nicht als frei, und die Liste
+  kauft dafür im Zweifel einmal zu viel. Vorschlag: den Vorrat mit dem Plan ohne das Gericht am Platz der Reste rechnen.
+  Gesehen bei V5.3 Teil 3b. (26.12.2026)
+- **Einplanen und gleich doppelt kochen in einem Schritt:** Wer ein Rezept zum Resteverwerten einplant, will es oft gleich
+  für zwei Mahlzeiten. Bisher geht das in zwei Tipps (erst die Mahlzeit, dann in der Bestätigung „🍳 Doppelt kochen“).
+  Vorschlag, falls es Benjamin beim Testen stört: in der Auswahl „📅 Einplanen“ ein Schalter „🍳 Doppelt kochen“, der die
+  Reste gleich mitplant (vorgewählt das Mittagessen am nächsten Tag). Gesehen bei V5.3 Teil 3b. (26.12.2026)
 - **„Doppelt kochen“ zurücknehmen:** Ein doppelt gekochtes Gericht kocht bisher nur dann wieder für eine Mahlzeit, wenn man
   im Tagesdialog der Reste „Entfernen“ bzw. „Ersetzen“ tippt – nach „Entfernen“ „entfällt“ ihr Platz. Vorschlag: in der
   Auswahl „🍳 Doppelt kochen“ eines doppelt gekochten Gerichts „Nicht mehr doppelt kochen“, das die Reste entfernt und für
