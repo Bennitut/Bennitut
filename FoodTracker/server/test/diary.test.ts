@@ -111,6 +111,58 @@ describe("Sicherung der Ernährungshistorie (/api/diary/sync)", () => {
   });
 });
 
+describe("Wasser im Tagebuch (/api/diary/sync, Backlog V5.5)", () => {
+  /** Ein Glas, wie es die App schickt (app/src/lib/water.ts, waterEntry); `ml` undefined: ohne Menge. */
+  const water = (id: string, updatedAt: string, ml: unknown) => ({
+    id,
+    updatedAt,
+    entry: {
+      date: updatedAt.slice(0, 10),
+      time: "08:15",
+      title: "💧 250 ml",
+      nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+      source: "wasser",
+      ...(ml === undefined ? {} : { water: ml }),
+    },
+  });
+
+  it("nimmt Gläser mit ihrer Menge an und nennt in jeder Antwort die Quellen, die er annimmt", async () => {
+    const device = "device-wasser001";
+    await consent(device);
+    const res = await sync({ since: 0, changes: [water("w1", "2026-12-27T08:15:00.000Z", 330), entry("m1", "2026-12-27T12:30:00.000Z")] }, device);
+    expect(res.status).toBe(200);
+    // Ältere Server nennen keine Quellen – die App schickt ihnen dann kein Wasser (app/src/lib/diary.ts).
+    expect(((await res.json()) as { sources?: string[] }).sources).toEqual(["foto", "plan", "manuell", "wasser"]);
+    const back = (await (await sync({ since: 0, changes: [] }, device)).json()) as SyncBody & { sources?: string[] };
+    expect(back.sources).toEqual(["foto", "plan", "manuell", "wasser"]);
+    expect(back.changes.find((r) => r.id === "w1")?.entry).toMatchObject({ id: "w1", source: "wasser", water: 330, title: "💧 250 ml" });
+    expect(back.changes.find((r) => r.id === "m1")?.entry).not.toHaveProperty("water");
+  });
+
+  it("lehnt Gläser ohne ganze Menge von 50 bis 2000 ml ab, ebenso eine Menge bei einer Mahlzeit", async () => {
+    const device = "device-wasser002";
+    await consent(device);
+    for (const ml of [undefined, 0, 49, 2001, 12.5, "250"]) {
+      expect((await sync({ since: 0, changes: [water("w2", "2026-12-27T08:15:00.000Z", ml)] }, device)).status, String(ml)).toBe(400);
+    }
+    const meal = entry("m2", "2026-12-27T12:30:00.000Z");
+    expect((await sync({ since: 0, changes: [{ ...meal, entry: { ...meal.entry, water: 250 } }] }, device)).status).toBe(400);
+    expect((await sync({ since: 0, changes: [{ ...meal, entry: { ...meal.entry, source: "saft" } }] }, device)).status).toBe(400);
+    // Nichts davon ist gespeichert.
+    expect(((await (await sync({ since: 0, changes: [] }, device)).json()) as SyncBody).changes).toEqual([]);
+  });
+
+  it("gibt Gläser bei „Meine Daten exportieren“ mit Menge aus", async () => {
+    const { token } = await devLogin("Wassertrinkerin");
+    await consent(DEVICE_A, token);
+    await sync({ since: 0, changes: [water("w3", "2026-12-27T08:15:00.000Z", 500)] }, DEVICE_A, token);
+    const exported = (await (await app.request("/api/auth/export", { headers: { Authorization: `Bearer ${token}`, "X-Device-Id": DEVICE_A } })).json()) as {
+      diary: { id: string; source: string; water?: number }[];
+    };
+    expect(exported.diary.find((e) => e.id === "w3")).toMatchObject({ source: "wasser", water: 500 });
+  });
+});
+
 // Dieselben Tests für SQLite und Postgres (pg-mem, eine nachgebaute Postgres-Datenbank im Speicher).
 function pgMem(): Db {
   const { Pool } = newDb().adapters.createPg();

@@ -938,9 +938,11 @@ export const it: Dictionary = {
     csvCarbs: "Carboidrati (g)",
     csvFat: "Grassi (g)",
     csvSource: "Fonte",
+    csvWater: "Acqua (ml)",
     sourceFoto: "Foto",
     sourcePlan: "Piano",
     sourceManuell: "Manuale",
+    sourceWasser: "Acqua",
   },
   storage: {
     diaryUnreadable: "⚠️ Non è stato possibile leggere il tuo diario. Per non sovrascrivere nulla, FoodTracker al momento non salva nuove voci: riavvia l'app.",

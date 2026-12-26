@@ -35,6 +35,7 @@ import { readShoppingExtra, type ShoppingExtra } from "./shoppingExtras";
 import { readShops } from "./shopOrder";
 import { isThemePreference } from "./theme";
 import { MAX_MEAL_PEOPLE, MEAL_TYPES, type MealType, type MonthPlan, type MyPhoto, type Recipe, type RecipeText, type Settings } from "./types";
+import { readWaterAmount, readWaterGoal } from "./water";
 
 export const DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history", "extras"] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
@@ -412,6 +413,9 @@ const SETTINGS_CHECKS: Partial<Record<keyof Settings, (value: unknown) => boolea
     (isObject(value) && isNumber(value.age) && isNumber(value.heightCm) && isNumber(value.weightKg) && typeof value.sex === "string" && typeof value.activity === "string"),
   // Kennung eines Ladens wie in lib/shopOrder.ts; leer = der erste (V5.4).
   shopId: (value) => typeof value === "string" && /^[a-z0-9]{0,20}$/.test(value),
+  // Wasser trinken (V5.5, lib/water.ts): ganze ml je Glas bzw. als Tagesziel.
+  waterGlassMl: (value) => readWaterAmount(value) !== null,
+  waterGoalMl: (value) => readWaterGoal(value) !== null,
 };
 
 /** Einstellungen, die geprüft und dabei ergänzt werden (undefined: unbrauchbar). */

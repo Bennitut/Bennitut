@@ -25,7 +25,7 @@ import {
 } from "./contact/messages.js";
 import { CommunityStore } from "./community/store.js";
 import { ACCOUNT_ONLY_CONSENTS, CONSENT_KINDS, ConsentStore, type ConsentKind } from "./consent/store.js";
-import { DiaryFullError, DiaryStore } from "./diary/store.js";
+import { DIARY_SOURCES, DiaryFullError, DiaryStore, WATER_MAX_ML, WATER_MIN_ML } from "./diary/store.js";
 import { INGREDIENTS, RECIPES, ingredientById } from "./data/catalog.js";
 import { linesFromShoppingList, pantryFromOrder, type DeliveryProvider } from "./delivery/providers.js";
 import { LEFTOVER_MAX_DAYS, leftoverFits, leftoverPairs, slotKey } from "./planner/leftovers.js";
@@ -227,13 +227,20 @@ const PhotoBody = z.object({
 });
 
 const Amount = z.number().min(0).max(100_000);
-const DiaryEntryBody = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  time: z.string().regex(/^\d{2}:\d{2}$/),
-  title: z.string().max(300),
-  nutrients: z.object({ kcal: Amount, protein: Amount, carbs: Amount, fat: Amount }),
-  source: z.enum(["foto", "plan", "manuell"]),
-});
+/**
+ * Ein Eintrag im Tagebuch. Ein Glas Wasser (`source: "wasser"`, Backlog V5.5) braucht seine Menge in ganzen ml, eine
+ * Mahlzeit hat keine – so steht in der Sicherung nichts Halbes.
+ */
+const DiaryEntryBody = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    time: z.string().regex(/^\d{2}:\d{2}$/),
+    title: z.string().max(300),
+    nutrients: z.object({ kcal: Amount, protein: Amount, carbs: Amount, fat: Amount }),
+    source: z.enum(DIARY_SOURCES),
+    water: z.number().int().min(WATER_MIN_ML).max(WATER_MAX_ML).optional(),
+  })
+  .refine((e) => (e.source === "wasser") === (e.water !== undefined), { message: "Menge nur und immer bei Wasser", path: ["water"] });
 const DiarySyncBody = z.object({
   /** Kennung der Datenbank, mit der die App zuletzt abgeglichen hat (storage/identity.ts). */
   database: DatabaseIdField,
@@ -969,7 +976,9 @@ export function createApp({
         () => removeDiaryBackup(owner),
       );
       if (!outcome.allowed) return c.json({ error: "consent_required", kind: "diary", consent: outcome.consent }, 403);
-      return c.json({ owner, ...outcome.value });
+      // Welche Quellen der Server annimmt (Wasser seit V5.5): Ältere Server nennen keine – die App schickt ihnen dann
+      // nur Mahlzeiten, das Wasser wartet auf dem Gerät (app/src/lib/diary.ts). Bei `reset` gilt die nächste Antwort.
+      return c.json({ owner, ...outcome.value, ...(outcome.value.reset ? {} : { sources: DIARY_SOURCES }) });
     } catch (e) {
       if (e instanceof DiaryFullError) return c.json({ error: "diary_full" }, 413);
       throw e;

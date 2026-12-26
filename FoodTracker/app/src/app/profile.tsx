@@ -206,7 +206,8 @@ export default function ProfileScreen() {
       kind === "json"
         ? diaryJson(diaryState)
         : diaryCsv(
-            diary,
+            // Mit den Gläsern Wasser (V5.5): eigene Zeilen mit der Menge in der Spalte „Wasser (ml)“.
+            diaryState.entries,
             {
               date: t("history.csvDate"),
               time: t("history.csvTime"),
@@ -216,7 +217,13 @@ export default function ProfileScreen() {
               carbs: t("history.csvCarbs"),
               fat: t("history.csvFat"),
               source: t("history.csvSource"),
-              sources: { foto: t("history.sourceFoto"), plan: t("history.sourcePlan"), manuell: t("history.sourceManuell") },
+              sources: {
+                foto: t("history.sourceFoto"),
+                plan: t("history.sourcePlan"),
+                manuell: t("history.sourceManuell"),
+                wasser: t("history.sourceWasser"),
+              },
+              water: t("history.csvWater"),
             },
             // Deutsch, Französisch, Italienisch und Spanisch schreiben 1,5 – Excel trennt dort Spalten mit „;“.
             i18n.language !== "en",

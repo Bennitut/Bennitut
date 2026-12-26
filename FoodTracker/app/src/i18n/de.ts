@@ -938,9 +938,11 @@ export const de = {
     csvCarbs: "Kohlenhydrate (g)",
     csvFat: "Fett (g)",
     csvSource: "Quelle",
+    csvWater: "Wasser (ml)",
     sourceFoto: "Foto",
     sourcePlan: "Plan",
     sourceManuell: "von Hand",
+    sourceWasser: "Wasser",
   },
   storage: {
     diaryUnreadable: "⚠️ Dein Tagebuch konnte nicht gelesen werden. Damit nichts überschrieben wird, speichert FoodTracker gerade keine neuen Einträge – bitte die App neu starten.",

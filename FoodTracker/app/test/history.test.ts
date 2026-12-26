@@ -14,6 +14,7 @@ import {
   type CsvLabels,
 } from "../src/lib/history";
 import type { DiaryEntry } from "../src/lib/types";
+import { waterEntry } from "../src/lib/water";
 
 const entry = (id: string, date: string, kcal: number, title = "Linsen-Bolognese", time = "12:30"): DiaryEntry => ({
   id,
@@ -97,7 +98,8 @@ const LABELS: CsvLabels = {
   carbs: "Kohlenhydrate (g)",
   fat: "Fett (g)",
   source: "Quelle",
-  sources: { foto: "Foto", plan: "Plan", manuell: "von Hand" },
+  sources: { foto: "Foto", plan: "Plan", manuell: "von Hand", wasser: "Wasser" },
+  water: "Wasser (ml)",
 };
 
 describe("Ernährungshistorie: Export und Import", () => {
@@ -107,11 +109,11 @@ describe("Ernährungshistorie: Export und Import", () => {
       { ...entry("a", "2026-11-24", 450.06, "=HYPERLINK(1)"), time: "08:00", source: "foto" as const },
     ];
     const csv = diaryCsv(entries, LABELS, true);
-    assert.ok(csv.startsWith("﻿Datum;Uhrzeit;Gericht;kcal;Eiweiß (g);Kohlenhydrate (g);Fett (g);Quelle\r\n"));
+    assert.ok(csv.startsWith("﻿Datum;Uhrzeit;Gericht;kcal;Eiweiß (g);Kohlenhydrate (g);Fett (g);Quelle;Wasser (ml)\r\n"));
     const lines = csv.slice(1).trimEnd().split("\r\n");
-    assert.equal(lines[1], "2026-11-24;08:00;'=HYPERLINK(1);450,1;20;50;10;Foto", "nach Uhrzeit sortiert, Formel entschärft");
-    assert.equal(lines[2], '2026-11-24;19:00;"Pasta ""al forno""; extra";612,4;20;50;10;Plan');
-    assert.equal(diaryCsv(entries, LABELS, false).split("\r\n")[1], "2026-11-24,08:00,'=HYPERLINK(1),450.1,20,50,10,Foto");
+    assert.equal(lines[1], "2026-11-24;08:00;'=HYPERLINK(1);450,1;20;50;10;Foto;", "nach Uhrzeit sortiert, Formel entschärft");
+    assert.equal(lines[2], '2026-11-24;19:00;"Pasta ""al forno""; extra";612,4;20;50;10;Plan;');
+    assert.equal(diaryCsv(entries, LABELS, false).split("\r\n")[1], "2026-11-24,08:00,'=HYPERLINK(1),450.1,20,50,10,Foto,");
     assert.equal(backupFileName(TODAY, "csv"), "FoodTracker-Historie-2026-11-24.csv");
   });
 
@@ -151,5 +153,36 @@ describe("Ernährungshistorie: Export und Import", () => {
     assert.deepEqual(results.map((r) => (r.ok ? "ok" : r.error)), ["not_json", "not_backup", "not_backup"]);
     const bom = importDiaryJson(emptyDiary() as DiaryState, `﻿${diaryJson(emptyDiary())}`);
     assert.ok(bom.ok && bom.added === 0);
+  });
+});
+
+describe("Ernährungshistorie: Wasser ist keine Mahlzeit (V5.5)", () => {
+  const water = (id: string, date: string, ml = 500): DiaryEntry => ({ ...waterEntry(id, date, "09:00", ml), updatedAt: `${date}T08:00:00.000Z` });
+
+  it("zählt Gläser nicht bei Kalorien, erfassten Tagen und häufigsten Gerichten", () => {
+    const entries = [entry("a", "2026-11-24", 1800), water("w1", "2026-11-24"), water("w2", "2026-11-23"), water("w3", "2026-11-23")];
+    const h = historySummary(entries, 7, TODAY);
+    assert.deepEqual(h.days.map((d) => d.date), ["2026-11-24"]);
+    assert.deepEqual(h.days[0]?.entries.map((e) => e.id), ["a"]);
+    assert.equal(h.avg.kcal, 1800, "ein Tag nur mit Wasser zieht den Durchschnitt nicht nach unten");
+    assert.deepEqual(h.top, [["Linsen-Bolognese", 1]]);
+    assert.deepEqual(h.bars.map((b) => b.logged), [0, 0, 0, 0, 0, 0, 1]);
+    // „Alles“ beginnt mit der ersten Mahlzeit, nicht mit dem ersten Glas.
+    assert.equal(historySummary([water("w0", "2026-11-01"), ...entries], "all", TODAY).from, "2026-11-24");
+  });
+
+  it("CSV: Gläser als eigene Zeilen mit der Menge in der Spalte „Wasser (ml)“", () => {
+    const csv = diaryCsv([entry("a", "2026-11-24", 500), water("w", "2026-11-24", 330)], LABELS, true);
+    const lines = csv.slice(1).trimEnd().split("\r\n");
+    assert.equal(lines[1], "2026-11-24;09:00;💧 330 ml;0;0;0;0;Wasser;330");
+    assert.equal(lines[2], "2026-11-24;12:30;Linsen-Bolognese;500;20;50;10;Plan;");
+  });
+
+  it("JSON-Sicherung: Gläser kommen mit ihrer Menge zurück", () => {
+    const phone = addEntry(addEntry(emptyDiary(), entry("a", "2026-11-24", 500)), water("w", "2026-11-24", 330));
+    const restored = importDiaryJson(emptyDiary(), diaryJson(phone));
+    assert.ok(restored.ok);
+    assert.deepEqual(restored.state.entries, phone.entries);
+    assert.equal(restored.state.entries.find((e) => e.id === "w")?.water, 330);
   });
 });

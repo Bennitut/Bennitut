@@ -3,6 +3,17 @@ import { SyncStore, type SyncKind, type SyncRecord } from "../storage/sync.js";
 
 export { SyncFullError as DiaryFullError } from "../storage/sync.js";
 
+/**
+ * Woher ein Eintrag kommt – „wasser“ ist ein Glas Wasser (Backlog V5.5, app/src/lib/water.ts). Der Server nennt die
+ * Liste in jeder Antwort auf den Abgleich (`sources`); ältere Server kennen nur die ersten drei und nennen keine – die
+ * App schickt ihnen dann kein Wasser.
+ */
+export const DIARY_SOURCES = ["foto", "plan", "manuell", "wasser"] as const;
+export type DiarySource = (typeof DIARY_SOURCES)[number];
+/** Menge eines Glases in ml (wie app/src/lib/water.ts, readWaterAmount). */
+export const WATER_MIN_ML = 50;
+export const WATER_MAX_ML = 2000;
+
 /** Tagebucheintrag, wie ihn die App schickt (app/src/lib/types.ts, DiaryEntry). */
 export interface DiaryEntryData {
   id: string;
@@ -10,7 +21,9 @@ export interface DiaryEntryData {
   time: string;
   title: string;
   nutrients: { kcal: number; protein: number; carbs: number; fat: number };
-  source: "foto" | "plan" | "manuell";
+  source: DiarySource;
+  /** Nur bei `source: "wasser"`: getrunkene Menge in ml. */
+  water?: number;
   updatedAt?: string;
 }
 
