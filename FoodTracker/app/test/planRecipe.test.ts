@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { applyDayEdit, type DayEditContext } from "../src/lib/dayEdit";
-import { parseDayParam, planDayParams, planDays, recipeSlotEdit, recipeSlots, shoppingChanges, spoilsBefore, unknownStock } from "../src/lib/planRecipe";
+import { applyDayEdit, type DayEdit, type DayEditContext } from "../src/lib/dayEdit";
+import {
+  cookDoubleEdit,
+  droppedMeals,
+  parseDayParam,
+  planDayParams,
+  planDays,
+  plannedDish,
+  recipeSlotEdit,
+  recipeSlots,
+  shoppingChanges,
+  spoilsBefore,
+  unknownStock,
+} from "../src/lib/planRecipe";
 import type { MonthPlan, PlannedMeal, ShoppingItem, WeekPlan } from "../src/lib/types";
 import { ingredient, meal, recipe } from "./fixtures";
 
@@ -331,5 +343,132 @@ describe("Einplanen: Vorrat, den der Plan nicht kennt (V5.2 Teil 3b)", () => {
     const stock = [{ ingredientId: "feta", amount: 200 }];
     assert.deepEqual(recipeSlotEdit(2, breakfast!, r, stock), { kind: "add", slot: { day: 2, mealType: "breakfast" }, recipe: r, fromStock: stock });
     assert.deepEqual(recipeSlotEdit(2, lunch!, r, []), { kind: "replace", slot: { day: 2, mealType: "lunch" }, recipe: r });
+  });
+
+  it("„🍳 Doppelt kochen“ nach dem Einplanen (V5.3 Teil 3b): was danach noch frei ist, nimmt das Gericht für die Reste dazu", () => {
+    // 300 g Feta von gestern: Das Omelett am 26.12. zum Frühstück nimmt, was es braucht; doppelt gekocht für das
+    // Mittagessen am 27.12. nimmt es auch dafür – die Einkaufsliste kauft keinen Feta.
+    const stock = [lot("feta", 300, "2026-12-24")];
+    const today = ctx("2026-12-25");
+    const dayCtx: DayEditContext = { todayIndex: 2, eaten: [], people: 2, ingredients, recipe: (id) => recipes.get(id) };
+    const slot = { day: 3, mealType: "breakfast" as const };
+    const apply = (p: MonthPlan, edit: DayEdit) => {
+      const result = applyDayEdit(p, edit, dayCtx);
+      if ("refused" in result) assert.fail(`abgelehnt: ${result.refused}`);
+      return result.plan;
+    };
+    const fetaOf = (p: MonthPlan) => p.weeks[0]!.meals.find((m) => m.day === 3 && m.mealType === "breakfast")!.fromStock?.find((s) => s.ingredientId === "feta")?.amount;
+    const added = apply(plan, { kind: "add", slot, recipe: omelett, fromStock: unknownStock(plan, 3, omelett, stock, today) });
+    const own = added.weeks[0]!.meals.find((m) => m.day === 3 && m.mealType === "breakfast")!;
+    assert.equal(fetaOf(added), 30 * own.portions);
+    // Frei ist danach, was das Gericht nicht schon nimmt.
+    const free = unknownStock(added, 3, omelett, stock, today);
+    assert.deepEqual(free, [{ ingredientId: "feta", amount: 300 - 30 * own.portions }]);
+    const doubled = apply(added, { kind: "leftovers", slot, target: { day: 4, mealType: "lunch" }, fromStock: free });
+    const dish = doubled.weeks[0]!.meals.find((m) => m.day === 3 && m.mealType === "breakfast")!;
+    assert.deepEqual(dish.leftovers, { day: 4, mealType: "lunch", portions: own.portions });
+    assert.equal(fetaOf(doubled), 30 * (dish.portions + dish.leftovers!.portions));
+    assert.equal(doubled.weeks[0]!.shoppingList.find((i) => i.ingredientId === "feta"), undefined);
+    // Danach ist für ein weiteres Gericht nur noch der Rest frei.
+    assert.deepEqual(unknownStock(doubled, 3, omelett, stock, today), [{ ingredientId: "feta", amount: 300 - fetaOf(doubled)! }]);
+  });
+
+  it("die Änderung für „🍳 Doppelt kochen“ bringt diesen Vorrat mit – im Tagesdialog wie nach dem Einplanen", () => {
+    const stock = [lot("feta", 300, "2026-12-24")];
+    const today = ctx("2026-12-25");
+    const dayCtx: DayEditContext = { todayIndex: 2, eaten: [], people: 2, ingredients, recipe: (id) => recipes.get(id) };
+    const slot = { day: 3, mealType: "breakfast" as const };
+    const target = { day: 4, mealType: "lunch" as const };
+    const added = applyDayEdit(plan, { kind: "add", slot, recipe: omelett }, dayCtx);
+    if ("refused" in added) assert.fail(added.refused);
+    assert.deepEqual(cookDoubleEdit(added.plan, slot, target, stock, today), {
+      kind: "leftovers",
+      slot,
+      target,
+      fromStock: unknownStock(added.plan, 3, omelett, stock, today),
+    });
+    // Ohne passenden Vorrat, an einem leeren Platz oder bei einem gelöschten Rezept ohne die Angabe.
+    assert.deepEqual(cookDoubleEdit(added.plan, slot, target, [lot("reis", 500, "2026-12-24")], today), { kind: "leftovers", slot, target });
+    assert.deepEqual(cookDoubleEdit(plan, slot, target, stock, today), { kind: "leftovers", slot, target });
+    assert.deepEqual(cookDoubleEdit(added.plan, slot, target, stock, { ...today, recipe: () => undefined }), { kind: "leftovers", slot, target });
+  });
+});
+
+describe("Einplanen: die Bestätigung mit „🍳 Doppelt kochen“ (V5.3 Teil 3b)", () => {
+  // Heute ist der 25.12. (Tag 2). Rezepte wie im Test „die Änderung setzt das Rezept an den Platz“.
+  const ingredients = new Map([ingredient({ id: "nudeln", packSize: 500 }), ingredient({ id: "linsen", packSize: 500 })].map((i) => [i.id, i]));
+  const recipes = new Map(
+    [
+      recipe({ id: "spinatNudeln", ingredients: [{ ingredientId: "nudeln", amount: 120 }] }),
+      recipe({ id: "linsen", ingredients: [{ ingredientId: "linsen", amount: 80 }] }),
+      recipe({ id: "porridge", ingredients: [] }),
+      recipe({ id: "curry", ingredients: [] }),
+    ].map((r) => [r.id, r]),
+  );
+  const dayCtx: DayEditContext = { todayIndex: 2, eaten: [], people: 2, ingredients, recipe: (id) => recipes.get(id) };
+  const ctx = { todayIndex: 2, eaten: [] as string[] };
+  const apply = (p: MonthPlan, edit: DayEdit, c: DayEditContext = dayCtx) => {
+    const result = applyDayEdit(p, edit, c);
+    if ("refused" in result) assert.fail(`abgelehnt: ${result.refused}`);
+    return result.plan;
+  };
+  const nudeln = recipes.get("spinatNudeln")!;
+  const breakfast = { day: 2, mealType: "breakfast" as const };
+  /** Spinat-Nudeln heute zum Frühstück eingeplant (Hinzufügen). */
+  const planned = () => apply(samplePlan(), { kind: "add", slot: breakfast, recipe: nudeln });
+  const slots = (meals: { day: number; mealType: string; recipeId: string }[]) => meals.map((m) => `${m.day}:${m.mealType}:${m.recipeId}`);
+
+  it("nach dem Einplanen lässt sich das Gericht doppelt kochen; Reste hat es noch keine", () => {
+    assert.deepEqual(plannedDish(planned(), breakfast, "spinatNudeln", ctx), { cookDouble: true });
+  });
+
+  it("doppelt gekocht nennt es, wo die Reste stehen – „🍳 Doppelt kochen“ bleibt, um sie umziehen zu lassen", () => {
+    const doubled = apply(planned(), { kind: "leftovers", slot: breakfast, target: { day: 3, mealType: "lunch" } });
+    const dish = plannedDish(doubled, breakfast, "spinatNudeln", ctx);
+    assert.deepEqual(dish, { cookDouble: true, link: { kind: "leftovers", day: 3, mealType: "lunch", portions: dish!.link!.portions } });
+    assert.ok(dish!.link!.portions > 0);
+  });
+
+  it("sind die Reste schon gegessen, nennt es sie, doppelt kochen geht nicht mehr", () => {
+    const doubled = apply(planned(), { kind: "leftovers", slot: breakfast, target: { day: 2, mealType: "lunch" } });
+    const dish = plannedDish(doubled, breakfast, "spinatNudeln", { todayIndex: 2, eaten: ["2:lunch"] });
+    assert.equal(dish?.cookDouble, false);
+    assert.equal(dish?.link?.day, 2);
+  });
+
+  it("am letzten Abend des Plans gibt es keinen späteren Platz für Reste", () => {
+    const last = { day: 13, mealType: "dinner" as const };
+    const atEnd = apply(samplePlan(), { kind: "add", slot: last, recipe: nudeln });
+    assert.deepEqual(plannedDish(atEnd, last, "spinatNudeln", ctx), { cookDouble: false });
+  });
+
+  it("steht dort inzwischen ein anderes Rezept, gibt es nichts mehr dazu zu sagen", () => {
+    assert.equal(plannedDish(planned(), breakfast, "linsen", ctx), null);
+    assert.equal(plannedDish(samplePlan(), breakfast, "spinatNudeln", ctx), null);
+  });
+
+  it("was wegfällt: nur Einplanen – nichts außer dem Platz selbst (dort steht „Statt …“)", () => {
+    const before = samplePlan();
+    const replaced = apply(before, { kind: "replace", slot: { day: 2, mealType: "lunch" }, recipe: nudeln });
+    assert.deepEqual(droppedMeals(before, replaced, { day: 2, mealType: "lunch" }), []);
+    assert.deepEqual(droppedMeals(before, planned(), breakfast), []);
+  });
+
+  it("was wegfällt: das Gericht am Platz der Reste, ziehen sie um, auch das an ihrem ersten Platz", () => {
+    const before = samplePlan();
+    const doubled = apply(planned(), { kind: "leftovers", slot: breakfast, target: { day: 3, mealType: "lunch" } });
+    assert.deepEqual(slots(droppedMeals(before, doubled, breakfast)), ["3:lunch:linsen"]);
+    const moved = apply(doubled, { kind: "leftovers", slot: breakfast, target: { day: 3, mealType: "dinner" } });
+    assert.deepEqual(slots(droppedMeals(before, moved, breakfast)), ["3:lunch:linsen", "3:dinner:curry"]);
+    // An einem freien Platz fällt nichts weg (Frühstück am 26.12. war entfernt).
+    const free = apply(planned(), { kind: "leftovers", slot: breakfast, target: { day: 3, mealType: "breakfast" } });
+    assert.deepEqual(droppedMeals(before, free, breakfast), []);
+  });
+
+  it("was wegfällt: ersetzt das Rezept ein doppelt gekochtes Gericht, gehören dessen Reste jetzt zum neuen – sie zählen nicht", () => {
+    const before = apply(samplePlan(), { kind: "leftovers", slot: { day: 2, mealType: "lunch" }, target: { day: 3, mealType: "dinner" } });
+    const replaced = apply(before, { kind: "replace", slot: { day: 2, mealType: "lunch" }, recipe: nudeln });
+    assert.equal(plannedDish(replaced, { day: 2, mealType: "lunch" }, "spinatNudeln", ctx)?.link?.day, 3);
+    assert.deepEqual(droppedMeals(before, replaced, { day: 2, mealType: "lunch" }), []);
   });
 });

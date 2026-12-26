@@ -190,8 +190,13 @@ export function setDayPeople(plan: MonthPlan, day: number, people: number, ctx: 
  * selbst (`invalid`), wenn die Reste nicht später oder mehr als LEFTOVER_MAX_DAYS Tage danach kämen (`invalid`,
  * lib/leftovers.ts) oder dort schon gegessen ist (`eaten`), und wenn am Platz der Reste schon Reste stehen oder ein
  * Gericht mit eigenen Resten (`occupied`).
+ *
+ * `stock` (Backlog V5.3 Teil 3b): Vorrat, den der Plan nicht kennt und der noch frei ist (lib/planRecipe.ts
+ * `unknownStock` mit dem Plan, in dem das Gericht steht) – dazu, was das Gericht schon daraus nimmt (`fromStock`). Davon
+ * nimmt es für beide Mahlzeiten je Zutat höchstens, was es braucht. Ohne die Angabe behält es seinen Vorrat, und für die
+ * Reste kauft die Einkaufsliste den Rest.
  */
-export function cookDouble(plan: MonthPlan, slot: MealSlot, target: MealSlot, ctx: DayEditContext): DayEditResult {
+export function cookDouble(plan: MonthPlan, slot: MealSlot, target: MealSlot, ctx: DayEditContext, stock?: readonly PantryItem[]): DayEditResult {
   if (weekIndex(plan, slot.day) < 0) return { refused: "outside" };
   if (slot.day < ctx.todayIndex) return { refused: "past" };
   const source = mealAt(plan, slot);
@@ -222,7 +227,9 @@ export function cookDouble(plan: MonthPlan, slot: MealSlot, target: MealSlot, ct
     skipped.add(mealKey(before));
   }
   const leftovers = { day: target.day, mealType: target.mealType, portions };
-  setSlot(plan, changes, slot, { ...source, nutrientsPerPortion, locked: true, extras: [], leftovers }, ctx.recipe);
+  const { fromStock: kept, ...dish } = source;
+  const fromStock = stock ? stockFor(recipe, source.portions + portions, mergeStock(kept, stock)) : (kept ?? []);
+  setSlot(plan, changes, slot, { ...dish, nutrientsPerPortion, locked: true, extras: [], leftovers, ...(fromStock.length > 0 ? { fromStock } : {}) }, ctx.recipe);
   const rest: PlannedMeal = {
     day: target.day,
     mealType: target.mealType,
@@ -242,7 +249,7 @@ export function cookDouble(plan: MonthPlan, slot: MealSlot, target: MealSlot, ct
 /**
  * Eine Änderung aus dem Tagesdialog im Plan (V4.2 Teil 2, Personen V4.3). Ersetzen und Hinzufügen können Vorrat
  * mitbringen, den der Plan nicht kennt (`fromStock`, V5.2 Teil 3b: „📅 Einplanen“); „Doppelt kochen“ legt Reste an einen
- * späteren Platz (V5.3).
+ * späteren Platz (V5.3) und kann Vorrat mitbringen, der noch frei ist (`fromStock`, V5.3 Teil 3b; `cookDouble`).
  */
 export type DayEdit =
   | { kind: "replace"; slot: MealSlot; recipe: Recipe; fromStock?: PantryItem[] }
@@ -250,7 +257,7 @@ export type DayEdit =
   | { kind: "add"; slot: MealSlot; recipe: Recipe; fromStock?: PantryItem[] }
   | { kind: "people"; slot: MealSlot; people: number }
   | { kind: "dayPeople"; day: number; people: number }
-  | { kind: "leftovers"; slot: MealSlot; target: MealSlot };
+  | { kind: "leftovers"; slot: MealSlot; target: MealSlot; fromStock?: PantryItem[] };
 
 /** Wendet eine Änderung aus dem Tagesdialog an (Ersetzen, Entfernen, Hinzufügen, Personen oder Doppelt kochen). */
 export function applyDayEdit(plan: MonthPlan, edit: DayEdit, ctx: DayEditContext): DayEditResult {
@@ -266,7 +273,7 @@ export function applyDayEdit(plan: MonthPlan, edit: DayEdit, ctx: DayEditContext
     case "dayPeople":
       return setDayPeople(plan, edit.day, edit.people, ctx);
     case "leftovers":
-      return cookDouble(plan, edit.slot, edit.target, ctx);
+      return cookDouble(plan, edit.slot, edit.target, ctx, edit.fromStock);
   }
 }
 
@@ -619,6 +626,13 @@ function stockFor(recipe: Recipe, portions: number, stock: readonly PantryItem[]
     result.push({ ingredientId: ri.ingredientId, amount: amount < need ? amount : ceil1(need) });
   }
   return result;
+}
+
+/** Zwei Angaben zu Vorrat, den der Plan nicht kennt, zusammen: je Zutat die Summe, in der Reihenfolge des ersten Auftretens. */
+function mergeStock(a: readonly PantryItem[] | undefined, b: readonly PantryItem[]): PantryItem[] {
+  const sum = new Map<string, number>();
+  for (const s of [...(a ?? []), ...b]) if (s.amount > 0) sum.set(s.ingredientId, (sum.get(s.ingredientId) ?? 0) + s.amount);
+  return [...sum].map(([ingredientId, amount]) => ({ ingredientId, amount }));
 }
 
 /**

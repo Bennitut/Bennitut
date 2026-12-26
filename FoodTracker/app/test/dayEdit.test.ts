@@ -1174,6 +1174,58 @@ describe("Vorrat, den der Plan nicht kennt (V5.2 Teil 3b)", () => {
     assertCookable(many, later(alone.fromStock![0]!.amount));
   });
 
+  // V5.3 Teil 3b: „🍳 Doppelt kochen“ nach dem Einplanen bzw. im Tagesdialog – das Gericht kocht für die Reste mit. Was
+  // es dafür braucht, darf es aus dem Vorrat nehmen, der danach noch frei ist (lib/planRecipe.ts `unknownStock` mit dem
+  // Plan, in dem das Gericht schon steht), zusätzlich zu dem, was es sich schon gemerkt hat – höchstens seinen Bedarf.
+  const lunchAfter = { day: 2, mealType: "lunch" as const };
+
+  it("Doppelt kochen mit dem Vorrat, der noch frei ist: das Gericht nimmt auch für die Reste daraus, die Liste kauft keinen Feta", () => {
+    const added = edited(addMeal(plan, breakfast, omelett, context(), feta(200)));
+    const own = at(added, 1, "breakfast")!.fromStock![0]!.amount;
+    const next = edited(cookDouble(added, breakfast, lunchAfter, context(), feta(200 - own)));
+    const dish = at(next, 1, "breakfast")!;
+    const need = 30 * (dish.portions + dish.leftovers!.portions);
+    assert.ok(need > own && need <= 200, `braucht ${need} g, hatte ${own} g`);
+    assert.deepEqual(dish.fromStock, feta(ceil1(need)));
+    assert.equal(fetaItem(next), undefined);
+    assertConsistent(next, []);
+    assertCookable(next, later());
+    assertLeftoversLinked(next);
+  });
+
+  it("Doppelt kochen ohne die Angabe: das Gericht behält seinen Vorrat, für die Reste kauft die Liste den Rest", () => {
+    const added = edited(addMeal(plan, breakfast, omelett, context(), feta(200)));
+    const next = edited(cookDouble(added, breakfast, lunchAfter, context()));
+    const dish = at(next, 1, "breakfast")!;
+    assert.deepEqual(dish.fromStock, at(added, 1, "breakfast")!.fromStock);
+    assert.equal(fetaItem(next)?.packs, 1);
+    assertConsistent(next, []);
+    assertCookable(next, later(dish.fromStock![0]!.amount));
+  });
+
+  it("Doppelt kochen: reicht der freie Vorrat nicht, kauft die Liste nur den Rest; andere Zutaten zählen nicht", () => {
+    const added = edited(addMeal(plan, breakfast, omelett, context(), feta(200)));
+    const own = at(added, 1, "breakfast")!.fromStock![0]!.amount;
+    const next = edited(cookDouble(added, breakfast, lunchAfter, context(), [{ ingredientId: "reis", amount: 500 }, ...feta(10)]));
+    const dish = at(next, 1, "breakfast")!;
+    assert.deepEqual(
+      dish.fromStock?.map((s) => s.ingredientId),
+      ["feta"],
+    );
+    assert.ok(Math.abs(dish.fromStock![0]!.amount - (own + 10)) < 1e-9, `${dish.fromStock![0]!.amount} statt ${own + 10}`);
+    const rest = 30 * (dish.portions + dish.leftovers!.portions) - (own + 10);
+    assert.ok(Math.abs(fetaItem(next)!.needed - rest) <= TOLERANCE, `braucht ${fetaItem(next)!.needed} statt ${rest}`);
+    assertConsistent(next, []);
+    assertCookable(next, later(own + 10));
+  });
+
+  it("Doppelt kochen mit Vorrat geht über den Tagesdialog bzw. „Einplanen“ (applyDayEdit) wie über cookDouble", () => {
+    const added = edited(addMeal(plan, breakfast, omelett, context(), feta(200)));
+    const withStock = edited(applyDayEdit(added, { kind: "leftovers", slot: breakfast, target: lunchAfter, fromStock: feta(150) }, context()));
+    assert.deepEqual(withStock, edited(cookDouble(added, breakfast, lunchAfter, context(), feta(150))));
+    assert.notDeepEqual(withStock, edited(applyDayEdit(added, { kind: "leftovers", slot: breakfast, target: lunchAfter }, context())));
+  });
+
   it("„Rest der Woche neu berechnen“: das fixierte Gericht behält seinen Vorrat, die Liste kauft dafür weiter nichts", () => {
     const added = edited(addMeal(plan, breakfast, omelett, context(), feta(200)));
     const result = replanWeek({
@@ -1255,6 +1307,7 @@ describe("Vorrat, den der Plan nicht kennt (V5.2 Teil 3b)", () => {
   it("eine Serie von Änderungen mit Vorrat: jede Woche passt danach zu ihren Gerichten und ist mit dem Vorrat kochbar", () => {
     const rnd = random(11);
     let next = plan;
+    let doubledSteps = 0;
     for (let step = 0; step < 40; step++) {
       const day = Math.floor(rnd() * 30);
       const mealType = MEAL_TYPES[Math.floor(rnd() * 3)]!;
@@ -1274,7 +1327,19 @@ describe("Vorrat, den der Plan nicht kennt (V5.2 Teil 3b)", () => {
         : addMeal(next, slot, choice, context(), stock);
       next = edited(result);
       assertConsistent(next, []);
+      // Ab und zu doppelt kochen, mit Vorrat für die Reste (V5.3 Teil 3b) – wenn es an dem Platz geht.
+      if (rnd() < 0.4 && at(next, day, mealType)) {
+        const target = { day: day + 1 + Math.floor(rnd() * LEFTOVER_MAX_DAYS), mealType: MEAL_TYPES[Math.floor(rnd() * 3)]! };
+        const result = cookDouble(next, slot, target, context(), stock);
+        if ("plan" in result) {
+          next = result.plan;
+          doubledSteps++;
+          assertConsistent(next, []);
+          assertLeftoversLinked(next);
+        }
+      }
     }
+    assert.ok(doubledSteps > 3, `nur ${doubledSteps}× doppelt gekocht`);
     // Physisch braucht es genau den Vorrat, den die Gerichte sich gemerkt haben.
     const claimed = allMeals(next).flatMap((m) => m.fromStock ?? []);
     assert.ok(claimed.length > 5, `nur ${claimed.length} Angaben`);

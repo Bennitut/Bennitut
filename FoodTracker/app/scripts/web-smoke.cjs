@@ -23,7 +23,8 @@
 //                                     # Vorrat) mit „📅 Einplanen“ (Tag und Mahlzeit, Warnung bei bald Ablaufendem, die
 //                                     # Einkaufsliste rechnet nach, „Im Plan ansehen“; Vorrat, der erst nach dem Planen
 //                                     # dazukam, kauft sie nicht noch einmal – auch nach „Rest der Woche neu
-//                                     # berechnen“), zuletzt „Bald verfügbar“
+//                                     # berechnen“ und für die Reste nach „🍳 Doppelt kochen“ in der Bestätigung bzw.
+//                                     # im Tagesdialog), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
@@ -1291,8 +1292,11 @@ async function main() {
     await p.getByText(title, { exact: true }).waitFor({ timeout: 5_000 });
     if (await p.getByRole("button", { name: "👩‍🍳 Kochen", exact: true }).count()) {
       await p.getByRole("button", { name: "👩‍🍳 Kochen", exact: true }).click();
-      await p.getByText(title, { exact: true }).waitFor({ timeout: 10_000 });
-      await p.getByText(/^🍳 Doppelt gekocht: davon /).waitFor({ timeout: 5_000 });
+      // Das Rezept bleibt unter dem Kochmodus geladen (unsichtbar) – erst die Adresse abwarten, dann zählt nur Sichtbares
+      // (wie beim Kochmodus oben). Sonst fand der Test je nach Tempo das Rezept darunter oder beide (26.12.2026).
+      await p.waitForURL((url) => url.pathname === `${base}/recipe/cook`, { timeout: 10_000 });
+      await p.getByText(title, { exact: true }).filter({ visible: true }).waitFor({ timeout: 10_000 });
+      await p.getByText(/^🍳 Doppelt gekocht: davon /).filter({ visible: true }).waitFor({ timeout: 5_000 });
     }
     // Die Reste im Rezept: von welchem Gericht – gekocht wird dort.
     await p.goto(`${site}/recipe/${encodeURIComponent(rest.recipeId)}?slot=${await p.evaluate(([start, n]) => {
@@ -2064,8 +2068,10 @@ async function main() {
   // Vorrat, den der Plan nicht kennt (V5.2 Teil 3b): Nach dem Planen kommen 5 kg Feta in den Vorrat (vor sechs Tagen
   // gekauft, hält noch einen Tag) – wie von Hand hinzugefügt. Ein Vorschlag mit Feta, morgen zum Frühstück eingeplant,
   // nimmt ihn: Das Gericht merkt sich den Feta (`fromStock`), die Einkaufsliste kauft keinen dazu, und die Bestätigung
-  // nennt genau die Packungen, um die sich die Listen geändert haben (unabhängig nachgerechnet), ohne Feta. „Rest der
-  // Woche neu berechnen“ im Tagesdialog behält das Gericht samt Feta.
+  // nennt genau die Packungen, um die sich die Listen geändert haben (unabhängig nachgerechnet), ohne Feta. Dort dann
+  // „🍳 Doppelt kochen“ (V5.3 Teil 3b): Das Gericht nimmt den Feta für die Reste ebenso aus dem Vorrat, die Bestätigung
+  // nennt die Reste und die Änderungen seit dem Einplanen. „Rest der Woche neu berechnen“ im Tagesdialog behält das
+  // Gericht samt Feta und Resten; ein Abendessen mit Feta, im Tagesdialog doppelt gekocht, kauft ebenso keinen dazu.
   try {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
     const dayOf = (offset) => {
@@ -2155,6 +2161,81 @@ async function main() {
     }
     if (/🛒 Woche \d+ – dazu: [^\n]*Feta/.test(text)) throw new Error(`Bestätigung nennt Feta unter „dazu“: ${text.replace(/\s*\n\s*/g, " | ")}`);
 
+    // „🍳 Doppelt kochen“ in der Bestätigung (V5.3 Teil 3b): Hinweis und Chip, dieselbe Auswahl wie im Tagesdialog –
+    // morgen nur, was nach dem Frühstück kommt, dazu die drei Tage danach, vorgewählt übermorgen mittags (dort fällt ein
+    // Gericht weg). Danach nennt die Bestätigung die Reste, was für sie wegfällt, den Hinweis zur Haltbarkeit und die
+    // Änderungen seit dem Einplanen (unabhängig nachgerechnet); den Feta für die Reste nimmt das Gericht aus dem Vorrat.
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const literal = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const label = (offset) =>
+      p.evaluate((n) => {
+        const d = new Date();
+        d.setDate(d.getDate() + n);
+        return d.toLocaleDateString("de", { weekday: "short", day: "numeric", month: "numeric" });
+      }, offset);
+    const [tomorrowLabel, inTwo, inThree, inFour] = [await label(1), await label(2), await label(3), await label(4)];
+    const hint = "Gleich für eine spätere Mahlzeit mitkochen? Dort isst du dann die Reste.";
+    const pressedIn = (scope, l) => scope.getByRole("button", { name: l, exact: true }).getAttribute("aria-pressed");
+    await dialog.getByText(hint, { exact: true }).waitFor({ timeout: 5_000 });
+    if ((await pressedIn(dialog, "🍳 Doppelt kochen")) === "true") throw new Error("„🍳 Doppelt kochen“ schon vor dem Doppelt-Kochen hervorgehoben");
+    await dialog.getByRole("button", { name: "🍳 Doppelt kochen", exact: true }).click();
+    await dialog.getByRole("heading", { name: `🍳 Doppelt kochen: ${name}`, exact: true }).waitFor({ timeout: 5_000 });
+    for (const l of [tomorrowLabel, inTwo, inThree, inFour]) if (!(await dialog.getByRole("button", { name: l, exact: true }).count())) throw new Error(`Doppelt kochen nach dem Einplanen: Tag „${l}“ fehlt`);
+    if ((await pressedIn(dialog, inTwo)) !== "true" || (await pressedIn(dialog, "Mittagessen")) !== "true") throw new Error("Doppelt kochen nach dem Einplanen: nicht übermorgen mittags vorgewählt");
+    const lunchThen = meals(after).find((m) => key(m) === "2:lunch");
+    if (!lunchThen) throw new Error("übermorgen kein Mittagessen im Plan");
+    await dialog.getByText(/^Dafür fällt .+ weg\.$/).waitFor({ timeout: 5_000 });
+    const mealChips = async () => (await dialog.getByRole("button", { name: /^(Frühstück|Mittagessen|Abendessen)$/ }).allInnerTexts()).map((t) => t.trim());
+    await dialog.getByRole("button", { name: tomorrowLabel, exact: true }).click();
+    if (JSON.stringify(await mealChips()) !== JSON.stringify(["Mittagessen", "Abendessen"])) throw new Error(`Morgen zur Wahl: ${JSON.stringify(await mealChips())}`);
+    await dialog.getByRole("button", { name: inTwo, exact: true }).click();
+    if ((await pressedIn(dialog, inTwo)) !== "true" || (await pressedIn(dialog, "Mittagessen")) !== "true") throw new Error("Doppelt kochen nach dem Einplanen: zurück auf übermorgen mittags klappt nicht");
+    await dialog.getByText(/^🧊 Gekochte Reste halten im Kühlschrank allgemein 2–3 Tage/).waitFor({ timeout: 5_000 });
+    for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Doppelt kochen nach dem Einplanen light: Kontrast ${low}`);
+    if (screens) await p.screenshot({ path: path.join(screens, "38-einplanen-doppelt-hell.jpg"), type: "jpeg", quality: 75 });
+    await p.emulateMedia({ colorScheme: "dark" });
+    await p.waitForTimeout(400);
+    for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Doppelt kochen nach dem Einplanen dark: Kontrast ${low}`);
+    await p.emulateMedia({ colorScheme: "light" });
+    await dialog.getByRole("button", { name: "🍳 Doppelt kochen", exact: true }).click();
+    const doubledText = `🍳 Doppelt gekocht · 🥡 Reste: ${inTwo}, Mittagessen`;
+    await dialog.getByText(doubledText, { exact: true }).waitFor({ timeout: 5_000 });
+    const withRest = (await saved()).plan;
+    const dish = meals(withRest).find((m) => key(m) === "1:breakfast");
+    const rest = meals(withRest).find((m) => key(m) === "2:lunch");
+    if (dish?.leftovers?.day !== 2 || dish.leftovers.mealType !== "lunch" || rest?.leftoverOf?.day !== 1 || rest.leftoverOf.mealType !== "breakfast" || rest.recipeId !== dish.recipeId) {
+      throw new Error(`Gericht und Reste: ${JSON.stringify({ leftovers: dish?.leftovers, rest })}`);
+    }
+    const dishFeta = dish.fromStock?.find((s) => s.ingredientId === "feta");
+    if (!(dishFeta?.amount > feta.amount)) throw new Error(`Feta für die Reste nicht aus dem Vorrat: ${feta.amount} g → ${dishFeta?.amount} g`);
+    const restDiff = packDiff(before, withRest);
+    if (restDiff.some((c) => c.id === "feta" && c.d > 0)) throw new Error(`Doppelt kochen kauft Feta dazu: ${JSON.stringify(restDiff)}`);
+    const otherChanged = meals(before).filter((m) => !["1:breakfast", "2:lunch"].includes(key(m)) && JSON.stringify(meals(withRest).find((n) => key(n) === key(m))) !== JSON.stringify(m));
+    if (otherChanged.length) throw new Error(`Doppelt kochen ändert auch ${otherChanged.map(key).join(", ")}`);
+    await dialog.getByText(new RegExp(`^Dafür entfällt .+ \\(${literal(inTwo)}, Mittagessen\\)\\.$`)).waitFor({ timeout: 5_000 });
+    await dialog.getByText("🧊 Hält im Kühlschrank allgemein 2–3 Tage.", { exact: true }).waitFor({ timeout: 5_000 });
+    // Die Einkaufsliste: genau die Änderungen seit dem Einplanen, ohne Feta.
+    const restText = await dialog.innerText();
+    if (restDiff.length === 0 && !restText.includes("🛒 Die Einkaufsliste bleibt gleich.")) throw new Error(`„bleibt gleich“ fehlt nach dem Doppelt-Kochen: ${restText.replace(/\s*\n\s*/g, " | ")}`);
+    for (const week of new Set(restDiff.map((c) => c.week))) {
+      for (const [lbl, sign] of [["dazu", 1], ["nicht mehr nötig", -1]]) {
+        const want = restDiff.filter((c) => c.week === week && Math.sign(c.d) === sign).map((c) => Math.abs(c.d)).sort();
+        const line = restText.split("\n").find((l) => l.startsWith(`🛒 Woche ${week} – ${lbl}: `)) ?? "";
+        const packs = [...line.matchAll(/\((\d+) × /g)].map((m) => Number(m[1])).sort();
+        if (JSON.stringify(packs) !== JSON.stringify(want)) throw new Error(`Nach dem Doppelt-Kochen: Woche ${week} „${lbl}“ zeigt ${JSON.stringify(packs)} statt ${JSON.stringify(want)} („${line}“)`);
+      }
+    }
+    if (/🛒 Woche \d+ – dazu: [^\n]*Feta/.test(restText)) throw new Error(`Nach dem Doppelt-Kochen steht Feta unter „dazu“: ${restText.replace(/\s*\n\s*/g, " | ")}`);
+    if ((await pressedIn(dialog, "🍳 Doppelt kochen")) !== "true") throw new Error("„🍳 Doppelt kochen“ nach dem Doppelt-Kochen nicht hervorgehoben");
+    if (await dialog.getByText(hint, { exact: true }).count()) throw new Error("Der Hinweis zum Doppelt-Kochen steht noch da");
+    for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Eingeplant mit Resten light: Kontrast ${low}`);
+    await p.emulateMedia({ colorScheme: "dark" });
+    await p.waitForTimeout(400);
+    for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Eingeplant mit Resten dark: Kontrast ${low}`);
+    if (screens) await p.screenshot({ path: path.join(screens, "39-eingeplant-reste-dunkel.jpg"), type: "jpeg", quality: 75 });
+    await p.emulateMedia({ colorScheme: "light" });
+
     // „Rest der Woche neu berechnen“: Das Frühstück bleibt fixiert und nimmt weiter den Feta aus dem Vorrat.
     await dialog.getByRole("button", { name: "📅 Im Plan ansehen", exact: true }).click();
     await p.waitForURL((url) => url.pathname === `${base}/plan` && url.searchParams.has("date"), { timeout: 10_000 });
@@ -2166,6 +2247,8 @@ async function main() {
     const kept = meals(replanned).find((m) => key(m) === "1:breakfast");
     const keptFeta = kept?.fromStock?.find((s) => s.ingredientId === "feta");
     if (kept?.recipeName !== name || !kept.locked || !(keptFeta?.amount > 0)) throw new Error(`Nach „Rest der Woche neu berechnen“: ${JSON.stringify(kept)}`);
+    // … samt seinen Resten übermorgen mittags (V5.3 Teil 2).
+    if (kept.leftovers?.day !== 2 || meals(replanned).find((m) => key(m) === "2:lunch")?.leftoverOf?.day !== 1) throw new Error(`Nach „Rest der Woche neu berechnen“ ohne die Reste: ${JSON.stringify(kept.leftovers)}`);
 
     // Der Tagesdialog macht es genauso: morgen das Abendessen durch ein Gericht mit Feta ersetzen (Suche „Feta“).
     const dayDialog = p.getByRole("dialog");
@@ -2192,9 +2275,26 @@ async function main() {
     if (!(dinnerFeta?.amount > 0)) throw new Error(`Tagesdialog: Abendessen morgen ohne Feta aus dem Vorrat: ${JSON.stringify(dinner)}`);
     const dinnerDiff = packDiff(replanned, withDinner);
     if (dinnerDiff.some((c) => c.id === "feta" && c.d > 0)) throw new Error(`Tagesdialog: Die Einkaufsliste kauft Feta dazu: ${JSON.stringify(dinnerDiff)}`);
+
+    // „🍳 Doppelt kochen“ im Tagesdialog nimmt den Feta für die Reste ebenso aus dem Vorrat (V5.3 Teil 3b): das
+    // Abendessen von morgen, Reste am vorgewählten Platz (übermorgen mittags stehen schon die Reste des Frühstücks).
+    await dayDialog.getByRole("button", { name: "🍳 Doppelt kochen", exact: true }).last().click();
+    await dayDialog.getByRole("heading", { name: /^🍳 Doppelt kochen: / }).waitFor({ timeout: 5_000 });
+    await dayDialog.getByRole("button", { name: "🍳 Doppelt kochen", exact: true }).click();
+    await p.waitForFunction(
+      () => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").plan?.weeks.flatMap((w) => w.meals).find((x) => `${x.day}:${x.mealType}` === "1:dinner")?.leftovers,
+      undefined,
+      { timeout: 10_000 },
+    );
+    const withDinnerRest = (await saved()).plan;
+    const doubledDinner = meals(withDinnerRest).find((m) => key(m) === "1:dinner");
+    const doubledDinnerFeta = doubledDinner?.fromStock?.find((s) => s.ingredientId === "feta");
+    if (!(doubledDinnerFeta?.amount > dinnerFeta.amount)) throw new Error(`Tagesdialog: Feta für die Reste des Abendessens nicht aus dem Vorrat: ${dinnerFeta.amount} g → ${doubledDinnerFeta?.amount} g`);
+    const dinnerRestDiff = packDiff(withDinner, withDinnerRest);
+    if (dinnerRestDiff.some((c) => c.id === "feta" && c.d > 0)) throw new Error(`Tagesdialog: Doppelt kochen kauft Feta dazu: ${JSON.stringify(dinnerRestDiff)}`);
     await ctx.close();
     console.log(
-      `Vorrat nach dem Planen: „${name}“ morgen zum Frühstück nimmt ${feta.amount} g Feta aus dem Vorrat, den der Plan nicht kannte – die Einkaufsliste kauft keinen dazu (${diff.length ? diff.map((c) => `W${c.week} ${c.id} ${c.d > 0 ? "+" : ""}${c.d}`).join(", ") : "gleich"}); nach „Rest der Woche neu berechnen“ weiter ${keptFeta.amount} g; im Tagesdialog „${dinner.recipeName}“ zum Abendessen mit ${dinnerFeta.amount} g, ohne Feta auf der Liste.`,
+      `Vorrat nach dem Planen: „${name}“ morgen zum Frühstück nimmt ${feta.amount} g Feta aus dem Vorrat, den der Plan nicht kannte – die Einkaufsliste kauft keinen dazu (${diff.length ? diff.map((c) => `W${c.week} ${c.id} ${c.d > 0 ? "+" : ""}${c.d}`).join(", ") : "gleich"}); „🍳 Doppelt kochen“ in der Bestätigung: Auswahl wie im Tagesdialog (morgen mittags und abends, dazu drei Tage, vorgewählt übermorgen mittags), danach Reste, „Dafür entfällt …“, Haltbarkeit und die Änderungen seit dem Einplanen (${restDiff.length ? restDiff.map((c) => `W${c.week} ${c.id} ${c.d > 0 ? "+" : ""}${c.d}`).join(", ") : "gleich"}), ${dishFeta.amount} g Feta aus dem Vorrat für beide Mahlzeiten; nach „Rest der Woche neu berechnen“ weiter ${keptFeta.amount} g samt Resten; im Tagesdialog „${dinner.recipeName}“ zum Abendessen mit ${dinnerFeta.amount} g, doppelt gekocht ${doubledDinnerFeta.amount} g, ohne Feta auf der Liste; Kontrast hell und dunkel.`,
     );
   } catch (e) {
     failures.push(`Vorrat nach dem Planen: ${e.message.split("\n")[0]}`);

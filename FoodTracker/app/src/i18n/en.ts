@@ -524,6 +524,8 @@ export const en: Dictionary = {
     planNoPlan: "You can add recipes as soon as you have a monthly plan. Create one under “Plan” – your pantry is taken into account.",
     planOver: "Your plan has ended. Plan a new month under “Plan” – then you can add recipes.",
     planToPlan: "📅 Go to plan",
+    planDoubleHint: "Cook extra for a later meal? You'll eat the leftovers then.",
+    planDropped: "This removes {name} ({day}, {meal}).",
     addMissing: "🛒 Add missing to list",
     addMissingA11y: "Add what's missing for {name} to the shopping list",
     onList: "✓ On the shopping list",

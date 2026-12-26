@@ -1,15 +1,16 @@
 import { addDays, daysBetween } from "./dates";
 import { dayOverview } from "./dayDialog";
-import type { DayEdit } from "./dayEdit";
+import { linkedLeftover, type DayEdit, type LeftoverLink, type MealSlot } from "./dayEdit";
 import type { StockItem } from "./pantry";
 import { splitStock, type PantryRecipe, type SplitContext } from "./pantryRecipes";
-import type { MealType, MonthPlan, PantryItem, PlannedMeal, Recipe, ShoppingItem } from "./types";
+import { MEAL_TYPES, type MealType, type MonthPlan, type PantryItem, type PlannedMeal, type Recipe, type ShoppingItem } from "./types";
 
 /*
  * Einen Vorschlag aus „Was kann ich damit kochen?“ einplanen (Backlog V5.2 Teil 3): Tag und Mahlzeit wählen, das Rezept
  * kommt wie im Tagesdialog in den Plan – an einen freien Platz dazu, an einem geplanten statt des Gerichts dort
  * (lib/dayEdit.ts: Hinzufügen bzw. Ersetzen) –, die anderen Tage bleiben, die Einkaufsliste rechnet nach. Danach sagt
- * die App, was sich auf der Einkaufsliste geändert hat.
+ * die App, was sich auf der Einkaufsliste geändert hat, und bietet „🍳 Doppelt kochen“ an (Backlog V5.3 Teil 3b):
+ * dieselbe Auswahl wie im Tagesdialog; danach nennt die Bestätigung die Reste und was für sie weggefallen ist.
  */
 
 /** Ein Tag, für den sich ein Rezept einplanen lässt. */
@@ -98,6 +99,18 @@ export function unknownStock(plan: MonthPlan, day: number, recipe: Recipe, stock
   return result;
 }
 
+/**
+ * „🍳 Doppelt kochen“ als Änderung für lib/dayEdit.ts (Backlog V5.3 Teil 3b) – im Tagesdialog wie nach dem Einplanen:
+ * mit dem Vorrat, den der Plan nicht kennt und der noch frei ist (`unknownStock` für das Rezept des Gerichts an `slot`;
+ * was das Gericht schon daraus nimmt, ist verplant). Davon nimmt das Gericht auch für die Reste (`cookDouble`).
+ */
+export function cookDoubleEdit(plan: MonthPlan, slot: MealSlot, target: MealSlot, stock: readonly StockItem[], ctx: SplitContext): DayEdit {
+  const meal = plan.weeks.flatMap((w) => w.meals).find((m) => m.day === slot.day && m.mealType === slot.mealType);
+  const recipe = meal ? ctx.recipe(meal.recipeId) : undefined;
+  const fromStock = recipe ? unknownStock(plan, slot.day, recipe, stock, ctx) : [];
+  return { kind: "leftovers", slot, target, ...(fromStock.length > 0 ? { fromStock } : {}) };
+}
+
 /** Eine Zeile der Einkaufsliste, die sich geändert hat: mehr (positiv) oder weniger Packungen in einer Woche. */
 export interface ShoppingChange {
   /** Woche des Plans (ab 0). */
@@ -125,6 +138,42 @@ export function shoppingChanges(before: MonthPlan, after: MonthPlan): ShoppingCh
     }
   }
   return changes;
+}
+
+/** Das eingeplante Gericht in der Bestätigung (Backlog V5.3 Teil 3b). */
+export interface PlannedDish {
+  /** „🍳 Doppelt kochen“ geht – wie im Tagesdialog (`DaySlot.cookDouble`); bei doppelt gekochten ziehen die Reste um. */
+  cookDouble: boolean;
+  /** Doppelt gekocht: wo die Reste stehen. */
+  link?: Extract<LeftoverLink, { kind: "leftovers" }>;
+}
+
+/**
+ * Was die Bestätigung nach dem Einplanen zum Gericht an `slot` sagt: ob es sich doppelt kochen lässt und wo seine Reste
+ * stehen. null, wenn dort inzwischen ein anderes Rezept steht (z. B. nach einem Abgleich).
+ */
+export function plannedDish(plan: MonthPlan, slot: MealSlot, recipeId: string, ctx: { todayIndex: number; eaten: readonly string[] }): PlannedDish | null {
+  const view = dayOverview(plan, slot.day, { ...ctx, people: 1 });
+  const at = view?.slots.find((s) => s.mealType === slot.mealType);
+  if (!at?.meal || at.meal.recipeId !== recipeId) return null;
+  return { cookDouble: at.cookDouble, ...(at.link?.kind === "leftovers" ? { link: at.link } : {}) };
+}
+
+/**
+ * Was beim Einplanen samt „🍳 Doppelt kochen“ weggefallen ist: Gerichte aus dem Plan davor (`before`), an deren Platz
+ * jetzt nichts oder ein anderes Rezept steht – am Platz der Reste und, wenn sie umgezogen sind, an ihrem früheren. Nicht
+ * dabei: der eingeplante Platz selbst (dort sagt die Bestätigung „Statt …“) und die Reste des Gerichts, das dort stand –
+ * sie gehören jetzt zum neuen Gericht. Nach Tag und Mahlzeit.
+ */
+export function droppedMeals(before: MonthPlan, after: MonthPlan, planned: MealSlot): PlannedMeal[] {
+  const meals = (plan: MonthPlan) => plan.weeks.flatMap((w) => w.meals);
+  const same = (a: MealSlot, b: MealSlot) => a.day === b.day && a.mealType === b.mealType;
+  const old = meals(before).find((m) => same(m, planned));
+  const oldRest = old ? linkedLeftover(before, old) : undefined;
+  return meals(before)
+    .filter((m) => !same(m, planned) && !(oldRest && same(m, oldRest)))
+    .filter((m) => meals(after).find((n) => same(n, m))?.recipeId !== m.recipeId)
+    .sort((a, b) => a.day - b.day || MEAL_TYPES.indexOf(a.mealType) - MEAL_TYPES.indexOf(b.mealType));
 }
 
 /**

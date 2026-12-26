@@ -2,12 +2,17 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Modal, ScrollView, Text, View } from "react-native";
 import { addDays, daysBetween, formatDay } from "../lib/dates";
+import { defaultLeftoverChoice, leftoverChoices } from "../lib/dayDialog";
+import type { DayEditRefusal, MealSlot } from "../lib/dayEdit";
 import { useI18n } from "../lib/i18n";
 import { today } from "../lib/pantry";
 import type { PantryRecipe } from "../lib/pantryRecipes";
 import {
+  cookDoubleEdit,
+  droppedMeals,
   planDayParams,
   planDays,
+  plannedDish,
   recipeSlotEdit,
   recipeSlots,
   shoppingChanges,
@@ -18,6 +23,7 @@ import {
 } from "../lib/planRecipe";
 import { useStore } from "../lib/store";
 import type { MealType, MonthPlan } from "../lib/types";
+import { LeftoverPicker } from "./LeftoverPicker";
 import { Button, Chip, ChipRow, ErrorText, Muted, useAppTheme } from "./ui";
 
 /** So viele Tage zeigt die Auswahl zuerst; „Weitere Tage“ zeigt den Rest des Plans. */
@@ -40,6 +46,10 @@ interface Planned {
  * dort, wie im Tagesdialog (lib/planRecipe.ts, lib/dayEdit.ts). Hält bald Ablaufendes nicht bis zum gewählten Tag, sagt
  * der Dialog es. Danach: was sich auf der Einkaufsliste geändert hat, und „Im Plan ansehen“. Ohne Plan bzw. nach seinem
  * Ende ein Hinweis mit dem Weg zum Plan.
+ * „🍳 Doppelt kochen“ in der Bestätigung (Backlog V5.3 Teil 3b): dieselbe Auswahl wie im Tagesdialog (vorgewählt das
+ * Mittagessen am nächsten Tag, bis drei Tage danach); danach nennt die Bestätigung die Reste, was für sie wegfällt, und
+ * die Änderungen der Einkaufsliste seit dem Einplanen. Vorrat, den der Plan nicht kennt, nimmt das Gericht auch für die
+ * Reste.
  */
 export function PlanRecipeDialog({ entry, onClose }: { entry: PantryRecipe | null; onClose: () => void }) {
   const { colors, styles } = useAppTheme();
@@ -50,6 +60,8 @@ export function PlanRecipeDialog({ entry, onClose }: { entry: PantryRecipe | nul
   const [chosenDay, setChosenDay] = useState<number | null>(null);
   const [allDays, setAllDays] = useState(false);
   const [planned, setPlanned] = useState<Planned | null>(null);
+  // „🍳 Doppelt kochen“ nach dem Einplanen: der gewählte Platz für die Reste, solange die Auswahl offen ist.
+  const [doubling, setDoubling] = useState<{ target: MealSlot | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const now = today();
@@ -65,9 +77,11 @@ export function PlanRecipeDialog({ entry, onClose }: { entry: PantryRecipe | nul
     setChosenDay(null);
     setAllDays(false);
     setPlanned(null);
+    setDoubling(null);
     setError(null);
     onClose();
   };
+  const refusedText = (refused: DayEditRefusal) => t(refused === "past" || refused === "eaten" ? `plan.dayRefused_${refused}` : "plan.dayRefused_changed");
 
   /** Zum Plan-Tab; mit einem Tag öffnet er dort den Tagesdialog (`?date=`). */
   const toPlan = (day?: number) => {
@@ -91,7 +105,7 @@ export function PlanRecipeDialog({ entry, onClose }: { entry: PantryRecipe | nul
     if (!edit) return;
     const refused = store.editPlanDay(edit);
     if (refused) {
-      setError(t(refused === "past" || refused === "eaten" ? `plan.dayRefused_${refused}` : "plan.dayRefused_changed"));
+      setError(refusedText(refused));
       return;
     }
     setError(null);
@@ -114,17 +128,53 @@ export function PlanRecipeDialog({ entry, onClose }: { entry: PantryRecipe | nul
       )
       .join(", ");
 
+  /** Tag und Mahlzeit eines Platzes, z. B. für „🥡 Reste: Mo., 28.12., Mittagessen“. */
+  const slotWords = (slot: MealSlot) => ({ day: plan ? formatDay(addDays(plan.startDate, slot.day), i18n.language) : "", meal: i18n.mealType(slot.mealType) });
+
+  /** „🍳 Doppelt kochen“: vorgewählt, wo die Reste schon stehen, sonst das Mittagessen am nächsten Tag (lib/dayDialog.ts). */
+  const startDouble = (slot: MealSlot) => {
+    if (!plan) return;
+    setError(null);
+    setDoubling({ target: defaultLeftoverChoice(leftoverChoices(plan, slot, { todayIndex, eaten: eatenMeals }), slot) });
+  };
+
+  /** Doppelt kochen mit dem Vorrat, den der Plan nicht kennt und der noch frei ist; danach zurück zur Bestätigung. */
+  const applyDouble = (slot: MealSlot, target: MealSlot) => {
+    if (!plan) return;
+    const refused = store.editPlanDay(cookDoubleEdit(plan, slot, target, pantry, { today: now, eaten: eatenMeals, recipe: (id) => recipes.get(id), ingredients }));
+    if (refused) {
+      setError(refusedText(refused));
+      return;
+    }
+    setError(null);
+    setDoubling(null);
+  };
+
   const renderPlanned = (done: Planned) => {
-    // Gegen den Plan, wie er jetzt ist: Das Einplanen hat ihn eben geändert (lib/dayEdit.ts rechnet die Liste nach).
+    // Gegen den Plan, wie er vor dem Einplanen war: Einplanen und „Doppelt kochen“ haben ihn eben geändert (lib/dayEdit.ts
+    // rechnet die Liste nach) – die Bestätigung nennt beides zusammen.
     const changes = plan ? shoppingChanges(done.before, plan) : [];
     const weeks = [...new Set(changes.map((c) => c.week))];
     const date = plan ? formatDay(addDays(plan.startDate, done.day), i18n.language) : "";
+    const slot = { day: done.day, mealType: done.mealType };
+    const dish = plan && entry ? plannedDish(plan, slot, entry.recipe.id, { todayIndex, eaten: eatenMeals }) : null;
+    const dropped = plan ? droppedMeals(done.before, plan, slot) : [];
     return (
       <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 40 }}>
         <Text style={[styles.text, { color: colors.primary, fontWeight: "700" }]} accessibilityLiveRegion="polite">
           {t("leftovers.planDone", { name: entry ? i18n.recipe(entry.recipe).name : "", meal: i18n.mealType(done.mealType), day: date })}
         </Text>
         {done.replaced ? <Muted>{t("leftovers.planReplaced", { name: done.replaced })}</Muted> : null}
+        {/* Doppelt gekocht (V5.3 Teil 3b): wo die Reste stehen, was für sie wegfällt, und wie lange sie halten. */}
+        {dish?.link ? (
+          <Text style={[styles.text, { color: colors.primary, fontWeight: "600" }]} accessibilityLiveRegion="polite">
+            {t("plan.doubled", slotWords(dish.link))}
+          </Text>
+        ) : null}
+        {dropped.map((m) => (
+          <Muted key={`${m.day}:${m.mealType}`}>{t("leftovers.planDropped", { name: mealName(m.recipeId, m.recipeName), ...slotWords(m) })}</Muted>
+        ))}
+        {dish?.link ? <Muted>{t("plan.fridgeShort")}</Muted> : null}
         {changes.length === 0 ? (
           <Text style={styles.text}>{t("leftovers.planShoppingSame")}</Text>
         ) : (
@@ -139,6 +189,15 @@ export function PlanRecipeDialog({ entry, onClose }: { entry: PantryRecipe | nul
             );
           })
         )}
+        {/* Wie im Tagesdialog: hervorgehoben, wenn das Gericht schon für Reste mitkocht – ein Tipp lässt sie umziehen. */}
+        {dish?.cookDouble ? (
+          <View style={{ gap: 6 }}>
+            {dish.link ? null : <Text style={styles.text}>{t("leftovers.planDoubleHint")}</Text>}
+            <ChipRow>
+              <Chip label={`🍳 ${t("plan.cookDouble")}`} selected={!!dish.link} onPress={() => startDouble(slot)} />
+            </ChipRow>
+          </View>
+        ) : null}
         <Button label={t("leftovers.planView")} onPress={() => toPlan(done.day)} />
         <Button label={t("common.done")} variant="secondary" onPress={close} />
       </ScrollView>
@@ -206,16 +265,37 @@ export function PlanRecipeDialog({ entry, onClose }: { entry: PantryRecipe | nul
     );
   };
 
+  const backFromDouble = () => {
+    setError(null);
+    setDoubling(null);
+  };
+
   return (
-    <Modal visible={entry !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+    <Modal visible={entry !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={doubling ? backFromDouble : close}>
       <View style={[styles.screen, { padding: 16, gap: 12 }]}>
-        <View style={styles.row}>
-          <Text style={[styles.cardTitle, { flex: 1 }]} accessibilityRole="header">
-            {entry ? t("leftovers.planTitle", { name: i18n.recipe(entry.recipe).name }) : ""}
-          </Text>
-          <Button label={t("common.close")} variant="secondary" onPress={close} />
-        </View>
-        {entry ? (planned ? renderPlanned(planned) : renderChoice()) : null}
+        {entry && planned && doubling && plan ? (
+          <LeftoverPicker
+            plan={plan}
+            slot={{ day: planned.day, mealType: planned.mealType }}
+            todayIndex={todayIndex}
+            eaten={eatenMeals}
+            target={doubling.target}
+            onTarget={(next) => setDoubling({ target: next })}
+            onApply={(target) => applyDouble({ day: planned.day, mealType: planned.mealType }, target)}
+            onBack={backFromDouble}
+            error={error}
+          />
+        ) : (
+          <>
+            <View style={styles.row}>
+              <Text style={[styles.cardTitle, { flex: 1 }]} accessibilityRole="header">
+                {entry ? t("leftovers.planTitle", { name: i18n.recipe(entry.recipe).name }) : ""}
+              </Text>
+              <Button label={t("common.close")} variant="secondary" onPress={close} />
+            </View>
+            {entry ? (planned ? renderPlanned(planned) : renderChoice()) : null}
+          </>
+        )}
       </View>
     </Modal>
   );

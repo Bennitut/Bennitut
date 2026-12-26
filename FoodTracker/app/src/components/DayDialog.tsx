@@ -8,7 +8,6 @@ import {
   dayOverview,
   defaultLeftoverChoice,
   leftoverChoices,
-  leftoverDayChoice,
   peopleRange,
   preferenceConflicts,
   recipeChoices,
@@ -18,12 +17,13 @@ import {
 import type { DayEdit, DayEditRefusal, MealSlot } from "../lib/dayEdit";
 import { useI18n } from "../lib/i18n";
 import { today } from "../lib/pantry";
-import { unknownStock } from "../lib/planRecipe";
+import { cookDoubleEdit, unknownStock } from "../lib/planRecipe";
 import { planOptions } from "../lib/profile";
 import { plannedRecipeHref } from "../lib/recipeAmounts";
 import { PAGE_SIZE, firstPage } from "../lib/recipeLists";
 import { useStore } from "../lib/store";
 import { MAX_MEAL_PEOPLE, type MealType, type PlannedMeal, type Recipe } from "../lib/types";
+import { LeftoverPicker } from "./LeftoverPicker";
 import { RecipeThumb } from "./RecipeThumb";
 import { Button, Chip, ChipRow, ErrorText, Input, Muted, ShowMore, useAppTheme } from "./ui";
 
@@ -385,81 +385,27 @@ export function DayDialog({
   };
 
   /**
-   * „🍳 Doppelt kochen“ (V5.3 Teil 3): Tag (später am selben Tag bis drei Tage danach) und Mahlzeit für die Reste,
-   * vorgewählt wie in `defaultLeftoverChoice`; darunter, was dort wegfällt bzw. warum es nicht geht, und der Hinweis zur
-   * Haltbarkeit im Kühlschrank. Erst der Knopf ändert den Plan (lib/dayEdit.ts `cookDouble`).
+   * „🍳 Doppelt kochen“ (V5.3 Teil 3): die Auswahl für die Reste (components/LeftoverPicker.tsx). Erst der Knopf ändert
+   * den Plan (lib/dayEdit.ts `cookDouble`) – mit dem Vorrat, den der Plan nicht kennt und der noch frei ist (Teil 3b,
+   * wie beim Ersetzen und Hinzufügen): Davon nimmt das Gericht auch für die Reste.
    */
   const renderDoublePicker = (current: DoublePick) => {
-    if (!plan || day === null || !view) return null;
-    const source = view.slots.find((s) => s.mealType === current.mealType)?.meal;
-    const choices = leftoverChoices(plan, { day, mealType: current.mealType }, { todayIndex, eaten: eatenMeals });
-    const days = [...new Set(choices.map((c) => c.day))];
-    const target = current.target;
-    const chosen = target ? choices.find((c) => c.day === target.day && c.mealType === target.mealType) : undefined;
-    const chooseTarget = (next: MealSlot | null) => setDoublePick({ ...current, target: next });
-    const status = !chosen
-      ? null
-      : chosen.current
-        ? { text: t("plan.cookDoubleCurrent"), warn: false }
-        : chosen.blocked
-          ? {
-              text: t(chosen.blocked === "eaten" ? "plan.cookDoubleEaten" : chosen.meal?.leftoverOf ? "plan.cookDoubleOccupiedRest" : "plan.cookDoubleOccupiedDish"),
-              warn: true,
-            }
-          : { text: chosen.meal ? t("plan.cookDoubleReplaces", { name: mealName(chosen.meal) }) : t("plan.cookDoubleFree"), warn: false };
+    if (!plan || day === null) return null;
+    const slot = { day, mealType: current.mealType };
     return (
-      <>
-        <View style={styles.row}>
-          <Text style={[styles.cardTitle, { flex: 1 }]} accessibilityRole="header">
-            {t("plan.cookDoubleTitle", { name: source ? mealName(source) : "" })}
-          </Text>
-          <Button label={t("common.back")} variant="secondary" onPress={() => setDoublePick(null)} />
-        </View>
-        <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 40 }}>
-          <Muted>{t("plan.cookDoubleIntro")}</Muted>
-          <Text style={styles.label} accessibilityRole="header">
-            {t("plan.cookDoubleWhen")}
-          </Text>
-          <ChipRow>
-            {days.map((d) => (
-              <Chip
-                key={d}
-                label={formatDay(addDays(plan.startDate, d), i18n.language)}
-                selected={chosen?.day === d}
-                onPress={() => chooseTarget(leftoverDayChoice(choices, d, target?.mealType ?? "lunch"))}
-                disabled={replanning}
-              />
-            ))}
-          </ChipRow>
-          <Text style={styles.label} accessibilityRole="header">
-            {t("plan.cookDoubleMeal")}
-          </Text>
-          <ChipRow>
-            {choices
-              .filter((c) => c.day === chosen?.day)
-              .map((c) => (
-                <Chip
-                  key={c.mealType}
-                  label={i18n.mealType(c.mealType)}
-                  selected={c.mealType === chosen?.mealType}
-                  onPress={() => chooseTarget({ day: c.day, mealType: c.mealType })}
-                  disabled={replanning}
-                />
-              ))}
-          </ChipRow>
-          {status ? (
-            <Text style={status.warn ? styles.warning : [styles.text, chosen?.current ? { color: colors.primary, fontWeight: "600" } : null]} accessibilityLiveRegion="polite">
-              {status.text}
-            </Text>
-          ) : null}
-          <Button
-            label={`🍳 ${t("plan.cookDouble")}`}
-            onPress={() => chosen && apply({ kind: "leftovers", slot: { day, mealType: current.mealType }, target: { day: chosen.day, mealType: chosen.mealType } })}
-            disabled={!chosen || !!chosen.blocked || chosen.current || replanning}
-          />
-          <Muted>{t("plan.fridgeHint")}</Muted>
-        </ScrollView>
-      </>
+      <LeftoverPicker
+        plan={plan}
+        slot={slot}
+        todayIndex={todayIndex}
+        eaten={eatenMeals}
+        target={current.target}
+        onTarget={(next) => setDoublePick({ ...current, target: next })}
+        onApply={(target) =>
+          apply(cookDoubleEdit(plan, slot, target, pantry, { today: today(), eaten: eatenMeals, recipe: (id) => recipes.get(id), ingredients }))
+        }
+        onBack={() => setDoublePick(null)}
+        disabled={replanning}
+      />
     );
   };
 

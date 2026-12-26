@@ -524,6 +524,8 @@ export const de = {
     planNoPlan: "Einplanen geht, sobald du einen Monatsplan hast. Erstelle ihn unter „Plan“ – dein Vorrat fließt mit ein.",
     planOver: "Dein Plan ist vorbei. Plane unter „Plan“ einen neuen Monat – dann kannst du Rezepte einplanen.",
     planToPlan: "📅 Zum Plan",
+    planDoubleHint: "Gleich für eine spätere Mahlzeit mitkochen? Dort isst du dann die Reste.",
+    planDropped: "Dafür entfällt {name} ({day}, {meal}).",
     addMissing: "🛒 Fehlendes auf die Liste",
     addMissingA11y: "Fehlendes für {name} auf die Einkaufsliste setzen",
     onList: "✓ Auf der Einkaufsliste",
