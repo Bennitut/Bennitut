@@ -205,9 +205,10 @@ Bestätigung nach dem „📅 Einplanen“ – dieselbe Auswahl wie im Tagesdial
 26.12.2026, 15 Uhr ist **V5.3 Teil 4a fertig** (der Planer kocht mit „Reste einplanen“ freie Abendessen doppelt für das
 Mittagessen am nächsten Tag, wenn das Rezept dazu passt – Reste ohne Einkauf, beide ohne 🔒; Reste zählen nicht als
 Wiederholung; Neuplanen behält die Reste eines schon gekochten Abendessens; die Einstellung steht in den Daten und
-gleicht sich ab, in der App noch nicht einstellbar). **Jetzt** weiter mit **Vorrang 5** (V5.3 Teil 4b: „Reste
-einplanen“ im Fragebogen und im Profil, dann Teil 5: Reste nach „Neu planen“), dann Vorrang 6, danach Aufgabe 15 („Daten
-auf diesem Gerät löschen“, unter „Aufgaben“);
+gleicht sich ab, in der App noch nicht einstellbar). Seit 26.12.2026, 17 Uhr ist **V5.3 Teil 4 fertig** (Teil 4b: „🥡 Reste
+einplanen“ im Fragebogen unter „Dein Alltag“ mit einem Satz dazu, Hinweisen ohne Mittag- bzw. Abendessen und zu „Neu
+planen“, Zeile bei den Essgewohnheiten im Profil). **Jetzt** weiter mit **Vorrang 5** (V5.3 Teil 5: Reste nach „Neu
+planen“), dann Vorrang 6, danach Aufgabe 15 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -1566,11 +1567,13 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Ersetzen und Hinzufügen (V5.2 Teil 3b, Entscheidung 1): Der Vorrat liegt da, egal, wo man es tippt. (4) Was das Gericht
   am Platz der Reste aus dem Vorrat genommen hätte, zählt dabei noch als verplant – im Zweifel kauft die Liste einmal zu
   viel (Idee unten).
-- [ ] **V5.3 Teil 4: Der Planer schlägt Reste selbst vor.** Einstellung „Reste einplanen“ (Standard aus, bei den
+- [x] **V5.3 Teil 4: Der Planer schlägt Reste selbst vor.** Einstellung „Reste einplanen“ (Standard aus, bei den
   Essgewohnheiten im Profil, mit Konto abgeglichen): Der Planer kocht passende Gerichte doppelt für das Mittagessen am
   nächsten Tag, nach denselben Regeln wie Teil 1. Danach ist V5.3 fertig.
   In zwei Teilen (aufgeteilt am 26.12.2026, unten): erst der Planer samt Neuplanen und der Einstellung in den Daten, dann
-  die Einstellung im Fragebogen und im Profil.
+  die Einstellung im Fragebogen und im Profil. – erledigt 26.12.2026: Beide Teile fertig – mit „🥡 Reste einplanen“ im
+  Fragebogen kocht der Planer passende Abendessen für das Mittagessen am nächsten Tag mit; das Profil nennt die
+  Einstellung. Für V5.3 fehlt noch Teil 5 (unten).
 - [x] **V5.3 Teil 4a: Planer, Neuplanen und die Einstellung in den Daten.** `PlanRequest.planLeftovers`: freie Abendessen
   kochen doppelt für das freie Mittagessen am nächsten Tag, wenn das Rezept auch zum Mittagessen passt – nach denselben
   Regeln wie fixierte Paare (Teil 2); `POST /api/plan` nimmt die Angabe an; `Settings.planLeftovers` (Standard aus) geht
@@ -1597,11 +1600,28 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   (4) Kein Bonus für Paare: Ohne ihn kochen schon fast alle passenden Abendessen doppelt, weil es Packungen besser
   aufbraucht. (5) Reste zählen nicht als Wiederholung – sonst wiche der Planer bei hoher Abwechslung auf Gerichte nur
   fürs Abendessen aus; das gilt auch für fixierte Paare (Teil 2, Entscheidung 4, nur noch für „dasselbe am Vortag“).
-- [ ] **V5.3 Teil 4b: „Reste einplanen“ im Fragebogen und im Profil.** Chip „🥡 Reste einplanen“ im Schritt „Alltag“ des
+- [x] **V5.3 Teil 4b: „Reste einplanen“ im Fragebogen und im Profil.** Chip „🥡 Reste einplanen“ im Schritt „Alltag“ des
   Fragebogens mit einem Satz, was er tut (Standard aus; nur sinnvoll mit Mittag- und Abendessen – sonst ein Hinweis),
   im Profil bei den Essgewohnheiten eine Zeile; nach dem Ändern wie bei den übrigen Essgewohnheiten erst mit „Neu planen“
   im Plan. Fünf Sprachen, hell und dunkel, Web-Rauchtest (einschalten, Monatsplan, Reste im Plan und unter „Heute“,
-  Tauschen am Tag danach), Screenshots für den Tagesbericht, README.
+  Tauschen am Tag danach), Screenshots für den Tagesbericht, README. – erledigt 26.12.2026: Im Schritt „Dein Alltag“
+  steht unter der Kochzeit die Frage „Abends gleich für morgen mitkochen?“ mit dem Chip „🥡 Reste einplanen“ (Standard
+  aus) und dem Satz „Passende Abendessen kochst du dann gleich für das Mittagessen am nächsten Tag mit – mittags nur
+  aufwärmen, ohne eigenen Einkauf.“ Eingeschaltet ohne Mittag- oder Abendessen bei den Mahlzeiten sagt ein Hinweis „Wirkt
+  nur, wenn Mittag- und Abendessen in den Plan kommen.“ (`leftoverPlanning` in `lib/profile.ts`: aus, an oder an ohne
+  Wirkung); gibt es schon einen Plan und ändert man die Einstellung, steht darunter „Für deinen Plan gilt das ab dem
+  nächsten „Neu planen“.“ – Speichern ändert den Plan nicht. Im Profil bei den Essgewohnheiten „🥡 Reste einplanen: an“,
+  „aus“ bzw. „an, wirkt aber nur mit Mittag- und Abendessen“. Fünf Sprachen, hell und dunkel ohne Schrift unter 4,5 : 1,
+  3 neue Tests; der Web-Rauchtest spielt es durch (Profil „aus“, Chip und Satz, beide Hinweise, Speichern lässt den Plan,
+  Profil „an“; „Neu planen“ kocht 26 Abendessen für das Mittagessen am nächsten Tag derselben Woche mit, alle ohne 🔒;
+  „🍳 Doppelt gekocht“ und „🥡 Reste von …“ im Plan, am Tag danach mit Playwrights Uhr die Reste unter „Heute“; Tauschen
+  des Abendessens dort lässt die Reste von gestern stehen, das getauschte kocht nicht doppelt), gegengeprüft mit zwei
+  absichtlich eingebauten Fehlern (Hinweis aus den gespeicherten statt den gewählten Mahlzeiten, Profilzeile immer „aus“);
+  Bundles für iOS und Android gebaut. Vorläufige Entscheidungen (im PR): (1) Der Hinweis zu Mittag- und Abendessen
+  erscheint nur eingeschaltet – ausgeschaltet wirkt die Einstellung ohnehin nicht, und der Satz nennt beide Mahlzeiten.
+  (2) Ohne Mittag- oder Abendessen bleibt der Chip antippbar: Die Wahl bleibt erhalten und wirkt, sobald beide Mahlzeiten
+  wieder im Plan sind. (3) Den Hinweis zu „Neu planen“ gibt es nur bei dieser Einstellung, weil sie den Plan sichtbar
+  umbaut; ein allgemeiner Hinweis für alle Essgewohnheiten steht unter „Ideen und Erkenntnisse“.
 - [ ] **V5.3 Teil 5: Reste nach „Neu planen“** (aus „Ideen und Erkenntnisse“ vorgezogen am 26.12.2026, weil „Reste
   einplanen“ den Fall alltäglich macht): Beginnt „Neu planen“ heute und stehen heute die Reste eines Gerichts von gestern
   bzw. von vorher, bleiben sie „Reste von …“ ohne Einkauf, wenn das Gericht gekocht ist (gegessen abgehakt; mit „Reste
@@ -2989,6 +3009,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   im Tagesdialog der Reste „Entfernen“ bzw. „Ersetzen“ tippt – nach „Entfernen“ „entfällt“ ihr Platz. Vorschlag: in der
   Auswahl „🍳 Doppelt kochen“ eines doppelt gekochten Gerichts „Nicht mehr doppelt kochen“, das die Reste entfernt und für
   ihren Platz gleich „＋ Hinzufügen“ anbietet. Gesehen bei V5.3 Teil 3a. (26.12.2026)
+- **Hinweis im Plan, wenn sich die Essgewohnheiten geändert haben:** Ändert man im Fragebogen etwas, bleibt der Plan, bis
+  man „Neu planen“ tippt. Nur bei „🥡 Reste einplanen“ sagt der Fragebogen das (V5.3 Teil 4b, vorläufige Entscheidung 3),
+  im Tagesdialog steht es für die Personenzahl („Neu planen“ übernimmt die neue Zahl). Wer etwa „Vegetarisch“ wählt und
+  speichert, sieht im Plan weiter Fleisch, ohne Hinweis. Vorschlag: Der Plan merkt sich die Essgewohnheiten, mit denen er
+  geplant ist (wie schon `mealTypes` und die Personen je Woche), und der Plan-Tab zeigt nach einer Änderung „Deine
+  Essgewohnheiten haben sich geändert – „Neu planen“ übernimmt sie.“ Gesehen bei V5.3 Teil 4b. (26.12.2026)
 - **Reste einplanen über die Wochengrenze:** Mit „Reste einplanen“ kocht das letzte Abendessen jeder Woche nur für sich
   (V5.3 Teil 4a, vorläufige Entscheidung 1): Der Planer plant Woche für Woche, und die nächste Woche hat ihren eigenen
   Einkauf. Fixierte Paare über die Wochengrenze kann er schon (V5.3 Teil 2). Vorschlag: Beim Planen einer Woche darf das
