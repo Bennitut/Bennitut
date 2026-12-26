@@ -418,7 +418,7 @@ export function datenschutz({ withServer }: LegalOptions, a: Angaben = ANGABEN, 
         "- deine Antworten aus dem Fragebogen: Ernährungsweise, Speiseregeln (z. B. halal oder koscher), Unverträglichkeiten " +
           "und Abneigungen, Ziel, Angaben zur Berechnung des Kalorienbedarfs (Geschlecht, Alter, Größe, Gewicht, " +
           "Aktivität), Personen, Mahlzeiten, Kochzeit, Lieblingsküchen, Budget und Abwechslung,",
-        "- Monatsplan, Einkaufsliste mit Abgehaktem, Vorrat und Tagebuch (gegessene Mahlzeiten mit Nährwerten),",
+        "- Monatsplan, Einkaufsliste mit Abgehaktem, Vorrat und Tagebuch (gegessene Mahlzeiten mit Nährwerten und getrunkenes Wasser),",
         "- eigene Rezepte und Fotos, Favoriten, Sprache, Region und einen selbst gewählten Anzeigenamen,",
         "- eine zufällig erzeugte Geräte-Kennung (ohne Server wird sie nirgendwohin geschickt), eine unter Profil → " +
           "Server eingetragene Server-Adresse mit einer eigenen Geräte-Kennung je Adresse und",
@@ -670,8 +670,8 @@ function partB(b: Betrieb): LegalSection[] {
       level: 3,
       blocks: [
         "Wenn du zustimmst, sichert FoodTracker dein Tagebuch automatisch auf dem Server: Tag und Uhrzeit, Name des " +
-          "Gerichts, Kalorien, Eiweiß, Kohlenhydrate und Fett, woher der Eintrag stammt (Foto, Plan, von Hand) und wann er " +
-          "zuletzt geändert wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“; im Profil unter " +
+          "Gerichts, Kalorien, Eiweiß, Kohlenhydrate und Fett, bei Gläsern Wasser, die du auf „Heute“ einträgst, die Menge, " +
+          "woher der Eintrag stammt (Foto, Plan, von Hand, Wasser) und wann er zuletzt geändert wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“; im Profil unter " +
           "💾 Sicherung kannst du sie auch selbst einschalten. Erst nach „Ja, sichern“ geht dein Tagebuch auf den Server. " +
           "Ohne deine Zustimmung bleibt dein Tagebuch auf deinem Gerät. Bist du angemeldet, gehört die Sicherung zu deinem " +
           "Konto – so kommt deine Historie auf einem neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur " +

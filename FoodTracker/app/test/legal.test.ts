@@ -477,6 +477,14 @@ describe("Sicherung des Tagebuchs (B5, Backlog V0.1 Teil 2b und V0.2 Teil 2)", (
     assert.ok(text.includes("damit deine anderen Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2)"), text);
   });
 
+  it("nennt Wasser als Teil des Tagebuchs – in B5 mit der Menge, in Abschnitt 2 auf dem Gerät (V5.5 Teil 3)", () => {
+    const text = b5().join("\n");
+    assert.ok(text.includes("bei Gläsern Wasser, die du auf „Heute“ einträgst, die Menge"), text.slice(0, 400));
+    assert.ok(text.includes("(Foto, Plan, von Hand, Wasser)"), text.slice(0, 400));
+    const device = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "2. Daten auf deinem Gerät")?.blocks.join("\n") ?? "";
+    assert.ok(device.includes("Tagebuch (gegessene Mahlzeiten mit Nährwerten und getrunkenes Wasser)"), device.slice(0, 600));
+  });
+
   it("sagt in „Kurz gesagt“, dass das Tagebuch nur mit Einwilligung auf den Server geht", () => {
     const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks.join("\n") ?? "";
     assert.ok(summary.includes("Dein Ernährungstagebuch sichert FoodTracker nur mit deiner Einwilligung auf dem Server (B5)"), summary);
