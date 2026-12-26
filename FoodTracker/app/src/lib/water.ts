@@ -15,6 +15,8 @@ export const WATER_MAX_ML = 2000;
 export const DEFAULT_WATER_GOAL_ML = 2000;
 export const WATER_GOAL_MIN_ML = 500;
 export const WATER_GOAL_MAX_ML = 6000;
+/** Im Profil ändert sich das Tagesziel in Schritten zu 250 ml (V5.5 Teil 2). */
+export const WATER_GOAL_STEP_ML = 250;
 
 export type WaterEntry = DiaryEntry & { source: "wasser"; water: number };
 
@@ -43,6 +45,31 @@ export function waterEntry(id: string, date: string, time: string, ml: number): 
 /** Zuletzt eingetragen: neuester Zeitpunkt (`updatedAt`), bei Gleichstand die spätere Uhrzeit, dann die Kennung. */
 const later = (a: WaterEntry, b: WaterEntry) =>
   (a.updatedAt ?? "").localeCompare(b.updatedAt ?? "") || a.time.localeCompare(b.time) || a.id.localeCompare(b.id);
+
+/**
+ * Tagesziel einen Schritt höher (1) bzw. tiefer (-1), von 0,5 bis 6 l. Ein Ziel zwischen den Schritten (etwa von einem
+ * anderen Gerät) rastet auf den nächsten Schritt in diese Richtung ein; am Rand bleibt es, wie es ist.
+ */
+export function stepWaterGoal(goal: number, direction: 1 | -1): number {
+  const step = WATER_GOAL_STEP_ML;
+  const next = direction > 0 ? Math.floor(goal / step) * step + step : Math.ceil(goal / step) * step - step;
+  return Math.min(WATER_GOAL_MAX_ML, Math.max(WATER_GOAL_MIN_ML, next));
+}
+
+/** Liter mit höchstens zwei Nachkommastellen im Format der Sprache: „1,25“ auf Deutsch, „1.25“ auf Englisch. */
+export function formatLiters(ml: number, language: string): string {
+  const liters = ml / 1000;
+  try {
+    return new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(liters);
+  } catch {
+    return String(Math.round(liters * 100) / 100);
+  }
+}
+
+/** Für die Karte auf „Heute“: was bis zum Tagesziel fehlt (nie weniger als nichts) und ob es erreicht ist. */
+export function waterGoalStatus(ml: number, goal: number): { left: number; reached: boolean } {
+  return { left: Math.max(goal - ml, 0), reached: ml >= goal };
+}
 
 /** Getrunkenes eines Tages: Menge, Zahl der Einträge und der zuletzt eingetragene (für „Rückgängig“). */
 export function waterOfDay(entries: readonly DiaryEntry[], date: string): { ml: number; glasses: number; last: WaterEntry | null } {

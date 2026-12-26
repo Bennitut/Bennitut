@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { addEntry, addGlass, emptyDiary, undoGlass } from "../src/lib/diary";
 import type { DiaryEntry } from "../src/lib/types";
 import {
   DEFAULT_GLASS_ML,
   DEFAULT_WATER_GOAL_ML,
   GLASS_CHOICES,
+  WATER_GOAL_STEP_ML,
+  formatLiters,
   isMeal,
   isWater,
   readWaterAmount,
   readWaterGoal,
+  stepWaterGoal,
   waterEntry,
+  waterGoalStatus,
   waterOfDay,
 } from "../src/lib/water";
 
@@ -96,5 +101,74 @@ describe("Wasser trinken – Glasgröße und Tagesziel (V5.5)", () => {
   it("nimmt als Tagesziel ganze Milliliter von 500 bis 6000", () => {
     for (const ml of [500, 1750, 2000, 6000]) assert.equal(readWaterGoal(ml), ml, String(ml));
     for (const broken of [0, 499, 6001, 2000.5, Number.NaN, "2000", null, undefined]) assert.equal(readWaterGoal(broken), null, String(broken));
+  });
+});
+
+describe("Wasser trinken – ein Glas dazu und „Rückgängig“ auf „Heute“ (V5.5 Teil 2)", () => {
+  const at = (iso: string) => new Date(iso);
+
+  it("trägt ein Glas als neuen Eintrag ein, zum Hochladen vorgemerkt", () => {
+    const state = addGlass(emptyDiary(), "w1", DAY, "08:15", 250, at("2026-12-27T07:15:00.000Z"));
+    assert.deepEqual(state.entries, [{ ...waterEntry("w1", DAY, "08:15", 250), updatedAt: "2026-12-27T07:15:00.000Z" }]);
+    assert.deepEqual(state.pending, ["w1"]);
+    assert.equal(waterOfDay(state.entries, DAY).ml, 250);
+  });
+
+  it("nimmt keine Menge außerhalb von 50 bis 2000 ml an – das Tagebuch bleibt, wie es war", () => {
+    const before = addGlass(emptyDiary(), "w1", DAY, "08:15", 250, at("2026-12-27T07:15:00.000Z"));
+    for (const broken of [0, 49, 2001, 250.5, Number.NaN]) assert.equal(addGlass(before, "w2", DAY, "09:00", broken), before, String(broken));
+  });
+
+  it("„Rückgängig“ löscht das zuletzt eingetragene Glas des Tages – mit Löschmarke, damit es beim Abgleich nicht zurückkommt", () => {
+    let state = addEntry(emptyDiary(), meal, at("2026-12-27T03:30:00.000Z"));
+    state = addGlass(state, "w1", DAY, "08:00", 250, at("2026-12-27T07:00:00.000Z"));
+    state = addGlass(state, "w2", DAY, "09:00", 500, at("2026-12-27T08:00:00.000Z"));
+    const undone = undoGlass(state, DAY, at("2026-12-27T08:01:00.000Z"));
+    assert.deepEqual(undone.entries.map((e) => e.id), ["w1", "m1"]);
+    assert.deepEqual(undone.deleted, [{ id: "w2", deletedAt: "2026-12-27T08:01:00.000Z" }]);
+    assert.ok(undone.pending.includes("w2"));
+    assert.equal(waterOfDay(undone.entries, DAY).ml, 250);
+  });
+
+  it("„Rückgängig“ ohne Glas an dem Tag ändert nichts – Mahlzeiten und Gläser anderer Tage bleiben", () => {
+    let state = addEntry(emptyDiary(), meal, at("2026-12-27T03:30:00.000Z"));
+    state = addGlass(state, "gestern", "2026-12-26", "21:00", 250, at("2026-12-26T20:00:00.000Z"));
+    assert.equal(undoGlass(state, DAY), state);
+    assert.equal(undoGlass(emptyDiary(), DAY).entries.length, 0);
+  });
+});
+
+describe("Wasser trinken – Tagesziel und Fortschritt (V5.5 Teil 2)", () => {
+  it("ändert das Tagesziel in Schritten zu 250 ml, von 0,5 bis 6 l", () => {
+    assert.equal(WATER_GOAL_STEP_ML, 250);
+    assert.equal(stepWaterGoal(2000, 1), 2250);
+    assert.equal(stepWaterGoal(2000, -1), 1750);
+    assert.equal(stepWaterGoal(6000, 1), 6000);
+    assert.equal(stepWaterGoal(500, -1), 500);
+    assert.equal(stepWaterGoal(5900, 1), 6000);
+    assert.equal(stepWaterGoal(600, -1), 500);
+  });
+
+  it("rastet ein Ziel außerhalb der Schritte (etwa von einem anderen Gerät) auf den nächsten Schritt ein", () => {
+    assert.equal(stepWaterGoal(1800, 1), 2000);
+    assert.equal(stepWaterGoal(1800, -1), 1750);
+    assert.equal(stepWaterGoal(2010, -1), 2000);
+  });
+
+  it("zeigt Liter mit höchstens zwei Nachkommastellen im Format der Sprache", () => {
+    assert.equal(formatLiters(1250, "de"), "1,25");
+    assert.equal(formatLiters(2000, "de"), "2");
+    assert.equal(formatLiters(500, "de"), "0,5");
+    assert.equal(formatLiters(330, "de"), "0,33");
+    assert.equal(formatLiters(0, "de"), "0");
+    assert.equal(formatLiters(1250, "en"), "1.25");
+    for (const language of ["fr", "it", "es"]) assert.equal(formatLiters(1750, language), "1,75", language);
+  });
+
+  it("sagt, was bis zum Tagesziel fehlt (nie weniger als nichts) und ob es erreicht ist", () => {
+    assert.deepEqual(waterGoalStatus(0, 2000), { left: 2000, reached: false });
+    assert.deepEqual(waterGoalStatus(1250, 2000), { left: 750, reached: false });
+    assert.deepEqual(waterGoalStatus(2000, 2000), { left: 0, reached: true });
+    assert.deepEqual(waterGoalStatus(2600, 2000), { left: 0, reached: true });
   });
 });

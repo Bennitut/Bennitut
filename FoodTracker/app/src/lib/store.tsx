@@ -34,7 +34,7 @@ import { applyDayEdit, type DayEdit, type DayEditRefusal, type DayEditResult } f
 import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, withPastDaysKept, type DataKind, type DataSync } from "./dataSync";
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
-import { addEntry, emptyDiary, loadDiary, pendingUploads, removeEntry, saveDiary, syncDiary, type DiaryState } from "./diary";
+import { addEntry, addGlass, emptyDiary, loadDiary, pendingUploads, removeEntry, saveDiary, syncDiary, undoGlass, type DiaryState } from "./diary";
 import {
   DEFAULT_DIARY_BACKUP,
   DIARY_CONSENT_VERSION,
@@ -449,6 +449,13 @@ interface Store extends PersistedState {
   userRecipes: Recipe[];
   addDiaryEntry: (entry: Omit<MealEntry, "id" | "date" | "time">) => void;
   removeDiaryEntry: (id: string) => void;
+  /**
+   * Ein Glas Wasser für heute mit so vielen ml (Karte auf „Heute“, V5.5 Teil 2): ein Eintrag im Tagebuch wie jede
+   * Mahlzeit, gesichert und abgeglichen mit dem Tagebuch (lib/water.ts). Eine Menge außerhalb von 50 bis 2000 ml zählt nicht.
+   */
+  drinkWater: (ml: number) => void;
+  /** „Rückgängig“: nimmt das zuletzt eingetragene Glas von heute zurück, auch eines von einem anderen Gerät. */
+  undoWater: () => void;
   addPantryItems: (items: PantryItem[]) => void;
   /** Setzt die Gesamtmenge einer Zutat im Vorrat (0 = entfernen). */
   setPantryAmount: (ingredientId: string, amount: number) => void;
@@ -1154,6 +1161,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setDiary((d) => addEntry(d, added));
       },
       removeDiaryEntry: (id) => setDiary((d) => removeEntry(d, id)),
+      drinkWater: (ml) => {
+        const id = newId();
+        const date = today();
+        const time = nowTime();
+        setDiary((d) => addGlass(d, id, date, time, ml));
+      },
+      // Am aktuellen Stand rechnen: Bei schnellen Tipps nimmt jeder ein anderes Glas zurück.
+      undoWater: () => setDiary((d) => undoGlass(d, today())),
       importDiary: (text) => {
         const result = importDiaryJson(diary, text);
         if (!result.ok) return result;

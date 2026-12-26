@@ -136,6 +136,7 @@ export function Chip({
   onPress,
   disabled,
   accessibilityLabel,
+  expanded,
 }: {
   label: string;
   selected?: boolean;
@@ -143,8 +144,11 @@ export function Chip({
   disabled?: boolean;
   /** Für Screenreader, wenn die Beschriftung allein nicht reicht (z. B. „👥 6“ → „Personen: 6 – ändern“). */
   accessibilityLabel?: string;
+  /** Der Chip klappt etwas auf (z. B. „🥛 Glasgröße“): Screenreader hören „aufgeklappt“ bzw. „zugeklappt“ statt „gewählt“. */
+  expanded?: boolean;
 }) {
   const { colors, styles } = useAppTheme();
+  const toggle = expanded === undefined;
   return (
     <Pressable
       accessibilityRole="button"
@@ -152,8 +156,9 @@ export function Chip({
       // Zustand für Screenreader. react-native-web 0.21 übergeht accessibilityState, und aria-selected gibt es für
       // Schaltflächen im Browser nicht – dort heißt es „gedrückt“ (aria-pressed). In der App „ausgewählt“.
       // aria-disabled setzt Pressable im Browser selbst.
-      aria-pressed={Platform.OS === "web" ? selected : undefined}
-      aria-selected={Platform.OS === "web" ? undefined : selected}
+      aria-pressed={Platform.OS === "web" && toggle ? selected : undefined}
+      aria-selected={Platform.OS === "web" || !toggle ? undefined : selected}
+      aria-expanded={expanded}
       aria-disabled={Platform.OS === "web" ? undefined : !!disabled}
       onPress={onPress}
       disabled={disabled}
@@ -219,11 +224,14 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-/** Fortschritt; `light` auf der Hauptkarte (HeroCard). */
-export function ProgressBar({ value, max, light = false }: { value: number; max: number; light?: boolean }) {
+/**
+ * Fortschritt; `light` auf der Hauptkarte (HeroCard). `color`: eigene Farbe aus dem Schema, die auch über dem Ziel bleibt
+ * (Wasser: mehr ist kein Zuviel wie bei den Kalorien).
+ */
+export function ProgressBar({ value, max, light = false, color }: { value: number; max: number; light?: boolean; color?: string }) {
   const { colors, styles } = useAppTheme();
   const ratio = Math.min(value / Math.max(max, 1), 1);
-  const fill = light ? colors.onHero : value > max ? colors.accent : colors.primary;
+  const fill = color ?? (light ? colors.onHero : value > max ? colors.accent : colors.primary);
   return (
     <View style={[styles.progressTrack, light && { backgroundColor: colors.heroTrack }]}>
       <View style={[styles.progressFill, { width: `${ratio * 100}%`, backgroundColor: fill }]} />

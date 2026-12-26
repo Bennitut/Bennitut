@@ -10,7 +10,7 @@
 // - Auch jedes Glas Wasser ist ein Eintrag (`source: "wasser"`, lib/water.ts). Ältere Server kennen Wasser nicht: Die
 //   App schickt nur, was der Server laut seiner letzten Antwort annimmt (`sources`); der Rest wartet auf dem Gerät.
 import { DIARY_SOURCES, type DiaryEntry, type DiarySource } from "./types";
-import { readWaterAmount } from "./water";
+import { readWaterAmount, waterEntry, waterOfDay } from "./water";
 
 /** Gelöschter Eintrag. */
 export interface DiaryTombstone {
@@ -165,6 +165,24 @@ export function removeEntry(state: DiaryState, id: string, now = new Date()): Di
     deleted: [...state.deleted.filter((d) => d.id !== id), { id, deletedAt: now.toISOString() }],
     pending: [...state.pending.filter((p) => p !== id), id],
   };
+}
+
+/**
+ * Ein Glas Wasser (V5.5 Teil 2, Knopf auf „Heute“): ein Eintrag wie jede Mahlzeit. Eine Menge außerhalb von 50 bis
+ * 2000 ml ändert nichts.
+ */
+export function addGlass(state: DiaryState, id: string, date: string, time: string, ml: number, now = new Date()): DiaryState {
+  const amount = readWaterAmount(ml);
+  return amount === null ? state : addEntry(state, waterEntry(id, date, time, amount), now);
+}
+
+/**
+ * „Rückgängig“ auf „Heute“: löscht das zuletzt eingetragene Glas des Tages wie jeden Eintrag – mit Löschmarke, damit es
+ * beim Abgleich nicht zurückkommt. Ohne Glas an dem Tag bleibt alles, wie es war.
+ */
+export function undoGlass(state: DiaryState, date: string, now = new Date()): DiaryState {
+  const { last } = waterOfDay(state.entries, date);
+  return last ? removeEntry(state, last.id, now) : state;
 }
 
 /** Neuere Fassung gewinnt; bei Gleichstand gewinnt das Löschen, sonst bleibt, was da ist. */

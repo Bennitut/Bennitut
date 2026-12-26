@@ -2986,6 +2986,131 @@ async function main() {
     failures.push(`Einkaufsliste nach Laden sortieren: ${e.message.split("\n")[0]}`);
   }
 
+  // Wasser trinken (V5.5 Teil 2): die Karte „Wasser“ auf „Heute“. „＋ 250 ml“ trägt je ein Glas ins Tagebuch ein (eigener
+  // Speicher, mit Menge), „↩️ Rückgängig“ ist ohne Glas gesperrt und nimmt sonst das zuletzt eingetragene zurück
+  // (Löschmarke); die Glasgröße klappt auf, wird gewählt und gemerkt; ab dem Ziel „✓ Tagesziel erreicht“; alles bleibt nach
+  // dem Neuladen. Im Profil das Tagesziel in Schritten zu 250 ml (bei 0,5 l „－“ gesperrt) samt Richtwert der DGE, „Heute“
+  // rechnet mit dem neuen Ziel. Hell und dunkel ohne Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("smoke/waterSeeded")) return;
+      localStorage.setItem("smoke/waterSeeded", "1");
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({ deviceId: "smoke-device-water", settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1 } }),
+      );
+    });
+    const p = await ctx.newPage();
+    watch(p, "Wasser trinken");
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    const expectAmount = async (want, what) => {
+      await p.getByText(want, { exact: true }).waitFor({ timeout: 5_000 }).catch(() => {});
+      const got = await p.getByText(/^[\d,]+ von [\d,]+ l$/).textContent();
+      if (got !== want) throw new Error(`${what}: „${got}“ statt „${want}“`);
+    };
+    /** Gläser im Speicher des Tagebuchs (die Menge steht am Ende der Zeile), Zahl der Löschmarken und die Einstellungen. */
+    const stored = () =>
+      p.evaluate(() => {
+        const meta = JSON.parse(localStorage.getItem("foodtracker/diary/v1") ?? "{}");
+        const rows = (meta.years ?? []).flatMap((year) => JSON.parse(localStorage.getItem(`foodtracker/diary/v1/${year}`) ?? "[]"));
+        const { waterGlassMl, waterGoalMl } = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings ?? {};
+        return { glasses: rows.filter((row) => row[8] === "wasser").map((row) => row[10]).join(" "), deleted: (meta.deleted ?? []).length, waterGlassMl, waterGoalMl };
+      });
+    const scan = async (what) => {
+      for (const scheme of ["dark", "light"]) {
+        await p.emulateMedia({ colorScheme: scheme });
+        await p.waitForTimeout(400);
+        for (const low of (await p.evaluate(contrastScan)).low) failures.push(`${what} ${scheme}: Kontrast ${low}`);
+      }
+    };
+
+    await p.goto(site + "/", { waitUntil: "networkidle" });
+    await p.getByText("Wasser", { exact: true }).waitFor({ timeout: 10_000 });
+    await expectAmount("0 von 2 l", "Ohne Glas");
+    await p.getByText("Noch 2 l bis zum Tagesziel.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (!(await button("↩️ Rückgängig").isDisabled())) throw new Error("„Rückgängig“ ohne Glas nicht gesperrt");
+
+    // Zwei Gläser, dann „Rückgängig“: Es bleibt eines, das andere bekommt eine Löschmarke.
+    const add = button("Ein Glas Wasser mit 250 ml eintragen");
+    await add.click();
+    await add.click();
+    await expectAmount("0,5 von 2 l", "Nach zwei Gläsern");
+    await p.getByText("Noch 1,5 l bis zum Tagesziel.", { exact: true }).waitFor({ timeout: 5_000 });
+    await button("Letztes Glas zurücknehmen (250 ml)").click();
+    await expectAmount("0,25 von 2 l", "Nach „Rückgängig“");
+
+    // Glasgröße: klappt auf (250 ml gewählt), „500 ml“ wählt und klappt zu; der Knopf gibt danach 500 ml dazu.
+    await button("Glasgröße ändern, jetzt 250 ml").click();
+    await p.getByText("So viel kommt mit einem Tipp dazu.", { exact: true }).waitFor({ timeout: 5_000 });
+    if ((await button("Glasgröße ändern, jetzt 250 ml").getAttribute("aria-expanded")) !== "true") throw new Error("„Glasgröße“ meldet nicht „aufgeklappt“");
+    const sizes = (await p.getByRole("button", { name: /^\d+ ml$/ }).allTextContents()).join(" ");
+    if (sizes !== "200 ml 250 ml 300 ml 330 ml 500 ml 750 ml 1000 ml") throw new Error(`Glasgrößen „${sizes}“`);
+    if ((await button("250 ml").getAttribute("aria-pressed")) !== "true") throw new Error("„250 ml“ meldet sich nicht als gewählt");
+    await scan("Wasser mit offener Glasgröße");
+    if (screens) {
+      await p.getByText("Wasser", { exact: true }).scrollIntoViewIfNeeded();
+      await p.screenshot({ path: path.join(screens, "48-wasser-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    await button("500 ml").click();
+    await p.getByText("So viel kommt mit einem Tipp dazu.", { exact: true }).waitFor({ state: "hidden", timeout: 5_000 });
+    if ((await button("Glasgröße ändern, jetzt 500 ml").getAttribute("aria-expanded")) !== "false") throw new Error("„Glasgröße“ meldet nach der Wahl nicht „zugeklappt“");
+    await button("Ein Glas Wasser mit 500 ml eintragen").click();
+    await expectAmount("0,75 von 2 l", "Nach einem Glas mit 500 ml");
+
+    // Neuladen: Gläser und Glasgröße bleiben; im Speicher zwei Gläser und eine Löschmarke.
+    await p.reload({ waitUntil: "networkidle" });
+    await expectAmount("0,75 von 2 l", "Nach dem Neuladen");
+    await button("Ein Glas Wasser mit 500 ml eintragen").waitFor({ timeout: 5_000 });
+    const afterReload = await stored();
+    if (afterReload.glasses !== "250 500" || afterReload.deleted !== 1 || afterReload.waterGlassMl !== 500) throw new Error(`Im Speicher nach dem Neuladen: ${JSON.stringify(afterReload)}`);
+
+    // Über das Ziel: 0,75 + 3 × 0,5 = 2,25 l – „✓ Tagesziel erreicht“ statt „Noch … l“.
+    for (let i = 0; i < 3; i++) await button("Ein Glas Wasser mit 500 ml eintragen").click();
+    await expectAmount("2,25 von 2 l", "Über dem Ziel");
+    await p.getByText("✓ Tagesziel erreicht", { exact: true }).waitFor({ timeout: 5_000 });
+    if (await p.getByText(/^Noch .* bis zum Tagesziel\.$/).count()) throw new Error("„Noch … bis zum Tagesziel“ über dem Ziel");
+    await scan("Wasser mit erreichtem Ziel");
+
+    // Profil: Tagesziel 2 l mit Richtwert und Quelle; „＋“ zweimal → 2,5 l, „－“ bis 0,5 l, dort gesperrt; dann 1,5 l.
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText("Tagesziel: 2 l", { exact: true }).waitFor({ timeout: 10_000 });
+    await p.getByText(/^Richtwert: Die Deutsche Gesellschaft für Ernährung \(DGE\) empfiehlt rund 1,5 l Getränke am Tag, an heißen Tagen und nach dem Sport mehr\. Wer wegen einer Erkrankung weniger trinken soll, folgt der ärztlichen Vorgabe\.$/).waitFor({ timeout: 5_000 });
+    const less = button("Tagesziel um 250 ml senken");
+    const more = button("Tagesziel um 250 ml erhöhen");
+    await more.click();
+    await more.click();
+    await p.getByText("Tagesziel: 2,5 l", { exact: true }).waitFor({ timeout: 5_000 });
+    for (let i = 0; i < 8; i++) await less.click();
+    await p.getByText("Tagesziel: 0,5 l", { exact: true }).waitFor({ timeout: 5_000 });
+    if (!(await less.isDisabled()) || (await more.isDisabled())) throw new Error("Bei 0,5 l ist „－“ nicht gesperrt oder „＋“ gesperrt");
+    for (let i = 0; i < 4; i++) await more.click();
+    await p.getByText("Tagesziel: 1,5 l", { exact: true }).waitFor({ timeout: 5_000 });
+    // Die ganze Karte samt Richtwert in die Mitte holen.
+    await p.getByText("Tagesziel: 1,5 l", { exact: true }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await scan("Tagesziel im Profil");
+    if (screens) {
+      await p.emulateMedia({ colorScheme: "dark" });
+      await p.waitForTimeout(400);
+      await p.screenshot({ path: path.join(screens, "49-wasser-ziel-dunkel.jpg"), type: "jpeg", quality: 75 });
+      await p.emulateMedia({ colorScheme: "light" });
+    }
+
+    // „Heute“ rechnet mit dem neuen Ziel, auch nach dem Neuladen.
+    await p.goto(site + "/", { waitUntil: "networkidle" });
+    await expectAmount("2,25 von 1,5 l", "Mit dem Ziel aus dem Profil");
+    const saved = await stored();
+    if (saved.glasses !== "250 500 500 500 500" || saved.deleted !== 1 || saved.waterGoalMl !== 1500) throw new Error(`Im Speicher am Ende: ${JSON.stringify(saved)}`);
+    await ctx.close();
+    console.log(
+      "Wasser trinken: Karte auf „Heute“ – „Rückgängig“ ohne Glas gesperrt, zwei Gläser und „Rückgängig“ (Löschmarke), Glasgröße 500 ml gewählt und gemerkt, Neuladen behält alles, „✓ Tagesziel erreicht“ über dem Ziel; Tagesziel im Profil mit Richtwert der DGE in Schritten zu 250 ml, bei 0,5 l gesperrt, „Heute“ rechnet mit 1,5 l; Kontrast hell und dunkel.",
+    );
+  } catch (e) {
+    failures.push(`Wasser trinken: ${e.message.split("\n")[0]}`);
+  }
+
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“
   // bzw. blenden das Eingabefeld aus, statt „Keine Verbindung zum Server.“ zu melden.
   try {
