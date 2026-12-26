@@ -7,7 +7,10 @@
 // - Bei zwei Fassungen desselben Eintrags gewinnt die neuere (`updatedAt`), bei Gleichstand das Löschen.
 // - Das Tagebuch liegt nicht mehr im übrigen Zustand der App, sondern unter eigenen Schlüsseln (ein Teil pro Jahr),
 //   damit es auch dann gespeichert wird, wenn Plan, Fotos und importierte Rezepte den Speicher füllen.
-import type { DiaryEntry } from "./types";
+// - Auch jedes Glas Wasser ist ein Eintrag (`source: "wasser"`, lib/water.ts). Ältere Server kennen Wasser nicht: Die
+//   App schickt nur, was der Server laut seiner letzten Antwort annimmt (`sources`); der Rest wartet auf dem Gerät.
+import { DIARY_SOURCES, type DiaryEntry, type DiarySource } from "./types";
+import { readWaterAmount, waterEntry, waterOfDay } from "./water";
 
 /** Gelöschter Eintrag. */
 export interface DiaryTombstone {
@@ -26,6 +29,11 @@ export interface DiarySyncMark {
    * keine (ältere Fassung). Fehlt sie (Marke aus der Zeit davor), gleicht die App einmal von vorn ab.
    */
   db?: string | null;
+  /**
+   * Quellen, die der Server laut seiner letzten Antwort annimmt (seit Wasser, V5.5); fehlt die Angabe, nimmt er nur
+   * Foto, Plan und von Hand an (ältere Server) – Gläser Wasser warten dann auf dem Gerät.
+   */
+  sources?: string[];
 }
 
 export interface DiaryState {
@@ -68,11 +76,14 @@ export interface DiarySyncResponse {
    * übernommen, die App gleicht von vorn ab.
    */
   reset?: boolean;
+  /** Quellen, die der Server annimmt (z. B. mit „wasser“); ältere Server nennen keine. */
+  sources?: string[];
 }
 
 export const emptyDiary = (): DiaryState => ({ entries: [], deleted: [], pending: [], sync: null });
 
-const SOURCES: DiaryEntry["source"][] = ["foto", "plan", "manuell"];
+/** Quellen, die jeder Server annimmt – auch einer, der keine nennt. */
+export const BASE_SOURCES: readonly DiarySource[] = ["foto", "plan", "manuell"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 
@@ -91,25 +102,33 @@ function legacyUpdatedAt(date: string, time: string): string {
   return isoTime(`${date}T${time}:00`) ?? new Date(0).toISOString();
 }
 
-/** Prüft einen Eintrag aus Speicher, Server oder Sicherungsdatei; null, wenn er unbrauchbar ist. */
+/**
+ * Prüft einen Eintrag aus Speicher, Server oder Sicherungsdatei; null, wenn er unbrauchbar ist. Ein Glas Wasser braucht
+ * seine Menge und hat keine Nährwerte; bei Mahlzeiten fällt eine Menge weg.
+ */
 export function normalizeEntry(raw: unknown): DiaryEntry | null {
   if (!raw || typeof raw !== "object") return null;
   const e = raw as Record<string, unknown>;
   const n = (e.nutrients && typeof e.nutrients === "object" ? e.nutrients : {}) as Record<string, unknown>;
   if (typeof e.id !== "string" || e.id.length === 0 || e.id.length > 100) return null;
   if (typeof e.date !== "string" || !DATE.test(e.date)) return null;
-  const kcal = amount(n.kcal);
-  if (kcal === null) return null;
+  const source = DIARY_SOURCES.includes(e.source as DiarySource) ? (e.source as DiarySource) : "manuell";
   const time = typeof e.time === "string" && TIME.test(e.time) ? e.time : "12:00";
-  return {
+  const base = {
     id: e.id,
     date: e.date,
     time,
     title: typeof e.title === "string" ? e.title.slice(0, 300) : "",
-    nutrients: { kcal, protein: amount(n.protein) ?? 0, carbs: amount(n.carbs) ?? 0, fat: amount(n.fat) ?? 0 },
-    source: SOURCES.includes(e.source as DiaryEntry["source"]) ? (e.source as DiaryEntry["source"]) : "manuell",
-    updatedAt: isoTime(e.updatedAt) ?? legacyUpdatedAt(e.date, time),
   };
+  const updatedAt = isoTime(e.updatedAt) ?? legacyUpdatedAt(e.date, time);
+  if (source === "wasser") {
+    const water = readWaterAmount(e.water);
+    if (water === null) return null;
+    return { ...base, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 }, source, water, updatedAt };
+  }
+  const kcal = amount(n.kcal);
+  if (kcal === null) return null;
+  return { ...base, nutrients: { kcal, protein: amount(n.protein) ?? 0, carbs: amount(n.carbs) ?? 0, fat: amount(n.fat) ?? 0 }, source, updatedAt };
 }
 
 /** Prüft einen Datensatz vom Server oder aus einer Datei; null, wenn er unbrauchbar ist. */
@@ -146,6 +165,24 @@ export function removeEntry(state: DiaryState, id: string, now = new Date()): Di
     deleted: [...state.deleted.filter((d) => d.id !== id), { id, deletedAt: now.toISOString() }],
     pending: [...state.pending.filter((p) => p !== id), id],
   };
+}
+
+/**
+ * Ein Glas Wasser (V5.5 Teil 2, Knopf auf „Heute“): ein Eintrag wie jede Mahlzeit. Eine Menge außerhalb von 50 bis
+ * 2000 ml ändert nichts.
+ */
+export function addGlass(state: DiaryState, id: string, date: string, time: string, ml: number, now = new Date()): DiaryState {
+  const amount = readWaterAmount(ml);
+  return amount === null ? state : addEntry(state, waterEntry(id, date, time, amount), now);
+}
+
+/**
+ * „Rückgängig“ auf „Heute“: löscht das zuletzt eingetragene Glas des Tages wie jeden Eintrag – mit Löschmarke, damit es
+ * beim Abgleich nicht zurückkommt. Ohne Glas an dem Tag bleibt alles, wie es war.
+ */
+export function undoGlass(state: DiaryState, date: string, now = new Date()): DiaryState {
+  const { last } = waterOfDay(state.entries, date);
+  return last ? removeEntry(state, last.id, now) : state;
 }
 
 /** Neuere Fassung gewinnt; bei Gleichstand gewinnt das Löschen, sonst bleibt, was da ist. */
@@ -224,6 +261,36 @@ export class SyncResetError extends Error {
   }
 }
 
+/** Quellen aus der Antwort bzw. Marke: nur kurze Texte; keine Liste = der Server nennt keine (ältere Fassung). */
+function readSources(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return raw.filter((s): s is string => typeof s === "string" && s.length > 0 && s.length <= 40).slice(0, 50);
+}
+
+/** Was der Server annimmt: die Quellen, die er nennt, und immer die, die jeder Server kennt. */
+const acceptedBy = (sources: readonly string[] | undefined) => new Set<string>([...BASE_SOURCES, ...(sources ?? [])]);
+/** Löschmarken nimmt jeder Server an; Einträge nur mit einer Quelle, die er kennt. */
+const sendable = (record: DiaryRecord, accepted: ReadonlySet<string>) => record.entry === null || accepted.has(record.entry.source);
+/** Ein Server lehnt die Anfrage als ungültig ab (400 „invalid_request“) – etwa eine ältere Fassung wegen Wasser. */
+const isRejection = (error: unknown) => typeof error === "object" && error !== null && (error as { code?: unknown }).code === "invalid_request";
+
+/**
+ * Offene Änderungen: was beim nächsten Abgleich hochgeht (`send`) und was wartet, weil der Server die Quelle laut
+ * seiner letzten Antwort nicht annimmt (`waiting`, z. B. Wasser bei einem älteren Server). Nur `send` stößt einen
+ * Abgleich an – sonst finge er immer wieder an.
+ */
+export function pendingUploads(state: DiaryState): { send: string[]; waiting: string[] } {
+  const accepted = acceptedBy(state.sync?.sources);
+  const entries = new Map(state.entries.map((e) => [e.id, e]));
+  const send: string[] = [];
+  const waiting: string[] = [];
+  for (const id of state.pending) {
+    const entry = entries.get(id);
+    (entry && !accepted.has(entry.source) ? waiting : send).push(id);
+  }
+  return { send, waiting };
+}
+
 /**
  * Gleicht das Tagebuch mit dem Server ab: lädt Neues, Geändertes und Gelöschtes hoch und holt, was die App noch nicht
  * kennt. Ist der Besitzer neu (erster Abgleich, An- oder Abmelden), geht alles hoch und alles kommt zurück – so landet
@@ -231,6 +298,11 @@ export class SyncResetError extends Error {
  * beim letzten Abgleich (umgezogen, andere Adresse – er sagt dann `reset`) oder die Marke noch ohne Kennung der
  * Datenbank ist. Liefert eine Funktion, die das Ergebnis in den dann aktuellen Stand einarbeitet (in der Zwischenzeit
  * Geändertes bleibt erhalten und wird beim nächsten Mal geschickt).
+ *
+ * Wasser (V5.5) geht nur an einen Server, der es laut seiner Antwort annimmt (`sources`): Ohne Wissen darüber (erster
+ * Abgleich, von vorn) geht es nach der ersten Antwort hinterher; ein älterer Server bekommt es nicht, es bleibt offen.
+ * Lehnt ein Server Wasser ab, obwohl die Marke es ihm zutraute (wieder eine ältere Fassung), gleicht die App einmal ohne
+ * ab.
  */
 export async function syncDiary(
   state: DiaryState,
@@ -240,16 +312,41 @@ export async function syncDiary(
 ): Promise<(current: DiaryState) => DiaryState> {
   let fresh = state.sync?.owner !== owner || state.sync.db === undefined;
   let since = fresh ? 0 : (state.sync?.rev ?? 0);
+  /** Quellen, die der Server annimmt – von vorn erst nach seiner ersten Antwort bekannt. */
+  let sources = fresh ? undefined : state.sync?.sources;
+  let accepted = acceptedBy(sources);
   let queue = fresh ? recordsFor(state) : recordsFor(state, state.pending);
+  /** Was dieser Server (noch) nicht annimmt; geht mit, sobald er es nennt, sonst bleibt es offen. */
+  let held: DiaryRecord[] = [];
+  const sortOut = () => {
+    const all = [...queue, ...held];
+    queue = all.filter((r) => sendable(r, accepted));
+    held = all.filter((r) => !sendable(r, accepted));
+  };
+  sortOut();
   /** Datenbank, zu der `since` gehört (null: unbekannt bzw. ein Server ohne Kennung) – der Server prüft sie. */
   let database = fresh ? null : (state.sync?.db ?? null);
   const sent: DiaryRecord[] = [];
   const received: DiaryRecord[] = [];
   let serverOwner = owner;
   let reset = false;
+  let refused = false;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const chunk = queue.splice(0, UPLOAD_CHUNK);
-    const response = await call({ ...(database ? { database } : {}), since, changes: chunk });
+    let response: DiarySyncResponse;
+    try {
+      response = await call({ ...(database ? { database } : {}), since, changes: chunk });
+    } catch (e) {
+      // Ein Server, der eine Quelle doch nicht annimmt (wieder eine ältere Fassung): einmal ohne sie.
+      const unknown = chunk.filter((r) => !sendable(r, acceptedBy(undefined)));
+      if (refused || unknown.length === 0 || !isRejection(e)) throw e;
+      refused = true;
+      sources = undefined;
+      accepted = acceptedBy(sources);
+      queue = [...chunk, ...queue];
+      sortOut();
+      continue;
+    }
     if (response.reset === true) {
       // Andere Datenbank: Der Server hat nichts übernommen – von vorn, alles hoch und alles zurück (nur einmal).
       if (reset || typeof response.database !== "string" || !response.database) throw new SyncResetError();
@@ -257,12 +354,20 @@ export async function syncDiary(
       fresh = true;
       since = 0;
       database = response.database;
+      sources = readSources(response.sources);
+      accepted = acceptedBy(sources);
       queue = recordsFor(state);
+      held = [];
+      sortOut();
       sent.length = 0;
       received.length = 0;
       continue;
     }
     database = typeof response.database === "string" && response.database ? response.database : null;
+    // Was der Server annimmt, sagt jede Antwort neu: Kennt er Wasser, geht es gleich mit; sonst wartet es.
+    sources = readSources(response.sources);
+    accepted = acceptedBy(sources);
+    sortOut();
     sent.push(...chunk);
     received.push(...response.changes.map(normalizeRecord).filter((r): r is DiaryRecord => r !== null));
     if (typeof response.rev === "number" && Number.isInteger(response.rev) && response.rev >= 0) since = response.rev;
@@ -270,17 +375,22 @@ export async function syncDiary(
     if (queue.length === 0 && !response.more) break;
   }
   const complete = queue.length === 0;
+  const waiting = held.map((r) => r.id);
   return (current) => {
     const merged = mergeRecords(current, received, { fromServer: true }).state;
     // Hochgeladenes ist erledigt, sofern es seitdem nicht noch einmal geändert wurde.
     const latest = new Map(recordsFor(merged, sent.map((r) => r.id)).map((r) => [r.id, r.updatedAt]));
     const done = new Set(sent.filter((r) => latest.get(r.id) === r.updatedAt).map((r) => r.id));
     const known = new Set([...merged.entries.map((e) => e.id), ...merged.deleted.map((d) => d.id)]);
+    // Was dieser Server nicht angenommen hat, bleibt offen – auch nach einem Abgleich von vorn, bei dem es nicht offen war.
+    const pending = [...new Set([...merged.pending.filter((id) => !done.has(id)), ...waiting])].filter((id) => known.has(id));
+    const mark: DiarySyncMark = { owner: serverOwner, rev: since, at: now().toISOString(), db: database };
+    if (sources) mark.sources = sources;
     return {
       ...merged,
-      pending: merged.pending.filter((id) => !done.has(id) && known.has(id)),
+      pending,
       // Nicht alles hochgeladen (sehr viele Einträge): beim nächsten Mal mit dem Rest weitermachen.
-      sync: complete || !fresh ? { owner: serverOwner, rev: since, at: now().toISOString(), db: database } : current.sync,
+      sync: complete || !fresh ? mark : current.sync,
     };
   };
 }
@@ -306,26 +416,29 @@ interface DiaryMeta {
   sync: DiarySyncMark | null;
 }
 
-/** Eintrag in Kurzform (etwa halb so lang wie als Objekt). */
-type Row = [string, string, string, string, number, number, number, number, string, string];
+/** Eintrag in Kurzform (etwa halb so lang wie als Objekt); ein Glas Wasser hat am Ende seine Menge. */
+type Row = [string, string, string, string, number, number, number, number, string, string] | [string, string, string, string, number, number, number, number, string, string, number];
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
-const toRow = (e: DiaryEntry): Row => [
-  e.id,
-  e.date,
-  e.time,
-  e.title,
-  round1(e.nutrients.kcal),
-  round1(e.nutrients.protein),
-  round1(e.nutrients.carbs),
-  round1(e.nutrients.fat),
-  e.source,
-  e.updatedAt ?? "",
-];
+const toRow = (e: DiaryEntry): Row => {
+  const row: Row = [
+    e.id,
+    e.date,
+    e.time,
+    e.title,
+    round1(e.nutrients.kcal),
+    round1(e.nutrients.protein),
+    round1(e.nutrients.carbs),
+    round1(e.nutrients.fat),
+    e.source,
+    e.updatedAt ?? "",
+  ];
+  return e.source === "wasser" && e.water !== undefined ? [...row, e.water] : row;
+};
 const fromRow = (row: unknown): DiaryEntry | null => {
   if (!Array.isArray(row)) return null;
-  const [id, date, time, title, kcal, protein, carbs, fat, source, updatedAt] = row as unknown[];
-  return normalizeEntry({ id, date, time, title, nutrients: { kcal, protein, carbs, fat }, source, updatedAt });
+  const [id, date, time, title, kcal, protein, carbs, fat, source, updatedAt, water] = row as unknown[];
+  return normalizeEntry({ id, date, time, title, nutrients: { kcal, protein, carbs, fat }, source, updatedAt, water });
 };
 
 /** Alle Schlüssel mit ihrem Inhalt; Jahre ohne Einträge bekommen einen leeren Teil, damit nichts Altes stehen bleibt. */
@@ -371,6 +484,8 @@ export function readSyncMark(raw: unknown): DiarySyncMark | null {
   if (typeof m.owner !== "string" || !Number.isInteger(m.rev) || (m.rev as number) < 0) return null;
   const mark: DiarySyncMark = { owner: m.owner, rev: m.rev as number, at: typeof m.at === "string" ? m.at : "" };
   if (typeof m.db === "string" || m.db === null) mark.db = m.db;
+  const sources = readSources(m.sources);
+  if (sources) mark.sources = sources;
   return mark;
 }
 

@@ -27,6 +27,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Einkaufsliste** | Je Woche des Plans, nach Bereichen (Gemüse, Obst, Milchprodukte & Eier …) in der Reihenfolge des eigenen Ladens: „🏪 Reihenfolge im Laden“ verschiebt die Bereiche mit Pfeilen nach oben und unten, die Liste folgt gleich – gespeichert und mit Konto auf allen Geräten gleich; „Standardreihenfolge“ (frisch zuerst, Vorratsschrank zuletzt) fragt vorher nach. Mehrere Läden mit eigener Reihenfolge: je Laden ein Chip über der Liste, „＋ Laden“ mit Namen, Umbenennen und Löschen mit Rückfrage (der letzte bleibt); der gewählte Laden gilt mit Konto auf allen Geräten. Abgehaktes rutscht in seinem Bereich nach unten, ein ganz abgehakter Bereich ans Ende – oben steht immer, was noch fehlt. |
 | **Lieferdienst** | Vorbereitet, aber noch ohne echten Anbieter (dafür braucht es einen Partnervertrag): „Liefern lassen“ unter der Einkaufsliste erscheint nur, wenn der Server einen Anbieter nennt. Zum Testen gibt es den Demo-Lieferdienst mit `DELIVERY_DEMO=1` in `server/.env` – er bestellt die Einkaufsliste mit einem Tipp nur zum Schein, die „gelieferte“ Ware landet im Vorrat. |
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
+| **Wasser** | Karte „💧 Wasser“ auf „Heute“: Ein Tipp gibt ein Glas dazu, „↩️ Rückgängig“ nimmt das zuletzt eingetragene von heute zurück, der Balken zeigt den Weg zum Tagesziel („1,25 von 2 l“). Die Glasgröße (200 ml bis 1 l, Standard 250 ml) klappt in der Karte auf, das Tagesziel (0,5 bis 6 l in Schritten zu 250 ml, Standard 2 l) steht unter 👤 Profil → 💧 Wasser mit dem Richtwert der DGE; beides gilt mit Konto auf allen Geräten. Jedes Glas ist ein Eintrag im Tagebuch – für immer gespeichert und mit der Sicherung des Tagebuchs gesichert. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
 | **Darstellung** | Hell, dunkel oder wie das Gerät (Standard), unter 👤 Profil → 🌓 Darstellung. „Automatisch“ folgt dem iPhone, Android-Handy oder Browser und wechselt mit, sobald es sich umstellt; „Hell“ und „Dunkel“ gelten unabhängig davon – am Handy auch für Tastatur und Systemdialoge, im Browser auch für die Farbe der Browserleiste. Mit Konto gilt die Wahl auf allen eigenen Geräten. Schrift erreicht in beiden Farbschemata mindestens 4,5 : 1 Kontrast (WCAG AA). |
 | **Kontakt** | Unter 👤 Profil → ✉️ Kontakt (auch unter „Impressum & Datenschutz“): Thema, Nachricht, freiwillig Name und Antwortadresse. Mit Server per E-Mail an den Betreiber bzw. in den Admin-Bereich („Nachrichten“), ohne Server über die eigene E-Mail-App. Einzelheiten unter „Kontaktformular“. |
@@ -499,7 +500,10 @@ geteiltem Text finden, Plattform nach Host ohne Täuschung, Tracking entfernen, 
 Einzelbilder aus Videos (Zeitpunkte, Größe, Dauer im Browser in Sekunden) und „Abgehaktes in den Vorrat“ (ganze
 Packungen, nichts doppelt – auch nicht, wenn danach eine Bestellung geliefert wird) sowie Tagebuch und Historie (Umzug
 aus dem alten Speicherort, nichts wird automatisch gelöscht, Löschmarken, Abgleich mit dem echten Server-Speicher,
-Auswertung bis „Alles“, „Alles“ als Standard und die gemerkte Wahl, CSV und Import ohne Duplikate), Impressum/Datenschutz (Platzhalter erkennen, vollständige
+Auswertung bis „Alles“, „Alles“ als Standard und die gemerkte Wahl, CSV und Import ohne Duplikate; Gläser Wasser als
+Einträge mit ihrer Menge – `lib/water.ts`, Glasgröße und Tagesziel, keine Mahlzeit in der Historie, eigene Spalte in der
+CSV; ein älterer Server, der Wasser nicht kennt, bekommt keins, es wartet auf dem Gerät; ein Glas dazu und
+„Rückgängig“ für das zuletzt eingetragene mit Löschmarke, Tagesziel in Schritten zu 250 ml, Liter im Format der Sprache), Impressum/Datenschutz (Platzhalter erkennen, vollständige
 Texte ohne Server, Teil B nur mit Server, lückenlose Nummerierung) und die Anmeldung (Sitzung im eigenen Speicher, Umzug
 vom alten Speicherort, gesperrter Schlüsselbund; Passwortlänge genau wie im Server, E-Mail-Adresse, Wartezeit nach zu
 vielen Versuchen) sowie die Einwilligung vor der KI (gilt nur für die aktuelle Fassung, Unlesbares heißt „nicht erlaubt“,
@@ -545,7 +549,8 @@ wie bei Supabase; Wiederholen bei 503, verständliche Fehler mit Hinweis, Probe 
 Umgebung, Auslieferung über `/api/images/`, Umzug mit `photos:copy` in beide Richtungen),
 die Sicherung des Tagebuchs (ebenfalls auf beiden Datenbanken: Seiten, neuere Fassung gewinnt, Grenze ohne halbe
 Änderungen, viele Einträge in Paketen, gleichzeitige Abgleiche, Übernahme ins Konto, Umzug aus `data/diary/` mit
-denselben Revisionen), der Abgleich von Einstellungen, Plan und Vorrat (`POST /api/sync`: nur mit Konto, zwei Geräte,
+denselben Revisionen; Gläser Wasser nur mit ganzer Menge von 50 bis 2000 ml, jede Antwort nennt die Quellen, die der
+Server annimmt – `sources`, ältere nennen keine), der Abgleich von Einstellungen, Plan und Vorrat (`POST /api/sync`: nur mit Konto, zwei Geräte,
 Häkchen eines abgelösten Plans verschwinden, bei gleichem Zeitpunkt gilt der Server, Prüfung von IDs und Größe,
 unbekannte Arten einer neueren App werden übergangen, Export und Löschen, Grenze pro Konto) sowie von eigenen Rezepten, Favoriten und Texten (Foto als Datei statt data-URI, die App
 bekommt den Pfad zurück, unverändertes Foto ohne neue Datei, ersetzte und gelöschte Fotos verschwinden, Kopien
@@ -978,6 +983,19 @@ abgeglichen. Läden und Wahl (`shopId`) gehören zu den Einstellungen und gelten
 Web-Rauchtest benennt den Laden ohne Namen in „Hofer“ um, legt „Billa“ an (ohne Namen und mit doppeltem Namen gesperrt),
 wechselt zwischen beiden (auch nach dem Neuladen) und löscht mit Rückfrage, bis nur einer bleibt; `web:account` prüft
 zwei Läden samt Wahl im Konto und im frischen Browser.
+**Wasser trinken** (V5.5 Teil 2, `app/src/components/WaterCard.tsx`, Logik in `lib/water.ts` und `lib/diary.ts`): Die
+Karte „💧 Wasser“ steht auf „Heute“ unter den Gerichten des Tages. „＋ 250 ml“ trägt ein Glas in der eingestellten Größe
+für heute ein (`addGlass`, im Store `drinkWater`; eine Menge außerhalb von 50 bis 2000 ml zählt nicht), „↩️ Rückgängig“
+löscht das zuletzt eingetragene Glas des Tages mit Löschmarke (`undoGlass`, im Store `undoWater` – auch eines von einem
+anderen Gerät; ohne Glas gesperrt). Darüber „1,25 von 2 l“ (`formatLiters`: Liter im Format der Sprache) mit blauem
+Balken und „Noch 0,75 l bis zum Tagesziel.“ bzw. „✓ Tagesziel erreicht“ (`waterGoalStatus`). „🥛 Glasgröße“ klappt die
+Größen aus `GLASS_CHOICES` auf, gemerkt in `waterGlassMl`. Das Tagesziel (`waterGoalMl`) ändert im Profil die Karte
+„💧 Wasser“ mit „－“ und „＋“ in Schritten zu 250 ml von 0,5 bis 6 l (`stepWaterGoal`: ein Ziel zwischen den Schritten
+rastet ein, am Rand gesperrt); darunter der Richtwert der Deutschen Gesellschaft für Ernährung (rund 1,5 l Getränke am
+Tag, mehr an heißen Tagen und nach dem Sport – [DGE: Getränke](https://www.dge.de/gesunde-ernaehrung/gut-essen-und-trinken/dge-ernaehrungskreis/getraenke/))
+und der Hinweis, bei einer Erkrankung der ärztlichen Vorgabe zu folgen. Glasgröße und Ziel gleichen sich mit den
+Einstellungen ab. Der Web-Rauchtest trägt Gläser ein, nimmt eines zurück, wählt 500 ml, lädt neu, geht über das Ziel und
+ändert das Ziel im Profil (bei 0,5 l gesperrt), hell und dunkel.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.

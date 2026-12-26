@@ -43,6 +43,10 @@ export interface Palette {
   star: string;
   /** Leere Sterne. */
   starEmpty: string;
+  /** Blau für den Fortschritt beim Wasser (Karte auf „Heute“, V5.5) – Grafik, keine Schrift. */
+  water: string;
+  /** Hellblau hinter dem Symbol der Karte „Wasser“. */
+  waterTint: string;
   /** Farbige Hauptkarte („Heute“, Einkauf) und die Schrift darauf. */
   hero: string;
   onHero: string;
@@ -84,6 +88,8 @@ export const palettes: Record<ColorScheme, Palette> = {
     yellowTint: "#FFF4D6",
     star: "#C98500",
     starEmpty: "#E4E9E2",
+    water: "#2275B5",
+    waterTint: "#E0F0FB",
     hero: "#167A4A",
     onHero: "#FFFFFF",
     onHeroMuted: "rgba(255, 255, 255, 0.9)",
@@ -113,6 +119,8 @@ export const palettes: Record<ColorScheme, Palette> = {
     yellowTint: "#3A3118",
     star: "#F5B83D",
     starEmpty: "#3A4640",
+    water: "#8CC6F0",
+    waterTint: "#1B2F3D",
     hero: "#1C5C3B",
     onHero: "#F1FAF4",
     onHeroMuted: "rgba(241, 250, 244, 0.8)",

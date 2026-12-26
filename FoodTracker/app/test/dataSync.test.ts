@@ -604,6 +604,16 @@ describe("Abgleich: was vom Server kommt", () => {
     assert.equal(readSettings({ people: 3 }, settings({ planLeftovers: true })).planLeftovers, true);
   });
 
+  it("übernimmt Glasgröße und Tagesziel fürs Trinken nur als gültige Mengen; ein älteres Gerät ohne sie ändert nichts (V5.5)", () => {
+    const own = settings({ waterGlassMl: 330, waterGoalMl: 2500 });
+    const read = readSettings({ waterGlassMl: 500, waterGoalMl: 3000 }, own);
+    assert.deepEqual([read.waterGlassMl, read.waterGoalMl], [500, 3000]);
+    for (const broken of [0, 2001, 12.5, "250", null]) assert.equal(readSettings({ waterGlassMl: broken }, own).waterGlassMl, 330, String(broken));
+    for (const broken of [499, 6001, 2000.5, "2000", null]) assert.equal(readSettings({ waterGoalMl: broken }, own).waterGoalMl, 2500, String(broken));
+    const older = readSettings({ people: 3 }, own);
+    assert.deepEqual([older.waterGlassMl, older.waterGoalMl], [330, 2500]);
+  });
+
   it("übernimmt Läden mit ihrer Reihenfolge geprüft und ergänzt; Unbrauchbares behält die eigenen (V5.4)", () => {
     const own = settings({ shops: [{ id: "1", name: "", order: ["vorrat", "gemuese", "obst", "milch_ei", "fleisch", "fisch", "pflanzlich", "getreide", "huelsenfruechte", "nuesse_samen"] }], shopId: "1" });
     // Vom anderen Gerät: ein zweiter Laden mit unvollständiger Reihenfolge und einem Feld einer neueren App.

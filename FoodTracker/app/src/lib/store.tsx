@@ -34,7 +34,7 @@ import { applyDayEdit, type DayEdit, type DayEditRefusal, type DayEditResult } f
 import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, withPastDaysKept, type DataKind, type DataSync } from "./dataSync";
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
-import { addEntry, emptyDiary, loadDiary, removeEntry, saveDiary, syncDiary, type DiaryState } from "./diary";
+import { addEntry, addGlass, emptyDiary, loadDiary, pendingUploads, removeEntry, saveDiary, syncDiary, undoGlass, type DiaryState } from "./diary";
 import {
   DEFAULT_DIARY_BACKUP,
   DIARY_CONSENT_VERSION,
@@ -97,6 +97,7 @@ import {
 import type {
   DiaryEntry,
   Ingredient,
+  MealEntry,
   MonthPlan,
   MyPhoto,
   Order,
@@ -109,6 +110,7 @@ import type {
   RecipeText,
   Settings,
 } from "./types";
+import { DEFAULT_GLASS_ML, DEFAULT_WATER_GOAL_ML, isMeal } from "./water";
 
 /**
  * Zustand der App unter einem Schlüssel. Das Tagebuch gehört nicht dazu: Es liegt unter eigenen Schlüsseln
@@ -228,6 +230,8 @@ function defaultSettings(): Settings {
     planLeftovers: false,
     shops: [],
     shopId: "",
+    waterGlassMl: DEFAULT_GLASS_ML,
+    waterGoalMl: DEFAULT_WATER_GOAL_ML,
   };
 }
 
@@ -346,6 +350,11 @@ export interface StorageIssues {
 export interface DiarySyncStatus {
   state: "off" | "unasked" | "disabled" | "waiting" | "syncing" | "synced" | "offline";
   pending: number;
+  /**
+   * Einträge, die der Server noch nicht annimmt (Wasser bei einem älteren Server, lib/diary.ts): Sie bleiben auf dem
+   * Gerät, bis er sie kennt; `state` und `pending` gelten für die übrigen.
+   */
+  waitingForServer: number;
   /** Letzter erfolgreicher Abgleich (ISO). */
   at: string | null;
 }
@@ -371,8 +380,8 @@ interface Store extends PersistedState {
   ready: boolean;
   /** Angemeldetes Konto mit Sitzungstoken; null = anonym. Gespeichert über lib/session.ts. */
   auth: Session | null;
-  /** Alle Tagebucheinträge, nach Tag und Uhrzeit sortiert. */
-  diary: DiaryEntry[];
+  /** Alle Mahlzeiten im Tagebuch (ohne Wasser, lib/water.ts), nach Tag und Uhrzeit sortiert. */
+  diary: MealEntry[];
   /** Tagebuch samt Löschmarken (für den Export). */
   diaryState: DiaryState;
   /** Übernimmt eine Sicherung (JSON) ins Tagebuch, ohne Doppeltes. */
@@ -438,8 +447,15 @@ interface Store extends PersistedState {
   recipes: Map<string, Recipe>;
   /** Rezepte, die der Server zusätzlich zum Katalog kennen muss. */
   userRecipes: Recipe[];
-  addDiaryEntry: (entry: Omit<DiaryEntry, "id" | "date" | "time">) => void;
+  addDiaryEntry: (entry: Omit<MealEntry, "id" | "date" | "time">) => void;
   removeDiaryEntry: (id: string) => void;
+  /**
+   * Ein Glas Wasser für heute mit so vielen ml (Karte auf „Heute“, V5.5 Teil 2): ein Eintrag im Tagebuch wie jede
+   * Mahlzeit, gesichert und abgeglichen mit dem Tagebuch (lib/water.ts). Eine Menge außerhalb von 50 bis 2000 ml zählt nicht.
+   */
+  drinkWater: (ml: number) => void;
+  /** „Rückgängig“: nimmt das zuletzt eingetragene Glas von heute zurück, auch eines von einem anderen Gerät. */
+  undoWater: () => void;
   addPantryItems: (items: PantryItem[]) => void;
   /** Setzt die Gesamtmenge einer Zutat im Vorrat (0 = entfernen). */
   setPantryAmount: (ingredientId: string, amount: number) => void;
@@ -753,7 +769,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Einwilligung für diesen Besitzer – Konto bzw. Gerät (lib/diaryBackup.ts).
   const deviceId = knownDeviceId(serverSetting, state.deviceId);
   const owner = session ? `user:${session.user.id}` : `device:${deviceId}`;
-  const pendingCount = diary.pending.length;
+  // Nur, was der Server annimmt, stößt einen Abgleich an: Wasser bei einem älteren Server wartet, ohne dass der
+  // Abgleich immer wieder anfängt (lib/diary.ts).
+  const uploads = useMemo(() => pendingUploads(diary), [diary]);
+  const pendingCount = uploads.send.length;
+  const meals = useMemo(() => diary.entries.filter(isMeal), [diary.entries]);
   const syncedOwner = diary.sync?.owner;
   const backupStatus = diaryBackupStatus(state.diaryBackup, owner);
   const backupOn = backupStatus === "on";
@@ -1134,13 +1154,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ingredients,
       recipes,
       userRecipes,
-      diary: diary.entries,
+      diary: meals,
       diaryState: diary,
       addDiaryEntry: (entry) => {
         const added = { ...entry, id: newId(), date: today(), time: nowTime() };
         setDiary((d) => addEntry(d, added));
       },
       removeDiaryEntry: (id) => setDiary((d) => removeEntry(d, id)),
+      drinkWater: (ml) => {
+        const id = newId();
+        const date = today();
+        const time = nowTime();
+        setDiary((d) => addGlass(d, id, date, time, ml));
+      },
+      // Am aktuellen Stand rechnen: Bei schnellen Tipps nimmt jeder ein anderes Glas zurück.
+      undoWater: () => setDiary((d) => undoGlass(d, today())),
       importDiary: (text) => {
         const result = importDiaryJson(diary, text);
         if (!result.ok) return result;
@@ -1222,10 +1250,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 ? "syncing"
                 : syncState === "offline"
                   ? "offline"
-                  : diary.pending.length > 0 || diary.sync?.owner !== owner
+                  : pendingCount > 0 || diary.sync?.owner !== owner
                     ? "waiting"
                     : "synced",
-        pending: diary.pending.length,
+        pending: pendingCount,
+        waitingForServer: uploads.waiting.length,
         at: diary.sync?.at ?? null,
       },
       dataSyncStatus: {
@@ -1527,7 +1556,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setDataSyncRequest((n) => n + 1);
       },
     };
-  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, photoQuotaNotice, syncOn, owner, deviceId, backupStatus, syncStatus, aiStatus, directory, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
+  }, [state, session, diary, meals, uploads, pendingCount, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, photoQuotaNotice, syncOn, owner, deviceId, backupStatus, syncStatus, aiStatus, directory, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

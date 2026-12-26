@@ -10,6 +10,7 @@ import { PhotoQuotaHint } from "../components/PhotoSpace";
 import { StorageWarning } from "../components/StorageWarning";
 import { SyncConsentCard, SyncConsentQuestion } from "../components/SyncConsent";
 import { Badge, Button, Card, Chip, ChipRow, Field, Muted, NutrientRow, Screen, ShowMore, SyncedInput, useAppTheme } from "../components/ui";
+import { WaterGoalCard } from "../components/WaterCard";
 import type { TKey } from "../i18n";
 import { providerName } from "../lib/account";
 import { api, hasServer } from "../lib/api";
@@ -206,7 +207,8 @@ export default function ProfileScreen() {
       kind === "json"
         ? diaryJson(diaryState)
         : diaryCsv(
-            diary,
+            // Mit den Gläsern Wasser (V5.5): eigene Zeilen mit der Menge in der Spalte „Wasser (ml)“.
+            diaryState.entries,
             {
               date: t("history.csvDate"),
               time: t("history.csvTime"),
@@ -216,7 +218,13 @@ export default function ProfileScreen() {
               carbs: t("history.csvCarbs"),
               fat: t("history.csvFat"),
               source: t("history.csvSource"),
-              sources: { foto: t("history.sourceFoto"), plan: t("history.sourcePlan"), manuell: t("history.sourceManuell") },
+              sources: {
+                foto: t("history.sourceFoto"),
+                plan: t("history.sourcePlan"),
+                manuell: t("history.sourceManuell"),
+                wasser: t("history.sourceWasser"),
+              },
+              water: t("history.csvWater"),
             },
             // Deutsch, Französisch, Italienisch und Spanisch schreiben 1,5 – Excel trennt dort Spalten mit „;“.
             i18n.language !== "en",
@@ -397,6 +405,9 @@ export default function ProfileScreen() {
         <Muted>{t(LEFTOVER_PLANNING[leftoverPlanning(settings)])}</Muted>
         <Button label={t("profile.editHabits")} onPress={() => router.push("/onboarding")} />
       </Card>
+
+      {/* Wasser trinken (V5.5 Teil 2): Tagesziel für die Karte auf „Heute“, mit Konto auf allen Geräten. */}
+      <WaterGoalCard />
 
       <Card title={t("profile.history")} icon="📈" tint={colors.accentTint}>
         {/* Standard „Alles“; welchen Zeitraum man zuletzt gewählt hat, merkt sich das Gerät (V4.1). */}

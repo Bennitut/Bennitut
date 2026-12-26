@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DiaryStore } from "../../server/src/diary/store";
+import { DIARY_SOURCES, DiaryStore } from "../../server/src/diary/store";
 import { openSqlite } from "../../server/src/storage/db";
 import { migrate } from "../../server/src/storage/migrations";
 import {
@@ -10,6 +10,7 @@ import {
   loadDiary,
   mergeRecords,
   normalizeEntry,
+  pendingUploads,
   removeEntry,
   saveDiary,
   syncDiary,
@@ -21,6 +22,7 @@ import {
   type KeyValueStorage,
 } from "../src/lib/diary";
 import type { DiaryEntry } from "../src/lib/types";
+import { isWater, waterEntry } from "../src/lib/water";
 
 /** Speicher wie AsyncStorage bzw. localStorage – mit Liste der Schreibvorgänge, „voll“ und „unlesbar“. */
 class MemoryStorage implements KeyValueStorage {
@@ -324,3 +326,125 @@ describe("Tagebuch: neuer Server, neue Datenbank (Abgleich-Marken mit Kennung)",
 const run2 = (server: { run: (state: DiaryState, owner: string) => Promise<DiaryState> }, state: DiaryState) => server.run(state, "user:1");
 /** Zustand mit einer Marke, wie sie aus dem Speicher käme (lib/diary.ts, readSyncMark). */
 const readSyncMarkInto = (state: DiaryState, raw: unknown): DiaryState => ({ ...state, sync: readSyncMark(raw) });
+
+describe("Tagebuch: Wasser trinken (V5.5)", () => {
+  const glass = (id: string, date: string, ml = 250) => waterEntry(id, date, "08:15", ml);
+  const BASE = ["foto", "plan", "manuell"];
+  const rejected = () => Object.assign(new Error("invalid_request"), { code: "invalid_request" });
+  /** Neuerer Server: nennt in jeder Antwort die Quellen, die er annimmt (wie server/src/app.ts), über JSON. */
+  const newer =
+    (store: DiaryStore, calls: DiarySyncRequest[] = [], owner = "user:1") =>
+    async (request: DiarySyncRequest): Promise<DiarySyncResponse> => {
+      calls.push(JSON.parse(JSON.stringify(request)) as DiarySyncRequest);
+      const result = await store.sync(owner, request.since, request.changes, request.database);
+      return JSON.parse(JSON.stringify({ owner, ...result, ...(result.reset ? {} : { sources: DIARY_SOURCES }) })) as DiarySyncResponse;
+    };
+  /** Älterer Server: nennt keine Quellen und lehnt Einträge mit unbekannter Quelle ab (400 „invalid_request“). */
+  const older =
+    (store: DiaryStore, calls: DiarySyncRequest[] = []) =>
+    async (request: DiarySyncRequest): Promise<DiarySyncResponse> => {
+      calls.push(JSON.parse(JSON.stringify(request)) as DiarySyncRequest);
+      if (request.changes.some((r) => r.entry && !BASE.includes(r.entry.source))) throw rejected();
+      return JSON.parse(JSON.stringify({ owner: "user:1", ...(await store.sync("user:1", request.since, request.changes, request.database)) })) as DiarySyncResponse;
+    };
+  const runWith = async (state: DiaryState, call: (request: DiarySyncRequest) => Promise<DiarySyncResponse>) =>
+    (await syncDiary(state, "user:1", call))(state);
+  const sent = (calls: DiarySyncRequest[]) => calls.map((c) => c.changes.map((r) => r.id).sort());
+
+  it("prüft Gläser aus Speicher, Server und Dateien: Menge nötig, keine Nährwerte, Menge nur bei Wasser", () => {
+    const water = { ...glass("w", "2026-12-27"), updatedAt: "2026-12-27T07:15:00.000Z" };
+    assert.deepEqual(normalizeEntry(water), water);
+    assert.deepEqual(normalizeEntry({ ...water, nutrients: { kcal: 90, protein: 1, carbs: 2, fat: 3 } })?.nutrients, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+    assert.equal(normalizeEntry({ ...water, nutrients: undefined })?.water, 250, "ohne Nährwerte brauchbar");
+    for (const broken of [undefined, 0, 2001, "250", 12.5]) assert.equal(normalizeEntry({ ...water, water: broken }), null, String(broken));
+    assert.equal("water" in normalizeEntry({ ...meal("m", "2026-12-27"), water: 250 })!, false);
+  });
+
+  it("speichert Gläser mit ihrer Menge – Mahlzeiten in der bisherigen Form – und lädt sie samt Marke wieder", async () => {
+    const storage = new MemoryStorage();
+    let state = addEntry(addEntry(emptyDiary(), meal("m", "2026-12-27")), glass("w", "2026-12-27", 330));
+    state = { ...state, sync: { owner: "user:1", rev: 2, at: "2026-12-27T07:20:00.000Z", db: null, sources: [...DIARY_SOURCES] } };
+    await saveDiary(storage, state, new Map());
+    const rows = JSON.parse(storage.data.get(`${DIARY_KEY}/2026`)!) as unknown[][];
+    assert.equal(rows.find((r) => r[0] === "m")?.length, 10, "ältere Fassungen lesen Mahlzeiten wie bisher");
+    assert.equal(rows.find((r) => r[0] === "w")?.at(-1), 330);
+    const loaded = await loadDiary(storage, undefined, at("2026-12-27T10:00:00Z"));
+    assert.deepEqual(loaded.state.entries, state.entries);
+    assert.deepEqual(loaded.state.sync, state.sync);
+  });
+
+  it("sichert Gläser mit Menge: Beim ersten Abgleich lernt die App, dass der Server Wasser annimmt", async () => {
+    const store = await serverStore();
+    const calls: DiarySyncRequest[] = [];
+    let phone = addEntry(addEntry(emptyDiary(), meal("m1", "2026-12-27")), glass("w1", "2026-12-27"));
+    phone = await runWith(phone, newer(store, calls));
+    assert.deepEqual(sent(calls), [["m1"], ["w1"]], "erst ohne Wasser, nach der ersten Antwort mit");
+    assert.deepEqual(phone.pending, []);
+    assert.deepEqual(phone.sync?.sources, ["foto", "plan", "manuell", "wasser"]);
+    // Danach gleich mit: ein neues Glas geht in einer Anfrage hoch.
+    calls.length = 0;
+    phone = await runWith(addEntry(phone, glass("w2", "2026-12-27", 500)), newer(store, calls));
+    assert.deepEqual(sent(calls), [["w2"]]);
+    // Ein neues Gerät (oder nach dem Löschen der Browserdaten) bekommt die Gläser mit Menge zurück.
+    const browser = await runWith(emptyDiary(), newer(store));
+    assert.deepEqual(browser.entries.filter(isWater).map((e) => [e.id, e.water]), [["w1", 250], ["w2", 500]]);
+  });
+
+  it("schickt einem älteren Server kein Wasser: Es wartet auf dem Gerät, ohne dass der Abgleich ständig neu anfängt", async () => {
+    const store = await serverStore();
+    const calls: DiarySyncRequest[] = [];
+    let state = addEntry(addEntry(emptyDiary(), meal("om", "2026-12-27")), glass("ow", "2026-12-27"));
+    state = await runWith(state, older(store, calls));
+    assert.deepEqual(sent(calls), [["om"]]);
+    assert.deepEqual(state.pending, ["ow"]);
+    assert.equal(state.sync?.sources, undefined, "der Server nennt keine Quellen");
+    assert.deepEqual(pendingUploads(state), { send: [], waiting: ["ow"] }, "nichts, was er annimmt – kein neuer Abgleich");
+    // Ein Glas mehr wartet ebenso; eine gelöschte Mahlzeit dagegen geht hoch.
+    state = removeEntry(addEntry(state, glass("ow2", "2026-12-27")), "om");
+    assert.deepEqual(pendingUploads(state), { send: ["om"], waiting: ["ow", "ow2"] });
+    // Der Server wird aktualisiert: Beim nächsten Abgleich (z. B. beim Öffnen des Profils) gehen die Gläser hoch.
+    calls.length = 0;
+    state = await runWith(state, newer(store, calls));
+    assert.deepEqual(sent(calls), [["om"], ["ow", "ow2"]]);
+    assert.deepEqual(state.pending, []);
+    assert.deepEqual(pendingUploads(state), { send: [], waiting: [] });
+    assert.equal(await store.count("user:1"), 2);
+  });
+
+  it("merkt sich bei einem Abgleich von vorn, welches Glas ein älterer Server nicht bekommen hat", async () => {
+    // Ohne Konto mit einem neueren Server gesichert, dann Anmeldung mit einem Konto auf einem älteren Server.
+    let state = addEntry(addEntry(emptyDiary(), meal("fm", "2026-12-27")), glass("fw", "2026-12-27"));
+    state = (await syncDiary(state, "device:abcd1234", newer(await serverStore(), [], "device:abcd1234")))(state);
+    assert.deepEqual(state.pending, []);
+    const calls: DiarySyncRequest[] = [];
+    state = await runWith(state, older(await serverStore(), calls));
+    assert.deepEqual(sent(calls), [["fm"]], "von vorn: alles außer dem Wasser");
+    assert.deepEqual(state.pending, ["fw"], "das Glas wartet, bis der Server Wasser kennt");
+    assert.equal(state.sync?.owner, "user:1");
+  });
+
+  it("gleicht ohne Wasser ab, wenn ein Server es ablehnt, obwohl er es kannte (wieder eine ältere Fassung)", async () => {
+    const store = await serverStore();
+    let state = await runWith(addEntry(emptyDiary(), meal("dm", "2026-12-27")), newer(store));
+    assert.ok(state.sync?.sources?.includes("wasser"));
+    state = addEntry(state, glass("dw", "2026-12-27"));
+    const calls: DiarySyncRequest[] = [];
+    state = await runWith(state, older(store, calls));
+    assert.deepEqual(sent(calls), [["dw"], []], "abgelehnt, dann ohne das Glas");
+    assert.deepEqual(state.pending, ["dw"]);
+    assert.equal(state.sync?.sources, undefined, "die Marke vergisst, dass er Wasser annahm");
+    // Lehnt er auch ohne Wasser ab (anderer Grund), gibt der Abgleich auf, statt im Kreis zu laufen.
+    const refuse = async (): Promise<DiarySyncResponse> => {
+      throw rejected();
+    };
+    await assert.rejects(syncDiary(addEntry(state, meal("dm2", "2026-12-27")), "user:1", refuse), /invalid_request/);
+  });
+
+  it("liest die Quellen des Servers aus der gespeicherten Marke; Unbrauchbares fällt weg", () => {
+    const mark = { owner: "user:1", rev: 3, at: "2026-12-27T00:00:00.000Z", db: null };
+    assert.deepEqual(readSyncMark({ ...mark, sources: ["foto", "plan", "manuell", "wasser"] })?.sources, ["foto", "plan", "manuell", "wasser"]);
+    assert.deepEqual(readSyncMark({ ...mark, sources: ["wasser", 3, null, "x".repeat(41)] })?.sources, ["wasser"]);
+    assert.equal(readSyncMark({ ...mark, sources: "wasser" })?.sources, undefined);
+    assert.equal(readSyncMark(mark)?.sources, undefined);
+  });
+});

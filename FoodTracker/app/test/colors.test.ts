@@ -137,6 +137,17 @@ describe("Farben", () => {
     }
   });
 
+  it("zeigt den Fortschritt beim Wasser mit mindestens 3 : 1 auf der Karte und dem leeren Balken (WCAG 1.4.11)", () => {
+    for (const scheme of SCHEMES) {
+      const c = palettes[scheme];
+      for (const surface of ["card", "border"] as const) {
+        assert.ok(contrast(c.water, c[surface]) >= 3, `${scheme}: water auf ${surface} ${contrast(c.water, c[surface]).toFixed(2)} : 1`);
+      }
+      // Hinter dem Symbol der Karte nur das Emoji – der Farbton muss sich aber von der Karte abheben.
+      assert.notEqual(c.waterTint, c.card, scheme);
+    }
+  });
+
   it("folgt dem Gerät und nimmt in app.json, Web-Manifest und index.html dieselben Farben wie die App", () => {
     const app = path.resolve(__dirname, "..");
     const config = JSON.parse(readFileSync(path.join(app, "app.json"), "utf8")) as { expo: { userInterfaceStyle: string; web: { themeColor: string } } };

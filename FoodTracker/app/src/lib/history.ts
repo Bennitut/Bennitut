@@ -3,7 +3,8 @@
 import { addDays, daysBetween, nextMonth, startOfWeek } from "./dates";
 import { isoTime, mergeRecords, normalizeEntry, type DiaryRecord, type DiaryState } from "./diary";
 import { sumNutrients } from "./pantry";
-import type { DiaryEntry, Nutrients } from "./types";
+import type { DiaryEntry, DiarySource, MealEntry, Nutrients } from "./types";
+import { isMeal } from "./water";
 
 export const HISTORY_RANGES = [7, 30, 365, "all"] as const;
 export type HistoryRange = (typeof HISTORY_RANGES)[number];
@@ -20,7 +21,7 @@ export type BarUnit = "day" | "week" | "month";
 
 export interface HistoryDay {
   date: string;
-  entries: DiaryEntry[];
+  entries: MealEntry[];
   total: Nutrients;
 }
 
@@ -52,7 +53,12 @@ export interface HistorySummary {
 /** Ältere Einträge (falsche Uhr o. Ä.) ziehen „Alles“ nicht über Jahrzehnte. */
 const EARLIEST = "2000-01-01";
 
-export function historySummary(entries: DiaryEntry[], range: HistoryRange, today: string): HistorySummary {
+/**
+ * Auswertung für den Zeitraum. Gläser Wasser (lib/water.ts) sind keine Mahlzeiten: Sie zählen weder bei Kalorien und
+ * erfassten Tagen noch bei den häufigsten Gerichten – ein Tag nur mit Wasser zöge den Durchschnitt sonst nach unten.
+ */
+export function historySummary(all: readonly DiaryEntry[], range: HistoryRange, today: string): HistorySummary {
+  const entries = all.filter(isMeal);
   let first: string | null = null;
   let last: string | null = null;
   for (const e of entries) {
@@ -67,7 +73,7 @@ export function historySummary(entries: DiaryEntry[], range: HistoryRange, today
   const unit: BarUnit =
     range === 7 || range === 30 ? "day" : range === 365 ? "week" : totalDays <= 31 ? "day" : totalDays <= 366 ? "week" : "month";
 
-  const byDate = new Map<string, DiaryEntry[]>();
+  const byDate = new Map<string, MealEntry[]>();
   for (const e of entries) {
     if (e.date < from || e.date > to) continue;
     const list = byDate.get(e.date);
@@ -128,7 +134,9 @@ export interface CsvLabels {
   carbs: string;
   fat: string;
   source: string;
-  sources: Record<DiaryEntry["source"], string>;
+  sources: Record<DiarySource, string>;
+  /** Spalte mit der Menge eines Glases Wasser (bei Mahlzeiten leer). */
+  water: string;
 }
 
 const byDateTime = (a: DiaryEntry, b: DiaryEntry) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
@@ -138,7 +146,7 @@ const byDateTime = (a: DiaryEntry, b: DiaryEntry) => a.date.localeCompare(b.date
  * „;“ die Spalten, sonst „,“ – so öffnet Excel die Datei in der jeweiligen Sprache direkt richtig. Mit BOM, damit
  * Umlaute stimmen; Texte, die mit = + - @ beginnen, bekommen ein ' davor, damit Excel sie nicht als Formel ausführt.
  */
-export function diaryCsv(entries: DiaryEntry[], labels: CsvLabels, decimalComma: boolean): string {
+export function diaryCsv(entries: readonly DiaryEntry[], labels: CsvLabels, decimalComma: boolean): string {
   const separator = decimalComma ? ";" : ",";
   const cell = (value: string) => {
     const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
@@ -148,10 +156,20 @@ export function diaryCsv(entries: DiaryEntry[], labels: CsvLabels, decimalComma:
     const text = String(Math.round(value * 10) / 10);
     return decimalComma ? text.replace(".", ",") : text;
   };
-  const header = [labels.date, labels.time, labels.title, labels.kcal, labels.protein, labels.carbs, labels.fat, labels.source].map(cell);
+  const header = [labels.date, labels.time, labels.title, labels.kcal, labels.protein, labels.carbs, labels.fat, labels.source, labels.water].map(cell);
   const rows = [...entries]
     .sort(byDateTime)
-    .map((e) => [e.date, e.time, cell(e.title), num(e.nutrients.kcal), num(e.nutrients.protein), num(e.nutrients.carbs), num(e.nutrients.fat), cell(labels.sources[e.source])]);
+    .map((e) => [
+      e.date,
+      e.time,
+      cell(e.title),
+      num(e.nutrients.kcal),
+      num(e.nutrients.protein),
+      num(e.nutrients.carbs),
+      num(e.nutrients.fat),
+      cell(labels.sources[e.source]),
+      e.source === "wasser" && e.water !== undefined ? num(e.water) : "",
+    ]);
   return `﻿${[header, ...rows].map((r) => r.join(separator)).join("\r\n")}\r\n`;
 }
 

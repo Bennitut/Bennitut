@@ -52,16 +52,25 @@ export interface Body {
   activity: Activity;
 }
 
+/** Woher ein Eintrag im Tagebuch kommt: Foto, Plan, von Hand – oder ein Glas Wasser (Backlog V5.5, lib/water.ts). */
+export type DiarySource = "foto" | "plan" | "manuell" | "wasser";
+export const DIARY_SOURCES: readonly DiarySource[] = ["foto", "plan", "manuell", "wasser"];
+
 export interface DiaryEntry {
   id: string;
   date: string; // YYYY-MM-DD
   time: string; // HH:MM
   title: string;
   nutrients: Nutrients;
-  source: "foto" | "plan" | "manuell";
+  source: DiarySource;
+  /** Nur bei `source: "wasser"`: getrunkene Menge in ml (lib/water.ts). */
+  water?: number;
   /** Letzte Änderung (ISO) – für den Abgleich mit dem Server; fehlt bei Einträgen aus älteren Versionen. */
   updatedAt?: string;
 }
+
+/** Eine Mahlzeit im Tagebuch – alles außer Wasser. */
+export type MealEntry = DiaryEntry & { source: Exclude<DiarySource, "wasser"> };
 
 export interface MealAnalysis {
   description: string;
@@ -239,4 +248,8 @@ export interface Settings {
   shops: Shop[];
   /** Der gewählte Laden (Kennung aus `shops`); fehlt er, gilt der erste. */
   shopId: string;
+  /** Wasser trinken (Backlog V5.5, lib/water.ts): so viele ml kommen mit einem Tipp dazu (Standard 250). */
+  waterGlassMl: number;
+  /** Tagesziel fürs Trinken in ml (Standard 2000), im Profil änderbar. */
+  waterGoalMl: number;
 }
