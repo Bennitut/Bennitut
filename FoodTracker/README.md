@@ -499,7 +499,9 @@ geteiltem Text finden, Plattform nach Host ohne Täuschung, Tracking entfernen, 
 Einzelbilder aus Videos (Zeitpunkte, Größe, Dauer im Browser in Sekunden) und „Abgehaktes in den Vorrat“ (ganze
 Packungen, nichts doppelt – auch nicht, wenn danach eine Bestellung geliefert wird) sowie Tagebuch und Historie (Umzug
 aus dem alten Speicherort, nichts wird automatisch gelöscht, Löschmarken, Abgleich mit dem echten Server-Speicher,
-Auswertung bis „Alles“, „Alles“ als Standard und die gemerkte Wahl, CSV und Import ohne Duplikate), Impressum/Datenschutz (Platzhalter erkennen, vollständige
+Auswertung bis „Alles“, „Alles“ als Standard und die gemerkte Wahl, CSV und Import ohne Duplikate; Gläser Wasser als
+Einträge mit ihrer Menge – `lib/water.ts`, Glasgröße und Tagesziel, keine Mahlzeit in der Historie, eigene Spalte in der
+CSV; ein älterer Server, der Wasser nicht kennt, bekommt keins, es wartet auf dem Gerät), Impressum/Datenschutz (Platzhalter erkennen, vollständige
 Texte ohne Server, Teil B nur mit Server, lückenlose Nummerierung) und die Anmeldung (Sitzung im eigenen Speicher, Umzug
 vom alten Speicherort, gesperrter Schlüsselbund; Passwortlänge genau wie im Server, E-Mail-Adresse, Wartezeit nach zu
 vielen Versuchen) sowie die Einwilligung vor der KI (gilt nur für die aktuelle Fassung, Unlesbares heißt „nicht erlaubt“,
@@ -545,7 +547,8 @@ wie bei Supabase; Wiederholen bei 503, verständliche Fehler mit Hinweis, Probe 
 Umgebung, Auslieferung über `/api/images/`, Umzug mit `photos:copy` in beide Richtungen),
 die Sicherung des Tagebuchs (ebenfalls auf beiden Datenbanken: Seiten, neuere Fassung gewinnt, Grenze ohne halbe
 Änderungen, viele Einträge in Paketen, gleichzeitige Abgleiche, Übernahme ins Konto, Umzug aus `data/diary/` mit
-denselben Revisionen), der Abgleich von Einstellungen, Plan und Vorrat (`POST /api/sync`: nur mit Konto, zwei Geräte,
+denselben Revisionen; Gläser Wasser nur mit ganzer Menge von 50 bis 2000 ml, jede Antwort nennt die Quellen, die der
+Server annimmt – `sources`, ältere nennen keine), der Abgleich von Einstellungen, Plan und Vorrat (`POST /api/sync`: nur mit Konto, zwei Geräte,
 Häkchen eines abgelösten Plans verschwinden, bei gleichem Zeitpunkt gilt der Server, Prüfung von IDs und Größe,
 unbekannte Arten einer neueren App werden übergangen, Export und Löschen, Grenze pro Konto) sowie von eigenen Rezepten, Favoriten und Texten (Foto als Datei statt data-URI, die App
 bekommt den Pfad zurück, unverändertes Foto ohne neue Datei, ersetzte und gelöschte Fotos verschwinden, Kopien
