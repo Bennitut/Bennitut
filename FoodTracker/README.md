@@ -8,29 +8,31 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 
 | Bereich | Was passiert |
 |---|---|
-| **Foto einer Mahlzeit** | Claude erkennt die Lebensmittel, schätzt Mengen und Nährwerte → Eintrag im Tagebuch. |
-| **Foto eines Kassenbons** | Claude liest jede Position (REWE, BILLA, Migros …), ordnet sie Zutaten zu und rechnet Mengen um → Vorrat. |
+| **Foto einer Mahlzeit** | Claude erkennt die Lebensmittel, schätzt Mengen und Nährwerte → Eintrag im Tagebuch. Das Foto geht verkleinert hinaus (höchstens 1600 Pixel, JPEG – `lib/photos.ts`, `scanPhoto`); eins, das sich nicht öffnen lässt, gar nicht. |
+| **Foto eines Kassenbons** | Claude liest jede Position (REWE, BILLA, Migros …), ordnet sie Zutaten zu und rechnet Mengen um → Vorrat. Der Bon geht mit höchstens 2576 Pixeln hinaus – mehr liest Claude nicht, die Schrift bleibt lesbar. |
 | **Fragebogen** | Beim ersten Planen fragt die App nach Ernährungsweise (alles, pescetarisch, vegetarisch, vegan), religiösen Speiseregeln (halal, koscher), Unverträglichkeiten, Abneigungen, Ziel und Körperdaten (daraus der Kalorienbedarf), Personen, Mahlzeiten, Kochzeit, Lieblingsküchen, Budget und Abwechslung. |
 | **Monatsplan** | Plant immer 30 Tage in vier Wochenblöcken mit je eigener Einkaufsliste; Reste und Vorräte einer Woche gehen in die nächste. Der Plan richtet sich nach den Antworten aus dem Fragebogen. Optional schlägt Claude neue Rezepte nach Wunsch vor. |
-| **Profil (👤)** | Ernährungshistorie (7 Tage, 30 Tage, 1 Jahr oder alles – Kalorien pro Tag, Woche oder Monat, Durchschnitt pro erfasstem Tag, Makros, häufigste Gerichte, alle erfassten Tage zum Blättern), Essgewohnheiten jederzeit neu anpassen, Anzeigename, Sprache und Region. |
-| **Historie sichern** | Das Tagebuch wird nie automatisch gelöscht und liegt in einem eigenen Speicher (auch wenn Fotos den übrigen Speicher füllen; scheitert das Speichern, erscheint ein Hinweis). Mit Server wird es automatisch gesichert – mit Konto kommt es auf einem neuen Gerät oder nach dem Löschen der Browserdaten zurück. Ohne Server und Konto: Export als Tabelle (CSV) oder Sicherung (JSON) und Import ohne Duplikate. |
+| **Profil (👤)** | Ernährungshistorie (alles oder 7 Tage, 30 Tage, 1 Jahr – öffnet mit „Alles“, die Wahl merkt sich das Gerät; Kalorien pro Tag, Woche oder Monat, Durchschnitt pro erfasstem Tag, Makros, häufigste Gerichte, alle erfassten Tage zum Blättern), Essgewohnheiten jederzeit neu anpassen, Anzeigename, Sprache und Region. |
+| **Historie sichern** | Das Tagebuch wird für immer gespeichert – nichts löscht Einträge automatisch – und liegt in einem eigenen Speicher (auch wenn Fotos den übrigen Speicher füllen; scheitert das Speichern, erscheint ein Hinweis). Mit Server sichert die App es automatisch, sobald man zustimmt („Ja, sichern“ – gefragt wird auf „Heute“ nach dem ersten Eintrag und im Profil unter 💾 Sicherung) – mit Konto kommt es auf einem neuen Gerät oder nach dem Löschen der Browserdaten zurück; „Sicherung ausschalten“ im Profil widerruft die Einwilligung, der Server löscht die Sicherung (mit Konto für alle Geräte), danach bleibt sie aus, bis man sie wieder einschaltet. Ohne Server und Konto: Export als Tabelle (CSV) oder Sicherung (JSON) und Import ohne Duplikate. |
 | **Bilder & Videos** | Katalogrezepte haben frei lizenzierte Fotos (mit Urheber und Lizenz) und Links zu passenden YouTube-Kochvideos – je Sprache eines; die App zeigt nur Videos in der gewählten Sprache und sucht sonst auf YouTube in dieser Sprache. Dazu Suchlinks zu YouTube, TikTok und Instagram. Eigene Rezepte bekommen ein Foto (Kamera/Galerie) und einen Video-Link; importierte Rezepte behalten Vorschaubild und Originalbeitrag. |
-| **Fotos & Bewertungen** | Zu jedem Rezept eigene Fotos hinzufügen – privat oder öffentlich, mit Konto auf allen eigenen Geräten. Öffentliche Fotos landen in der Galerie des Rezepts und können bewertet werden; das bestbewertete wird allen als Rezeptbild gezeigt. Rezepte lassen sich mit 1–5 Sternen bewerten: gut bewertete stehen in „Entdecken“ oben und werden im Plan öfter eingeplant. |
-| **Konten & Rollen** | Konto mit E-Mail und Passwort oder Anmeldung mit Apple bzw. Google (optional – die App funktioniert auch anonym); Passwort ändern, Konto mit allen Daten löschen, Daten exportieren (im Profil unter „Konto verwalten“). Was das Gerät vorher ohne Konto auf dem Server hatte (Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen, Sicherung des Tagebuchs), gehört nach dem Anmelden dem Konto – ohne Doppeltes. Mit Konto sind **Plan, Einkaufsliste (mit Häkchen), Vorrat und Essgewohnheiten auf allen Geräten gleich** – auch nach dem Löschen der Browserdaten; ohne Konto bleiben sie auf dem Gerät. Nutzerverzeichnis aller Konten. **Admins** verwalten im Admin-Bereich Nutzer (Rollen vergeben, sperren), erledigen Meldungen, löschen Fotos und Community-Rezepte und können jedes Katalogrezept bearbeiten oder ausblenden – die Änderungen gelten für alle. |
+| **Fotos & Bewertungen** | Zu jedem Rezept eigene Fotos hinzufügen – privat oder (nur mit Konto) öffentlich, mit Konto auf allen eigenen Geräten. Ohne Konto bleibt ein neues Foto „Nur ich“, der Dialog sagt warum (`lib/sharing.ts`). Öffentliche Fotos landen in der Galerie des Rezepts und können bewertet werden; das bestbewertete wird allen als Rezeptbild gezeigt. Rezepte lassen sich mit 1–5 Sternen bewerten: gut bewertete stehen in „Entdecken“ oben und werden im Plan öfter eingeplant. Eigene Sterne für Rezepte und Fotos nimmt „Bewertung zurücknehmen“ wieder zurück (`DELETE /api/recipes/<id>/rating` bzw. `/api/photos/<id>/rating`; die App zeigt den Knopf nur, wenn der Server es in `/api/health` unter `ratings` nennt). |
+| **Konten & Rollen** | Konto mit E-Mail und Passwort oder Anmeldung mit Apple bzw. Google (optional – die App funktioniert auch anonym); Passwort ändern, Konto mit allen Daten löschen, Daten exportieren (im Profil unter „Konto verwalten“). Was das Gerät vorher ohne Konto auf dem Server hatte (Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen, Sicherung des Tagebuchs), gehört nach dem Anmelden dem Konto – ohne Doppeltes. Mit Konto sind **Plan, Einkaufsliste (mit Häkchen), Vorrat und Essgewohnheiten auf allen Geräten gleich** – auch nach dem Löschen der Browserdaten –, sobald man zustimmt („Ja, abgleichen“ – gefragt wird nach der Anmeldung auf „Heute“, im Plan und oben im Profil; das Ja gilt für das Konto auf allen Geräten); „Abgleich ausschalten“ im Profil widerruft, der Server löscht alles Abgeglichene. Ohne Konto bzw. ohne Ja bleiben sie auf dem Gerät. Nutzerverzeichnis nur mit den Konten, die zustimmen (beim Registrieren oder im Profil „👥 Im Nutzerverzeichnis zeigen“, voreingestellt aus; gesucht wird nur nach Namen). **Admins** verwalten im Admin-Bereich Nutzer (Rollen vergeben, sperren), erledigen Meldungen, löschen Fotos und Community-Rezepte und können jedes Katalogrezept bearbeiten oder ausblenden – die Änderungen gelten für alle; als Foto nimmt der Server dabei nur ein Katalogfoto oder ein eigenes (siehe „Sicherheit im Internet“). |
 | **Rezepte verbessern** | „Problem melden“ markiert ein Rezept (Text, Mengen, Foto) zum späteren Verbessern (`GET /api/recipes/flags` listet die Meldungen). „Text mit KI verbessern“ lässt Claude Name, Schritte und Gewürze an Zutaten und Mengen anpassen; der neue Text kann übernommen oder verworfen werden. |
-| **Plan anpassen** | Einzelne Gerichte 🔒 fixieren oder ⇄ gegen ein passendes anderes Rezept tauschen; der Rest wird neu verteilt, damit trotzdem nichts übrig bleibt. Lieblingsrezepte werden bevorzugt eingeplant. |
+| **Plan anpassen** | Einzelne Gerichte 🔒 fixieren oder ⇄ gegen ein passendes anderes Rezept tauschen; der Rest wird neu verteilt, damit trotzdem nichts übrig bleibt. Vergangene Tage und Gegessenes bleiben dabei, wie sie waren. Lieblingsrezepte werden bevorzugt eingeplant. Im Tagesdialog (✏️ Ändern) einzelne Gerichte ersetzen, entfernen oder hinzufügen, Gäste je Mahlzeit und „🍳 Doppelt kochen“: Das Gericht kocht für eine spätere Mahlzeit mit (bis drei Tage danach, vorgewählt das Mittagessen am nächsten Tag), dort stehen „🥡 Reste von …“, die nichts einkaufen. |
 | **Rezepte** | Eigene Rezepte anlegen und bearbeiten, Katalog- und Community-Rezepte als eigene Kopie anpassen, Favoriten markieren. |
 | **Instagram, TikTok & YouTube** | Link zu einem Koch-Video einfügen (Knopf „📋 Einfügen“ für einen kopierten Link, auf dem iPhone ohne Rückfrage; Tracking-Angaben wie `igsh` oder `si` fallen weg) oder über „Teilen“ an die installierte Web-App schicken (Android) → der Server holt die öffentlichen Angaben (Titel, Beschreibung, Vorschaubild), die KI liest daraus und (optional) aus dem gespeicherten Video – auch im Browser – ein Rezept mit Mengen. Das Video lädt die App mit Fortschritt hoch, der Server wertet Standbilder und Ton aus (mit Spracherkennung) und löscht es gleich danach; ältere Server bekommen 6 Einzelbilder daraus. Ohne lesbare Beschreibung rät die KI nicht aus dem Titel, sondern die App bittet um die Caption oder das Video. |
-| **Community** | Eigene Rezepte teilen, Rezepte anderer entdecken (beliebt/neu) und als Favorit speichern. Favoriten zählen als „Likes“. |
+| **Community** | Eigene Rezepte teilen (nur mit Konto – ohne zeigt das Rezept, wofür es eins braucht, und „Anmelden oder registrieren“), Rezepte anderer entdecken (beliebt/neu) und als Favorit speichern. Favoriten zählen als „Likes“. Was ein Gerät früher ohne Konto geteilt hat, lässt sich weiter entfernen und kommt beim Anmelden ins Konto. |
 | **Zero Waste** | Rezepte werden so kombiniert, dass gekaufte Packungen aufgebraucht werden; vorhandene Vorräte kommen zuerst dran; Verderbliches wird nur innerhalb der Haltbarkeit eingeplant; Reste geöffneter Dosen zählen als Verschwendung. Was trotzdem übrig wäre, wird als „♻️ Reste mitverwenden“ auf passende Gerichte verteilt. |
-| **Vorrat** | Eigener Tab mit dem aktuellen Lagerbestand der Küche, nach Kategorien sortiert, mit geschätzter Resthaltbarkeit („bald verbrauchen“), Mengen zum Nachzählen und Rezeptvorschlägen, die mit dem Vorhandenen kochbar sind. Was man in der Einkaufsliste abhakt, bucht ein Tipp auf „Abgehaktes in den Vorrat“ als ganze Packungen in den Vorrat – auch ohne Server; was später doch geliefert wird, kommt nicht doppelt dazu. |
-| **Lieferdienst** | Die Einkaufsliste wird mit einem Tipp bestellt. Gelieferte Ware landet automatisch im Vorrat. |
+| **Vorrat** | Eigener Tab mit dem aktuellen Lagerbestand der Küche, nach Kategorien sortiert, mit geschätzter Resthaltbarkeit („bald verbrauchen“), Mengen zum Nachzählen und Rezeptvorschlägen aus dem, was der Plan nicht mehr braucht – passend zu den Essgewohnheiten, bald Ablaufendes zuerst („Damit kannst du kochen“); alle zeigt der Bildschirm „Was kann ich damit kochen?“ (auch über „🧺 Mit dem Vorrat kochen“ unter Rezepte) mit dem, was bald abläuft, was fehlt und was für den Plan verplant ist; „📅 Einplanen“ setzt einen Vorschlag an einen Tag und eine Mahlzeit des Plans, die Einkaufsliste rechnet nach – was erst nach dem Planen in den Vorrat kam, kauft sie dabei nicht noch einmal –, und danach lässt „🍳 Doppelt kochen“ ihn gleich für eine spätere Mahlzeit mitkochen; „🛒 Fehlendes auf die Liste“ setzt, was einem Vorschlag fehlt, unter „Zusätzlich“ auf die Einkaufsliste – auch ohne Plan, vorerst nur auf dem Gerät. Was man in der Einkaufsliste abhakt, bucht ein Tipp auf „Abgehaktes in den Vorrat“ als ganze Packungen in den Vorrat – auch ohne Server; was später doch geliefert wird, kommt nicht doppelt dazu. |
+| **Einkaufsliste** | Je Woche des Plans, nach Bereichen (Gemüse, Obst, Milchprodukte & Eier …) in der Reihenfolge des eigenen Ladens: „🏪 Reihenfolge im Laden“ verschiebt die Bereiche mit Pfeilen nach oben und unten, die Liste folgt gleich – gespeichert und mit Konto auf allen Geräten gleich; „Standardreihenfolge“ (frisch zuerst, Vorratsschrank zuletzt) fragt vorher nach. Mehrere Läden mit eigener Reihenfolge: je Laden ein Chip über der Liste, „＋ Laden“ mit Namen, Umbenennen und Löschen mit Rückfrage (der letzte bleibt); der gewählte Laden gilt mit Konto auf allen Geräten. Abgehaktes rutscht in seinem Bereich nach unten, ein ganz abgehakter Bereich ans Ende – oben steht immer, was noch fehlt. |
+| **Lieferdienst** | Vorbereitet, aber noch ohne echten Anbieter (dafür braucht es einen Partnervertrag): „Liefern lassen“ unter der Einkaufsliste erscheint nur, wenn der Server einen Anbieter nennt. Zum Testen gibt es den Demo-Lieferdienst mit `DELIVERY_DEMO=1` in `server/.env` – er bestellt die Einkaufsliste mit einem Tipp nur zum Schein, die „gelieferte“ Ware landet im Vorrat. |
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
+| **Darstellung** | Hell, dunkel oder wie das Gerät (Standard), unter 👤 Profil → 🌓 Darstellung. „Automatisch“ folgt dem iPhone, Android-Handy oder Browser und wechselt mit, sobald es sich umstellt; „Hell“ und „Dunkel“ gelten unabhängig davon – am Handy auch für Tastatur und Systemdialoge, im Browser auch für die Farbe der Browserleiste. Mit Konto gilt die Wahl auf allen eigenen Geräten. Schrift erreicht in beiden Farbschemata mindestens 4,5 : 1 Kontrast (WCAG AA). |
 | **Kontakt** | Unter 👤 Profil → ✉️ Kontakt (auch unter „Impressum & Datenschutz“): Thema, Nachricht, freiwillig Name und Antwortadresse. Mit Server per E-Mail an den Betreiber bzw. in den Admin-Bereich („Nachrichten“), ohne Server über die eigene E-Mail-App. Einzelheiten unter „Kontaktformular“. |
 | **Impressum & Datenschutz** | Unter 👤 Profil, in der Web-Version zusätzlich oben auf jeder Seite („Impressum“): Impressum (Angaben nach § 5 E-Commerce-Gesetz und Offenlegung nach § 25 Mediengesetz) und Datenschutzerklärung (Österreich, auf Deutsch). Die eigenen Angaben stehen an einer Stelle (`app/src/legal/angaben.ts`); solange eine fehlt, zeigt die App „Entwurf“, und die Web-Version für GitHub Pages wird nicht gebaut. |
 
-Kreislauf: **Plan → Einkaufsliste → Abhaken oder Bestellung → Vorrat → Kochen/Essen → Tagebuch.**
+Kreislauf: **Plan → Einkaufsliste → Abhaken → Vorrat → Kochen/Essen → Tagebuch.**
 
 ## Sprachen und Regionen
 
@@ -51,11 +53,14 @@ FoodTracker/
 │   ├── src/i18n/         Übersetzungen (de, en, fr, it, es)
 │   ├── src/legal/        Impressum und Datenschutzerklärung: angaben.ts (eigene Angaben, nur hier eintragen), texte.ts
 │   └── test/             Tests der App-Logik (Datum, Vorrat, Einkaufsliste → Vorrat, Nährwerte, Planer, Neuplanen, Übersetzungen, Rezepttexte, Rezeptlisten, Tagebuch und Historie, Abgleich mit dem Konto, Einwilligung vor der KI)
-├── docs/         SERVER-HOSTING.md (Server im Internet), MONETARISIERUNG.md (Konzept: kostenlos und Premium, Preise, KI-Kosten)
+├── docs/         SERVER-HOSTING.md (Server im Internet), GOOGLE-ANMELDUNG.md (Client-ID für „Mit Google anmelden“),
+│                 MONETARISIERUNG.md (Konzept: kostenlos und Premium, Preise, KI-Kosten), TESTER.md (Anleitung für
+│                 Tester:innen auf Deutsch und Englisch; app/test/testerGuide.test.ts prüft die Knopfnamen darin)
 │   ├── store/    Store-Vorbereitung: Anleitung mit Kosten und Hürden (README.md), Texte für App Store und Google Play
 │   │             auf Deutsch und Englisch (de.md, en.md); die Bau-Profile stehen in app/eas.json
 │   └── recht/    Entwürfe für Impressum und Datenschutzerklärung (Österreich) mit Platzhaltern für die eigenen Angaben
-├── marketing/clips/  Promo-Clips (Hochkant), Beitragstexte und das Aufnahme-Skript make-clips.cjs
+├── marketing/clips/  Promo-Clips (Hochkant), Beitragstexte und das Aufnahme-Skript make-clips.cjs (Test der
+│                     Bildnachweise: node --test marketing/clips/make-clips.test.cjs)
 ├── reports/      Tagesberichte der Nachtschicht als PDF (make-report.cjs, Test: node --test reports/make-report.test.cjs)
 └── server/   Backend (Node, Hono, TypeScript); Dockerfile für einen Server im Internet (siehe „Server im Internet (Docker)“)
     ├── src/planner/      Zero-Waste-Planer (Simulated Annealing + Resteverwertung) und Monatsplaner
@@ -92,7 +97,7 @@ Einmalig in PowerShell:
 winget install Git.Git
 winget install OpenJS.NodeJS.LTS
 winget install Ollama.Ollama
-winget install Gyan.FFmpeg     # für den Rezept-Import aus hochgeladenen Videos (Standbilder und Ton)
+# ffmpeg für den Video-Import installiert start-test.cmd beim ersten Start selbst (winget install --id Gyan.FFmpeg -e)
 # PowerShell schließen und neu öffnen, dann:
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   # sonst blockiert PowerShell npm
 ollama pull gemma4:e4b                                # KI-Modell, das auch Bilder versteht (rund 9,4 GB)
@@ -101,7 +106,8 @@ ollama pull gemma4:e4b                                # KI-Modell, das auch Bild
 Jedes Mal: **`FoodTracker\start-test.cmd` doppelklicken** – oder eine Verknüpfung darauf (Rechtsklick auf die Datei →
 „Weitere Optionen anzeigen“ → „Senden an“ → „Desktop (Verknüpfung erstellen)“). Das Skript holt zuerst selbst den
 neuesten Stand (`git pull`; ohne Aktualisieren: `start-test.cmd --ohne-pull`), installiert bei Bedarf die Pakete
-(`npm install` in `server` und `app`), legt beim ersten Mal `server\.env` aus `server\.env.example` an, startet den
+(`npm install` in `server` und `app`), legt beim ersten Mal `server\.env` aus `server\.env.example` an, installiert
+einmalig ffmpeg für den Video-Import, falls es fehlt (mit winget, siehe „Video-Import mit Ton“), startet den
 Server in einem eigenen Fenster und danach Expo. Im Expo-Fenster die Taste **`w`** öffnet die App im Browser; am iPhone
 den QR-Code mit der Kamera scannen, unter Android in Expo Go (Handy und Laptop im selben WLAN).
 
@@ -128,8 +134,8 @@ erst nach dem Server gestartet wird. Fest wählen mit `AI_PROVIDER=claude` oder 
 mit `OLLAMA_MODEL` (Alternative mit Bildverständnis: `qwen3-vl:8b`). Claude nimmt je Funktion das günstigste Modell, das
 taugt – Haiku 5.5 für Übersetzen und „Text verbessern“, Sonnet 5.5 für Foto, Kassenbon, Import und KI-Wünsche; ändern
 mit `CLAUDE_MODEL` bzw. `CLAUDE_MODEL_<FUNKTION>`. Bei jeder KI-Anfrage zeigt das Server-Fenster Modell, Dauer, Tokens
-und die geschätzten Kosten („rund 0,0078 $“, bei Ollama „kostenlos“). Lokal dauert eine Antwort oft 20–90 Sekunden, die
-erste länger (das Modell wird geladen). Kommt genau dieselbe Anfrage noch einmal – dasselbe Foto, derselbe Beitrag,
+und die geschätzten Kosten („rund 0,0078 $“, bei Ollama „kostenlos“). Lokal dauert eine Antwort oft 20–90 Sekunden;
+das Modell lädt der Server vorher eigens (siehe „KI ist langsam“ unten). Kommt genau dieselbe Anfrage noch einmal – dasselbe Foto, derselbe Beitrag,
 dasselbe Rezept in dieselbe Sprache, etwa nach einem Verbindungsabbruch –, antwortet der Server 24 Stunden lang aus dem
 Zwischenspeicher, ohne die KI erneut zu fragen (im Fenster „aus dem Zwischenspeicher … kostenlos“; nicht bei
 KI-Wünschen im Plan, die sollen bei jedem neuen Plan Neues bringen; `AI_CACHE_HOURS`, `0` = aus). Mit Claude gilt ein
@@ -137,17 +143,45 @@ KI-Wünschen im Plan, die sollen bei jedem neuen Plan Neues bringen; `AI_CACHE_H
 (`AI_BUDGET_USD_PER_ACCOUNT`), alle Anfragen ohne Konto zählen zusammen wie ein Konto; `0` = kein Deckel. Ist er
 erreicht, melden die KI-Funktionen bis zum Monatsersten, dass das KI-Budget aufgebraucht ist (`429 ai_budget_exceeded`),
 ohne Konto mit dem Hinweis aufs Anmelden; das Server-Fenster zeigt nach jeder Anfrage „diesen Monat … von …“ und beim
-Start unter „KI-Monatsdeckel“ den Stand. Ollama kostet nichts und zählt nicht. Ohne KI melden Foto, Kassenbon, Import, Übersetzen und KI-Wünsche „Auf dem
+Start unter „KI-Monatsdeckel“ den Stand. Eine abgebrochene Anfrage an Claude zählt geschätzt wie eine vollständige
+Antwort – was Anthropic davon berechnet, verrät die API nicht. Ollama kostet nichts und zählt nicht. Ohne KI melden Foto, Kassenbon, Import, Übersetzen und KI-Wünsche „Auf dem
 Server ist keine KI eingerichtet“ – alles andere geht auch so. Alle Variablen erklärt `server/.env.example`. Vor der
 ersten KI-Funktion fragt die App einmal um Erlaubnis (widerrufbar im Profil unter „KI-Funktionen“); KI-Anfragen ohne
 Einwilligung lehnt der Server ab (`403 ai_consent_required`, Header `X-AI-Consent`).
+
+**KI ist langsam (Ollama):** Beim Start lädt der Server das Modell vor; das Server-Fenster meldet, sobald es bereit ist,
+und ob es auf der Grafikkarte rechnet („rechnet auf der Grafikkarte (5,3 von 6,6 GB im Grafikspeicher)“) oder
+größtenteils auf dem Prozessor – dann dauern Antworten oft Minuten statt Sekunden, und Importe können am Zeitlimit
+scheitern. Ein Teil im Arbeitsspeicher ist normal (im Beispiel der Ollama-Doku liegt rund ein Fünftel von gemma4
+dort). Dasselbe zeigt `ollama ps` in der Spalte PROCESSOR (z. B. „19%/81% CPU/GPU“), `/api/health` unter `ai.memory`
+und die Server-Zeile im Profil der App. Was helfen kann:
+
+1. Ollama und den NVIDIA-Treiber aktualisieren: `winget upgrade Ollama.Ollama`; Ollama braucht unter Windows einen
+   NVIDIA-Treiber ab 551.61 (`nvidia-smi` zeigt oben „Driver Version“). Danach Ollama neu starten (Symbol unten rechts →
+   Quit, dann aus dem Startmenü) und den Server ebenso.
+2. Laptop ans Netzteil und die Grafikkarte nicht abschalten (Energiesparmodus bzw. ein Modus „nur integrierte Grafik“
+   im Programm des Herstellers). Programme schließen, die viel Grafikspeicher belegen – `nvidia-smi` listet sie.
+3. Welche Grafikkarte Ollama gefunden hat, steht beim Start von Ollama in `%LOCALAPPDATA%\Ollama\server.log` (Win+R,
+   `explorer %LOCALAPPDATA%\Ollama`). Nimmt es die eingebaute Grafik statt der NVIDIA-Karte, laut Ollama-Doku die
+   Windows-Umgebungsvariable `GGML_VK_VISIBLE_DEVICES` auf die Nummer der NVIDIA-Karte setzen (oder Vulkan mit
+   `OLLAMA_VULKAN=0` ausschalten), dann Ollama neu starten.
+
+Fürs Laden hat der Server 5 Minuten, für die Antwort danach `OLLAMA_TIMEOUT_SECONDS` (Standard 240, höchstens 300). Das
+Modell bleibt nach der letzten Anfrage 30 Minuten im Speicher (`OLLAMA_KEEP_ALIVE`, z. B. `2h`, `-1` = bis Ollama beendet
+wird); danach lädt die nächste KI-Funktion es neu, und die App zeigt solange „Die KI wird gestartet …“.
 
 **Instagram:** Instagram gibt die Beschreibung ohne Anmeldung oft nicht heraus. Dann die Caption des Beitrags
 kopieren und beim Import ins Feld „Beschreibung“ einfügen – oder das Reel speichern bzw. beim Abspielen eine
 Bildschirmaufnahme machen und unter „Gespeichertes Video“ auswählen.
 
-**Video-Import mit Ton (optional):** Mit ffmpeg (oben) wertet der Server hochgeladene Videos selbst aus – Standbilder für
-Texteinblendungen, dazu den Ton. Damit die KI auch das **Gesprochene** bekommt, braucht es zusätzlich einen
+**Video-Import mit Ton (optional):** Mit ffmpeg wertet der Server hochgeladene Videos selbst aus – Standbilder für
+Texteinblendungen, dazu den Ton. ffmpeg (mit ffprobe) installiert `start-test.cmd` beim Start einmalig mit
+`winget install --id Gyan.FFmpeg -e`, falls `npm run ffmpeg:check` (im Ordner `server`) es nicht findet. Der Server sucht
+es im PATH und danach selbst in den Ordnern von winget (`%LOCALAPPDATA%\Microsoft\WinGet` bzw.
+`C:\Program Files\WinGet`) – der PATH dorthin gilt erst in neuen Fenstern und zeigt bei diesem Paket manchmal auf den
+falschen Ordner. Liegt ffmpeg woanders, in `server\.env` `FFMPEG_PATH` eintragen; dann sucht der Server nur dort. Aktuell
+halten mit `winget upgrade Gyan.FFmpeg` – der Server liest damit Videos von anderen, sobald er über den Tunnel erreichbar
+ist. Damit die KI auch das **Gesprochene** bekommt, braucht es zusätzlich einen
 Whisper-Server, z. B. [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (Open Source, kostenlos, läuft auf dem
 Prozessor oder der Grafikkarte): unter „Releases“ die Windows-Fassung herunterladen (mit NVIDIA-Grafikkarte die mit
 „cublas“ im Namen; welche Dateien eine Version anbietet, ändert sich), entpacken, ein mehrsprachiges Modell laden (z. B.
@@ -247,10 +281,35 @@ Was der Server selbst tut, damit er gefahrlos im Internet stehen kann (Vorrang 1
   Geräte-ID kann sich jede:r ausdenken). Dazu wie bisher Anmelden, Registrieren und „Passwort vergessen?“. Darüber
   antwortet der Server mit `429` und `Retry-After`; die App nennt die Wartezeit.
 - **Größengrenzen je Schnittstelle** statt 30 MB für alles: Abgleich mit dem Konto 32 MB, Rezept-Import 24 MB, Foto
-  bzw. Kassenbon 12 MB, Plan 8 MB, Sicherung des Tagebuchs 4 MB, geteiltes Rezept 2 MB, Foto der Galerie 1 MB, alles
+  bzw. Kassenbon 12 MB (die App schickt verkleinerte Fotos, meist unter 1 MB – die Grenze bleibt für ältere Fassungen),
+  Plan 8 MB, Sicherung des Tagebuchs 4 MB, geteiltes Rezept 2 MB, Foto der Galerie 1 MB, alles
   andere 512 KB; darüber `413 payload_too_large`. Ausnahme: Das Video beim Rezept-Import schreibt der Server Stück für
   Stück in eine Datei und begrenzt es dabei selbst (`VIDEO_MAX_MB`) – die allgemeine Grenze puffert Anfragen ohne
   Content-Length ganz im Arbeitsspeicher.
+- **Platz für Fotos je Konto** (`PHOTO_QUOTA_MB`, Standard 50, `0` = ohne Grenze): Fotos eigener Rezepte, „Nur
+  ich“-Fotos, Fotos in der Galerie und geteilte Rezepte zählen zusammen (`storage/photoQuota.ts`; die Größe je Datei
+  steht in der Tabelle `image_sizes`). Darüber speichert der Abgleich das Rezept bzw. Foto ohne das neue Bild – es bleibt
+  auf dem Gerät, die Antwort nennt es unter `photoQuota` –, Galerie und Teilen antworten mit `413 storage_full`.
+  `GET /api/storage` nennt einem Konto den belegten Platz. Die App zeigt ihn unter 👤 Profil → 🔐 Konto („📷 Fotos im
+  Konto: 12,3 von 50 MB“, ältere Server ohne die Schnittstelle: keine Zeile); hatte im Abgleich ein Foto keinen Platz,
+  steht auf „Heute“ und im Profil, dass neue Fotos vorerst nur auf dem Gerät bleiben, bis ein neues Foto wieder Platz
+  hat. Ein öffentliches Foto für die Galerie, das der Server ablehnt, speichert sie privat und zeigt seine Meldung
+  (`lib/photoSpace.ts`). Fotos, die keinen Platz hatten, gehen erst wieder mit, wenn sich ihr Rezept bzw. Foto ändert.
+- **Öffentliche Fotos und geteilte Rezepte nur mit Konto** (Backlog V0.3 Teil 2): `POST /api/recipes/<id>/photos` und
+  `POST /api/community/recipes` antworten ohne Anmeldung mit `401 account_required` (die App sagt dann, dass es ein Konto
+  braucht und wo man sich anmeldet), mit abgelaufener Sitzung mit `401 auth_invalid_token` – nichts landet mehr unter
+  einer frei erfindbaren Geräte-Kennung. So hängen Löschen von jedem Gerät, Moderation (ein Admin sperrt das Konto) und
+  der Platz für Fotos an einem Konto. Was ein Gerät früher ohne Konto geteilt hat, löscht es weiter mit seiner
+  Geräte-Kennung; beim Anmelden kommt es ins Konto. Sterne, Favoriten und „Problem melden“ gehen weiter ohne Konto.
+- **Fotos in Admin-Änderungen nur aus dem eigenen Projekt** (Backlog V0.3 Teil 4, `src/admin/recipeImage.ts`): Ändert
+  ein Admin ein Katalogrezept (`PUT /api/admin/recipes/<id>`), nimmt der Server als Foto nur ein Katalogfoto aus
+  `src/data/recipeImages.ts` – für jedes hat die App eine eigene Datei; Bildnachweis und Quelle setzt der Server dazu –
+  oder ein eigenes Foto als data-URI mit einem echten JPEG, PNG oder WebP darin, so wie es der Editor schickt. Jede
+  andere Adresse lehnt er mit `400 foreign_image` ab (die App rät dem Admin, das Foto zu entfernen oder ein eigenes zu
+  wählen), eine data-URI ohne Bild mit `400 invalid_image`; von der Änderung wird dann nichts gespeichert. Die App lüde
+  ein solches Foto sonst von dort, der Anbieter erführe die IP-Adresse aller, die das Rezept öffnen, und Abschnitt 4
+  der Datenschutzerklärung stimmte nicht mehr. Neue Katalogfotos kommen deshalb in `recipeImages.ts`, danach `npm run
+  photos:recipes`.
 - **Protokoll ohne Geheimnisse:** Unerwartete Fehler stehen ohne E-Mail-Adressen, Tokens, Passwörter, Schlüssel und
   Zugangsdaten in Adressen im Protokoll, nur mit dem Muster der Route (ohne Suchbegriffe). Kaputtes JSON ist ein
   `400 invalid_request` und landet gar nicht im Protokoll (die Meldung von `JSON.parse` enthält den Anfang des Textes).
@@ -322,8 +381,9 @@ cloudflared tunnel --url http://127.0.0.1:11435     # zweites Fenster: https-Adr
 ```
 
 Beim Server im Internet `OLLAMA_URL` (Adresse des Tunnels), `OLLAMA_API_KEY` (= `OLLAMA_RELAY_KEY`) und
-`AI_PROVIDER=ollama` setzen. Die Weiterleitung lässt nur `GET /api/tags`, `GET /api/version` und `POST /api/chat` durch
-(kein Herunterladen oder Löschen von Modellen), nur mit `Authorization: Bearer <Schlüssel>`, bis 32 MB pro Anfrage, und
+`AI_PROVIDER=ollama` setzen. Die Weiterleitung lässt nur `GET /api/tags`, `GET /api/version`, `GET /api/ps` und
+`POST /api/chat` durch, dazu `POST /api/generate` nur zum Laden des Modells (kein Prompt; kein Herunterladen oder Löschen
+von Modellen), nur mit `Authorization: Bearer <Schlüssel>`, bis 32 MB pro Anfrage, und
 gibt weder den Schlüssel noch andere Header an Ollama weiter. Lehnt sie den Schlüssel ab, sagen es die Startmeldung und
 `/api/health` (`reason: "unauthorized"`). Einzelheiten und Grenzen (wechselnde Adresse beim Quick Tunnel, Cloudflare
 bricht nach 125 Sekunden ohne Antwort ab): [`docs/SERVER-HOSTING.md`](docs/SERVER-HOSTING.md), „KI vom Laptop“.
@@ -349,7 +409,8 @@ Mit welchem Server die App spricht, steht unter 👤 Profil → **🖥️ Server
 
 Für die Web-Version auf GitHub Pages: im Repository unter Settings → Secrets and variables → Actions → **Variables**
 die Variable `FOODTRACKER_API_URL` mit der Adresse des Servers anlegen – der Pages-Workflow baut dann mit
-`EXPO_PUBLIC_API_URL`. Der Server braucht dafür https und `CORS_ORIGINS=https://bennitut.github.io` (im Docker-Image
+`EXPO_PUBLIC_API_URL`. Seit 18.12.2026 ist sie Pflicht: Im Impressum steht das Kontaktformular, und das braucht einen
+Server – ohne Variable bricht der Workflow ab und nennt sie. Der Server braucht dafür https und `CORS_ORIGINS=https://bennitut.github.io` (im Docker-Image
 voreingestellt; eine Seite über https darf keinen Server ohne https fragen, die App sagt das auch, wenn man so eine
 Adresse einträgt).
 
@@ -361,7 +422,7 @@ Server eine andere Datenbank als beim letzten Abgleich, gleicht die App von vorn
 
 **Ohne Server** funktionieren Rezepte, Ernährungsplan, Tauschen/Fixieren, Vorrat und Tagebuch trotzdem:
 Katalog und Zero-Waste-Planer sind in die App eingebaut. Den Server braucht man nur für Foto-/Bon-Erkennung,
-KI-Rezepte, Import, Übersetzen, Community und Bestellungen.
+KI-Rezepte, Import, Übersetzen und Community.
 
 **Im Browser:** In `npx expo start` die Taste `w` drücken (Entwicklung, nutzt den Server auf demselben Rechner).
 `npm run web:export` baut die statische Web-Version nach `app/dist/` – eine Single-Page-App, die ohne Server
@@ -372,9 +433,9 @@ gehen überall, HEVC-Videos vom iPhone nur, wo der Browser sie abspielen kann), 
 App. Installiert auf Android, erscheint FoodTracker im „Teilen“-Menü (Web Share Target): Ein geteilter Link öffnet den
 Rezept-Import. Ohne fest eingetragenen
 Server (`EXPO_PUBLIC_API_URL` beim Export) fragt die Web-Version keinen Server an; Foto-/Bon-Erkennung, Import,
-Übersetzen, Community, Bestellungen, Bewertungen, „Problem melden“, „Text mit KI verbessern“ und die Anmeldung zeigen
-dann „🚧 Bald verfügbar“ statt einer Fehlermeldung, eigene Fotos bleiben privat, das Feld für KI-Wünsche im Plan ist
-ausgeblendet. Lokal ansehen: `npm run web:export`, dann `npx expo serve` (liefert `dist/` aus; bei `/` anfangen,
+Übersetzen, Community, Bewertungen, „Problem melden“, „Text mit KI verbessern“ und die Anmeldung zeigen
+dann „🚧 Bald verfügbar“ statt einer Fehlermeldung, eigene Fotos bleiben privat, das Feld für KI-Wünsche im Plan und
+„Liefern lassen“ sind ausgeblendet. Lokal ansehen: `npm run web:export`, dann `npx expo serve` (liefert `dist/` aus; bei `/` anfangen,
 Direktlinks geben dort 404).
 
 **Online (GitHub Pages):** https://bennitut.github.io/Bennitut/ – der Workflow `.github/workflows/foodtracker-pages.yml`
@@ -405,14 +466,32 @@ cd app && npm run web:account   # Konten und Einwilligung vor der KI im Browser 
                                 # leere Daten im Temp-Ordner)
 cd app && npm run web:e2e       # Ende zu Ende wie beim Ausprobieren: Konto, Daten, abmelden, Browserdaten löschen,
                                 # anmelden – alles wieder da; Rezept aus einem Testvideo mit Ton (Port 3919, braucht ffmpeg)
+cd app && npm run web:google    # „Mit Google anmelden“ im Browser mit nachgebautem Google und Testschlüssel (Port 3921)
 cd server && npm run docker:smoke   # Docker-Image bauen und als Container prüfen (braucht Docker und curl)
+node --test marketing/clips/make-clips.test.cjs   # Bildnachweise der Promo-Clips (ohne Browser und ffmpeg)
 ```
 
 Einzeln: `npm run typecheck` und `npm test` (in beiden Ordnern) bzw. `npm run lint` (App).
 Die Tests der App (`app/test/`) laufen mit dem Test-Runner von Node (`node:test`, TypeScript über `tsx`) in wenigen
 Sekunden – ohne Simulator und ohne native Module. Sie prüfen die Datumslogik in mehreren Zeitzonen (auch an den Tagen
-der Zeitumstellung), Vorrat und Haltbarkeit, Nährwerte und Kalorienbedarf, den Planer so, wie die App ihn ohne Server
-aufruft (mit den Einkaufslisten ist jedes Gericht kochbar), Neuplanen und Tauschen (Startdatum, fixierte Gerichte),
+der Zeitumstellung), Vorrat und Haltbarkeit, „Was kann ich damit kochen?“ (was der Plan noch braucht, zählt nicht;
+Essgewohnheiten; bald Ablaufendes zuerst; was fehlt, in ganzen Packungen; die Abschnitte des Bildschirms und der Hinweis
+auf Verplantes; beim Einplanen die Tage ab heute, was ein Tipp je Mahlzeit tut, was bis zum gewählten Tag abläuft,
+was sich auf der Einkaufsliste ändert und welcher Vorrat dem Plan unbekannt ist; Fehlendes auf der Einkaufsliste: je Zutat eine Zeile „Zusätzlich“, dasselbe Rezept nicht doppelt, ganze Packungen, abhaken und buchen, mit dem Konto abgeglichen – Buchen und „✕“ als Löschmarke, nichts zweimal im Vorrat; die Einkaufsliste nach Laden sortiert: Reihenfolge lesen und ergänzen, verschieben, je Laden speichern, Läden vom anderen Gerät, Abgehaktes unten; mehrere Läden: wählen, Chips, Namen prüfen, hinzufügen, umbenennen, löschen – der letzte bleibt), Nährwerte und Kalorienbedarf, den
+Planer so, wie die App ihn ohne Server
+aufruft (mit den Einkaufslisten ist jedes Gericht kochbar), Neuplanen und Tauschen (Startdatum, fixierte Gerichte,
+Vergangenes und Gegessenes bleibt ohne 🔒, der Haken „Gegessen“ wandert mit dem Gericht), Änderungen einzelner Tage
+samt Gästen und doppelt gekochten Gerichten (jede Woche wird unabhängig nachgerechnet und ist kochbar, auch nach Serien
+zufälliger Änderungen und nach Neuplanen, Tauschen und „Rest der Woche neu berechnen“; Reste kaufen nichts ein und
+hängen an ihrem Gericht, auch über eine Wochengrenze; im Tagesdialog bietet „🍳 Doppelt kochen“ genau die Plätze ohne
+Grund an, die `cookDouble` annimmt, vorgewählt das Mittagessen am nächsten Tag; Vorrat, den der Plan nicht kennt,
+nimmt ein doppelt gekochtes Gericht auch für die Reste, höchstens seinen Bedarf; nach dem Einplanen sagt die Bestätigung,
+ob es sich doppelt kochen lässt, wo die Reste stehen und was für sie wegfällt; mit „Reste einplanen“ kochen die
+Abendessen doppelt für das Mittagessen am nächsten Tag, der Monat bleibt kochbar, und nach dem Tauschen bleiben die
+Reste eines schon gekochten Abendessens stehen; Fragebogen und Profil sagen „aus“, „an“ bzw. „wirkt nur mit Mittag- und
+Abendessen“; „Neu planen“ am Tag nach dem Doppelt-Kochen behält die Reste als Reste von vor dem Plan – ohne Einkauf, jede
+Woche unabhängig nachgerechnet, auch nach „Rest der Woche neu berechnen“; Gäste teilen sich, was gekocht ist; Reste, die
+nicht passen, sind ein eigenes Gericht),
 die Übersetzungen (gleiche Platzhalter in allen Sprachen, kein doppeltes Emoji in Kartentiteln), die Rezepttexte
 je Sprache (Fallback auf Englisch, wann „Übersetzen“ erscheint, mit KI verbesserte Texte), die langen Rezeptlisten
 („Entdecken“ und Tauschen zeigen zuerst 30 Rezepte, Sortierung nach Bewertung), die Links beim Rezept-Import (Link in
@@ -420,7 +499,7 @@ geteiltem Text finden, Plattform nach Host ohne Täuschung, Tracking entfernen, 
 Einzelbilder aus Videos (Zeitpunkte, Größe, Dauer im Browser in Sekunden) und „Abgehaktes in den Vorrat“ (ganze
 Packungen, nichts doppelt – auch nicht, wenn danach eine Bestellung geliefert wird) sowie Tagebuch und Historie (Umzug
 aus dem alten Speicherort, nichts wird automatisch gelöscht, Löschmarken, Abgleich mit dem echten Server-Speicher,
-Auswertung bis „Alles“, CSV und Import ohne Duplikate), Impressum/Datenschutz (Platzhalter erkennen, vollständige
+Auswertung bis „Alles“, „Alles“ als Standard und die gemerkte Wahl, CSV und Import ohne Duplikate), Impressum/Datenschutz (Platzhalter erkennen, vollständige
 Texte ohne Server, Teil B nur mit Server, lückenlose Nummerierung) und die Anmeldung (Sitzung im eigenen Speicher, Umzug
 vom alten Speicherort, gesperrter Schlüsselbund; Passwortlänge genau wie im Server, E-Mail-Adresse, Wartezeit nach zu
 vielen Versuchen) sowie die Einwilligung vor der KI (gilt nur für die aktuelle Fassung, Unlesbares heißt „nicht erlaubt“,
@@ -450,9 +529,14 @@ eine nachgebaute Postgres-Datenbank im Speicher – kein Datenbank-Server nötig
 gleichzeitige Versuche mit dem Code, Umzug aus `users.json`), Community-Rezepte, Favoriten, Fotos, Sterne, Meldungen und
 Admin-Änderungen auf beiden Datenbanken (Fotos als Dateien, nur echte Bilder, Bilddateien verschwinden mit dem Foto,
 dem Rezept bzw. dem Konto, Übernahme ins Konto ohne Doppeltes, Umzug aus `community.json`, `feedback.json` und
-`recipe-overrides.json`), die Auslieferung der Bilder, Planer, KI-Anbieter mit nachgebautem Ollama (auch mit Schlüssel
-über die Weiterleitung `ollama:relay`: nur drei Pfade, nur mit Schlüssel, nichts davon an Ollama, Größengrenze, Ollama
-aus oder zu langsam, kein Schlüssel über http ins Internet), CORS, den Dev-Login (nie über einen Proxy oder Tunnel),
+`recipe-overrides.json`), die Auslieferung der Bilder, Planer (auch doppelt gekochte Gerichte mit Resten über eine
+Wochengrenze und die Prüfung der Paare in `POST /api/plan`; „Reste einplanen“: passende Abendessen kochen für das
+Mittagessen am nächsten Tag mit, fixierte und entfernte Plätze bleiben, Gäste, Einkauf, Kalorien und Abwechslung
+stimmen, ohne die Einstellung genau wie bisher; Reste eines Gerichts von vor dem Monat mit dessen Portionen und ohne
+Einkauf, auch mit Gästen, sonst ein eigenes Gericht, und ihre Prüfung in `POST /api/plan`), KI-Anbieter mit nachgebautem Ollama (auch mit Schlüssel
+über die Weiterleitung `ollama:relay`: nur die nötigen Pfade, Laden ohne Prompt, nur mit Schlüssel, nichts davon an Ollama, Größengrenze, Ollama
+aus oder zu langsam, kein Schlüssel über http ins Internet; Modell vor der ersten Antwort mit eigenem Zeitlimit laden,
+nur einmal bei gleichzeitigen Anfragen, Grafikkarte oder Prozessor im Server-Fenster und in `/api/health`), CORS, den Dev-Login (nie über einen Proxy oder Tunnel),
 den Betrieb im Container (Lebenszeichen ohne KI, Health-Check samt Zeitlimit gegen den echten Server, Dev-Login nur zum Testen,
 Startmeldung ohne WLAN und ohne Zugangsdaten aus `OLLAMA_URL`, Dockerfile und `.dockerignore`), den Objektspeicher für
 Fotos (Signatur mit den Beispielen der AWS-Doku; Speichern, Lesen, Löschen und seitenweises Auflisten gegen einen
@@ -475,17 +559,40 @@ Einwilligung keine Anfrage an die KI geht (`403 ai_consent_required` für jede K
 geprüft, Planen ohne Wünsche braucht keine), den Monatsdeckel für die KI-Kosten (`aiBudget.test.ts`: Zählung je Konto,
 ohne Konto gemeinsam und für alle in SQLite und Postgres, `429 ai_budget_exceeded` mit Bereich und Tag, Abbruch vor dem
 Laden eines Beitrags, Zwischenspeicher und Ollama kostenlos, unbrauchbare Antworten zählen mit, Export, Konto löschen
-und Löschen nach dem Folgemonat) sowie die Sicherheit im Internet (`security.test.ts`: nur über https mit
+und Löschen nach dem Folgemonat), „Abbrechen“ (`aiAbort.test.ts` und `videoImport.test.ts`: Verbindung zu Claude,
+Ollama und Whisper wird getrennt, kein Warten mehr auf das Laden des Modells, eine gemeinsame gleiche Anfrage erst,
+wenn niemand mehr darauf wartet, abgebrochene Anfragen an Claude zählen geschätzt zum Monatsdeckel), die Speicherfristen (`retention.test.ts`: Sicherung ohne Konto nach 12 Monaten ohne
+Anfrage samt Löschmarken und Revision, auf den Tag genau, jede Anfrage des Geräts verlängert, Geräte ohne Sicherung
+bleiben unbekannt, Meldungen nach 12 Monaten, je Gerät und Tag ein Schreiben, in SQLite und Postgres) sowie die
+Sicherheit im Internet (`security.test.ts`: nur über https mit
 Umleitung bzw. `403 https_required` und HSTS, Header jeder Antwort, Größengrenzen mit und ohne Content-Length,
 `TRUST_PROXY` in allen Varianten – gefälschte Header helfen nicht am Rate-Limit vorbei –, Hinweise ohne Adressen,
 Rate-Limits für alle Anfragen, KI je Adresse und Konto, Uploads und die Sicherung ohne Konto, Protokolle ohne
-E-Mail-Adressen, Tokens und Passwörter, kaputtes JSON als 400 ohne Protokoll) und dass das Repository keine Geheimnisse
+E-Mail-Adressen, Tokens und Passwörter, kaputtes JSON als 400 ohne Protokoll; `adminRecipes.test.ts`: Fotos in Admin-Änderungen nur aus dem Katalog mit dessen
+Bildnachweis oder als echtes Bild in einer data-URI, sonst 400 ohne gespeicherte Änderung) und dass das Repository keine Geheimnisse
 enthält (`repoSecrets.test.ts`: Schlüssel, Passwörter in Adressen, private Schlüssel, `.env`-Dateien und Datenbanken in
 allen eingecheckten Dateien).
 Der Web-Rauchtest öffnet jede Seite in headless Chromium und spielt Fragebogen → Monatsplan → Einkauf (zwei Zeilen
-abhaken und in den Vorrat buchen) → Vorrat durch, danach „Entdecken“ und Tauschen (nicht alle Fotos auf einmal),
+abhaken und in den Vorrat buchen) → Vorrat durch, danach „Entdecken“ und Tauschen (nicht alle Fotos auf einmal;
+Gegessenes bleibt, und mit Playwrights Uhr drei Tage später auch die vergangenen Tage; zwei Tage später „Neu planen“
+stehen die alten Tage unter „🕘 Verlauf“; einen Tag später der Tagesdialog: Ersetzen mit Suche und Hinweis bei Fleisch,
+Entfernen mit Rückfrage, „… entfällt“, Hinzufügen – die Gerichte anderer Tage bleiben, wie sie waren –, „Rest der
+Woche neu berechnen“ – beide geänderten Gerichte 🔒, der vergangene Tag, die anderen Wochen und das Startdatum bleiben –,
+danach „Neu planen“: „… entfällt“ und das ersetzte Gericht 🔒 bleiben an ihrem Kalendertag; dazwischen Gäste, das Rezept
+aus dem Plan mit den Mengen für alle und daraus der Kochmodus: Übersicht, Schritte per Knopf, Pfeiltaste und Wischen,
+Bildschirm bleibt an; mit Playwrights Uhr die Timer: Starten, Anhalten, „+1 Min.“, Ton und Vibration beim Ablauf;
+„Als gegessen abhaken“ am Ende, aus dem Plan wie „Gegessen“ im Plan, sonst eine Portion ins Tagebuch; „🍳 Doppelt kochen“
+im Tagesdialog: Auswahl der Tage und Mahlzeiten mit morgen mittags vorgewählt, danach Gericht und Reste im Tagesdialog,
+im Plan und unter „Heute“ (morgen mit Playwrights Uhr), sonst kein Gericht geändert, Rückfragen mit den Resten, Rezept und
+Kochmodus mit den Mengen für beide Mahlzeiten, und nach dem „📅 Einplanen“ in der Bestätigung (Reste, was wegfällt,
+Einkaufsliste, Feta aus dem Vorrat für beide Mahlzeiten); „🥡 Reste einplanen“ im Fragebogen (Satz dazu, Hinweis ohne
+Mittag- bzw. Abendessen und zu „Neu planen“, Zeile im Profil; Speichern lässt den Plan, „Neu planen“ kocht die Abendessen
+für das Mittagessen am nächsten Tag mit, Reste im Plan und am Tag danach unter „Heute“, Tauschen des Abendessens dort
+lässt die Reste von gestern stehen, „Neu planen“ dort behält sie als Reste von gestern, ohne 🔒 und mit ihren Portionen,
+Rückfrage beim Entfernen und Hinweis beim Ersetzen „schon gekocht“); „Was kann ich
+damit kochen?“ mit Abschnitten, „Mehr anzeigen“, leerem Vorrat und Verplantem, dazu „🛒 Fehlendes auf die Liste“ bis „Zusätzlich“ in der Einkaufsliste, abhaken, buchen und entfernen, ohne und mit Plan; „🏪 Reihenfolge im Laden“ mit Pfeilen, die Liste folgt auch nach dem Neuladen, Abgehaktes rutscht nach unten, „Standardreihenfolge“ mit Rückfrage; mehrere Läden: umbenennen, „＋ Laden“, wechseln, löschen mit Rückfrage),
 prüft, dass Rezept, Plan, Profil, Anmeldung und Übersetzen ohne Server keine Fehlermeldung zeigen, und zuletzt die
-Ernährungshistorie (Umzug in den eigenen Speicher, „Alles“, Export, Import nach gelöschten Browserdaten, Hinweis bei
+Ernährungshistorie (öffnet mit „Alles“ und „Wird für immer gespeichert“, merkt sich die Wahl nach dem Neuladen, Umzug in den eigenen Speicher, Export, Import nach gelöschten Browserdaten, Hinweis bei
 vollem Speicher) und „Impressum & Datenschutz“ (Link oben auf jeder Seite, „Entwurf“, solange Angaben fehlen), dazu den
 Rezept-Import mit einem nachgestellten Server (`page.route`): Link über „Teilen“ (`share_target` im Manifest) und aus
 der Zwischenablage ohne Tracking, YouTube je nach `import.platforms`, 6 Einzelbilder aus einer Video-Datei (WebM, mit
@@ -494,13 +601,24 @@ ffmpeg erzeugt – ohne ffmpeg übersprungen), Anfrage mit Einwilligung, Rezept 
 Abfangen keine Dateien sieht), die Schritte der Auswertung, „Abbrechen“ und zu große Videos; er braucht Playwright (einmalig
 im App-Ordner: `npm install --no-save playwright && npx playwright install chromium`).
 `npm run web:account` baut die Web-Version für einen Server auf Port 3917, startet ihn mit leeren Daten und spielt im
-Browser durch: Umzug einer Tagebuch-Sicherung aus `data/diary/` beim Start, Umzug von Community-Rezepten, Fotos mit
+Browser durch: Umzug einer Tagebuch-Sicherung aus `data/diary/` beim Start, die Sicherung des Tagebuchs ohne Konto erst
+nach „Ja, sichern“ (Frage auf „Heute“, „Nein“ löscht eine ältere Sicherung, „Sicherung ausschalten“ widerruft und löscht,
+nach dem Neuladen kein Abgleich, älterer Server ohne Einwilligungen), Umzug von Community-Rezepten, Fotos mit
 Sternen und Admin-Änderungen aus den JSON-Dateien (die App zeigt die Fotos danach vom Server: Galerie, Foto eines
 geteilten Rezepts, geändertes Katalogrezept), Umzug der Anmeldung aus einer älteren Version, Fehler vor dem Absenden, Hinweis zur Zustimmung eines Elternteils, Registrieren (Sterne, die das
-Gerät vorher ohne Konto vergeben hat, und sein Tagebuch gehören danach dem Konto), Anmeldung nach dem Neuladen, Passwort ändern, Abmelden, altes und neues Passwort, „Passwort vergessen?“ bis zum (falschen) Code, „Meine
-Daten exportieren“ (mit Tagebuch) und Konto löschen (danach ist auch das Tagebuch des Kontos weg); dazwischen Fragebogen, Monatsplan und zwei
+Gerät vorher ohne Konto vergeben hat, und sein Tagebuch gehören danach dem Konto), der Abgleich mit dem Konto erst nach
+„Ja, abgleichen“ (Frage oben im Profil, vorher kein `/api/sync`; in frischen Browsern gilt das Ja des Kontos ohne neue
+Frage), Anmeldung nach dem Neuladen, Passwort ändern, Abmelden, altes und neues Passwort, „Passwort vergessen?“ bis zum (falschen) Code, „Meine
+Daten exportieren“ (mit Tagebuch), „Abgleich ausschalten“ (Rückfrage, der Server löscht alles Abgeglichene samt Fotos,
+danach geht nichts mehr hoch; wieder eingeschaltet gleicht die App von vorn ab), ein Widerruf auf einem anderen Gerät
+(der nächste Abgleich bekommt 403, die App schaltet ihn auch hier aus und sendet nichts mehr; kennt der Server keine
+Einwilligung, fragt sie neu) und Konto löschen (danach ist auch das Tagebuch des Kontos weg); dazwischen Fragebogen,
+Monatsplan und zwei
 gebuchte Zeilen, die in einem frischen Browser (Hinweis „Anmelden“ im Plan) mit dem Konto zurückkommen, und eine dort
-abgehakte Zeile, die im ersten Browser ankommt; ein älterer Server ohne `photos` (nachgestellt: lehnt ab wie bis
+abgehakte Zeile, die im ersten Browser ankommt; „Rest der Woche neu berechnen“ einen Tag später (ein Gericht entfernt,
+die Woche neu berechnet: im Konto und in einem frischen Browser derselbe Plan samt „… entfällt“); Zeilen „Zusätzlich“
+der Einkaufsliste (Fehlendes aus „Was kann ich kochen?“ im Konto, im frischen Browser eine abgehakt und eine mit „✕“
+entfernt, im ersten gebucht – im frischen danach weg und genau einmal im Vorrat, der Rest im Export); ein älterer Server ohne `photos` (nachgestellt: lehnt ab wie bis
 03.12.2026) – ein Favorit kommt an, ein neues Foto wartet, keine Anfragen in Schleife, Hinweis im Profil, nach dem
 Update des Servers kommt das Foto beim nächsten Öffnen des Profils an; danach die Einwilligung vor der KI („Nicht jetzt“ schickt nichts, „Einverstanden“
 schickt mit Einwilligung, danach keine Frage mehr, der Server lehnt Anfragen ohne ab, Widerruf im Profil, Abschnitt
@@ -512,12 +630,22 @@ App gleicht von vorn ab; zurück zur Standard-Adresse gilt die alte Geräte-ID.
 halbe Minute plus Bauen): Konto anlegen; Fragebogen und Monatsplan, eine Mahlzeit „Gegessen“, zwei Zeilen der
 Einkaufsliste abhaken und in den Vorrat buchen, ein Favorit; warten, bis alles beim Server ist; abmelden, Browserdaten
 löschen (alles, was die Seite gespeichert hat), neu anmelden – Plan, Tagebuch, Häkchen, Vorrat und Favorit sind
-wieder da. Dann ein Rezept aus einem selbst erzeugten Testvideo mit Ton (8 Sekunden WebM): Die App lädt es hoch, der
-Server zieht mit echtem ffmpeg 6 Standbilder und den Ton heraus und schickt den Ton an Whisper, Bilder, Gesprochenes
+wieder da. Dann ein Rezept aus einem selbst erzeugten Testvideo mit Ton (8 Sekunden WebM): Das nachgebaute Ollama hat
+das Modell inzwischen entladen, der Server lädt es neu (die App zeigt solange „Die KI wird gestartet …“, das
+Server-Fenster danach „rechnet auf der Grafikkarte“), die App lädt das Video hoch, der Server zieht mit echtem ffmpeg
+6 Standbilder und den Ton heraus (außer unter Windows liegt ffmpeg dabei nur in einem nachgebauten Ordner von winget,
+nicht im PATH – wie direkt nach der Installation durch `start-test.cmd`) und schickt den Ton an Whisper, Bilder, Gesprochenes
 und Beschreibung an die KI – beide sind nachgebaut, damit der Test ohne Grafikkarte und ohne Kosten läuft; danach
 liegt nichts mehr vom Video auf dem Server. Zum Schluss noch einmal Browserdaten löschen und anmelden: Das importierte
 Rezept ist mit dem Konto wieder da. Der Test-Server bekommt eine leere Datenbank im Temp-Ordner; Werte aus
 `server/.env`, die den Test verfälschen würden (Datenbank, Objektspeicher, KI, Proxy), überschreibt das Skript.
+`npm run web:google` prüft „Mit Google anmelden“ im Browser, ohne dass etwas zu Google geht: Das Skript von Google
+beantwortet Playwright mit einem Nachbau, die ID-Tokens signiert der Test mit einem eigenen Schlüssel, und dem Server
+gibt ein Vorlademodul diesen Schlüssel statt der Schlüssel von Google (sonst prüft er wie im Betrieb). Geprüft wird:
+vor dem Tippen keine Anfrage nach draußen, ein gesperrtes Skript ergibt eine Meldung und beim nächsten Tippen einen
+neuen Versuch, das Skript lädt je Seite einmal; eine neue Google-Adresse bekommt ein neues Konto; zu einer Adresse mit
+Konto mit Passwort fragt die App nach dem Passwort (falsch abgelehnt, richtig verknüpft, danach ohne Frage im selben
+Konto); „Eigenes Konto nur für Google anlegen“ ergibt ein zweites Konto.
 `npm run docker:smoke` baut das Image, startet es mit einem Volume, wartet, bis der Health-Check „healthy“ meldet, und
 prüft: im Image nur `dist/`, `node_modules/` (ohne Werkzeuge zum Bauen und Testen) und `package.json`, der Server läuft
 nicht als root, Lebenszeichen und `/api/health`, CORS für die Web-Version (und nicht für fremde Websites), Dev-Login aus
@@ -543,7 +671,313 @@ Offene Aufgaben und Ideen stehen in [BACKLOG.md](BACKLOG.md).
 Der Monatsplan besteht aus vier Blöcken (7, 7, 8 und 8 Tage). Jeder Block wird so geplant und
 bekommt die haltbaren Reste und den Vorrat des vorherigen Blocks; Gerichte der Vorwoche werden
 etwas seltener gewählt, damit der Monat abwechslungsreich bleibt. Beim Tauschen wird nur ab der
-betroffenen Woche neu geplant. Auf dem Handy rechnet die App Woche für Woche mit Fortschrittsanzeige.
+betroffenen Woche neu geplant; schon vergangene Tage und Gegessenes behandelt der Planer dabei wie fixierte Gerichte
+(ohne 🔒, `app/src/lib/replan.ts`). „Neu planen“ beginnt einen neuen Monat ab heute und nimmt das Gegessene von heute
+mit. Auf dem Handy rechnet die App Woche für Woche mit Fortschrittsanzeige.
+Ersetzt ein neuer Plan den alten (auf dem Gerät oder über den Abgleich), bleiben dessen vergangene Tage im **Verlauf**:
+im Plan neben den Wochen unter „🕘 Verlauf“, neueste zuerst, je Tag die Gerichte mit Portionen, kcal und „✓ Gegessen“,
+in Seiten zu 30 Tagen. Nichts daraus wird automatisch gelöscht; gespeichert wird er wie das Tagebuch unter eigenen
+Schlüsseln, ein Teil pro Jahr (`app/src/lib/planHistory.ts`); mit Konto gleicht er sich ab (Art `history`, unten).
+**Einzelne Tage ändern** (Backlog V4.2): Im Plan die Kopfzeile eines Tages antippen (heute und später, „✏️ Ändern“).
+Der Tagesdialog zeigt Frühstück, Mittag- und Abendessen mit den Kalorien des Tages neben dem Ziel; je Gericht
+„⇄ Ersetzen“ (alle Rezepte mit Suche – Favoriten zuerst, dann die für diese Mahlzeit, eigene und importierte dabei – und
+„⚠️ Passt nicht zu deinen Angaben: …“, wenn ein Rezept nicht zu Ernährungsweise, Allergien, Abneigungen oder
+Halal/koscher passt; `app/src/lib/dayDialog.ts`) und „🗑️ Entfernen“ (mit Rückfrage; im Plan steht dann „… entfällt“),
+für entfernte und nicht geplante Mahlzeiten „＋ Hinzufügen“. Gegessenes und vergangene Tage nur ansehen. Anders als beim
+Tauschen plant der Planer nicht neu – die anderen Tage bleiben, wie sie sind (`app/src/lib/dayEdit.ts`). Das neue
+Gericht bekommt so viele Portionen, dass es etwa die Kalorien des alten liefert (0,7–1,5×), und ist fixiert. Die
+Einkaufsliste rechnet nur die Zutaten des alten und des neuen Gerichts nach – wie der Planer, zuerst aus dem Vorrat zu
+Beginn der Woche – und, wo sich dadurch der Rest nach der Woche ändert, dieselben Zutaten in den folgenden Wochen; alle
+anderen Zeilen bleiben unverändert. Entfernte Mahlzeiten merkt sich der Plan unter `skipped`; mit Konto gleicht sich die
+Änderung wie jede andere am Plan ab. **„Neu planen“ und Tauschen behalten die Änderungen** (V4.2 Teil 3a): Der Planer
+plant je Tag die Mahlzeiten des Fragebogens ohne die entfernten (`PlanRequest.skipped`, auch `POST /api/plan`) und
+fixierte Gerichte anderer Mahlzeiten mit – ohne Änderungen genau wie bisher. Fehlt an einem Tag eine Mahlzeit, zielt er
+für die übrigen auf den entsprechenden Anteil des Kalorienziels (zwei von drei Mahlzeiten: zwei Drittel), sie bekommen
+also keine größeren Portionen; ein hinzugefügtes Gericht kommt mit derselben Portion je Person obendrauf, und Reste
+verwertet der Planer darin nicht. Der Plan merkt sich, mit welchen Mahlzeiten er geplant wurde (`mealTypes`); daran
+erkennt `app/src/lib/replan.ts` beim nächsten Neuplanen ein hinzugefügtes Gericht (fixiert, andere Mahlzeit) und behält
+es, auch wenn der Fragebogen die Mahlzeit nicht plant. Entfernte Plätze wandern an ihrem Kalendertag mit, auch vergangene
+(sonst füllte Tauschen sie wieder auf); fällt eine Mahlzeit aus dem Fragebogen, fallen ihre entfernten Plätze und ihre
+fixierten Gerichte weg. Ältere Pläne ohne `mealTypes` nehmen die Mahlzeiten des Fragebogens. **„🔄 Rest der Woche neu
+berechnen“** unten im Tagesdialog (V4.2 Teil 3b, heute und später) lässt den Planer nur die Woche des Tages neu planen,
+um die Änderungen herum: Ersetztes und Hinzugefügtes bleibt fixiert, entfernte Mahlzeiten bleiben frei, Vergangenes und
+Gegessenes bleibt, und das Startdatum bleibt auch in der ersten Woche (`replanWeek` in `app/src/lib/dayEdit.ts`). Die
+Wochen davor bleiben ganz; die Wochen danach behalten ihre Gerichte und Portionen und rechnen wie nach einer Änderung im
+Tagesdialog nur die Zutaten nach, deren Vorrat zu Wochenbeginn sich geändert hat. Die erste Woche startet mit dem
+Vorrat, mit dem sie geplant wurde (aus ihrer Einkaufsliste, `weekStartPantry`), nicht mit dem heutigen – darin fehlt
+schon, was an den vergangenen Tagen gekocht wurde. KI-Wünsche gelten dabei nicht (die gibt es nur für den ganzen Monat);
+der Plan-Tab zeigt den Fortschritt, der Dialog danach „✓ Woche 2 ist neu berechnet.“. Anders als Tauschen (ab der Woche
+bis zum Monatsende) bleiben so die übrigen Wochen, wie sie sind.
+**Gäste** (Backlog V4.3): Im Tagesdialog hat jedes Gericht „👥 2“ und der Tag oben „👥 Personen am Tag: 2“ – ein Tipp
+öffnet die Auswahl von 1 bis 20 mit dem Hinweis, dass die App Allergien und Vorlieben der Gäste nicht kennt (keine
+Abfrage), und „↺ Zurück auf …“. Im Plan steht an solchen Gerichten „· 👥 6“, dazu „👥 Zurück auf 2“; Gegessenes,
+vergangene Tage und Gerichte, deren Rezept gelöscht ist, zeigen die Zahl nur. Für eine Mahlzeit oder einen ganzen
+Tag gilt dann eine andere Zahl von Personen als in der Woche (1 bis 20, `setMealPeople` bzw. `setDayPeople`
+in `app/src/lib/dayEdit.ts`). Jede Person bekommt dieselbe Portion wie bisher: Die Portionen des Gerichts wachsen bzw.
+schrumpfen mit, die Einkaufsliste rechnet seine Zutaten nach wie nach einer Änderung im Tagesdialog, die Kalorien je
+Person – und damit, was „Gegessen“ ins Tagebuch bucht – bleiben. Die Resteverwertung des Gerichts entfällt dabei (sie
+war für die alte Menge gerechnet und könnte sonst eine Packung nur für die Reste kaufen lassen). Der Plan merkt sich die
+Zahl je Platz (`slotPeople`, „Tag:Mahlzeit“ → Personen), auch über Ersetzen, Entfernen und Hinzufügen hinweg: Ein neues
+Gericht an dem Platz ist wieder für alle; ein ganzer Tag gilt auch für Mahlzeiten, die erst dazukommen. Gegessenes,
+vergangene Tage und Gerichte, deren Rezept gelöscht ist, behalten ihre Zahl. Mit Konto gleicht sie sich mit dem Plan ab
+(die App nimmt nur ganze Zahlen an Plätzen innerhalb des Plans). Auch der Planer kennt die Gäste (V4.3 Teil 2,
+`PlanRequest.slotPeople`): An solchen Plätzen plant er für so viele Personen, jede mit derselben Portion wie bei den
+übrigen Gerichten des Tages; die Einkaufsliste kauft für alle ein, Reste, die ein Gericht dort verwertet, teilen sich alle
+am Tisch, und der Plan gibt die Zahlen zurück. „Neu planen“, Tauschen und „Rest der Woche neu berechnen“ behalten sie an
+ihrem Kalendertag wie entfernte Mahlzeiten (`prepareReplan`), auch an vergangenen Tagen und an Plätzen ohne Gericht.
+`POST /api/plan` nimmt `slotPeople` nur mit ganzen Zahlen von 1 bis 20 an Plätzen im Monat an, sonst 400. Ohne Gäste
+plant er genau wie bisher. Jede Woche merkt sich, für wie viele Personen sie geplant ist (`WeekPlan.people`, V4.3
+Teil 3a): Steht danach eine andere Zahl im Fragebogen, ohne dass neu geplant wurde, rechnen Gäste, Ersetzen und „Zurück
+auf …“ weiter mit der Zahl der Woche, und der Tagesdialog sagt, dass „Neu planen“ die neue übernimmt. Tauschen und „Rest
+der Woche neu berechnen“ planen ihre Wochen für die neue Zahl, die übrigen behalten ihre samt Gästen. Pläne von vor dem
+25.12.2026 ohne die Angabe nehmen die Zahl aus dem Fragebogen.
+**Vorkochen und Reste** (Backlog V5.3 Teile 1 bis 5): „Doppelt kochen“ (`cookDouble` in
+`app/src/lib/dayEdit.ts`) kocht ein Gericht zugleich für einen späteren Platz – später am selben Tag oder bis drei Tage
+danach (`LEFTOVER_MAX_DAYS` und `leftoverFits` in `server/src/planner/leftovers.ts`, für App und Planer gleich; im
+Kühlschrank halten Reste allgemein 2–3 Tage). Dort steht es
+als Reste (`PlannedMeal.leftoverOf`) mit derselben Portion je Person für alle am Platz; das Gericht merkt sich deren
+Portionen (`PlannedMeal.leftovers`). Die Einkaufsliste kauft sie beim Gericht mit ein, auch wenn die Reste in der nächsten
+Woche stehen; die Reste kaufen nichts, und ihr Tag zählt nicht für „verdirbt“. „Gegessen“ beim Gericht bucht beides aus
+dem Vorrat, bei den Resten nichts; „Was kann ich damit kochen?“ verplant beides beim Gericht, und das Rezept aus dem Plan
+zeigt dort die Mengen für beide Mahlzeiten (`cookedPortions`). Ein Gericht am Platz der Reste fällt weg, beide sind
+fixiert, die Resteverwertung des Gerichts entfällt wie bei Gästen. Entfernen nimmt die Reste mit, Ersetzen kocht das neue
+Gericht doppelt, ersetzte oder entfernte Reste lassen das Gericht nur noch für sich kochen, Gäste bei den Resten lassen
+es mehr kochen; sind die Reste schon gegessen, bleibt das Gericht, wie es war. Der Planer (Teil 2) plant um fixierte Paare
+herum (`LockedMeal.leftovers` bzw. `leftoverOf`; gültig nur, wenn beide aufeinander zeigen, dasselbe Rezept haben und die
+Reste passen – `leftoverPairs`, sonst zwei eigene Gerichte): Das Gericht kauft für beide ein, die Reste nichts; sie haben
+die Portion je Person ihres Gerichts, die übrigen Gerichte ihres Tages gleichen die Kalorien aus, und die Resteverwertung
+lässt beide, wie sie sind. Über eine Wochengrenze kauft die Woche des Gerichts für beide ein; die Reste bekommen in ihrer
+Woche, was das Gericht für sie kocht – auch wenn seine Woche schon geplant war und bleibt. `POST /api/plan` nimmt die
+Angaben an und lehnt Paare ab, die keine sind (400). Pläne ohne Reste plant er genau wie bisher. „Neu planen“, Tauschen und
+„Rest der Woche neu berechnen“ geben beide als Paar an den Planer (`prepareReplan`, auch wenn der Plan heute beginnt).
+Fällt eines weg (vorbei, getauscht, Mahlzeit nicht mehr im Fragebogen), plant der Planer den anderen Platz wie üblich:
+Das Gericht bleibt fixiert und kocht nur für sich, der Platz der Reste ist frei, außer er ist vorbei oder gegessen.
+`linkLeftovers` hält danach auch Wochen stimmig, die dabei blieben – die Reste bekommen, was ihr Gericht jetzt für sie
+kocht; zeigt eines ins Leere, ist es ein eigenes Gericht, und die Einkaufsliste rechnet nach. Mit dem Konto übernimmt
+`readPlanRecord` beide Angaben nur als gültiges Paar. Der Verlauf merkt sich beim Gericht, wann es die Reste gab, und bei
+den Resten, von welchem Gericht sie sind (Datum und Mahlzeit, auch im Speicher und im Abgleich).
+**Reste einplanen** (Teil 4a, `PlanRequest.planLeftovers`, in der App `Settings.planLeftovers` über `planOptions`,
+Standard aus): Der Planer bildet solche Paare selbst. Jedes freie Abendessen, auf das am nächsten Tag derselben Woche
+ein freies Mittagessen folgt (`leftoverOptions` in `server/src/planner/zeroWastePlanner.ts`), kocht dafür mit, wenn sein
+Rezept auch zum Mittagessen passt; sonst plant er das Mittagessen wie üblich. Welche Abendessen das sind, entscheidet die
+Belegung bei jeder Bewertung neu (`withLeftovers`) – danach gelten dieselben Regeln wie für fixierte Paare: Das
+Abendessen kauft für beide ein, die Reste kaufen nichts, haben seine Portion je Person (auch mit Gästen) und keine
+Resteverwertung. Beide haben kein 🔒. Fixierte und entfernte Plätze bleiben, wie sie sind; das letzte Abendessen einer
+Woche kocht nur für sich (die nächste Woche hat ihren eigenen Einkauf). Wiederholungen zählen, wie oft ein Gericht
+gekocht wird: Reste zählen dafür nicht – auch bei hoher Abwechslung kocht er doppelt –, für „dasselbe am Vortag“ und „am
+selben Tag“ schon. In Proben mit verschiedenen Essgewohnheiten kochten 25 bis 26 von 30 Abendessen eines Monats doppelt
+(die letzten der vier Wochen nie), der Einkauf wurde günstiger, die Reste der Packungen blieben unter 2 %.
+`POST /api/plan` nimmt `planLeftovers` an (nur Ja oder Nein).
+Beim Neuplanen bleibt ein Paar, sobald eines von beiden bleibt (fixiert, vorbei oder gegessen; `prepareReplan`): Ist das
+Abendessen von gestern schon gekocht, bleiben seine Reste heute Mittag stehen, beide ohne 🔒; kommen beide noch, plant
+der Planer sie neu. Ohne die Einstellung plant er genau wie bisher.
+**Reste nach „Neu planen“** (Teil 5): Beginnt „Neu planen“ heute und liegt das Gericht davor (gestern bzw. bis drei Tage
+davor), ist es gekocht – mit oder ohne Haken „Gegessen“, wie alles Vergangene im Plan. Seine Reste bleiben Reste statt
+eines neuen Gerichts mit Einkauf: `prepareReplan` gibt sie mit `LockedMeal.leftoverOf` auf den Tag des Gerichts vor dem
+Plan (< 0) und dessen Portionen für sie (`leftoverOf.portions`) an den Planer; `planMonth` (`cookedBefore`) gibt sie wie
+Reste aus einer früheren Woche weiter – sie kaufen nichts, haben genau diese Portionen, die übrigen Gerichte ihres Tages
+gleichen die Kalorien aus. Im Plan stehen sie mit `leftoverOf.day` < 0 (`leftoversBeforePlan` in
+`app/src/lib/leftovers.ts`: nur, wenn sie passen und Portionen haben, sonst ein eigenes Gericht); `linkLeftovers` lässt
+sie, wie sie sind, `leftoverLink` zeigt „🥡 Reste von …“ mit dem Tag vor dem Plan (Plan, „Heute“, Tagesdialog, Rezept),
+noch einmal „Neu planen“ am selben Tag und „Rest der Woche neu berechnen“ behalten sie, bis ihr Tag vorbei ist. Ihr 🔒
+behalten sie, wie sie es hatten. Im Tagesdialog sagen die Rückfrage beim Entfernen und der Hinweis beim Ersetzen, dass das
+Gericht schon gekocht ist; Gäste teilen sich, was gekocht ist (die Portion je Person ändert sich, wie im Planer).
+`POST /api/plan` nimmt Reste von vor dem Monat nur mit Portionen über 0 an, die dorthin passen (sonst 400), und Portionen
+bei Resten eines Gerichts im Monat nicht; mit dem Konto übernimmt `readPlanRecord` sie nur, wenn sie passen.
+Einstellen lässt sie sich im Fragebogen (Teil 4b, Schritt „Dein Alltag“): der Chip „🥡 Reste einplanen“ (Standard aus)
+mit dem Satz, was er tut. Fehlt Mittag- oder Abendessen bei den Mahlzeiten, sagt ein Hinweis, dass er so nicht wirkt
+(`leftoverPlanning` in `app/src/lib/profile.ts`); gibt es schon einen Plan, sagt ein zweiter, dass die Änderung erst mit
+„Neu planen“ gilt – Speichern ändert den Plan nicht, wie bei den übrigen Essgewohnheiten. Im Profil steht bei den
+Essgewohnheiten „🥡 Reste einplanen: an“, „aus“ bzw. „an, wirkt aber nur mit Mittag- und Abendessen“. Mit Konto gleicht
+sich die Einstellung mit den übrigen Essgewohnheiten ab.
+In der App (Teil 3a) hat im Tagesdialog jedes Gericht, das sich doppelt kochen lässt, den Chip „🍳 Doppelt kochen“ (nicht
+bei Resten, Vergangenem, Gegessenem, gelöschten Rezepten, wenn die Reste schon gegessen sind und am Ende des Plans). Er
+öffnet die Auswahl: die Tage später am selben Tag bis drei Tage danach als Chips, darunter die Mahlzeiten des Tages,
+vorgewählt, wo die Reste schon stehen, sonst das Mittagessen am nächsten Tag (`leftoverChoices`, `defaultLeftoverChoice`,
+beim Wechsel des Tages `leftoverDayChoice` in `app/src/lib/dayDialog.ts`); darunter, was dort wegfällt („Dafür fällt … weg.“)
+bzw. warum es nicht geht (schon gegessen, dort stehen schon Reste bzw. ein doppelt gekochtes Gericht – genau die Fälle,
+die `cookDouble` ablehnt), und der Hinweis zur Haltbarkeit („🧊 Gekochte Reste halten im
+Kühlschrank allgemein 2–3 Tage …“). Erst der Knopf „🍳 Doppelt kochen“ ändert den Plan; bei einem doppelt gekochten
+Gericht ist der Chip hervorgehoben, und die Reste ziehen um. Danach steht beim Gericht „🍳 Doppelt gekocht · 🥡 Reste:
+Mo., 28.12., Mittagessen“, bei den Resten „🥡 Reste von So., 27.12., Abendessen“ – im Tagesdialog, im Plan und unter
+„Heute“, bei den Resten mit dem Hinweis zur Haltbarkeit (`leftoverLink` in `app/src/lib/dayEdit.ts`, nur bei einem
+gültigen Paar mit demselben Rezept). Die Rückfrage beim Entfernen nennt die Reste („… seine Reste (Mo., 28.12.,
+Mittagessen) entfallen mit.“ bzw. „… dort kochst du dann nur für eine Mahlzeit.“), beim Ersetzen sagt es die
+Auswahl der Rezepte oben. Rezept und Kochmodus aus dem Plan zeigen beim Gericht „Zutaten für 2 Person(en) und die Reste“
+mit den Mengen für beide Mahlzeiten und „🍳 Doppelt gekocht: davon 2 Portion(en) für die Reste (…)“, bei den Resten „🥡
+Reste von … – dort gekocht, hier nur aufwärmen.“ (`PlannedAmounts.link`). Die Auswahl ist eine eigene Komponente
+(`app/src/components/LeftoverPicker.tsx`), dieselbe im Tagesdialog und beim „📅 Einplanen“ (Teil 3b, unten bei „Reste
+verwerten“). Vorrat, den der Plan nicht kennt und der noch frei ist, nimmt das Gericht beim Doppelt-Kochen auch für die
+Reste (`cookDouble` mit `stock`, `cookDoubleEdit` in `app/src/lib/planRecipe.ts`; zu dem, was es schon daraus nimmt, je
+Zutat höchstens sein Bedarf) – im Tagesdialog wie beim Einplanen.
+**Das Rezept aus dem Plan** (V4.3 Teil 3b): Ein Tipp aufs Gericht im Plan, unter „Heute“ oder im Tagesdialog öffnet das
+Rezept mit seinem Platz (`/recipe/<id>?slot=2026-12-27:dinner`, Kalendertag und Mahlzeit; `plannedRecipeHref` in
+`app/src/lib/recipeAmounts.ts`). Die Zutaten stehen dann für alle, die dort essen: „Zutaten für 6 Person(en)“, darüber
+„📅 Sa., 27.12., Abendessen · 6,6 Portion(en) laut Plan“ – Rezeptmengen × Portionen des Plans plus die Resteverwertung
+des Gerichts („♻️ davon 50 g Reste“), genau das, was „Gegessen“ aus dem Vorrat bucht (`plannedAmounts`). Der Umschalter
+„1 Portion“ zeigt die Mengen des Rezepts wie bisher. Steht an dem Platz inzwischen ein anderes Gericht (getauscht, neu
+geplant, auf einem anderen Gerät geändert) oder liegt der Tag nicht mehr im Plan, zeigt das Rezept wie bisher die Mengen
+je Portion. Der Link nennt den Kalendertag statt des Tags ab Planbeginn, weil „Neu planen“ den Plan an einem anderen Tag
+beginnen lässt – im Browser bleibt der Link in der Adresse und im Verlauf. Aus dem Verlauf vergangener Plan-Tage öffnet
+sich das Rezept wie bisher je Portion.
+**Kochmodus** (V5.1): „👩‍🍳 Kochen“ im Rezept öffnet
+`/recipe/cook?id=<Rezept>` – aus dem Plan mit dem Platz (`&slot=…`) und, wenn das Rezept gerade auf „1 Portion“ steht, mit
+`&portion=1` (`cookHref`, `parseCookParams` in `app/src/lib/cooking.ts`). Vorab eine Übersicht aller Zutaten in den
+Mengen des Rezepts (für alle am Platz samt Resteverwertung, umschaltbar auf eine Portion) und der sonstigen Zutaten, dann
+ein Schritt je Seite in großer Schrift mit „Für diesen Schritt“: den Zutaten und Gewürzen, die er nennt, in denselben
+Mengen. Geblättert wird per Wischen (eine waagrechte Bildlaufleiste mit `pagingEnabled`, im Browser CSS-Scroll-Snap), mit
+„Weiter“ und „Zurück“ und im Browser mit den Pfeiltasten; Kopfzeile und Knöpfe folgen immer der Bildlaufposition
+(`pageAt`). Der Bildschirm bleibt an (`useKeepScreenOn` in `app/src/lib/useKeepScreenOn.ts` mit `expo-keep-awake`, in Expo
+Go enthalten; im Browser über die Wake-Lock-Schnittstelle, nach dem Verdecken des Tabs neu angefordert) – „🔆 Bildschirm
+bleibt an“ steht nur da, wenn das auch klappt. „✓ Fertig“ führt zurück ins Rezept.
+**Als gegessen abhaken** (V5.1 Teil 4): Unter dem letzten Schritt (bei einem Rezept ohne Schritte unter der Übersicht)
+steht „Guten Appetit!“ mit „✓ Als gegessen abhaken“. Aus dem Plan geöffnet – am Platz steht noch dieses Rezept
+(`plannedMealAt` in `app/src/lib/recipeAmounts.ts`) – bucht der Knopf genau wie „Gegessen“ im Plan: eine Portion mit den
+Nährwerten des Plans ins Tagebuch, die Zutaten für alle am Platz samt Resteverwertung aus dem Vorrat und „✓“ beim
+Gericht; das gilt auch, wenn der Kochmodus gerade „1 Portion“ zeigt. Sonst (Rezept aus der Liste, am Platz inzwischen ein
+anderes Gericht) kommt eine Portion mit den Nährwerten des Rezepts ins Tagebuch – gerundet wie im Plan, Quelle
+„manuell“ –, Vorrat und Plan bleiben (`cookEaten` in `app/src/lib/cooking.ts`). Danach steht dort, was gebucht ist; ein
+zweiter Tipp bucht nichts doppelt, und ein im Plan schon abgehaktes Gericht zeigt gleich „✓ Im Plan abgehakt“.
+**Timer** (V5.1 Teil 3): Jede Zeitangabe im Schritt steht fett im Text und hat eine Taste „⏱ 5:00“. Ein Tipp startet
+den Timer, läuft er, zeigt die Taste die Restzeit („⏳ 4:59“) und hält ihn mit einem Tipp an, angehalten („⏸️“) setzt
+ein Tipp ihn fort, abgelaufen („⏰ 0:00“) beendet ihn ein Tipp (`tapTimer`). Alle Timer stehen in einer Leiste über den
+Schritten: Restzeit, „Schritt 1 · 5:00“ (ein Tipp blättert dorthin), Anhalten bzw. Fortsetzen, „+1 Min.“ und „✕“ zum
+Beenden, darunter der Hinweis, dass Timer nur klingeln, solange die App offen ist. Läuft einer ab, klingelt es sofort
+und dann alle 10 Sekunden wieder, bis man ihn beendet oder verlängert – höchstens eine Minute lang; war die App im
+Hintergrund, klingelt ein dabei abgelaufener Timer beim Zurückkommen einmal (`app/src/lib/cookTimers.ts`). Die Timer
+gehören der App, nicht dem Bildschirm: Sie laufen weiter, wenn man den Kochmodus verlässt, klingeln auch im Rezept und
+stehen beim Zurückkommen wieder in der Leiste (je Rezept, bis die App beendet wird); die Uhr dafür tickt jede halbe
+Sekunde, solange es Timer gibt (`useCookTimers`). Ton und Vibration (`app/src/lib/timerAlarm.ts`): am Handy ein selbst
+erzeugter Signalton (`app/assets/sounds/timer.wav`, neu mit `node scripts/timer-sound.cjs`) über `expo-audio` – in Expo
+Go enthalten; er klingt auch im Lautlos-Modus und macht Musik nur kurz leiser – und die Vibration von React Native;
+im Browser dieselbe Tonfolge über Web Audio und `navigator.vibrate`, wo es das gibt (`timerAlarm.web.ts`; Browser
+erlauben Ton erst nach einem Tipp, deshalb schaltet der Tipp auf die Timer-Taste ihn frei). Das Plugin von `expo-audio`
+steht in `app.json` ohne Mikrofon, ohne `RECORD_AUDIO` und ohne Wiedergabe im Hintergrund.
+Die Logik dahinter: `timeMentions`
+findet die Zeitangaben eines Schritts in allen fünf Sprachen – „5 Minuten“, „10–12 minutes“ (der Timer nimmt die kürzere
+Zeit), „1 Std. 30 Min.“, „1 h 30“, „eine halbe Stunde“, „mezz'ora“, „media hora“ –, aber keine Temperaturen, Mengen, Tage
+oder „über Nacht“ und nichts über 12 Stunden. Mehrere Timer laufen gleichzeitig über ihre Endzeit (`startTimer`,
+`pauseTimer`, `addTime`; `dueTimers` meldet jeden abgelaufenen genau einmal), so stimmt die Restzeit auch nach dem
+Sperren des Handys. `cookSteps` ordnet jedem Schritt die Zutaten zu, die er nennt, mit den Mengen, die das Rezept gerade
+zeigt (für alle am Platz im Plan oder eine Portion): über die Namen in der Sprache der Schritte (`stepsLanguage`),
+Einzahl und Mehrzahl, zusammengesetzte Wörter („Brot“ für Vollkornbrot, „Kartoffelwürfel“), Sammelwörter („Gemüse“) und
+Gewürze aus den sonstigen Zutaten. Im Katalog stehen so 99 % der Zutaten in mindestens einem Schritt. Der Web-Rauchtest
+spielt den Kochmodus aus dem Plan mit Gästen durch (Mengen wie im Rezept, alle Arten zu blättern, Bildschirm an),
+dazu die Timer mit Playwrights Uhr: Starten, Anhalten, Fortsetzen, „+1 Min.“, Ton und Vibration beim Ablauf (nachgestellt
+und gezählt), noch einmal nach 10 Sekunden, Ruhe nach dem Beenden und ein Timer, der im Rezept klingelt und beim
+Zurückkommen wieder in der Leiste steht. „Als gegessen abhaken“ prüft er gegen „Gegessen“ im Plan: Zwei Browser mit
+demselben Vorrat haken dasselbe Gericht ab, einer im Kochmodus, einer im Plan – Vorrat, „✓“ und Tagebucheintrag müssen
+gleich sein, auch nach dem Neuladen; ohne Plan kommt eine Portion ins Tagebuch, Vorrat und Plan bleiben.
+**Was kann ich damit kochen?** (V5.2 „Reste verwerten“, bisher Teile 1 bis 4a: die Logik, die Karte im Vorrat, der
+eigene Bildschirm, „📅 Einplanen“ und „🛒 Fehlendes auf die Liste“): `splitStock`
+in `app/src/lib/pantryRecipes.ts` teilt den Vorrat in Verplantes und Freies. Verplant ist, was die Gerichte ab heute,
+die noch nicht gegessen sind, aus dem Vorrat nehmen – Rezeptmengen × Portionen plus Resteverwertung, wie „Gegessen“ es
+abbucht, die ältesten Posten zuerst; ein Posten, der bis zum Tag des Gerichts verdorben ist, zählt dafür nicht (dann
+kauft der Plan frisch ein), für heute zählt alles. `pantryRecipes` nimmt die Rezepte, die zu den Essgewohnheiten passen
+(dieselbe Prüfung wie im Planer, auch die Kochzeit) und von denen etwas im freien Vorrat ist, mit den Mengen für die
+Personen aus dem Fragebogen: Anteil im Vorrat (Durchschnitt über die Zutaten; ab 90 % der Menge zählt eine Zutat als
+da), „3 von 5 Zutaten da“, bald Ablaufendes (höchstens 2 Tage wie „Bald verbrauchen“, auch Überfälliges) und was fehlt,
+in ganzen Packungen mit Richtpreis. Zuerst kommen Rezepte, die bald Ablaufendes verbrauchen, dann die übrigen, jeweils
+nach Anteil. Die Karte „Damit kannst du kochen“ im Vorrat zeigt davon bis zu sechs, die mindestens zur Hälfte da sind –
+nach dem Wocheneinkauf zählt sie also nur, was nach den geplanten Gerichten übrig bleibt. Alle Vorschläge zeigt der
+Bildschirm „Was kann ich damit kochen?“ (`/leftovers`, `app/src/app/leftovers.tsx`; „Alle Vorschläge ›“ in der Karte,
+„🧺 Mit dem Vorrat kochen“ oben unter Rezepte). `pantrySections` teilt ihn in zwei Abschnitte: oben „⏳ Verbraucht, was
+bald abläuft“ – jedes Rezept mit bald Ablaufendem, egal wie viel sonst da ist –, darunter „🧺 Das meiste ist schon da“,
+die übrigen ab der Hälfte; so verschwindet ein Rezept, für das alles da ist, nicht hinter vielen mit einer einzigen bald
+ablaufenden Zwiebel. Je Rezept „4 von 5 Zutaten da“, was bald abläuft („Babyspinat hält noch 1 Tag“, orange bzw. rot wie
+im Vorrat), „Fehlt: …“ mit Mengen und – liegt Fehlendes verplant im Vorrat – „📅 Im Vorrat, aber für den Plan verplant:
+…“ (`reservedMissing`); 30 je Abschnitt, „Mehr anzeigen“ wie in „Entdecken“. Bei leerem Vorrat führt „＋ Lebensmittel
+hinzufügen“ zurück in den Vorrat und öffnet dort gleich die Auswahl (`/pantry?add=…`). Karte und Bildschirm rechnen
+über denselben Hook (`usePantryRecipes`). Der Web-Rauchtest legt alles Nicht-Vegane in den Vorrat: Mit „alles“ zeigt die
+Karte Vorschläge und „Alle Vorschläge ›“, vegan weder Karte noch Knopf. Den Bildschirm spielt er mit einem Vorrat durch,
+in dem Babyspinat, Feta und Paradeiser bald ablaufen: beide Abschnitte nach ihren Regeln, „Fehlt“ nur bei Fehlendem,
+„Mehr anzeigen“, ein Tipp öffnet das Rezept, beide Wege dorthin, der leere Vorrat und – mit Porridge im Plan – die dafür
+verplanten Haferflocken bei der Joghurt-Bowl.
+**Einplanen** (Teil 3, `app/src/components/PlanRecipeDialog.tsx`, Logik in `app/src/lib/planRecipe.ts`): Unter jedem
+Vorschlag steht „📅 Einplanen“. Der Dialog zeigt die Tage ab heute bis zum Ende des Plans (`planDays`; zuerst sieben,
+„Weitere Tage“ zeigt den Rest), „Heute“ ist vorausgewählt; hält bald Ablaufendes des Rezepts nicht bis zum gewählten Tag,
+warnt er („⚠️ Hält nicht bis dahin: Feta“, `spoilsBefore`). Darunter Frühstück, Mittag- und Abendessen des Tages
+(`recipeSlots`): an einer freien oder entfernten Mahlzeit „＋ Hinzufügen“, an einer geplanten „⇄ Ersetzen“ – beides wie im
+Tagesdialog (`lib/dayEdit.ts`, im Store `editPlanDay`): Die anderen Gerichte bleiben, die Einkaufsliste rechnet nach, das
+neue Gericht ist fixiert 🔒. Wo das Rezept schon steht, steht „✓ Steht schon im Plan“, Gegessenes und Vergangenes bleiben.
+Danach nennt der Dialog, was sich auf den Einkaufslisten geändert hat – je Woche „dazu“ bzw. „nicht mehr nötig“ in ganzen
+Packungen (`shoppingChanges`) oder „Die Einkaufsliste bleibt gleich“ –, und „📅 Im Plan ansehen“ öffnet im Plan-Tab den
+Tagesdialog des Tages (`/plan?date=<Kalendertag>&open=…`, `parseDayParam`; nach dem Schließen ohne `date` in der Adresse).
+Ohne Plan bzw. nach seinem Ende ein Hinweis mit „📅 Zum Plan“. Der Web-Rauchtest spielt das mit einem Plan nur für Mittag-
+und Abendessen durch: der Hinweis ohne Plan, die Tage (erst 7, dann alle), die Warnung für Feta am nächsten Tag, ein
+Frühstück hinzufügen und ein Mittagessen ersetzen – alle anderen Gerichte bleiben, und die Bestätigung nennt genau die
+Packungen, um die sich die Einkaufslisten geändert haben (unabhängig aus dem gespeicherten Plan nachgerechnet) –, „Im
+Plan ansehen“ und „Steht schon im Plan“.
+**Vorrat, den der Plan nicht kennt** (Teil 3b): Die Einkaufsliste rechnet mit dem Vorrat, den der Plan beim Planen
+kannte. Was danach dazukam – von Hand, über den Kassenbon, Reste eines früheren Plans –, kaufte sie beim Einplanen noch
+einmal. Jetzt sucht `unknownStock` (`lib/planRecipe.ts`) beim Einplanen und im Tagesdialog (Ersetzen, Hinzufügen) je
+Zutat des Rezepts, was im freien Vorrat liegt (`splitStock`) und bis zum gewählten Tag hält (für heute alles), ohne das,
+was der Plan in der Woche ohnehin übrig hat (ungenutzter Vorrat, Rest der Packungen – auch, wenn noch nicht eingekauft
+ist: lieber einmal zu viel einkaufen als ohne Zutat dastehen). Davon nimmt das Gericht je Zutat höchstens, was es
+braucht, und merkt es sich (`PlannedMeal.fromStock`, `lib/dayEdit.ts`); dafür kauft die Einkaufsliste nichts ein. Das
+gilt weiter nach Änderungen anderer Tage, mit Gästen (bei weniger Personen höchstens der neue Bedarf, bei mehr kauft die
+Liste den Rest), beim Tauschen ab einer späteren Woche und bei „Rest der Woche neu berechnen“: Fixierte Gerichte bringen
+den Vorrat zum Planer mit (`LockedMeal.fromStock`, `prepareReplan` mit `fromStock`), der dafür nichts einkauft. Plant er
+ab der ersten Woche mit dem Vorrat von heute („Neu planen“, Tauschen in Woche 1), kennt er ihn ohnehin; mitgegeben
+zählte er doppelt. Mit dem Konto gleicht sich die Angabe mit dem Plan ab (`readPlanRecord` übernimmt nur Zutaten mit
+einer Menge über 0). Der Web-Rauchtest legt nach dem Planen 5 kg Feta in den Vorrat, plant einen Vorschlag mit Feta
+morgen zum Frühstück ein und prüft: Das Gericht nimmt den Feta, die Einkaufsliste kauft keinen dazu, die Bestätigung
+nennt genau die übrigen Änderungen, nach „Rest der Woche neu berechnen“ bleibt es dabei, und ein Gericht mit Feta, das
+im Tagesdialog das Abendessen ersetzt, nimmt ihn ebenso – auch doppelt gekocht.
+**Doppelt kochen nach dem Einplanen** (Backlog V5.3 Teil 3b): Unter der Bestätigung steht „Gleich für eine spätere
+Mahlzeit mitkochen? Dort isst du dann die Reste.“ und der Chip „🍳 Doppelt kochen“ (`plannedDish`: wie im Tagesdialog,
+solange das Rezept dort steht und es einen Platz für Reste gibt). Er öffnet dieselbe Auswahl wie im Tagesdialog
+(`LeftoverPicker`: später am selben Tag bis drei Tage danach, vorgewählt das Mittagessen am nächsten Tag); erst der Knopf
+ändert den Plan, mit dem Vorrat, der noch frei ist (`cookDoubleEdit`). Danach nennt die Bestätigung die Reste („🍳 Doppelt
+gekocht · 🥡 Reste: Mo., 28.12., Mittagessen“), was für sie wegfällt („Dafür entfällt … (Mo., 28.12., Mittagessen).“ –
+`droppedMeals`: auch der frühere Platz, wenn die Reste umziehen, nicht die Reste eines ersetzten Gerichts, die jetzt zum
+neuen gehören), den Hinweis zur Haltbarkeit und die Änderungen der Einkaufsliste seit dem Einplanen; der Chip ist dann
+hervorgehoben, und ein weiterer Tipp lässt die Reste umziehen. Der Web-Rauchtest spielt das mit dem Feta-Vorschlag durch:
+die Auswahl (morgen nur Mittag- und Abendessen, dazu drei Tage, vorgewählt übermorgen mittags), danach Gericht und Reste
+im gespeicherten Plan, sonst kein Gericht geändert, die Zeilen der Bestätigung mit den Packungen (unabhängig
+nachgerechnet), Feta für beide Mahlzeiten aus dem Vorrat, hell und dunkel.
+**Fehlendes auf die Einkaufsliste** (Teil 4a, `app/src/lib/shoppingExtras.ts`): Fehlt einem Vorschlag etwas, steht
+darunter neben „📅 Einplanen“ „🛒 Fehlendes auf die Liste“. Ein Tipp setzt es in eigene Zeilen „Zusätzlich“ der
+Einkaufsliste (`addMissing`, im Store `shoppingExtras`) – neben dem Wocheneinkauf des Plans und auch ohne Plan; darunter
+steht, was jetzt dort steht, in ganzen Packungen, und der Knopf heißt „✓ Auf der Einkaufsliste“ und führt hin
+(`missingOnList`). Je Zutat eine Zeile, die sich merkt, wie viel welches Rezept braucht: Dasselbe Rezept noch einmal
+ändert nichts, zwei Rezepte mit derselben Zutat zählen zusammen, wird es dadurch eine Packung mehr, ist ein Haken wieder
+weg. In der Einkaufsliste (`extraLines`) ganze Packungen mit Richtpreis und „für <Rezept>“, nach Kategorie wie im Laden;
+abhaken wie die übrigen Zeilen, „✕“ nimmt eine Zeile von der Liste. „Abgehaktes in den Vorrat“ bucht Abgehaktes aus der
+gewählten Woche und aus „Zusätzlich“ zusammen als Packungen × Packungsgröße (`bookExtras`); gebuchte Zeilen „Zusätzlich“
+sind danach weg, ein zweiter Tipp findet sie nicht mehr. Ein neuer Plan lässt die Zeilen stehen; „Liefern lassen“
+bestellt weiter nur die Woche des Plans. Mit dem Konto gleichen sie sich ab (Teil 4b, Art `extras`, unten): Abhaken,
+„✕“ und Buchen auf einem Gerät kommen auf den anderen an, und eine gebuchte Zeile bucht dort keiner ein zweites Mal. Der Web-Rauchtest
+prüft den Knopf bei jedem Vorschlag mit „Fehlt:“, setzt einem Rezept zwei fehlende Zutaten auf die Liste, bucht eine,
+entfernt die andere (danach fehlt im Bildschirm nur noch sie) und bucht mit Plan eine Zeile der Woche und eine
+„Zusätzlich“ mit einem Tipp.
+**Einkaufsliste nach Laden sortieren** (Backlog V5.4 Teil 1, `app/src/lib/shopOrder.ts`): Die Bereiche der
+Einkaufsliste (Kategorien der Zutaten) stehen in der Reihenfolge des gewählten Ladens (`Settings.shops` und `shopId`;
+ohne Laden die Standardreihenfolge `CATEGORY_ORDER`: frisch zuerst, Vorratsschrank zuletzt). „🏪 Reihenfolge im Laden“
+über der Liste klappt alle zehn Bereiche mit Pfeilen nach oben und unten auf (`moveCategory`, am Rand gesperrt; im Store
+`changeShopOrder`, aus der aktuellen Reihenfolge berechnet); die erste Änderung legt den ersten Laden an (`withShopOrder`),
+„Standardreihenfolge“ fragt vorher nach. Eine Reihenfolge aus dem Speicher oder von einem anderen Gerät wird ergänzt,
+statt Bereiche zu verlieren (`readOrder`: Unbekanntes und Doppeltes fällt weg, ein fehlender Bereich kommt hinter den, der
+ihm in der Standardreihenfolge vorausgeht); Läden prüft `readShops` (Kennung, Name bis 40 Zeichen, höchstens zehn). In
+jedem Bereich steht zuerst, was noch fehlt, dann Abgehaktes; ganz abgehakte Bereiche rutschen ans Ende (`shopGroups`), in
+„Zusätzlich“ rutscht Abgehaktes ans Ende der Karte (`shopSorted`). Mit dem Konto gleicht sich die Reihenfolge mit den
+übrigen Einstellungen ab (Eintrag `settings`, `readSettings` prüft die Läden). Der Web-Rauchtest schiebt den
+Vorratsschrank ganz nach oben, prüft die Reihenfolge von Woche und „Zusätzlich“ (auch nach dem Neuladen), hakt ab, bis
+„Gemüse“ ans Ende rutscht, und setzt mit Rückfrage zurück.
+**Mehrere Läden** (V5.4 Teil 2, ebenfalls `lib/shopOrder.ts`): Über der Liste steht je Laden ein Chip, sobald es zwei
+Läden gibt oder der einzige einen Namen hat (`showShopChips` – den Laden ohne Namen, den die erste Änderung der
+Reihenfolge anlegt, zeigt die Liste nicht als Chip, in der Karte heißt er „Laden 1“); ein Tipp wählt ihn (`chooseShop`),
+die Liste folgt seiner Reihenfolge. „＋ Laden“ (bei den Chips, sonst neben „🏪 Reihenfolge im Laden“; höchstens zehn)
+fragt nach dem Namen und legt den Laden mit der Standardreihenfolge an, wählt ihn und klappt seine Reihenfolge auf
+(`addShop`, Kennung die kleinste freie Zahl). In der Karte „Reihenfolge im Laden“ steht der Name des gewählten Ladens mit
+„✏️ Umbenennen“ (`renameShop`), ab zwei Läden unten „🗑️ Laden löschen“ mit Rückfrage (`removeShop`: nie den letzten; war
+er gewählt, gilt der erste). Namen ohne Leerraum am Rand und bis 40 Zeichen (`cleanShopName`); einen leeren oder schon
+vergebenen Namen (Groß- und Kleinschreibung zählt nicht) meldet das Feld gleich und sperrt den Knopf (`shopNameProblem`).
+Im Store ändert `changeShops` die Läden aus den aktuellen Einstellungen; bleibt alles gleich, wird nichts gespeichert oder
+abgeglichen. Läden und Wahl (`shopId`) gehören zu den Einstellungen und gelten mit Konto auf allen Geräten. Der
+Web-Rauchtest benennt den Laden ohne Namen in „Hofer“ um, legt „Billa“ an (ohne Namen und mit doppeltem Namen gesperrt),
+wechselt zwischen beiden (auch nach dem Neuladen) und löscht mit Rückfrage, bis nur einer bleibt; `web:account` prüft
+zwei Läden samt Wahl im Konto und im frischen Browser.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
@@ -579,16 +1013,24 @@ Der Server liest außerdem diese Umgebungsvariablen:
 |---|---|
 | `ADMIN_EMAILS` | Kommagetrennte E-Mail-Adressen, die bei der Anmeldung automatisch Admin werden (z. B. deine eigene). Konten mit Passwort erst mit bestätigter Adresse (bisher durch einmal „Passwort vergessen?“), sonst könnte sich jede:r mit dieser Adresse registrieren. Weitere Admins vergibst du danach im Admin-Bereich. |
 | `APPLE_BUNDLE_IDS` | Bundle-IDs für „Mit Apple anmelden“. Standard `host.exp.Exponent` (Expo Go); für die eigene App `com.bennitut.foodtracker` ergänzen. |
-| `GOOGLE_CLIENT_IDS` | OAuth-Client-IDs aus der Google Cloud Console (iOS, Android, Web), kommagetrennt. |
+| `GOOGLE_WEB_CLIENT_ID` | Client-ID vom Typ „Webanwendung“ aus der Google Cloud Console für „Mit Google anmelden“ im Browser (anlegen: [`docs/GOOGLE-ANMELDUNG.md`](docs/GOOGLE-ANMELDUNG.md)); die App bekommt sie über `/api/auth/config`. Den Clientschlüssel (`GOCSPX-…`) nimmt der Server hier nicht an – die App bekäme ihn –, die Startmeldung sagt es. Hat die von Google bestätigte Adresse schon ein Konto mit Passwort, legt der Server nicht still ein zweites Konto an: Die App fragt einmal nach dem Passwort und verbindet Google mit diesem Konto (oder legt auf ausdrücklichen Wunsch ein eigenes an). |
+| `GOOGLE_CLIENT_IDS` | Weitere OAuth-Client-IDs aus der Google Cloud Console (iOS, Android für einen eigenen Build), kommagetrennt. |
 | `ALLOW_DEV_LOGIN` | `1` erlaubt eine Test-Anmeldung nur mit Name/E-Mail – **nur zum Ausprobieren, nie auf einem öffentlichen Server**. Anfragen über einen Tunnel oder Proxy (Header wie `CF-Connecting-IP` oder `X-Forwarded-For`) lehnt der Server dafür ab, im Betrieb (`NODE_ENV=production`) wirkt die Variable gar nicht. |
 
-In der App kommen die Google-Client-IDs aus `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`
-und `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (z. B. in `app/.env`).
+Die App holt die Client-ID für Websites vom Server (`/api/auth/config`); nur wenn der Server keine nennt, nimmt sie
+`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (z. B. in `app/.env`).
 
 - **Apple** funktioniert auf dem iPhone auch in Expo Go. Für die eigene App braucht es die Funktion „Sign in with Apple“
   im Apple-Developer-Konto (in `app.json` schon aktiviert).
-- **Google** braucht einen eigenen Build der App (`npx expo run:ios` bzw. EAS Build) und die Client-IDs; in Expo Go
-  ist die Google-Anmeldung nicht möglich.
+- **Google** geht im Browser („Google Identity Services“, der Knopf von Google): über https (z. B. die Web-Version auf
+  GitHub Pages) oder auf dem Laptop selbst unter `http://localhost:8081`. Die Client-ID dafür legst du einmal kostenlos
+  in der Google Cloud Console an – Schritt für Schritt in [`docs/GOOGLE-ANMELDUNG.md`](docs/GOOGLE-ANMELDUNG.md); das
+  Serverfenster zeigt unter „Google-Anmeldung“, ob sie wirkt. Das Skript von Google lädt die App erst, wenn
+  jemand auf „Mit Google anmelden“ tippt; danach zeigt sie den Knopf von Google. Über `http://192.168.…` (z. B. vom
+  Handy im WLAN) lässt Google es nicht zu, dort steht ein Hinweis. **In Expo Go geht die Google-Anmeldung nicht**
+  (Expo: „Expo Go cannot be used for local development and testing of OAuth“); die App sagt dort, warum, und bietet E-Mail
+  und Passwort an. Im Browser lässt sich Google danach mit demselben Konto verknüpfen. Eine Anmeldung in der eigenen App
+  bräuchte eine native Bibliothek und damit einen eigenen Build (unter „Ideen und Erkenntnisse“ im Backlog).
 - Zum Ausprobieren: `ALLOW_DEV_LOGIN=1 ADMIN_EMAILS=du@example.com npm start` und in der App unter 👤 → „Anmelden
   oder registrieren“ die Test-Anmeldung mit dieser E-Mail nutzen – du bist dann Admin.
 
@@ -612,11 +1054,11 @@ Antwort (angemeldet mit der Adresse des Kontos vorausgefüllt). Die App prüft d
   löscht sie mit). Ins Protokoll kommt bei einer gescheiterten Mail nur der Fehlercode.
 - **Ohne Server**, bei einem älteren Server oder wenn das Senden scheitert, öffnet „✉️ Mit der E-Mail-App senden“ eine
   fertige E-Mail (Betreff, Text, Name) an die Adresse aus dem Impressum.
-- **Impressum:** Mit `zweiterKontakt: "Kontaktformular"` in `app/src/legal/angaben.ts` steht dort statt der
-  Telefonnummer „Kontaktformular: in FoodTracker unter ✉️ Kontakt“ (Link). Das Formular braucht einen Server: Ohne
-  Server-Adresse fehlt dann der zweite Kontaktweg – die App zeigt „Entwurf“, `npm run web:pages` bricht ab. Für die
-  Web-Version auf GitHub Pages heißt das: erst mit fester Server-Adresse (`FOODTRACKER_API_URL`, Weg b aus
-  `docs/SERVER-HOSTING.md`).
+- **Impressum:** Mit `zweiterKontakt: "Kontaktformular"` in `app/src/legal/angaben.ts` (so eingestellt seit
+  18.12.2026) steht dort statt der Telefonnummer „Kontaktformular: in FoodTracker unter ✉️ Kontakt“ (Link). Das
+  Formular braucht einen Server: Ohne Server-Adresse fehlt dann der zweite Kontaktweg – die App zeigt „Entwurf“,
+  `npm run web:pages` bricht ab und nennt `FOODTRACKER_API_URL`. Die Web-Version auf GitHub Pages braucht deshalb die
+  feste Server-Adresse (`FOODTRACKER_API_URL`, Weg b aus `docs/SERVER-HOSTING.md`).
 
 ## Datenbank
 
@@ -642,7 +1084,7 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   (bei Postgres sperrt die Zeile in `sync_revisions`). Arten:
   - `diary` – das Tagebuch (`POST /api/diary/sync`, pro Konto, ohne Konto pro Gerät).
   - `settings`, `plan` und `pantry` – nur mit Konto (`POST /api/sync`, `src/sync/userData.ts`, in der App
-    `lib/dataSync.ts`): ein Eintrag `settings` mit Profil und Fragebogen (erst nach dem Fragebogen, damit die
+    `lib/dataSync.ts`): ein Eintrag `settings` mit Profil, Fragebogen, Darstellung und den Läden samt Namen, Reihenfolge und Wahl (erst nach dem Fragebogen, damit die
     Voreinstellungen eines neuen Geräts nie die des Kontos ersetzen); `plan` mit dem Monatsplan und seinen
     KI-Rezepten (ohne Fotos vom Gerät), dazu je Häkchen ein kleiner Eintrag mit dem Startdatum des Plans in der ID
     (`e:<Start>:<Tag>:<Mahlzeit>` gegessen, `c:…:<Woche>:<Zutat>` abgehakt, `b:…` in den Vorrat gebucht) – so geht kein
@@ -673,6 +1115,21 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
     löscht die der Galerie nie – die verschwindet mit dem Foto in der Galerie. So zeigen auch die anderen Geräte des
     Kontos das Foto (im Rezept und als Rezeptbild) und können es löschen; „Öffentlich machen“ geht nur auf dem Gerät,
     auf dem das Foto liegt.
+  - `history` – der Verlauf vergangener Plan-Tage („🕘 Verlauf“ im Plan, `app/src/lib/planHistory.ts`), ebenfalls nur
+    mit Konto: je Tag ein Eintrag mit dem Datum als ID (`2026-12-08`) und `{ meals }` – je Mahlzeit Rezept (ID und
+    Name), Portionen, kcal pro Portion und ob gegessen; höchstens 40.000 Tage (rund 109 Jahre). Über den Abgleich
+    verschwindet nichts daraus: Die App schickt keine Löschmarken und übernimmt keine. Kommt eine neuere Fassung eines
+    Tages, behält die App die Mahlzeiten, die nur sie an dem Tag kennt, und schickt den Tag zusammen wieder hoch. Ersetzt
+    ein Abgleich den Plan, kommen dessen vergangene Tage in den Verlauf und gehen ebenfalls ins Konto. Nur „Konto
+    löschen“ löscht den Verlauf auf dem Server; „Meine Daten exportieren“ enthält ihn (`planHistory`, nach Datum).
+  - `extras` – die Zeilen „Zusätzlich“ der Einkaufsliste (Fehlendes aus „Was kann ich kochen?“,
+    `app/src/lib/shoppingExtras.ts`), ebenfalls nur mit Konto: je Zutat ein Eintrag mit der ID der Zutat (`spinat`) und
+    `{ needs, checked, addedAt }` – je Rezept die fehlende Menge (bis 200 Rezepte), ob abgehakt und wann die Zeile
+    dazukam; höchstens 2000 Einträge (je Zutat einer, auch als Löschmarke). In den Vorrat gebucht bzw. mit „✕“ entfernt,
+    wird die Zeile eine Löschmarke – so bucht ein anderes Gerät sie nicht noch einmal; die gebuchte Menge kommt über
+    `pantry`. Je Zeile gewinnt die neuere Fassung (`readShoppingExtra` prüft sie wie der Server). „Meine Daten
+    exportieren“ enthält sie (`shoppingExtras`, in der Reihenfolge, in der sie dazukamen); ältere Server lassen die Art
+    warten (siehe „Neuere App, älterer Server“).
 - **Fotos** (Galerie der Rezepte, Foto eines geteilten bzw. eigenen Rezepts) speichert der Server als Bilddateien in
   `server/data/photos/` (anderer Ort mit `PHOTOS_DIR`), in der Datenbank steht nur ihr Schlüssel. Die App bekommt
   einen Pfad (`/api/images/<Schlüssel>`) statt der früheren data-URI und setzt erst beim Anzeigen die Adresse des
@@ -704,6 +1161,50 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   stimmen dann auch). Wer eine **ältere Sicherung** einspielt, löscht die Kennung, damit alle Geräte einmal von vorn
   abgleichen: bei Postgres `DELETE FROM storage_meta WHERE key = 'database_id';`, bei der SQLite-Datei dasselbe mit
   einem SQLite-Werkzeug (der Server legt beim nächsten Abgleich eine neue an).
+- **Speicherfristen** (`src/storage/retention.ts`, Datenschutzerklärung B4 und B5): Die Sicherung des Tagebuchs eines
+  Geräts ohne Konto löscht der Server samt Löschmarken und Revision, wenn 12 Monate keine Anfrage dieses Geräts kam.
+  Dafür merkt er sich je Gerät mit Sicherung bzw. Einwilligung den Tag der letzten Anfrage (Tabelle `device_activity`,
+  Migration 7; je Gerät höchstens ein Schreiben am Tag, für andere Geräte nichts). Meldungen („Problem melden“) löscht er beim
+  Erledigen, spätestens nach 12 Monaten. Beides beim Start und einmal am Tag; die Startmeldung nennt, was gelöscht
+  wurde. `DELETE /api/diary/device` löscht die Sicherung unter der Geräte-Kennung sofort (nie die eines Kontos). Gleicht
+  ein Gerät danach mit einer Revision ab, die der Server nicht mehr hat, antwortet er mit `reset`, und die App lädt
+  alles wieder hoch. Die App nutzt das nur noch bei älteren Servern ohne Einwilligungen; sonst löscht „Sicherung
+  ausschalten“ über den Widerruf (unten).
+- **Einwilligungen nachweisen** (`src/consent/store.ts`, Tabelle `consent_events`, Migration 8; Art. 7 Abs. 1 DSGVO):
+  Je Konto, ohne Konto je Gerät, und je Art – `diary` (Sicherung des Tagebuchs, Datenschutzerklärung B5), `sync`
+  (Abgleich mit dem Konto, B6, nur mit Konto), `ai` (KI-Funktionen, B3) – speichert der Server jedes Zustimmen und jeden
+  Widerruf mit der Fassung des Texts und dem Zeitpunkt, ohne Inhalte und ohne IP-Adresse; es gilt das neueste Ereignis
+  je Art, höchstens 50 bleiben je Art. Schnittstelle: `GET /api/consents`, `PUT /api/consents/:kind` mit
+  `{ "version": 1 }` (dieselbe oder eine ältere Fassung noch einmal ändert nichts), `DELETE /api/consents/:kind`. Ein
+  Widerruf löscht gleich, was darauf beruht: beim Tagebuch die Sicherung (`DELETE /api/diary/device` zählt jetzt auch
+  als Widerruf), beim Abgleich alles Abgeglichene samt Fotos – Tagebuch und Konto bleiben, auf den Geräten alles. Beim
+  Anmelden kommen die Einwilligungen des Geräts ins Konto (je Art gilt danach das neueste Ereignis aus beiden); mit dem
+  Konto werden sie gelöscht, die eines Geräts wie dessen Sicherung nach 12 Monaten ohne Anfrage. „Meine Daten
+  exportieren“ enthält sie, `/api/health` nennt die Arten unter `consents`. Seit V0.2 Teil 2a fragt die App vor der
+  Sicherung des Tagebuchs (`app/src/lib/diaryBackup.ts`, `app/src/components/DiaryConsent.tsx`): „Ja, sichern“ →
+  `PUT /api/consents/diary`, erst dann beginnt der Abgleich; „Sicherung ausschalten“ → `DELETE /api/consents/diary`
+  (erst aus, dann auf einen laufenden Abgleich warten, dann widerrufen); mit Konto gilt die Einwilligung des Kontos
+  (`GET /api/consents` nach der Anmeldung und beim Öffnen des Profils). Die Antwort gilt je Konto bzw. Geräte-Kennung
+  des Servers. Ein älterer Server ohne `/api/consents` (404): Einwilligung nur auf dem Gerät. Seit V0.2 Teil 2b nimmt
+  `POST /api/diary/sync` das Tagebuch nur mit geltender Einwilligung an (`whileConsented`), sonst `403
+  consent_required` mit `kind` und dem letzten Ereignis; fällt ein Widerruf mitten in einen Abgleich, löscht der Server,
+  was der Abgleich danach noch schrieb. Die App fragt darauf neu (keine Einwilligung, z. B. leere Datenbank) bzw. bleibt
+  nach einem Widerruf aus. Beim Anmelden kommt die Sicherung des Geräts nur ins Konto, wenn dort danach eine
+  Einwilligung gilt (`merged`), sonst löscht der Server sie. Seit V0.2 Teil 3b fragt die App auch vor dem Abgleich mit
+  dem Konto (`app/src/lib/syncConsent.ts`, `app/src/components/SyncConsent.tsx`; gemeinsame Teile in
+  `app/src/lib/consent.ts`): Nach der Anmeldung steht die Frage auf „Heute“, im Plan (neues Gerät) und oben im Profil –
+  erst, wenn die App die Einwilligung des Kontos kennt (`GET /api/consents` beim Start, nach der Anmeldung, beim Öffnen
+  des Profils und beim Zurückkehren in die App). „Ja, abgleichen“ → `PUT /api/consents/sync`, erst dann `POST
+  /api/sync`; „Nein“ bzw. „Abgleich ausschalten“ → `DELETE /api/consents/sync` (erst aus, dann auf einen laufenden
+  Abgleich warten, dann widerrufen; der Server löscht alles Abgeglichene, die App vergisst ihre Marken und gleicht nach
+  dem nächsten Ja von vorn ab). Wer vor Teil 3b ohne Frage abglich, wird gefragt; bis zur Antwort gleicht die App nichts
+  mehr ab. Seit V0.2 Teil 3c nimmt der Server auch `POST /api/sync` nur mit geltender Einwilligung des Kontos an
+  (`whileConsented`, Rückgängig mit `removeSyncedData`), sonst `403 consent_required` mit `kind: "sync"` und dem letzten
+  Ereignis. Nach einem Widerruf auf einem anderen Gerät schaltet die App den Abgleich darauf auch hier aus und vergisst
+  ihre Marken; kennt der Server keine Einwilligung (etwa weil ein älterer Server das Ja nicht speichern konnte), fragt
+  sie neu. Scheitert ein Abgleich, nachdem währenddessen widerrufen wurde (z. B. ist das Konto bei einer späteren Art
+  voll), löscht der Server auch, was er davor schon geschrieben hatte. Die Einwilligung in die KI-Funktionen liegt bis
+  V0.2 Teil 4 nur auf dem Gerät.
 - **Neuere App, älterer Server:** Bringt eine App eine Art mit, die der Server noch nicht kennt (z. B. `photos` an ein
   noch offenes älteres Server-Fenster oder einen Server im Internet, der noch nicht neu gebaut ist), übergeht er sie und
   antwortet nur zu den übrigen; Server bis 03.12.2026 lehnten so eine Anfrage ganz ab (400 mit `unrecognized_keys`) –
@@ -755,7 +1256,9 @@ Sperren, kein Herunterladen der Videos (Werkzeuge wie yt-dlp verstoßen gegen di
   (Sprache, optional Beschreibung, Link, Größe und Dauer) legt einen Auftrag an, `PUT /api/recipes/import/video/<id>`
   nimmt das Video als rohen Inhalt (`video/*`) und schreibt es Stück für Stück in eine Datei (nie ganz in den
   Arbeitsspeicher; höchstens `VIDEO_MAX_MB`, Standard 90 MB – Cloudflare lässt 100 MB je Anfrage durch), `GET …/<id>`
-  meldet Schritt und Fortschritt und am Ende das Rezept, `DELETE …/<id>` bricht ab. Ausgewertet wird nacheinander:
+  meldet Schritt und Fortschritt und am Ende das Rezept, `DELETE …/<id>` bricht ab – auch eine laufende Spracherkennung
+  und die Anfrage an die KI: Der Server trennt die Verbindung zu Whisper, Claude bzw. Ollama, statt das Ergebnis nur zu
+  verwerfen (seit 19.12.2026). Ausgewertet wird nacheinander:
   Dauer prüfen (höchstens `VIDEO_MAX_MINUTES`, Standard 10), 6 bis 10 Standbilder mit ffmpeg (höchstens 1280 Pixel,
   Hochkant bleibt hochkant), den Ton als WAV (16 kHz mono) an die Spracherkennung (`WHISPER_URL`, nächster Absatz), dann
   Standbilder, Gesprochenes, Beschreibung und – mit Link – die öffentlichen Angaben zum Beitrag an die KI, mit demselben
@@ -768,7 +1271,9 @@ Sperren, kein Herunterladen der Videos (Werkzeuge wie yt-dlp verstoßen gegen di
   KI-Funktionen nehmen weiter Fassung 2 an – die App fragt seit 04.12.2026 Fassung 3 ab, ältere Apps funktionieren dort
   weiter. `GET /api/health` nennt den Video-Import unter `import.video` (`maxBytes`, `maxSeconds`, `transcription`) –
   nur dann lädt die App das Video hoch, älteren Servern schickt sie weiter Einzelbilder. Ohne ffmpeg gibt es keinen
-  Video-Import (`503 video_import_unavailable`).
+  Video-Import (`503 video_import_unavailable`). ffmpeg und ffprobe sucht der Server beim Start mit `FFMPEG_PATH` nur
+  dort, sonst im PATH und danach in den Ordnern von winget (`Links`, dann Pakete mit „ffmpeg“ im Namen, neueste Fassung
+  zuerst; `server/src/video/tools.ts`); `npm run ffmpeg:check` macht dieselbe Suche für `start-test.cmd`.
 - **Spracherkennung (`WHISPER_URL`):** eine austauschbare Stelle (`server/src/ai/whisper.ts`): whisper.cpp
   (`whisper-server`, Adresse ohne Pfad = `/inference`, Sprache „auto“) oder ein OpenAI-kompatibler Server
   (`…/v1/audio/transcriptions`, Modell aus `WHISPER_MODEL`, z. B. Speaches mit faster-whisper; auch die kostenpflichtige
@@ -795,15 +1300,19 @@ Lebensmittel-Lieferdienste (REWE, Knuspr, Picnic, Flink in Deutschland; BILLA, g
 Österreich; Migros, Coop in der Schweiz) bieten keine offenen Bestell-Schnittstellen; eine
 echte Anbindung braucht einen Partnervertrag mit dem Anbieter. Dafür gibt es das Interface
 `DeliveryProvider` in `server/src/delivery/providers.ts`: pro Anbieter eine Klasse mit
-`createCart` (Warenkorb anlegen, Checkout-Link zurückgeben) und `getOrder` (Lieferstatus).
-Bis dahin simuliert der **Demo-Lieferdienst** Bestellung und Lieferung.
+`createCart` (Warenkorb anlegen, Checkout-Link zurückgeben) und `getOrder` (Lieferstatus); `createApp` bekommt die
+Anbieter als `delivery`. Ohne Anbieter antwortet `GET /api/delivery/providers` mit einer leeren Liste, und die App
+blendet „Liefern lassen“ aus (Benjamins Entscheidung vom 10.12.2026) – auch ältere Bestellungen fragen dann ihren
+Status nicht mehr ab. Zum Testen simuliert der **Demo-Lieferdienst** Bestellung und Lieferung; ihn bietet der Server
+nur mit `DELIVERY_DEMO=1` an (das Serverfenster sagt es unter „Lieferdienst“). Kommt ein echter Anbieter dazu, braucht
+die Datenschutzerklärung wieder einen Abschnitt dazu.
 
 ## Grenzen dieser Version
 
 - Alles, was der Server speichert, liegt in der Datenbank (SQLite oder Postgres), Fotos als Dateien in
   `data/photos/` bzw. auf Cloud-Diensten ohne dauerhafte Dateien in einem Objektspeicher (`S3_*`). Plan,
   Einkaufsliste, Vorrat, eigene Rezepte (mit Foto), Favoriten, Rezepttexte, eigene Fotos der Galerie und
-  Essgewohnheiten gleicht die App mit Konto ab. Ohne Anmeldung zählt weiter eine anonyme Geräte-ID.
+  Essgewohnheiten gleicht die App mit Konto ab, sobald man zustimmt. Ohne Anmeldung zählt weiter eine anonyme Geräte-ID.
 - Ein privates Foto der Galerie lässt sich nur auf dem Gerät öffentlich machen, auf dem es aufgenommen wurde.
 - Abgleich: Kocht man auf zwei Geräten ohne Verbindung aus demselben Vorratsposten, gilt danach die zuletzt geänderte
   Menge (der andere Abzug fehlt); plant man auf zwei Geräten gleichzeitig neu, gilt der neuere Plan.

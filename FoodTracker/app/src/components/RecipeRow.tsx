@@ -1,12 +1,15 @@
 import { router } from "expo-router";
+import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useI18n } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import type { Recipe } from "../lib/types";
 import { RecipeThumb } from "./RecipeThumb";
-import { Muted, styles } from "./ui";
+import { Muted, useAppTheme } from "./ui";
 
-export function RecipeRow({ recipe, favorite, subtitle }: { recipe: Recipe; favorite: boolean; subtitle?: string }) {
+/** Rezept in einer Liste; ein Tipp öffnet es. `details`: weitere Zeilen unter Quelle und Kochzeit (z. B. was fehlt). */
+export function RecipeRow({ recipe, favorite, subtitle, details }: { recipe: Recipe; favorite: boolean; subtitle?: string; details?: ReactNode }) {
+  const { styles } = useAppTheme();
   const i18n = useI18n();
   const { t } = i18n;
   const { imageFor, ratings } = useStore();
@@ -29,6 +32,7 @@ export function RecipeRow({ recipe, favorite, subtitle }: { recipe: Recipe; favo
             subtitle,
           ].filter(Boolean).join(" · ")}
         </Muted>
+        {details}
       </View>
       <Text style={styles.text}>{favorite ? "♥" : ""} ›</Text>
     </Pressable>

@@ -1,10 +1,10 @@
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { IngredientPicker } from "../components/IngredientPicker";
-import { Button, Card, Chip, ChipRow, Field, Muted, Screen, colors, styles } from "../components/ui";
+import { Button, Card, Chip, ChipRow, Field, Input, Muted, Screen, useAppTheme } from "../components/ui";
 import { useI18n } from "../lib/i18n";
-import { dailyKcal } from "../lib/profile";
+import { dailyKcal, leftoverPlanning } from "../lib/profile";
 import { useStore } from "../lib/store";
 import {
   ACTIVITIES,
@@ -34,8 +34,7 @@ function NumberInput({ label, value, onChange }: { label: string; value: number;
   return (
     <View style={{ flex: 1 }}>
       <Field label={label}>
-        <TextInput
-          style={styles.input}
+        <Input
           keyboardType="number-pad"
           defaultValue={String(value)}
           accessibilityLabel={label}
@@ -50,7 +49,8 @@ function NumberInput({ label, value, onChange }: { label: string; value: number;
 }
 
 export default function OnboardingScreen() {
-  const { settings, updateSettings, setPendingPlan } = useStore();
+  const { colors, styles } = useAppTheme();
+  const { settings, plan, updateSettings, setPendingPlan } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
   // Entwurf, damit Abbrechen nichts verändert.
@@ -181,6 +181,16 @@ export default function OnboardingScreen() {
                 />
               ))}
             </ChipRow>
+          </Field>
+          {/* Reste einplanen (V5.3 Teil 4b): Der Planer kocht Abendessen für das Mittagessen am nächsten Tag mit. */}
+          <Field label={t("onboarding.leftoversTitle")}>
+            <ChipRow>
+              <Chip label={t("onboarding.planLeftovers")} selected={draft.planLeftovers} onPress={() => set({ planLeftovers: !draft.planLeftovers })} />
+            </ChipRow>
+            <Muted>{t("onboarding.planLeftoversHint")}</Muted>
+            {leftoverPlanning(draft) === "needsMeals" ? <Text style={styles.warning}>{t("onboarding.planLeftoversMeals")}</Text> : null}
+            {/* Wie bei den übrigen Essgewohnheiten ändert sich ein bestehender Plan erst mit „Neu planen“. */}
+            {plan && draft.planLeftovers !== settings.planLeftovers ? <Muted>{t("onboarding.planLeftoversReplan")}</Muted> : null}
           </Field>
         </>
       ),

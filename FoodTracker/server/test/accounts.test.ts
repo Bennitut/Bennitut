@@ -281,6 +281,18 @@ describe("Passwort ändern und zurücksetzen", () => {
     expect((await login("nora@example.com", "Mujaddara neu!")).status).toBe(200);
   });
 
+  it("siezt in der Mail auf Französisch wie die App (vous), duzt auf Deutsch, Italienisch und Spanisch", () => {
+    const fr = resetMail("fr", "12345678", 30);
+    for (const text of [fr.subject, fr.text]) {
+      expect(text).not.toMatch(/\b(tu|te|toi|ton|ta|tes)\b|[Ss]aisis\b|\bignore cet/);
+      expect(text).toMatch(/\bvotre\b/);
+    }
+    expect(fr.text).toContain("12345678");
+    expect(resetMail("de", "12345678", 30).text).toMatch(/\bdein\b/);
+    expect(resetMail("it", "12345678", 30).text).toMatch(/\btuo\b/);
+    expect(resetMail("es", "12345678", 30).text).toMatch(/\btu\b/);
+  });
+
   it("macht einen Code nach fünf Fehlversuchen ungültig", async () => {
     const { sent, mailer, codeIn } = fakeMailer();
     const { call, register } = setup({ mailer });
@@ -331,6 +343,7 @@ describe("Konto löschen und Daten exportieren", () => {
   it("exportiert alles, was der Server zum Konto hat – ohne Passwort-Hash", async () => {
     const { call, register, tokenOf } = setup();
     const token = await tokenOf(await register("export@example.com", "Spätzle mit Käse", "Eli"));
+    await call("PUT", "/api/consents/diary", { version: 1 }, { token });
     await call("POST", "/api/diary/sync", { since: 0, changes: [{ id: "e1", updatedAt: "2026-11-24T03:30:00.000Z", entry }] }, { token });
     const shared = (await (await call("POST", "/api/community/recipes", { authorName: "Eli", recipe: ownRecipe }, { token })).json()) as { id: string };
     await call("POST", `/api/community/recipes/${shared.id}/like`, {}, { token });
@@ -357,6 +370,7 @@ describe("Konto löschen und Daten exportieren", () => {
   it("löscht das Konto mit allen Daten erst nach Bestätigung mit dem Passwort", async () => {
     const { call, register, login, tokenOf } = setup();
     const token = await tokenOf(await register("weg@example.com", "Kaiserschmarrn!", "Weg"));
+    await call("PUT", "/api/consents/diary", { version: 1 }, { token });
     await call("POST", "/api/diary/sync", { since: 0, changes: [{ id: "e1", updatedAt: "2026-11-24T03:30:00.000Z", entry }] }, { token });
     await call("POST", "/api/community/recipes", { authorName: "Weg", recipe: ownRecipe }, { token });
     await call("POST", "/api/recipes/shakshuka/rating", { stars: 5 }, { token });
@@ -377,6 +391,7 @@ describe("Konto löschen und Daten exportieren", () => {
 
     // Dieselbe Adresse ist danach frei, das neue Konto beginnt ohne die alte Historie.
     const fresh = await tokenOf(await register("weg@example.com", "Kaiserschmarrn!"));
+    await call("PUT", "/api/consents/diary", { version: 1 }, { token: fresh });
     const synced = (await (await call("POST", "/api/diary/sync", { since: 0, changes: [] }, { token: fresh })).json()) as { changes: unknown[] };
     expect(synced.changes).toHaveLength(0);
   });
@@ -392,6 +407,7 @@ describe("Konto löschen und Daten exportieren", () => {
     const db = openSqlite(join(tmp, "konten-loeschen.db"));
     const { call, register, tokenOf } = setup({ db });
     const token = await tokenOf(await register("raus@example.com", "Palatschinken!"));
+    await call("PUT", "/api/consents/diary", { version: 1 }, { token });
     await call("POST", "/api/diary/sync", { since: 0, changes: [{ id: "e1", updatedAt: "2026-11-24T03:30:00.000Z", entry }, { id: "e2", updatedAt: "2026-11-24T04:30:00.000Z", entry: null }] }, { token });
     const [user] = await new UserStore(db).list();
     expect(await db.all("SELECT id FROM sync_records WHERE owner = ? ORDER BY id", [`user:${user!.id}`])).toEqual([{ id: "e1" }, { id: "e2" }]);

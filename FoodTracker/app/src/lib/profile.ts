@@ -15,7 +15,16 @@ export function dailyKcal(body: Body, goal: Goal): number {
 /** Planer-Optionen aus den gespeicherten Essgewohnheiten. */
 export function planOptions(settings: Settings): Pick<
   PlanRequest,
-  "diet" | "allergens" | "excludeIngredients" | "maxCookMinutes" | "rules" | "preferredTags" | "priceFocus" | "proteinFocus" | "maxRepeats"
+  | "diet"
+  | "allergens"
+  | "excludeIngredients"
+  | "maxCookMinutes"
+  | "rules"
+  | "preferredTags"
+  | "priceFocus"
+  | "proteinFocus"
+  | "maxRepeats"
+  | "planLeftovers"
 > {
   return {
     diet: settings.diet,
@@ -27,5 +36,16 @@ export function planOptions(settings: Settings): Pick<
     priceFocus: settings.budget === "guenstig" ? 3 : settings.budget === "egal" ? 0.2 : 1,
     proteinFocus: settings.goal === "muskelaufbau",
     maxRepeats: settings.variety === "hoch" ? 1 : 2,
+    // Reste einplanen (V5.3 Teil 4): Abendessen kochen doppelt für das Mittagessen am nächsten Tag.
+    planLeftovers: settings.planLeftovers,
   };
+}
+
+/**
+ * „Reste einplanen“ für Fragebogen und Profil (V5.3 Teil 4b): aus, an oder an ohne Wirkung („needsMeals“) – der Planer
+ * kocht nur Abendessen für das Mittagessen am nächsten Tag doppelt, dafür müssen beide Mahlzeiten in den Plan kommen.
+ */
+export function leftoverPlanning(settings: Pick<Settings, "planLeftovers" | "mealTypes">): "off" | "on" | "needsMeals" {
+  if (!settings.planLeftovers) return "off";
+  return settings.mealTypes.includes("lunch") && settings.mealTypes.includes("dinner") ? "on" : "needsMeals";
 }

@@ -2,9 +2,13 @@ import { newDb } from "pg-mem";
 import { describe, expect, it } from "vitest";
 import { Ai } from "../src/ai/provider.js";
 import { createApp } from "../src/app.js";
+import { FeedbackStore, type PhotoView } from "../src/community/feedback.js";
+import { CommunityStore } from "../src/community/store.js";
 import { DiaryFullError, DiaryStore } from "../src/diary/store.js";
 import { openSqlite, postgresFromPool, type Db, type PgPoolLike } from "../src/storage/db.js";
+import { MemoryImageStore } from "../src/storage/images.js";
 import { migrate } from "../src/storage/migrations.js";
+import type { Recipe } from "../src/types.js";
 
 // Vorrang 1, 9.1: Beim Anmelden übernimmt das Konto, was das Gerät ohne Konto auf dem Server hat – ohne Doppeltes.
 // Dazu die Lücke, durch die sich ein Gerät mit „user:<Konto-ID>“ als fremdes Konto ausgeben konnte.
@@ -31,8 +35,13 @@ const ownRecipe = {
   source: { kind: "eigen" },
 };
 
-function setup() {
+async function setup() {
+  const db = openSqlite(":memory:");
+  await migrate(db);
+  const images = new MemoryImageStore();
   const app = createApp({
+    db,
+    images,
     auth: { appleAudiences: [], googleAudiences: [], adminEmails: [], allowDevLogin: false },
     ai: noAi,
     passwordCost: FAST,
@@ -49,12 +58,20 @@ function setup() {
     const { body } = await call("POST", "/api/auth/register", { email, password: "Kaspressknödel mit Salat" }, { device });
     return body as { token: string; user: { id: string } };
   };
-  return { call, register };
+  /**
+   * Was ein Gerät vor V0.3 Teil 2 ohne Konto geteilt hat (Foto in der Galerie, Rezept in der Community) – seitdem nimmt
+   * der Server das nur mit Konto an (sharing.test.ts), Älteres kommt aber weiter beim Anmelden ins Konto.
+   */
+  const legacy = {
+    photo: async (device: string, recipeId: string) => (await new FeedbackStore(db, images).addPhoto(device, recipeId, "", PHOTO)) as PhotoView,
+    recipe: (device: string, authorName: string) => new CommunityStore(db, images).publish(device, authorName, ownRecipe as unknown as Recipe),
+  };
+  return { call, register, legacy };
 }
 
 describe("Geräte-ID", () => {
   it("lässt sich nicht als Konto ausgeben („user:<Konto-ID>“)", async () => {
-    const { call, register } = setup();
+    const { call, register } = await setup();
     const victim = await register("opfer@example.com", OTHER);
     const photo = (await call("POST", "/api/recipes/shakshuka/photos", { uri: PHOTO }, { token: victim.token, device: OTHER })).body as { id: string };
     const shared = (await call("POST", "/api/community/recipes", { authorName: "Opfer", recipe: ownRecipe }, { token: victim.token, device: OTHER })).body as { id: string };
@@ -67,7 +84,7 @@ describe("Geräte-ID", () => {
   });
 
   it("nimmt nur Buchstaben, Ziffern, „-“ und „_“ (8 bis 100 Zeichen)", async () => {
-    const { call } = setup();
+    const { call } = await setup();
     for (const device of ["kurz", "mit leerzeichen 123", "punkt.und:doppelpunkt", "schräg/strich/x", "a".repeat(101)]) {
       expect((await call("GET", "/api/recipes/ratings", undefined, { device })).status).toBe(400);
     }
@@ -79,18 +96,20 @@ describe("Geräte-ID", () => {
 
 describe("Gerätedaten beim Anmelden ins Konto übernehmen (/api/auth/claim-device)", () => {
   it("übernimmt Tagebuch, geteilte Rezepte, Favoriten, Fotos, Sterne und Meldungen des Geräts", async () => {
-    const { call, register } = setup();
+    const { call, register, legacy } = await setup();
     // Jemand anderes teilt ein Rezept und lädt ein Foto hoch, das das Gerät ohne Konto bewertet.
     const other = await register("andere@example.com", OTHER);
     const theirs = (await call("POST", "/api/community/recipes", { authorName: "Andere", recipe: ownRecipe }, { token: other.token, device: OTHER })).body;
     const theirPhoto = (await call("POST", "/api/recipes/linsen_dal/photos", { uri: PHOTO }, { token: other.token, device: OTHER })).body;
 
-    // Das Gerät ohne Konto: Tagebuch, Rezept teilen, Favorit, Sterne, Foto, Foto bewerten, Meldung.
+    // Das Gerät ohne Konto: Tagebuch (mit Einwilligung, V0.2 Teil 2b), Favorit, Sterne, Foto bewerten, Meldung – dazu
+    // ein Rezept und ein Foto, die es vor V0.3 Teil 2 ohne Konto geteilt hat.
+    await call("PUT", "/api/consents/diary", { version: 1 });
     await call("POST", "/api/diary/sync", { since: 0, changes: [{ id: "e1", updatedAt: "2026-11-24T03:30:00.000Z", entry }] });
-    const mine = (await call("POST", "/api/community/recipes", { authorName: "Ohne Konto", recipe: ownRecipe })).body;
+    const mine = await legacy.recipe(DEVICE, "Ohne Konto");
     await call("POST", `/api/community/recipes/${theirs.id}/like`, {});
     await call("POST", "/api/recipes/shakshuka/rating", { stars: 4 });
-    const myPhoto = (await call("POST", "/api/recipes/shakshuka/photos", { uri: PHOTO })).body;
+    const myPhoto = await legacy.photo(DEVICE, "shakshuka");
     await call("POST", `/api/photos/${theirPhoto.id}/rating`, { stars: 5 });
     await call("POST", "/api/recipes/linsen_dal/flags", { reason: "text", note: "Tippfehler" });
 
@@ -115,6 +134,9 @@ describe("Gerätedaten beim Anmelden ins Konto übernehmen (/api/auth/claim-devi
     // Ein anderes Gerät mit demselben Konto bekommt das Tagebuch; das Gerät ohne Konto hat nichts mehr.
     const synced = (await call("POST", "/api/diary/sync", { since: 0, changes: [] }, { token, device: "zweites0geraet" })).body;
     expect(synced.changes).toEqual([expect.objectContaining({ id: "e1" })]);
+    // Die Einwilligung ist mit ins Konto gegangen; wieder eingeschaltet, hat das Gerät keine Sicherung mehr.
+    expect((await call("POST", "/api/diary/sync", { since: 0, changes: [] })).body).toEqual({ error: "consent_required", kind: "diary", consent: null });
+    await call("PUT", "/api/consents/diary", { version: 1 });
     expect((await call("POST", "/api/diary/sync", { since: 0, changes: [] })).body.changes).toEqual([]);
     expect((await call("GET", "/api/recipes/ratings")).body.shakshuka.mine).toBeNull();
     expect((await call("DELETE", `/api/photos/${myPhoto.id}`)).status).toBe(404);
@@ -128,11 +150,11 @@ describe("Gerätedaten beim Anmelden ins Konto übernehmen (/api/auth/claim-devi
   });
 
   it("zählt nichts doppelt, was das Konto schon hat – die Fassung des Kontos gilt", async () => {
-    const { call, register } = setup();
+    const { call, register, legacy } = await setup();
     const account = await register("doppelt@example.com", OTHER);
     const token = account.token;
     // Das Konto (auf einem anderen Gerät): Sterne, Favorit, Meldung, eigenes Foto.
-    const theirs = (await call("POST", "/api/community/recipes", { authorName: "Wer anderes", recipe: ownRecipe }, { device: "fremdes0geraet" })).body;
+    const theirs = await legacy.recipe("fremdes0geraet", "Wer anderes");
     await call("POST", "/api/recipes/shakshuka/rating", { stars: 2 }, { token, device: OTHER });
     await call("POST", `/api/community/recipes/${theirs.id}/like`, {}, { token, device: OTHER });
     await call("POST", "/api/recipes/linsen_dal/flags", { reason: "amounts", note: "vom Konto" }, { token, device: OTHER });
@@ -157,8 +179,8 @@ describe("Gerätedaten beim Anmelden ins Konto übernehmen (/api/auth/claim-devi
   });
 
   it("macht ein bewertetes Foto des Geräts zum eigenen Foto ohne eigene Sterne", async () => {
-    const { call, register } = setup();
-    const photo = (await call("POST", "/api/recipes/shakshuka/photos", { uri: PHOTO })).body;
+    const { call, register, legacy } = await setup();
+    const photo = await legacy.photo(DEVICE, "shakshuka");
     const { token } = await register("fotograf@example.com", OTHER);
     // Das Konto hat das Foto des Geräts bewertet, bevor es merkte, dass es das eigene ist.
     await call("POST", `/api/photos/${photo.id}/rating`, { stars: 5 }, { token, device: OTHER });
@@ -168,8 +190,10 @@ describe("Gerätedaten beim Anmelden ins Konto übernehmen (/api/auth/claim-devi
   });
 
   it("gleicht das Tagebuch ab wie die Sicherung: Neueres gewinnt, Gelöschtes bleibt gelöscht", async () => {
-    const { call, register } = setup();
+    const { call, register } = await setup();
     const { token } = await register("tagebuch@example.com", OTHER);
+    await call("PUT", "/api/consents/diary", { version: 1 }, { token, device: OTHER });
+    await call("PUT", "/api/consents/diary", { version: 1 });
     const at = (h: number) => `2026-11-24T${String(h).padStart(2, "0")}:00:00.000Z`;
     await call("POST", "/api/diary/sync", { since: 0, changes: [{ id: "neuer-im-konto", updatedAt: at(10), entry: { ...entry, title: "Konto" } }, { id: "spaeter-geloescht", updatedAt: at(8), entry }] }, { token, device: OTHER });
     const before = (await call("POST", "/api/diary/sync", { since: 0, changes: [] }, { token, device: OTHER })).body;
@@ -192,7 +216,7 @@ describe("Gerätedaten beim Anmelden ins Konto übernehmen (/api/auth/claim-devi
   });
 
   it("verlangt eine Anmeldung und eine gültige Geräte-ID", async () => {
-    const { call, register } = setup();
+    const { call, register } = await setup();
     expect((await call("POST", "/api/auth/claim-device", {})).status).toBe(401);
     const { token, user } = await register("ohne@example.com");
     expect((await call("POST", "/api/auth/claim-device", {}, { token, device: `user:${user.id}` })).status).toBe(400);

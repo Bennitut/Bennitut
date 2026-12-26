@@ -1,6 +1,8 @@
 // Domain-Typen des Backends; reine Typ-Importe, im Bundle entfällt der Import.
 import type { Allergen, Cuisine, Diet, FoodRule, MealType, Nutrients, Recipe } from "../../../server/src/types";
 import type { Region, UILanguage } from "../i18n";
+import type { Shop } from "./shopOrder";
+import type { ThemePreference } from "./theme";
 
 export type {
   Allergen,
@@ -26,6 +28,8 @@ export type {
 export const ALLERGENS: Allergen[] = ["gluten", "laktose", "ei", "nuesse", "erdnuss", "soja", "fisch", "krebstiere", "sellerie", "sesam"];
 export const DIETS: Diet[] = ["alles", "pescetarisch", "vegetarisch", "vegan"];
 export const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner"];
+/** Höchstens so viele Personen an einer Mahlzeit im Plan (Gäste, `MonthPlan.slotPeople`). */
+export const MAX_MEAL_PEOPLE = 20;
 export const FOOD_RULES: FoodRule[] = ["halal", "koscher"];
 export const CUISINES: Cuisine[] = ["dach", "italienisch", "mediterran", "orientalisch", "indisch", "asiatisch", "mexikanisch", "international"];
 
@@ -221,4 +225,18 @@ export interface Settings {
   cuisines: Cuisine[];
   budget: Budget;
   variety: Variety;
+  /** Darstellung unter 👤 Profil: hell, dunkel oder wie das Gerät (lib/theme.ts). */
+  theme: ThemePreference;
+  /**
+   * Reste einplanen (Backlog V5.3 Teil 4, bei den Essgewohnheiten; Standard aus): Der Planer kocht passende Abendessen
+   * doppelt für das Mittagessen am nächsten Tag (`PlanRequest.planLeftovers`).
+   */
+  planLeftovers: boolean;
+  /**
+   * Läden mit eigener Reihenfolge der Bereiche für die Einkaufsliste (Backlog V5.4, lib/shopOrder.ts); leer = die
+   * Standardreihenfolge. Die erste Änderung der Reihenfolge legt den ersten Laden an.
+   */
+  shops: Shop[];
+  /** Der gewählte Laden (Kennung aus `shops`); fehlt er, gilt der erste. */
+  shopId: string;
 }

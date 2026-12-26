@@ -1,9 +1,11 @@
 # Datenschutzerklärung – Entwurf
 
 > **Für Benjamin, vor dem Veröffentlichen löschen:** Alle `[[…]]` ausfüllen oder löschen. **Teil A** beschreibt
-> FoodTracker, wie es heute ist (Web-Version auf GitHub Pages und App ohne Server). **Teil B** beschreibt die
-> Funktionen, die einen Server brauchen und heute „Bald verfügbar“ zeigen – Teil B erst veröffentlichen und
-> vervollständigen, wenn ein Server läuft. Erklärungen, Entscheidungen und Quellen: [`README.md`](README.md).
+> FoodTracker ohne Server (Web-Version auf GitHub Pages ohne Server-Adresse, App ohne Server). **Teil B** beschreibt
+> die Funktionen mit Server; die App zeigt ihn, sobald sie einen Server kennt. Für den Betrieb in
+> `app/src/legal/angaben.ts` (Weg b ohne KI, E-Mails über Brevo) hat er dort seit 18.12.2026 keinen Platzhalter mehr –
+> die `[[ENTSCHEIDUNG]]`-Stellen hier stehen für die anderen Wege und KIs. Erklärungen, Entscheidungen und Quellen:
+> [`README.md`](README.md).
 
 Stand: [[ANGABE: Datum]]
 
@@ -20,10 +22,13 @@ Stand: [[ANGABE: Datum]]
 
 - FoodTracker funktioniert ohne Konto und ohne Anmeldung.
 - Was du eingibst, bleibt auf deinem Gerät – bis auf das, was die Funktionen mit Server brauchen (Teil B): Dein
-  Ernährungstagebuch sichert FoodTracker automatisch auf dem Server (B6), geteilte Rezepte, öffentliche Fotos,
-  Bewertungen und Meldungen liegen dort (B4).
+  Ernährungstagebuch sichert FoodTracker nur mit deiner Einwilligung auf dem Server (B5), geteilte Rezepte und
+  öffentliche Fotos (nur mit Konto), Bewertungen und Meldungen liegen dort (B4).
 - Mit einem Konto gleicht FoodTracker deine Daten über den Server zwischen deinen Geräten ab, auch Gesundheitsangaben
-  wie Unverträglichkeiten (B2, B7). Im Profil kannst du sie exportieren und mit dem Konto löschen.
+  wie Unverträglichkeiten – nur mit deiner Einwilligung (B2, B6). Im Profil kannst du den Abgleich ausschalten, deine
+  Daten exportieren und mit dem Konto löschen.
+- Für „Mit Google anmelden“ in der Web-Version lädt FoodTracker das Anmeldefenster von Google erst, wenn du darauf
+  tippst (B2).
 - KI-Funktionen schicken Daten nur mit deiner Einwilligung an [[ENTSCHEIDUNG: je nach KI des Servers „Claude von
   Anthropic“, „ein KI-Modell auf dem Server selbst“ oder „ein KI-Modell auf meinem Rechner, das der Server über
   Cloudflare erreicht“]] (B3). Ohne KI: „Dieser Server hat keine KI-Funktionen (B3).“
@@ -137,10 +142,12 @@ bzw. Flickr (dann gilt dort die Datenschutzerklärung des jeweiligen Dienstes).
 
 ---
 
-## Teil B – Funktionen mit Server (noch nicht aktiv)
+## Teil B – Funktionen mit Server
 
-> [[ENTSCHEIDUNG: Teil B erst veröffentlichen, wenn ein Server läuft, und dann vervollständigen. Bis dahin zeigt
-> FoodTracker bei diesen Funktionen „Bald verfügbar“ und sendet nichts.]]
+> **Für Benjamin, vor dem Veröffentlichen löschen:** Gilt, sobald FoodTracker einen Server nutzt; ohne Server zeigt
+> FoodTracker bei diesen Funktionen „Bald verfügbar“ und sendet nichts. Der frühere Hinweis an dieser Stelle („bis
+> dahin nur zum Testen“) ist seit 18.12.2026 entfallen (Schluss von V0.2): Mit den Einwilligungen vor Sicherung,
+> Abgleich, KI-Funktionen und Nutzerverzeichnis ist Teil B für den Server bei Render vollständig.
 
 ### B1. Server
 
@@ -185,17 +192,32 @@ Ergänzung der Nutzungsbedingungen. Laut diesem Vertrag verarbeitet Render Daten
 stützt Render auf das EU-U.S. Data Privacy Framework (Render ist seit 6. Jänner 2025 zertifiziert), andernfalls auf die
 Standardvertragsklauseln der EU-Kommission.
 
-[[PRÜFEN: Vertrag zur Auftragsverarbeitung, Unterauftragsverarbeiter und Grundlage der Übermittlung in die USA bei Neon
-– laut den Produktbedingungen von Neon vom 14. Oktober 2026 gelten die Verträge der Databricks, Inc.; deren
-Auftragsverarbeitungsvertrag und Liste der Unterauftragsverarbeiter waren aus der Cloud nicht lesbar.]]
+Vertragspartner für Neon ist die Databricks, Inc.: Laut den
+[Produktbedingungen von Neon](https://neon.com/platform-terms) (Stand 14. Oktober 2026) gilt deren Master Cloud
+Services Agreement und damit der [Auftragsverarbeitungsvertrag von Databricks](https://www.databricks.com/legal/dpa).
+Für Übermittlungen in Länder außerhalb des EWR sieht dieser Vertrag die Standardvertragsklauseln der EU-Kommission vor.
+Neon setzt die [Unterauftragsverarbeiter von Databricks](https://www.databricks.com/legal/databricks-subprocessors)
+ein und zusätzlich Grafana Labs (USA) für die Infrastruktur.
+
+> **Für Benjamin:** Nachgeprüft am 11.12.2026 (deine Antwort 7 vom 10.12.2026): Die FAQ-Seiten von Neon (Stand
+> 07.12.2026) sagen, dass der Vertrag mit der Databricks, Inc. besteht, die Produktbedingungen dem Master Cloud Services
+> Agreement unterliegen, das den Auftragsverarbeitungsvertrag von Databricks einschließt (Standardvertragsklauseln in
+> Abschnitt 8.1), und dass Neon die Unterauftragsverarbeiter von Databricks nutzt plus Grafana Labs (USA, Abschnitt 3.2
+> der Produktbedingungen). Den Produktbedingungen stimmst du laut Neon mit der Nutzung zu, der Vertrag ist über das
+> Master Cloud Services Agreement eingebunden; von einem eigenen Unterschreiben steht dort nichts. Databricks bietet ihn
+> zusätzlich zum elektronischen Unterschreiben an – wer eine unterschriebene Fassung haben will, kann das dort tun.
 
 Nur mit „KI vom Laptop“ (B3): Für die KI-Funktionen (B3) erreicht der Server meinen Rechner über Cloudflare Tunnel,
 einen Dienst der Cloudflare, Inc. (San Francisco, USA) – weiter wie bei Weg (a), nur ohne deine IP-Adresse (die
 Anfragen stellt der Server bei Render), samt dem Prüfpunkt zum Vertrag mit Cloudflare.
 
 Ein Zugriffsprotokoll führt der Server nicht; er vermerkt nur unerwartete Fehler und bei KI-Anfragen deren Art, Dauer
-und Umfang – ohne Inhalte. Diese Meldungen landen im Protokoll bei Render. [[PRÜFEN: Wie lange Render das Protokoll
-aufbewahrt und ob Render selbst Zugriffe mit IP-Adressen protokolliert – im Render-Konto bzw. in der Doku nachsehen.]]
+und Umfang – ohne Inhalte. Diese Meldungen landen im Protokoll bei Render, das Render im Tarif Hobby 7 Tage aufbewahrt –
+in diesem Tarif läuft der Server. Ein Zugriffsprotokoll mit jeder Anfrage aus dem Internet samt IP-Adresse
+(HTTP-Request-Logs) erstellt Render erst ab dem Tarif Pro, für diesen Server also nicht.
+
+> **Für Benjamin:** Laut [render.com/docs/logging](https://render.com/docs/logging) (abgerufen am 11.12.2026): Hobby 7
+> Tage, Pro 14, Scale und Enterprise 30; HTTP-Request-Logs ab Pro. Wechselst du den Tarif, diesen Absatz anpassen.
 
 > Die App holt Fotos bei beiden Wegen beim Server ab, nie direkt beim Objektspeicher (`GET /api/images/…`).
 
@@ -210,7 +232,7 @@ mein berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGV
 > Rate-Limits und Protokoll: `server/src/http/rateLimit.ts` (Zähler im Speicher, jede Minute aufgeräumt; längstes
 > Zeitfenster eine Stunde) und `server/src/log.ts` (Fehlermeldungen geschwärzt), siehe README, „Sicherheit im
 > Internet“. Kein Zugriffsprotokoll: Der Server schreibt nur Startmeldungen, unerwartete Fehler und je KI-Anfrage Art,
-> Dauer und Tokens (`server/src/ai/provider.ts`). Was Render selbst protokolliert, steht bei Weg (b) als `[[PRÜFEN]]`.
+> Dauer und Tokens (`server/src/ai/provider.ts`). Was Render selbst protokolliert, steht bei Weg (b).
 
 Mit jeder Anfrage schickt FoodTracker die zufällige Geräte-Kennung aus Abschnitt 2. Sie enthält keinen Namen und
 dient dazu, Favoriten, Bewertungen, eigene Fotos und geteilte Rezepte deinem Gerät zuzuordnen – bis du dich anmeldest,
@@ -233,25 +255,70 @@ bzw. Google an. Der Server speichert: die Anmeldeart, deine E-Mail-Adresse (bei 
 Weiterleitungsadresse), bei Apple und Google deine Kennung beim Anbieter, deinen Namen, deine Rolle, ob das Konto
 gesperrt ist, sowie Zeitpunkt der Registrierung und der letzten Anmeldung. Dein Passwort speichert er nicht, nur einen
 Prüfwert (scrypt), mit dem er es bei der Anmeldung prüft. Für „Passwort vergessen?“ schickt er einen Code an deine
-E-Mail-Adresse [[ANGABE: Mail-Dienst, über den der Server sendet, z. B. Gmail]] und speichert davon höchstens 30
-Minuten lang nur einen Prüfwert. Von Sitzungen speichert er nur einen Prüfwert des Sitzungsschlüssels; eine Sitzung gilt
-30 Tage. Auf deinem Gerät liegt die Anmeldung im Schlüsselbund bzw. Keystore, im Browser in localStorage.
+E-Mail-Adresse – über den Mail-Dienst Brevo (B7) – und speichert davon höchstens 30 Minuten lang nur einen Prüfwert. Von
+Sitzungen speichert er nur einen Prüfwert des Sitzungsschlüssels; eine Sitzung gilt 30 Tage. Auf deinem Gerät liegt die
+Anmeldung im Schlüsselbund bzw. Keystore, im Browser in localStorage.
+
+> **Für Benjamin:** Der Mail-Dienst kommt in der App aus `BETRIEB.mail` in `app/src/legal/angaben.ts` („brevo“, deine
+> Antwort 4 vom 10.12.2026). Ohne Angabe steht hier und in B7 ein Platzhalter; ein anderer Dienst braucht eigene Sätze.
 
 Meldest du dich an, gehört dem Konto danach auch, was dieses Gerät vorher ohne Konto auf dem Server gespeichert hat:
-Fotos, Sterne, geteilte Rezepte, Favoriten, Meldungen und die Sicherung deines Tagebuchs (B4, B6). Die Sicherung unter
-der Geräte-Kennung wird dabei gelöscht.
+Fotos, Sterne, geteilte Rezepte, Favoriten und Meldungen (B4) sowie deine Einwilligungen (B3, B5), die Sicherung deines
+Tagebuchs aber nur, wenn danach dort deine Einwilligung gilt (B5). Die Sicherung unter der Geräte-Kennung wird dabei
+gelöscht.
 
-Im Nutzerverzeichnis sehen andere angemeldete Nutzer:innen deinen Namen, deine Rolle, seit wann du dabei bist und wie
-viele Fotos und Rezepte du geteilt hast – nicht deine E-Mail-Adresse. Admins sehen im Admin-Bereich zusätzlich
-E-Mail-Adresse und letzte Anmeldung.
+Ins Nutzerverzeichnis kommst du nur, wenn du zustimmst: beim Registrieren mit E-Mail und Passwort über „Im
+Nutzerverzeichnis zeigen“ oder später im Profil; voreingestellt ist es aus. Dann sehen andere angemeldete Nutzer:innen
+dort deinen Namen, deine Rolle, seit wann du dabei bist und wie viele Fotos und Rezepte du geteilt hast – nicht deine
+E-Mail-Adresse; gesucht wird nur nach Namen. Im Profil oder im Verzeichnis nimmst du dich jederzeit wieder heraus, das
+gilt sofort. Deine Zustimmung weist der Server nach, wie in B5 beschrieben (Art: Nutzerverzeichnis). Admins sehen im
+Admin-Bereich alle Konten mit E-Mail-Adresse und letzter Anmeldung, auch wer nicht im Verzeichnis steht – zum Verwalten
+(Rollen vergeben, Konten sperren).
 
 Im Profil unter „Konto verwalten“ kannst du dein Passwort ändern, alles, was der Server zu deinem Konto speichert, als
 Datei herunterladen („Meine Daten exportieren“) und dein Konto löschen – mit allem, was der Server dazu speichert
 (Sicherung des Tagebuchs, Plan, Einkaufsliste, Vorrat und Essgewohnheiten, geteilte Rezepte, Favoriten, Fotos, Sterne,
-Meldungen und Nachrichten aus dem Kontaktformular, B8). Auf deinem Gerät bleibt dabei alles erhalten.
+Meldungen und Nachrichten aus dem Kontaktformular, B7). Auf deinem Gerät bleibt dabei alles erhalten.
 
-Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO). Speicherdauer: bis du dein Konto
-löschst.
+Rechtsgrundlage: Bereitstellung des gewünschten Kontos (Art. 6 Abs. 1 lit. b DSGVO), für den Eintrag im
+Nutzerverzeichnis deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Speicherdauer: bis du dein Konto löschst.
+
+**Mit Google anmelden** gibt es nur in der Web-Version und nur, wenn der Server dafür eingerichtet ist. Erst wenn du auf
+„Mit Google anmelden“ tippst, lädt FoodTracker das Anmeldefenster von Google (Google Identity Services von
+accounts.google.com) – vorher geht keine Anfrage an Google. Dabei erfährt Google technisch bedingt deine IP-Adresse,
+übliche Angaben wie Browser und Betriebssystem und die Adresse der Seite. Die Anmeldung selbst läuft in einem Fenster
+von Google; was Google dabei verarbeitet, regelt die
+[Datenschutzerklärung von Google](https://policies.google.com/privacy) (gültig ab 30. November 2026). Verantwortlich
+ist dafür bei Nutzer:innen im Europäischen Wirtschaftsraum die Google Ireland Limited, Gordon House, Barrow Street,
+Dublin 4, Irland. Google verarbeitet Daten auch in den USA; die Google LLC ist nach dem EU-U.S. Data Privacy Framework
+zertifiziert.
+
+Meldest du dich dort an und stimmst zu, schickt Google FoodTracker ein signiertes Token mit deiner Kennung bei Google,
+deinem Namen, deiner E-Mail-Adresse samt der Angabe, ob Google sie bestätigt hat, und deinem Profilbild – laut Google
+nicht dein Passwort. FoodTracker gibt das Token an den Server weiter. Er prüft es mit den öffentlichen Schlüsseln von
+Google, die er ohne Angaben zu dir bei Google abruft, und speichert deine Kennung bei Google, deinen Namen und deine
+E-Mail-Adresse, wenn Google sie bestätigt hat – das Profilbild nicht. Gibt es zu dieser Adresse schon ein Konto mit
+Passwort, legt der Server kein zweites an: Dann fragt FoodTracker einmal nach dem Passwort und verknüpft deine Kennung
+bei Google mit diesem Konto – oder legt auf deinen ausdrücklichen Wunsch ein eigenes an. Die Verknüpfung steht in
+„Meine Daten exportieren“ und endet mit dem Konto. Google führt FoodTracker danach in deinem Google-Konto unter den
+verknüpften Apps; trennst du die Verknüpfung dort, bleibt dein Konto bei FoodTracker bestehen.
+
+Rechtsgrundlage für das Laden des Anmeldefensters ist deine Einwilligung, die du mit dem Tippen auf „Mit Google
+anmelden“ gibst – was dabei passiert, steht direkt unter dem Knopf (Art. 6 Abs. 1 lit. a DSGVO). Für dieses Laden sind
+Google und ich gemeinsam verantwortlich (Art. 26 DSGVO, vgl. EuGH C-40/17 „Fashion ID“): Ich entscheide, dass
+FoodTracker das Fenster lädt; was Google mit den Daten weiter macht, verantwortet Google allein. Deine Rechte kannst du
+bei mir (Abschnitt 1) und bei Google geltend machen. Für die Anmeldung selbst und für das, was der Server danach
+speichert, ist die Rechtsgrundlage die Bereitstellung der von dir gewählten Anmeldung (Art. 6 Abs. 1 lit. b DSGVO).
+
+> **Für Benjamin:** Das Skript von Google lädt die App bewusst erst nach dem Tippen auf ihren eigenen Knopf – wie bei
+> den selbst ausgelieferten Rezeptfotos erfährt Google vorher nichts. Unter dem Knopf steht seit 11.12.2026: „Erst wenn
+> du tippst, lädt die App das Anmeldefenster von Google. Google erfährt dabei deine IP-Adresse.“ mit Link zur
+> Datenschutzerklärung (in allen fünf Sprachen) – das ist die Information vor der Einwilligung durch das Tippen (deine
+> Antwort 6 vom 10.12.2026). Art. 26 verlangt eigentlich eine Vereinbarung der gemeinsam Verantwortlichen; eine solche
+> für „Mit Google anmelden“ hat die Nachtschicht bei Google nicht gefunden (nur Bedingungen für Werbung und Messung) –
+> der Absatz oben macht die Verteilung der Verantwortung deshalb selbst transparent. Einrichten:
+> [`../GOOGLE-ANMELDUNG.md`](../GOOGLE-ANMELDUNG.md). Die Angaben zu Google stammen von deren Seiten (abgerufen am
+> 09.12.2026, Quellen in [`README.md`](README.md)).
 
 ### B3. KI-Funktionen
 
@@ -268,7 +335,9 @@ löschst.
   KI-Modell (Ollama) auf meinem eigenen Rechner:“
 - **Ohne KI:** statt des ganzen Abschnitts „Dieser Server bietet keine KI-Funktionen an: Mahlzeit und Kassenbon
   erkennen, Rezepte importieren, übersetzen, „Text mit KI verbessern“ und Wünsche im Plan melden dann, dass keine KI
-  eingerichtet ist, und FoodTracker schickt dafür nichts an eine KI.“
+  eingerichtet ist, und FoodTracker schickt dafür nichts an eine KI. Vor der ersten Nutzung einer dieser Funktionen
+  fragt FoodTracker trotzdem nach deiner Einwilligung in die KI-Funktionen; stimmst du zu, speichert der Server nur
+  deine Antwort zum Nachweis, wie in B5 beschrieben (Art: KI-Funktionen).“
 
 | Funktion | Was übermittelt wird |
 |---|---|
@@ -329,19 +398,25 @@ exportieren“. Rechtsgrundlage: mein berechtigtes Interesse, die Kosten dieses 
 Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Schreibst du Gesundheitsangaben in ein Wunschfeld
 oder zeigt ein Foto solche, gilt zusätzlich Art. 9 Abs. 2 lit. a DSGVO (ausdrückliche Einwilligung). FoodTracker fragt
 vor der ersten Nutzung einer KI-Funktion danach und schickt ohne deine Zustimmung nichts an die KI; ändert sich, was an
-wen geht, fragt FoodTracker erneut. Im Profil unter „KI-Funktionen“ kannst du die Einwilligung jederzeit mit Wirkung
-für die Zukunft widerrufen; vor der nächsten KI-Funktion fragt FoodTracker dann wieder. Zum Alter siehe Abschnitt 7
-„Mindestalter“.
+wen geht, fragt FoodTracker erneut. Bist du angemeldet, gilt deine Antwort für dein Konto – auf deinen anderen Geräten
+fragt FoodTracker dann nicht noch einmal, und wer sich mit einem anderen Konto anmeldet, wird selbst gefragt. Ohne Konto
+gilt sie für dieses Gerät; meldest du dich an, kommt sie wie in B2 beschrieben in dein Konto. Im Profil unter
+„KI-Funktionen“ kannst du die Einwilligung mit „Erlaubnis widerrufen“ jederzeit mit Wirkung für die Zukunft widerrufen,
+mit Konto für alle deine Geräte; vor der nächsten KI-Funktion fragt FoodTracker dann wieder. Deine Zustimmung und jeden
+Widerruf weist der Server nach, wie in B5 beschrieben (Art: KI-Funktionen). Zum Alter siehe Abschnitt „Mindestalter“.
 
-> **Für Benjamin, vor dem Veröffentlichen löschen:** Die App merkt sich die Einwilligung (Fassung und Zeitpunkt) auf
-> dem Gerät und nennt dem Server bei jeder KI-Anfrage die Fassung (Header `X-AI-Consent`); ohne lehnt der Server ab
-> (`server/src/ai/consent.ts`). Ändert sich wesentlich, was an wen geht, die Fassung in `app/src/lib/aiConsent.ts` und
+> **Für Benjamin, vor dem Veröffentlichen löschen:** Die App merkt sich die Einwilligung (Fassung und Zeitpunkt) je
+> Konto bzw. Gerät und nennt dem Server bei jeder KI-Anfrage die Fassung (Header `X-AI-Consent`); ohne lehnt der Server
+> ab (`server/src/ai/consent.ts`). Ändert sich wesentlich, was an wen geht, die Fassung in `app/src/lib/aiConsent.ts` und
 > im Server erhöhen – dann fragt die App neu. Fassung 2 seit 27.11.2026: Der Dialog nennt „KI vom Laptop“ (ein Modell
 > auf einem Rechner des Betreibers, den der Server über Cloudflare erreicht) als dritte Möglichkeit neben Claude und
 > einem Modell auf dem Server. Fassung 3 seit 04.12.2026: Der Dialog nennt beim Rezept-Import das Video mit Ton,
 > Standbilder, die Spracherkennung (Whisper) und das Löschen gleich nach der Auswertung; der Server verlangt Fassung 3
-> nur für das Hochladen eines Videos. Auf dem Server gespeichert wird die Einwilligung bisher nicht (Nachweis nach Art. 7
-> Abs. 1 DSGVO, siehe `BACKLOG.md`).
+> nur für das Hochladen eines Videos. Seit 17.12.2026 (Backlog V0.2 Teil 4) weist der Server Zustimmung und Widerruf
+> nach (`PUT`/`DELETE /api/consents/ai`, Tabelle `consent_events`); eine ältere Zustimmung, die nur auf dem Gerät lag,
+> trägt die App einmal nachträglich ein. Ob eine KI-Anfrage gesendet werden darf, entscheidet der Server weiter nur nach
+> dem Header – ein Abgleich mit dem gespeicherten Nachweis wie bei Tagebuch und Abgleich ist nicht nötig, weil der Server
+> zur KI nichts speichert, was ein Widerruf löschen müsste.
 
 Für den Rezept-Import ruft der Server mit dem Link, den du eingibst, öffentliche Angaben zum Beitrag (Titel,
 Beschreibung, Vorschaubild) bei der jeweiligen Plattform ab: bei TikTok (tiktok.com), bei Instagram (instagram.com bzw.
@@ -362,60 +437,90 @@ fertige Rezept hält er höchstens 30 Minuten zum Abholen bereit.
 
 ### B4. Community, Fotos, Bewertungen und Meldungen
 
-- **Rezepte teilen:** Geteilte Rezepte sind für alle sichtbar, mit deinem Anzeigenamen. Favoriten anderer zählen als
-  „Likes“ (gespeichert wird die Geräte-Kennung bzw. das Konto).
-- **Fotos:** Öffentliche Fotos (verkleinert) erscheinen mit deinem Anzeigenamen in der Galerie des Rezepts und können
-  bewertet werden; das bestbewertete Foto sehen alle als Rezeptbild. Der Server speichert sie als Bilddateien, ebenso
-  das Foto eines geteilten Rezepts. Fotos mit „Nur ich“ bleiben auf deinem Gerät.
+- **Rezepte teilen:** Geteilte Rezepte sind für alle sichtbar, mit dem Namen deines Kontos. Favoriten anderer zählen
+  als „Likes“ (gespeichert wird die Geräte-Kennung bzw. das Konto).
+- **Fotos:** Öffentliche Fotos (verkleinert) erscheinen mit dem Namen deines Kontos in der Galerie des Rezepts und
+  können bewertet werden; das bestbewertete Foto sehen alle als Rezeptbild. Der Server speichert sie als Bilddateien,
+  ebenso das Foto eines geteilten Rezepts. Fotos mit „Nur ich“ bleiben auf deinem Gerät.
 - **Sterne für Rezepte** werden je Gerät bzw. Konto gespeichert und nur als Durchschnitt angezeigt.
 - **„Problem melden“:** gespeichert werden Rezept, Grund, deine Notiz und die Geräte-Kennung bzw. das Konto.
 - Admins können Fotos, geteilte Rezepte und Meldungen sehen und löschen sowie Konten sperren.
 
-Du kannst eigene Fotos und geteilte Rezepte selbst löschen; der Server löscht dabei auch die Bilddateien.
+Rezepte teilen und öffentliche Fotos gehen nur mit Konto (B2): So kannst du sie von jedem deiner Geräte aus wieder
+löschen, und bei Missbrauch kann ein Admin das Konto sperren. Was ein Gerät früher ohne Konto geteilt hat, bleibt, bis
+du es löschst, und gehört deinem Konto, sobald du dich auf diesem Gerät anmeldest (B2).
+
+Du kannst eigene Fotos und geteilte Rezepte selbst löschen; der Server löscht dabei auch die Bilddateien. Deine Sterne
+für ein Rezept oder ein Foto nimmst du mit „Bewertung zurücknehmen“ zurück, einen Favoriten mit einem weiteren Tipp auf
+„♥ Favorit“. Ohne Konto geht das nur auf dem Gerät bzw. im Browser, von dem sie stammen (Geräte-Kennung, B1).
+
 Rechtsgrundlage: Bereitstellung der gewünschten Funktion (Art. 6 Abs. 1 lit. b DSGVO), bei Meldungen und Moderation
 mein berechtigtes Interesse an richtigen Rezepten und an einer Community ohne Missbrauch (Art. 6 Abs. 1 lit. f
-DSGVO). [[ANGABE: Speicherdauer]]
+DSGVO). Speicherdauer: Fotos, geteilte Rezepte, Favoriten und Sterne, bis du sie oder dein Konto löschst (B2);
+Meldungen höchstens 12 Monate – dann löscht der Server sie von selbst, ein Admin kann sie vorher als erledigt löschen.
 
-### B5. Lieferdienst
+### B5. Sicherung der Ernährungshistorie
 
-[[ANGABE: Anbieter und was übermittelt wird (Einkaufsliste, Lieferadresse …). Heute gibt es nur einen
-Demo-Lieferdienst ohne echte Lieferung.]]
+Wenn du zustimmst, sichert FoodTracker dein Tagebuch automatisch auf dem Server: Tag und Uhrzeit, Name des Gerichts,
+Kalorien, Eiweiß, Kohlenhydrate und Fett, woher der Eintrag stammt (Foto, Plan, von Hand) und wann er zuletzt geändert
+wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“; im Profil unter 💾 Sicherung kannst du sie
+auch selbst einschalten. Erst nach „Ja, sichern“ geht dein Tagebuch auf den Server. Ohne deine Zustimmung bleibt dein
+Tagebuch auf deinem Gerät. Bist du angemeldet, gehört die Sicherung zu deinem Konto – so kommt deine Historie auf einem
+neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur zufälligen Geräte-Kennung aus Abschnitt 2.
+Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto, wenn danach dort deine Einwilligung gilt (es
+zählt deine letzte Antwort, auf dem Gerät oder im Konto); sonst löscht der Server sie; auf deinem Gerät bleibt dein
+Tagebuch (B2). Löschst du einen Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des Eintrags und Zeitpunkt, ohne Inhalt),
+damit er von deinen anderen Geräten nicht zurückkommt.
 
-### B6. Sicherung der Ernährungshistorie
+Im Profil unter 💾 Sicherung schaltest du die Sicherung mit „Sicherung ausschalten“ jederzeit aus und widerrufst damit
+deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte, auch was ein anderes Gerät gerade
+noch hochlädt. Mit Konto behält er nur eine Zahl ohne Inhalt – den Zählerstand des Abgleichs –, damit deine anderen
+Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2). Auf dem Gerät bleibt dein Tagebuch
+dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie wieder einschaltest.
 
-Sobald FoodTracker einen Server erreicht, sichert es dein Tagebuch dort automatisch: Tag und Uhrzeit, Name des
-Gerichts, Kalorien, Eiweiß, Kohlenhydrate und Fett, woher der Eintrag stammt (Foto, Plan, von Hand) und wann er
-zuletzt geändert wurde. Bist du angemeldet, gehört die Sicherung zu deinem Konto – so kommt deine Historie auf einem
-neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur zufälligen Geräte-Kennung aus Abschnitt 2. Meldest
-du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto (B2).
-Löschst du einen Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des
-Eintrags und Zeitpunkt, ohne Inhalt), damit er von deinen anderen Geräten nicht zurückkommt.
+> **Für Benjamin:** Was und wie viel jemand isst, kann Rückschlüsse auf die Gesundheit zulassen (etwa bei einer Diät
+> oder Erkrankung) und dann als Gesundheitsdatum nach Art. 9 DSGVO gelten. Entschieden am 10.12.2026 (Antworten 1 und
+> 2): die Sicherung erst nach deiner ausdrücklichen Einwilligung starten, im Profil abschaltbar, und automatisch
+> löschen, wenn 12 Monate keine Anfrage dieses Geräts kam. Seit 11.12.2026 fragt die App vorher (Backlog V0.2 Teil 2);
+> wer schon vorher mit einem Server sicherte, wird ebenfalls gefragt – diese ältere Sicherung bleibt auf dem Server,
+> bis die Person antwortet, und „Nein“ löscht sie dort. Seit V0.2 Teil 2b (11.12.2026) nimmt auch der Server ohne
+> Einwilligung keine Sicherung mehr an (403 `consent_required`, die App fragt dann neu), und beim Anmelden löscht er
+> eine ältere Sicherung des Geräts, wenn im Konto danach keine Einwilligung gilt. Seit V0.2 Teil 3a (12.12.2026) behält
+> er beim Ausschalten mit Konto den Zählerstand (eine Zahl je Art, ohne Inhalt) als Grenze: Ein anderes Gerät des
+> Kontos, das vorher abgeglichen hat, gleicht nach erneutem Einschalten von vorn ab, statt nur einen Teil zu bekommen.
 
-[[PRÜFEN: Was und wie viel jemand isst, kann Rückschlüsse auf die Gesundheit zulassen (etwa bei einer Diät oder
-Erkrankung) und dann als Gesundheitsdatum nach Art. 9 DSGVO gelten. Sicherer Weg: die Sicherung erst nach einer
-ausdrücklichen Einwilligung starten (gemeinsam mit der Einwilligung für die KI-Funktionen, B3) und im Profil
-abschaltbar machen. Heute startet sie ohne Nachfrage, sobald ein Server erreichbar ist – für den Test auf dem eigenen
-Laptop unkritisch, vor einem Server für andere klären.]]
+Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn was du
+isst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin geschah, bleibt
+rechtmäßig (Art. 7 Abs. 3 DSGVO). Damit ich deine Einwilligung nachweisen kann (Art. 7 Abs. 1 DSGVO), speichert der
+Server zu jeder Zustimmung und jedem Widerruf die Art (hier: Sicherung des Tagebuchs), die Fassung des Texts, dem du
+zugestimmt hast, und den Zeitpunkt – zu deinem Konto bzw. zur Geräte-Kennung, ohne Inhalte und ohne IP-Adresse, je Art
+höchstens die letzten 50. Er löscht sie mit dem Konto (B2), ohne Konto wie die Sicherung nach 12 Monaten ohne Anfrage
+von diesem Gerät; „Meine Daten exportieren“ enthält sie.
 
-Rechtsgrundlage: [[ENTSCHEIDUNG: Bereitstellung der gewünschten Sicherung (Art. 6 Abs. 1 lit. b DSGVO) oder – wenn
-die Einträge als Gesundheitsdaten gelten – deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2
-lit. a DSGVO), siehe oben.]] Speicherdauer: [[ANGABE: z. B. bis du dein Konto löschst bzw. bis … nach der letzten
-Nutzung einer Geräte-Kennung]]
+Speicherdauer: bis du die Sicherung ausschaltest – mit Konto spätestens, bis du dein Konto löschst (B2); ohne Konto
+auch, wenn 12 Monate lang keine Anfrage von diesem Gerät kam: Dann löscht der Server sie samt Löschmarken von selbst.
+Dafür speichert er zu jeder Geräte-Kennung mit Sicherung oder Einwilligung den Tag der letzten Anfrage (ohne Uhrzeit)
+und löscht ihn zusammen mit ihr.
 
 Unabhängig vom Server kannst du deine Historie im Profil jederzeit als Datei speichern und wieder importieren
 (Abschnitt 2).
 
-### B7. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)
+### B6. Plan, Einkaufsliste, Vorrat, eigene Rezepte, Fotos und Essgewohnheiten (mit Konto)
 
-Bist du angemeldet, gleicht FoodTracker diese Daten zwischen deinen Geräten ab, damit du überall denselben Stand hast:
+Bist du angemeldet und stimmst du zu, gleicht FoodTracker diese Daten zwischen deinen Geräten ab, damit du überall
+denselben Stand hast:
 deine Antworten aus dem Fragebogen (Abschnitt 2, auch Unverträglichkeiten und Körperdaten), Sprache, Region und
 Anzeigename, den Monatsplan mit den Rezepten, die nur darin vorkommen, was du darin als gegessen, eingekauft und in den
 Vorrat gebucht abgehakt hast, deinen Vorrat (Zutat, Einkaufstag, Menge), deine eigenen und importierten Rezepte samt
 Foto (und ob du sie in der Community geteilt hast), deine Favoriten (bei Community-Rezepten mit der gespeicherten Kopie),
-die Rezepttexte, die die KI für dich übersetzt oder verbessert hat, und deine eigenen Fotos aus der Galerie eines Rezepts
-(zu welchem Rezept, wann aufgenommen, ob öffentlich). Der Server speichert sie zu deinem Konto, je
-Eintrag mit dem Zeitpunkt der letzten Änderung; Gelöschtes bleibt als Löschmarke ohne Inhalt, damit es von anderen
-Geräten nicht zurückkommt. Häkchen eines abgelösten Plans löscht er. Ohne Konto bleiben diese Daten auf deinem Gerät.
+die Rezepttexte, die die KI für dich übersetzt oder verbessert hat, deine eigenen Fotos aus der Galerie eines Rezepts
+(zu welchem Rezept, wann aufgenommen, ob öffentlich), den Verlauf vergangener Plan-Tage (je Tag und Mahlzeit Rezept,
+Portionen, Kalorien und ob du es gegessen hast) und die Zeilen „Zusätzlich“ deiner Einkaufsliste (je Zutat, welche
+Rezepte wie viel davon brauchen, ob abgehakt und wann hinzugefügt). Der Server speichert sie zu deinem Konto, je Eintrag
+mit dem Zeitpunkt der letzten Änderung; Gelöschtes bleibt als Löschmarke ohne Inhalt, damit es von anderen Geräten nicht
+zurückkommt – auch eine Zeile „Zusätzlich“, die du in den Vorrat gebucht oder entfernt hast.
+Häkchen eines abgelösten Plans löscht er; was an dessen vergangenen Tagen geplant und gegessen war, bleibt im Verlauf.
+Ohne Konto bleiben diese Daten auf deinem Gerät.
 
 Fotos eigener Rezepte und Fotos aus der Galerie, die du mit „Nur ich“ gespeichert hast, legt der Server als Bilddatei zu
 deinem Konto ab, nicht in der Datenbank. Abrufbar sind sie über eine zufällige, nicht erratbare Adresse, die nur deine
@@ -427,27 +532,51 @@ Foto der Galerie (B4) deines ist; das Foto selbst liegt dort einmal.
 > Pfad kennt, bekommt das Bild ohne Anmeldung – wie bei den Fotos der Galerie. Der Server schickt die Pfade eigener Fotos
 > nur an das Konto selbst und bittet, sie unterwegs nicht zwischenzuspeichern („Cache-Control: private“).
 
-[[PRÜFEN: Unverträglichkeiten und Körperdaten sind Gesundheitsdaten (Art. 9 DSGVO). Sicherer Weg wie bei B6: den
-Abgleich erst nach einer ausdrücklichen Einwilligung starten und im Profil abschaltbar machen. Heute beginnt er mit der
-Anmeldung – vor einem Server für andere klären.]]
+Den Abgleich beginnt FoodTracker erst, wenn du zustimmst: Nach der Anmeldung fragt FoodTracker dich danach, im Profil
+unter 💾 Sicherung kannst du ihn auch selbst einschalten. Erst nach „Ja, abgleichen“ gehen diese Daten auf den Server;
+ohne deine Zustimmung bleiben sie auf deinem Gerät. Deine Antwort gilt für dein Konto – auf deinen anderen Geräten
+fragt FoodTracker dann nicht noch einmal.
 
-Rechtsgrundlage: [[ENTSCHEIDUNG: Bereitstellung des gewünschten Abgleichs (Art. 6 Abs. 1 lit. b DSGVO), für die
-Gesundheitsdaten deine ausdrückliche Einwilligung (Art. 9 Abs. 2 lit. a DSGVO), siehe oben.]] Speicherdauer: bis du dein
-Konto löschst; „Meine Daten exportieren“ enthält diese Daten (B2).
+Im Profil unter 💾 Sicherung schaltest du den Abgleich mit „Abgleich ausschalten“ jederzeit aus und widerrufst damit
+deine Einwilligung; der Server löscht dann alles, was er davon zu deinem Konto gespeichert hat, samt der Bilddateien –
+für alle deine Geräte, auch was ein anderes Gerät gerade noch hochlädt; danach nimmt er von keinem deiner Geräte mehr
+etwas an, bis du wieder zustimmst. Er behält je Art nur eine Zahl ohne Inhalt – den Zählerstand des Abgleichs –, damit
+deine anderen Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2). Auf deinen Geräten
+bleibt alles erhalten.
 
-### B8. Kontaktformular
+Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn
+Unverträglichkeiten und Körperdaten sind Gesundheitsdaten. Der Widerruf gilt für die Zukunft; was bis dahin geschah,
+bleibt rechtmäßig (Art. 7 Abs. 3 DSGVO). Deine Zustimmung und jeden Widerruf weist der Server nach, wie in B5
+beschrieben (Art: Abgleich mit dem Konto); er löscht diese Angaben mit dem Konto. Speicherdauer: bis du den Abgleich
+ausschaltest, spätestens bis du dein Konto löschst; „Meine Daten exportieren“ enthält diese Daten (B2).
+
+### B7. Kontaktformular
 
 Mit Server schickt „✉️ Kontakt“ deine Nachricht an den Server: das Thema, die Nachricht, freiwillig deinen Namen und
 eine E-Mail-Adresse für die Antwort, dazu die Sprache der App und ob du FoodTracker auf iOS, Android oder im Browser
 nutzt; bist du angemeldet, auch dein Konto. Deine Geräte-Kennung und deine IP-Adresse speichert der Server dazu nicht –
 gegen massenhafte Nachrichten zählt er sie nur kurz im Arbeitsspeicher (B1).
 
-Ist auf dem Server ein Mail-Dienst eingerichtet, leitet er die Nachricht per E-Mail an mich weiter [[ANGABE:
-Mail-Dienst, über den der Server sendet, z. B. Gmail]] und löscht sie danach auf dem Server. Sonst liegt sie dort, bis
-ich sie im Admin-Bereich gelesen und erledigt habe, höchstens 180 Tage. Mit Konto gehört die Nachricht zu deinem Konto:
-„Meine Daten exportieren“ enthält sie, „Konto löschen“ löscht sie mit (B2).
+Der Server leitet die Nachricht per E-Mail an mich weiter und löscht sie danach auf dem Server. Klappt die Weiterleitung
+nicht, liegt sie dort, bis ich sie im Admin-Bereich gelesen und erledigt habe, höchstens 180 Tage. Mit Konto gehört die
+Nachricht zu deinem Konto: „Meine Daten exportieren“ enthält sie, „Konto löschen“ löscht sie mit (B2).
 
 Rechtsgrundlage: wie bei E-Mails (Abschnitt 1).
+
+E-Mails – die weitergeleiteten Nachrichten und die Codes für „Passwort vergessen?“ (B2) – verschickt der Server über den
+Mail-Dienst der Brevo SAS (früher Sendinblue), Paris, Frankreich. Brevo erhält dafür die Empfängeradresse und den Inhalt
+der E-Mail (bei einer Nachricht alles aus dem ersten Absatz) und verarbeitet beides in meinem Auftrag nach seinem
+[Auftragsverarbeitungsvertrag](https://www.brevo.com/legal/termsofuse/#appendix-3-data-processing-agreement-dpa)
+(Anhang 3 seiner Nutzungsbedingungen, Fassung vom 1. Oktober 2025). Laut diesem Vertrag liegen die Daten auf Servern in
+Frankreich und Belgien; verarbeiten Brevo oder seine Unterauftragsverarbeiter sie außerhalb des EWR, gelten die
+Standardvertragsklauseln der EU-Kommission, für die USA kann sich Brevo auch auf das EU-U.S. Data Privacy Framework
+stützen.
+
+> **Für Benjamin:** Angaben laut den [Nutzungsbedingungen von Brevo](https://www.brevo.com/legal/termsofuse/)
+> (Fassung vom 1. Oktober 2025, abgerufen am 11.12.2026): Vertragspartner ist „Brevo“, eine SAS mit Sitz in Paris – in
+> deiner Antwort stand noch der frühere Name Sendinblue SAS. Der Auftragsverarbeitungsvertrag ist Anhang 3 und Teil der
+> Bedingungen (Brevo als Auftragsverarbeiter), Anhang 2 nennt die Serverstandorte (z. B. OVH in Frankreich, Google Cloud
+> in Belgien). Ohne Mail-Dienst (`BETRIEB.mail` leer) steht hier wieder der Platzhalter.
 
 ---
 

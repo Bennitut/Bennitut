@@ -98,6 +98,26 @@ export function estimateClaudeCost(usage: AiUsage, requestedModel: string, fallb
   return total;
 }
 
+/**
+ * Tokens je Bild für abgebrochene Anfragen: Claude rechnet etwa Breite × Höhe ÷ 750 – ein Foto einer Mahlzeit mit 1600 ×
+ * 1200 Pixeln (größer schickt die App es nicht) also rund 2560, Einzelbilder aus Videos (höchstens 1280 Pixel) weniger.
+ */
+export const ABORTED_IMAGE_TOKENS = 2600;
+/** Tokens der Antwort für abgebrochene Anfragen: mehr, als ein langes Rezept mit Zutaten und Schritten braucht. */
+export const ABORTED_OUTPUT_TOKENS = 2000;
+
+/**
+ * Verbrauch einer abgebrochenen Anfrage an Claude für den Monatsdeckel (ai/budget.ts). Was Anthropic davon berechnet,
+ * verrät die API nicht – gezählt wird deshalb wie für eine vollständige Antwort, eher zu hoch: ein Token je 3 Zeichen
+ * Text, je Bild ABORTED_IMAGE_TOKENS, dazu ABORTED_OUTPUT_TOKENS Antwort.
+ */
+export function abortedUsage(req: { system: string; text: string; images?: readonly unknown[] }): AiUsage {
+  return {
+    inputTokens: Math.ceil((req.system.length + req.text.length) / 3) + (req.images?.length ?? 0) * ABORTED_IMAGE_TOKENS,
+    outputTokens: ABORTED_OUTPUT_TOKENS,
+  };
+}
+
 /** „0,0078 $“ – zwei geltende Ziffern reichen für eine Schätzung. */
 export function formatUsd(amount: number): string {
   return `${amount.toLocaleString("de-AT", { maximumSignificantDigits: 2 })} $`;

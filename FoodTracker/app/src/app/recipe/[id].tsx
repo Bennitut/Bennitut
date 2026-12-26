@@ -2,21 +2,29 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Image, Linking, Text, View } from "react-native";
 import { useAiConsent } from "../../components/AiConsent";
+import { AiStarting } from "../../components/AiStarting";
 import { ComingSoonNote } from "../../components/ComingSoon";
-import { Button, Card, ErrorText, Muted, NutrientRow, Screen, colors, styles } from "../../components/ui";
+import { LeftoverNote } from "../../components/LeftoverNote";
+import { Button, Card, Chip, ChipRow, ErrorText, Muted, NutrientRow, Screen, useAppTheme } from "../../components/ui";
 import { api, hasServer } from "../../lib/api";
 import { ImproveCard, PhotoGallery, RatingCard } from "../../components/RecipeFeedback";
 import { communityCache } from "../../lib/communityCache";
 import { confirmAction } from "../../lib/confirmDialog";
+import { cookHref } from "../../lib/cooking";
+import { formatDay } from "../../lib/dates";
 import { CATALOG_VIDEO_LANGUAGES } from "../../lib/catalog";
 import { ingredientEmoji } from "../../lib/emoji";
 import { useI18n } from "../../lib/i18n";
 import { recipeNutrients } from "../../lib/nutrition";
 import { newId } from "../../lib/pantry";
+import { serverRemovesRatings } from "../../lib/ratings";
+import { parseSlotParam, plannedAmounts, portionAmounts } from "../../lib/recipeAmounts";
 import { photoSource } from "../../lib/recipePhotos";
 import { needsTranslation } from "../../lib/recipeText";
+import { shareAccess, sharedName } from "../../lib/sharing";
 import { useStore } from "../../lib/store";
 import type { Recipe } from "../../lib/types";
+import { useServerHealth } from "../../lib/useServerHealth";
 import { videosForLanguage, youtubeSearchUrl } from "../../lib/videos";
 
 const OWN_KINDS: Recipe["source"]["kind"][] = ["eigen", "import"];
@@ -34,14 +42,20 @@ const searchLinks = (query: string) => {
 };
 
 export default function RecipeDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { colors, styles } = useAppTheme();
+  // `slot`: aus dem Plan geöffnet (V4.3 Teil 3b) – Kalendertag und Mahlzeit, z. B. „2026-12-27:dinner“ (lib/recipeAmounts.ts).
+  const { id, slot } = useLocalSearchParams<{ id: string; slot?: string }>();
   const store = useStore();
-  const { recipes, ingredients, favoriteIds, myRecipes, shared, settings, isAdmin, catalogOverrides } = store;
+  const { recipes, ingredients, favoriteIds, myRecipes, shared, settings, isAdmin, catalogOverrides, auth } = store;
   const i18n = useI18n();
   const { t } = i18n;
   const [busy, setBusy] = useState<"translate" | "share" | "favorite" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Aus dem Plan geöffnet: Mengen für alle am Platz oder – umgeschaltet – für eine Portion.
+  const [perPortion, setPerPortion] = useState(false);
   const consent = useAiConsent();
+  // „Bewertung zurücknehmen“ (Sterne und Galerie) nur bei einem Server, der es kann – ältere kennen es nicht.
+  const removableRatings = serverRemovesRatings(useServerHealth());
 
   const cached = communityCache.get(id);
   const recipe = recipes.get(id) ?? cached?.recipe;
@@ -67,6 +81,11 @@ export default function RecipeDetailScreen() {
   const image = store.imageFor(recipe);
   // Übersetzen braucht Claude über den Server; ohne Server ein Hinweis statt eines Knopfs, der „Keine Verbindung“ meldet.
   const untranslated = needsTranslation(recipe, i18n.language);
+  // Aus dem Plan: Zutaten für alle, die dort essen (Gäste), samt Resteverwertung – steht dort inzwischen ein anderes
+  // Gericht, wie bisher je Portion.
+  const planned = plannedAmounts(store.plan, parseSlotParam(slot), recipe, settings.people);
+  const showPlanned = planned !== null && !perPortion;
+  const lines = showPlanned ? planned.lines : portionAmounts(recipe);
 
   const run = async (kind: NonNullable<typeof busy>, action: () => Promise<void>) => {
     setBusy(kind);
@@ -98,6 +117,9 @@ export default function RecipeDetailScreen() {
     });
   };
 
+  // Teilen nur mit Konto (lib/sharing.ts); „Aus der Community entfernen“ auch ohne – für Rezepte, die dieses Gerät
+  // früher ohne Konto geteilt hat.
+  const access = shareAccess({ server: hasServer(), signedIn: auth !== null });
   const toggleShare = () =>
     run("share", async () => {
       if (communityId) {
@@ -105,11 +127,8 @@ export default function RecipeDetailScreen() {
         store.setShared(recipe.id, null);
         return;
       }
-      if (!settings.displayName.trim()) {
-        setError(t("recipes.needName"));
-        return;
-      }
-      const entry = await api.shareRecipe(settings.displayName.trim(), recipe);
+      if (!auth) return;
+      const entry = await api.shareRecipe(sharedName(settings.displayName, auth.user.name), recipe);
       store.setShared(recipe.id, entry.id);
     });
 
@@ -167,7 +186,15 @@ export default function RecipeDetailScreen() {
           {sourceUrl ? <Button label={t("recipes.openOriginal")} variant="secondary" onPress={() => Linking.openURL(sourceUrl)} /> : null}
         </View>
         {untranslated && !hasServer() ? <ComingSoonNote text={t("recipes.translateSoon")} /> : null}
+        {busy === "translate" ? <AiStarting /> : null}
         <ErrorText message={error} />
+        {/* Kochmodus (V5.1): aus dem Plan mit dem Platz und der gewählten Menge – für alle oder eine Portion. */}
+        {text.steps.length > 0 ? (
+          <>
+            <Button label={t("cook.start")} onPress={() => router.push(cookHref(recipe.id, planned, perPortion))} />
+            <Muted>{t("cook.startHint")}</Muted>
+          </>
+        ) : null}
       </Card>
 
       <Card>
@@ -193,16 +220,32 @@ export default function RecipeDetailScreen() {
         </View>
       </Card>
 
-      <RatingCard recipe={recipe} />
+      <RatingCard recipe={recipe} removable={removableRatings} />
 
-      <Card title={t("recipes.ingredients")} icon="🧺">
-        {recipe.ingredients.map((ri) => {
-          const ingredient = ingredients.get(ri.ingredientId);
+      <Card title={showPlanned ? t(planned.link?.kind === "leftovers" ? "recipes.ingredientsForDouble" : "recipes.ingredientsFor", { n: planned.people }) : t("recipes.ingredients")} icon="🧺">
+        {planned ? (
+          <>
+            <Muted>
+              {t("recipes.planSlot", { day: formatDay(planned.date, i18n.language), meal: i18n.mealType(planned.mealType), portions: i18n.number(planned.portions) })}
+            </Muted>
+            <LeftoverNote link={planned.link} />
+            <ChipRow>
+              <Chip label={t("recipes.amountsPeople", { n: planned.people })} selected={!perPortion} onPress={() => setPerPortion(false)} />
+              <Chip label={t("recipes.amountsPortion")} selected={perPortion} onPress={() => setPerPortion(true)} />
+            </ChipRow>
+          </>
+        ) : null}
+        {lines.map((line) => {
+          const ingredient = ingredients.get(line.ingredientId);
+          const amount = (value: number) => (ingredient ? i18n.amount(value, ingredient.unit) : i18n.number(value));
           return (
-            <View key={ri.ingredientId} style={styles.row}>
+            <View key={line.ingredientId} style={styles.row}>
               <Text style={{ fontSize: 16, width: 24 }}>{ingredientEmoji(ingredient)}</Text>
-              <Text style={[styles.text, { flex: 1 }]}>{i18n.ingredientName(ri.ingredientId)}</Text>
-              <Muted>{ingredient ? i18n.amount(ri.amount, ingredient.unit) : i18n.number(ri.amount)}</Muted>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.text}>{i18n.ingredientName(line.ingredientId)}</Text>
+                {line.extra > 0 ? <Text style={[styles.muted, { color: colors.primary }]}>{t("recipes.planExtra", { amount: amount(line.extra) })}</Text> : null}
+              </View>
+              <Muted>{amount(line.amount)}</Muted>
             </View>
           );
         })}
@@ -228,17 +271,24 @@ export default function RecipeDetailScreen() {
         </Card>
       ) : null}
 
-      <PhotoGallery recipe={recipe} />
+      <PhotoGallery recipe={recipe} removable={removableRatings} />
       <ImproveCard recipe={recipe} />
 
       <Card>
         {isOwn ? (
           <>
             <Button label={t("common.edit")} variant="secondary" onPress={() => router.push(`/recipe/edit?id=${encodeURIComponent(recipe.id)}`)} />
-            {hasServer() ? (
+            {hasServer() && (communityId || access === "ok") ? (
               <>
                 <Button label={communityId ? t("recipes.unshare") : t("recipes.share")} variant="secondary" onPress={toggleShare} loading={busy === "share"} />
                 {communityId ? <Muted>{t("recipes.shared")}</Muted> : null}
+              </>
+            ) : null}
+            {/* Ohne Konto: wofür es eins braucht, statt eines Knopfs, den der Server ablehnt. */}
+            {access === "account" && !communityId ? (
+              <>
+                <Muted>{t("recipes.shareNeedsAccount")}</Muted>
+                <Button label={t("account.signInOrRegister")} variant="secondary" onPress={() => router.push("/login")} />
               </>
             ) : null}
             <Button label={t("common.delete")} variant="secondary" onPress={remove} />

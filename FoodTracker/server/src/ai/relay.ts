@@ -15,8 +15,10 @@ export const RELAY_DEFAULT_PORT = 11435;
 export const RELAY_MAX_BODY_BYTES = 32 * 1024 * 1024;
 /** Kürzere Schlüssel lehnt die Weiterleitung ab – `newRelayKey` erzeugt 43 Zeichen. */
 export const RELAY_MIN_KEY_LENGTH = 24;
-/** Etwas länger als das längste Zeitlimit des Servers (OLLAMA_TIMEOUT_SECONDS, höchstens 300 s). */
+/** Etwas länger als das längste Zeitlimit des Servers (OLLAMA_TIMEOUT_SECONDS bzw. Laden des Modells, je höchstens 300 s). */
 export const RELAY_TIMEOUT_MS = 330_000;
+/** Laden des Modells (POST /api/generate): nur Modellname und Einstellungen, ein paar Hundert Byte. */
+const LOAD_MAX_BODY_BYTES = 16 * 1024;
 
 /** Zufälliger Schlüssel (256 Bit, Base64url ohne Sonderzeichen, die in .env oder beim Hoster stören). */
 export function newRelayKey(): string {
@@ -46,7 +48,22 @@ export interface RelayOptions {
 
 const isTimeout = (err: unknown) => err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
 
-/** Die Weiterleitung als Hono-App: GET /api/tags, GET /api/version und POST /api/chat, alles andere 404. */
+/** Was POST /api/generate enthalten darf: nur das Laden des Modells (ai/ollama.ts, loadModel), keine Antwort. */
+const LOAD_FIELDS = new Set(["model", "keep_alive", "options"]);
+
+/** Ob der Inhalt nur das Modell lädt: Modellname, höchstens Verweildauer und Einstellungen – kein Prompt, keine Bilder. */
+export function isLoadOnly(body: unknown): boolean {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return false;
+  const fields = body as Record<string, unknown>;
+  if (typeof fields.model !== "string" || !fields.model) return false;
+  if (fields.options !== undefined && (typeof fields.options !== "object" || fields.options === null || Array.isArray(fields.options))) return false;
+  return Object.keys(fields).every((key) => LOAD_FIELDS.has(key));
+}
+
+/**
+ * Die Weiterleitung als Hono-App: GET /api/tags, /api/version und /api/ps (welches Modell geladen ist, Backlog V3.1),
+ * POST /api/chat und POST /api/generate nur zum Laden des Modells – alles andere 404.
+ */
 export function createRelayApp(options: RelayOptions): Hono {
   const { key, target, timeoutMs = RELAY_TIMEOUT_MS, maxBodyBytes = RELAY_MAX_BODY_BYTES, log = console.log } = options;
   const fetchFn: FetchLike = options.fetchFn ?? ((input, init) => fetch(input, init));
@@ -88,10 +105,29 @@ export function createRelayApp(options: RelayOptions): Hono {
 
   app.get("/api/tags", forward);
   app.get("/api/version", forward);
+  app.get("/api/ps", forward);
   app.post(
     "/api/chat",
     bodyLimit({ maxSize: maxBodyBytes, onError: (c) => c.json({ error: "too_large", maxBytes: maxBodyBytes }, 413) }),
     forward,
+  );
+  // Nur Laden: Fragen gehen ausschließlich über /api/chat, damit hier nichts anderes durchkommt (kein Prompt, keine Bilder).
+  app.post(
+    "/api/generate",
+    bodyLimit({ maxSize: LOAD_MAX_BODY_BYTES, onError: (c) => c.json({ error: "too_large", maxBytes: LOAD_MAX_BODY_BYTES }, 413) }),
+    async (c) => {
+      let body: unknown;
+      try {
+        body = JSON.parse(await c.req.text());
+      } catch {
+        body = null;
+      }
+      if (!isLoadOnly(body)) {
+        log(`POST /api/generate: abgelehnt – nur Laden des Modells erlaubt`);
+        return c.json({ error: "load_only" }, 400);
+      }
+      return forward(c);
+    },
   );
   app.notFound((c) => c.json({ error: "not_found" }, 404));
   return app;

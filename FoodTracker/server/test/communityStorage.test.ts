@@ -274,6 +274,30 @@ describe.each(BACKENDS)("Community, Fotos, Sterne und Meldungen mit %s", (name, 
       expect((await feedback.flagSummary()).map((s) => s.recipeId)).toEqual(["shakshuka"]);
     });
 
+    it("nimmt eigene Sterne für Rezepte zurück – nur die eigenen, auch ein zweites Mal ohne Fehler", async () => {
+      // Benjamins Antwort 3 vom 10.12.2026: Sterne bleiben, bis man sie oder das Konto löscht (Backlog V0.1 Teil 2b).
+      const { db, feedback } = await setup();
+      await feedback.rateRecipe("lena0001", "kaiserschmarrn", 5);
+      await feedback.rateRecipe("tom00001", "kaiserschmarrn", 2);
+      expect(await feedback.unrateRecipe("lena0001", "kaiserschmarrn")).toEqual({ avg: 2, count: 1, mine: null });
+      expect(await feedback.unrateRecipe("lena0001", "kaiserschmarrn")).toEqual({ avg: 2, count: 1, mine: null });
+      expect(await feedback.unrateRecipe("lena0001", "shakshuka")).toEqual({ avg: 0, count: 0, mine: null });
+      expect(await feedback.recipeRatings("tom00001")).toEqual({ kaiserschmarrn: { avg: 2, count: 1, mine: 2 } });
+      expect(await db.all("SELECT recipe_id, actor FROM recipe_ratings")).toEqual([{ recipe_id: "kaiserschmarrn", actor: "tom00001" }]);
+    });
+
+    it("nimmt eigene Sterne für ein Foto zurück – fremde bleiben, unbekannte Fotos gibt es nicht", async () => {
+      const { db, feedback } = await setup();
+      const photo = await feedback.addPhoto("tom00001", "shakshuka", "Tom", JPEG());
+      if (typeof photo === "string") throw new Error("Foto nicht angenommen");
+      await feedback.ratePhoto("lena0001", photo.id, 4);
+      await feedback.ratePhoto("fan00001", photo.id, 2);
+      expect(await feedback.unratePhoto("lena0001", photo.id)).toMatchObject({ id: photo.id, count: 1, avg: 2, myRating: null, mine: false });
+      expect(await feedback.unratePhoto("lena0001", photo.id)).toMatchObject({ count: 1, myRating: null });
+      expect(await feedback.unratePhoto("lena0001", "gibt-es-nicht")).toBeUndefined();
+      expect(await db.all("SELECT photo_id, actor FROM photo_ratings")).toEqual([{ photo_id: photo.id, actor: "fan00001" }]);
+    });
+
     it("übernimmt beim Anmelden Fotos, Sterne und Meldungen des Geräts, ohne Doppeltes", async () => {
       const { feedback } = await setup();
       const theirs = await feedback.addPhoto("andere01", "linsen_dal", "Andere", JPEG(1));
@@ -439,12 +463,18 @@ describe("Fotos über die Schnittstelle", () => {
     const app = createApp({ images, ai: noAi, auth: { appleAudiences: [], googleAudiences: [], adminEmails: [], allowDevLogin: true }, passwordCost: { N: 1024, r: 8, p: 1 } });
     const call = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
       app.request(path, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { "Content-Type": "application/json", "X-Device-Id": "geraet0bild01", ...headers } });
-    return { images, call };
+    /** Öffentliche Fotos und geteilte Rezepte nur mit Konto (Backlog V0.3 Teil 2b, sharing.test.ts): Header der Anmeldung. */
+    const login = async (name: string) => {
+      const { token } = (await (await call("POST", "/api/auth/dev", { name, email: `${name.toLowerCase()}@example.com` })).json()) as { token: string };
+      return { Authorization: `Bearer ${token}` };
+    };
+    return { images, call, login };
   };
 
   it("liefert Fotos als Bild mit langem Zwischenspeicher aus und löscht sie mit dem Foto", async () => {
-    const { images, call } = setup();
-    const res = await call("POST", "/api/recipes/shakshuka/photos", { authorName: "Lena", uri: JPEG(1) });
+    const { images, call, login } = setup();
+    const auth = await login("Lena");
+    const res = await call("POST", "/api/recipes/shakshuka/photos", { authorName: "Lena", uri: JPEG(1) }, auth);
     expect(res.status).toBe(201);
     const photo = (await res.json()) as { id: string; uri: string };
     expect(photo.uri).toMatch(/^\/api\/images\/[0-9a-f-]{36}\.jpg$/);
@@ -454,17 +484,17 @@ describe("Fotos über die Schnittstelle", () => {
     expect(image.headers.get("Cache-Control")).toContain("immutable");
     expect(image.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(Buffer.from(await image.arrayBuffer()).toString("base64")).toBe(JPEG(1).split(",")[1]);
-    expect((await call("DELETE", `/api/photos/${photo.id}`)).status).toBe(204);
+    expect((await call("DELETE", `/api/photos/${photo.id}`, undefined, auth)).status).toBe(204);
     expect((await call("GET", photo.uri)).status).toBe(404);
     expect(images.keys()).toEqual([]);
   });
 
   it("lehnt Unbekanntes, Pfade und Nicht-Bilder ab", async () => {
-    const { call } = setup();
+    const { call, login } = setup();
     expect((await call("GET", `/api/images/${newImageKey("image/jpeg")}`)).status).toBe(404);
     expect((await call("GET", "/api/images/..%2F..%2Fpackage.json")).status).toBe(404);
     expect((await call("GET", "/api/images/foodtracker.db")).status).toBe(404);
-    const res = await call("POST", "/api/recipes/shakshuka/photos", { uri: NOT_AN_IMAGE });
+    const res = await call("POST", "/api/recipes/shakshuka/photos", { uri: NOT_AN_IMAGE }, await login("Lena"));
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toBe("invalid_image");
   });

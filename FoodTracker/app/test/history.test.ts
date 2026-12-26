@@ -2,7 +2,17 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { addDays } from "../src/lib/dates";
 import { addEntry, emptyDiary, removeEntry, type DiaryState } from "../src/lib/diary";
-import { backupFileName, diaryCsv, diaryJson, historySummary, importDiaryJson, type CsvLabels } from "../src/lib/history";
+import {
+  DEFAULT_HISTORY_RANGE,
+  HISTORY_RANGES,
+  backupFileName,
+  diaryCsv,
+  diaryJson,
+  historySummary,
+  importDiaryJson,
+  readHistoryRange,
+  type CsvLabels,
+} from "../src/lib/history";
 import type { DiaryEntry } from "../src/lib/types";
 
 const entry = (id: string, date: string, kcal: number, title = "Linsen-Bolognese", time = "12:30"): DiaryEntry => ({
@@ -60,6 +70,21 @@ describe("Ernährungshistorie: Auswertung", () => {
     assert.deepEqual([empty.from, empty.to, empty.bars.length, empty.days.length], [TODAY, TODAY, 1, 0]);
     // Einträge mit sehr altem Datum (falsche Uhr) ziehen „Alles“ nicht über Jahrzehnte.
     assert.equal(historySummary([entry("x", "1970-01-01", 100), entry("a", TODAY, 2000)], "all", TODAY).from, TODAY);
+  });
+});
+
+describe("Ernährungshistorie: Zeitraum der Ansicht (V4.1)", () => {
+  it("öffnet ohne gemerkte Wahl mit „Alles“", () => {
+    assert.equal(DEFAULT_HISTORY_RANGE, "all");
+    assert.equal(readHistoryRange(undefined), "all", "Zustand von vor V4.1 ohne gemerkte Wahl");
+  });
+
+  it("behält eine gemerkte Wahl, so wie sie im Zustand steht", () => {
+    for (const range of HISTORY_RANGES) assert.equal(readHistoryRange(JSON.parse(JSON.stringify(range))), range);
+  });
+
+  it("nimmt Unbekanntes und Unlesbares als „Alles“", () => {
+    for (const raw of [null, 0, 14, "7", "alles", {}, [7], Number.NaN]) assert.equal(readHistoryRange(raw), "all", JSON.stringify(raw));
   });
 });
 

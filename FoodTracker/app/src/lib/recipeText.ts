@@ -33,6 +33,17 @@ export function localizeRecipe(recipe: Recipe, language: string): Required<Recip
   };
 }
 
+/**
+ * Sprache der Zubereitung, die `localizeRecipe` zeigt – mit demselben Rückfall auf Englisch bzw. das Original. Der
+ * Kochmodus sucht die Zutaten eines Schritts unter ihren Namen in dieser Sprache (lib/cooking.ts).
+ */
+export function stepsLanguage(recipe: Recipe, language: string): string {
+  if (recipe.language === language) return language;
+  if (recipe.translations?.[language]?.steps) return language;
+  if (recipe.language !== "en" && recipe.translations?.en?.steps) return "en";
+  return recipe.language;
+}
+
 /** Ob Claude die Zubereitung noch in die Sprache übersetzen sollte. */
 export function needsTranslation(recipe: Recipe, language: string): boolean {
   return recipe.language !== language && !recipe.translations?.[language]?.steps;

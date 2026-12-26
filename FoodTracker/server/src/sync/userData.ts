@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { batches, placeholders, type Queryable } from "../storage/db.js";
 import { decodeDataUri, imageKeyOf, imageUri, newImageKey, toDataUri, type ImageStore } from "../storage/images.js";
+import type { PhotoQuota, PhotoSpace } from "../storage/photoQuota.js";
 import { SyncStore, type SyncKind, type SyncRecord, type SyncResult } from "../storage/sync.js";
 
 // Abgleich der Daten eines Kontos zwischen seinen Geräten (Vorrang 1, 9.2 Teil 4 bis 6; Gegenstück in der App:
@@ -27,6 +28,13 @@ import { SyncStore, type SyncKind, type SyncRecord, type SyncResult } from "../s
 //    Bildspeicher (eigene Datei je Eintrag) und speichert den Pfad. Öffentliche liegen schon in der Galerie
 //    (recipe_photos, `remoteId`): Der Server trägt deren Pfad ein, legt keine eigene Datei an und löscht die der Galerie
 //    nie – so sehen auch die anderen Geräte das Foto und können es löschen.
+//  - „history“: Verlauf vergangener Plan-Tage (V4.1 Teil 3, in der App lib/planHistory.ts) – je Tag ein Eintrag mit dem
+//    Datum als ID („2026-12-08“) und `{ meals }`: je Mahlzeit Rezept (ID und Name), Portionen, kcal pro Portion und ob
+//    gegessen. Für immer: Die App schickt keine Löschmarken, nur „Konto löschen“ entfernt den Verlauf.
+//  - „extras“: Zeilen „Zusätzlich“ der Einkaufsliste (V5.2 Teil 4b, in der App lib/shoppingExtras.ts) – Fehlendes aus
+//    „Was kann ich kochen?“, unabhängig vom Plan. Je Zutat ein Eintrag (ID der Zutat, „spinat“) mit `{ needs, checked,
+//    addedAt }`: je Rezept die fehlende Menge, ob abgehakt und wann die Zeile dazukam. In den Vorrat gebucht bzw. mit „✕“
+//    von der Liste genommen: Löschmarke.
 // Der Server prüft nur die Form (IDs, Größe, ein paar Pflichtfelder), nicht den ganzen Inhalt: Die Daten sieht nur das
 // Konto selbst, und eine neuere App mit zusätzlichen Feldern soll mit einem älteren Server weiter abgleichen können.
 
@@ -40,7 +48,7 @@ export const IsoTime = z
 /** Höchstens die größte Revision, die Postgres speichern kann (INTEGER, storage/sync.ts). */
 const Rev = z.number().int().min(0).max(2_147_483_647).default(0);
 
-export const USER_DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos"] as const;
+export const USER_DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history", "extras"] as const;
 
 /** Ein Foto als data-URI (vom Gerät, noch nicht im Bildspeicher). */
 const isDataImage = (uri: unknown) => typeof uri === "string" && /^data:image\//i.test(uri);
@@ -64,6 +72,10 @@ const DATE = "\\d{4}-\\d{2}-\\d{2}";
 const INGREDIENT = "[a-z0-9_]{1,60}";
 const MARK = new RegExp(`^(?:e:${DATE}:\\d{1,2}:(?:breakfast|lunch|dinner)|[cb]:${DATE}:\\d:${INGREDIENT})$`);
 const POST = new RegExp(`^${INGREDIENT}@${DATE}$`);
+/** Eine Zeile „Zusätzlich“ der Einkaufsliste: die ID der Zutat. */
+const EXTRA = new RegExp(`^${INGREDIENT}$`);
+/** Ein Tag im Verlauf vergangener Plan-Tage. */
+const DAY = new RegExp(`^${DATE}$`);
 /** IDs von Rezepten: Katalog („linsen_dal“), eigene („eigen_…“), importierte („import_…“), Community („community_<UUID>“). */
 const RECIPE_ID = "[A-Za-z0-9_-]{1,100}";
 const RECIPE = new RegExp(`^${RECIPE_ID}$`);
@@ -157,6 +169,40 @@ const OwnPhoto = z
 type OwnPhotoData = z.infer<typeof OwnPhoto>;
 
 /**
+ * Ein Gericht an einem vergangenen Plan-Tag, mit denselben Grenzen wie in der App (lib/planHistory.ts). Die Mahlzeit nur
+ * als Text: Eine neuere App mit weiteren Mahlzeiten soll weiter abgleichen können.
+ */
+const PastMeal = z
+  .object({
+    mealType: z.string().min(1).max(30),
+    recipeId: z.string().min(1).max(200),
+    recipeName: z.string().max(300),
+    portions: z.number().min(0).max(1000),
+    kcalPerPortion: z.number().min(0).max(100_000),
+    eaten: z.boolean(),
+  })
+  .passthrough();
+const PastDay = z.object({ meals: z.array(PastMeal).max(10) }).passthrough();
+
+/** Höchstens so viele Rezepte je Zeile „Zusätzlich“ (meist eins oder zwei). */
+export const MAX_EXTRA_RECIPES = 200;
+/**
+ * Eine Zeile „Zusätzlich“ der Einkaufsliste, mit denselben Grenzen wie in der App (lib/shoppingExtras.ts): je Rezept eine
+ * Menge über 0 (wie eine Menge im Vorrat höchstens 1.000.000), abgehakt oder nicht, und wann sie dazukam (bei Zeilen von
+ * vor dem Abgleich auch leer).
+ */
+const Extra = z
+  .object({
+    needs: z
+      .record(z.string().regex(RECIPE), z.number().positive().max(1_000_000))
+      .refine((needs) => Object.keys(needs).length >= 1 && Object.keys(needs).length <= MAX_EXTRA_RECIPES, "Ohne Rezept bzw. zu viele Rezepte"),
+    checked: z.boolean(),
+    addedAt: z.string().max(40),
+  })
+  .passthrough();
+type ExtraData = z.infer<typeof Extra>;
+
+/**
  * Nach Änderungen am Plan: Häkchen, die nicht zum aktuellen Plan des Kontos gehören, entfernen – ohne Löschmarke, die
  * Geräte verwerfen sie ohnehin, sobald sie den neuen Plan haben. So wächst die Tabelle nicht mit jedem Monat.
  */
@@ -219,6 +265,10 @@ export const USER_DATA: Record<UserDataKindName, UserDataKind> = {
     validId: (id) => RECIPE.test(id),
     schema: () => OwnPhoto,
   },
+  // Ein Eintrag je Tag, meist drei Gerichte mit rund 150 Zeichen; 40.000 Tage sind rund 109 Jahre („für immer“).
+  history: { name: "history", pageSize: 1000, maxRecords: 40_000, serverWinsTies: true, maxJson: 10_000, validId: (id) => DAY.test(id), schema: () => PastDay },
+  // Je Zutat höchstens ein Eintrag (auch als Löschmarke) – der Katalog hat einige hundert; meist rund 100 Zeichen.
+  extras: { name: "extras", pageSize: 1000, maxRecords: 2000, serverWinsTies: true, maxJson: 20_000, validId: (id) => EXTRA.test(id), schema: () => Extra },
 };
 
 const changeFor = (kind: UserDataKind) =>
@@ -265,6 +315,8 @@ export const UserDataSyncBody = z.object({
     favorites: kindBody(USER_DATA.favorites).optional(),
     texts: kindBody(USER_DATA.texts).optional(),
     photos: kindBody(USER_DATA.photos).optional(),
+    history: kindBody(USER_DATA.history).optional(),
+    extras: kindBody(USER_DATA.extras).optional(),
   }),
 });
 export type UserDataSyncRequest = z.infer<typeof UserDataSyncBody>;
@@ -280,6 +332,11 @@ export interface UserDataSyncResponse {
    */
   reset?: true;
   kinds: Partial<Record<UserDataKindName, SyncResult>>;
+  /**
+   * Nur, wenn in diesem Abgleich Fotos keinen Platz mehr hatten (Speicherplatz je Konto, storage/photoQuota.ts): Ihre
+   * Einträge sind ohne sie gespeichert – die App bekommt diese Fassung und behält das Foto auf dem Gerät.
+   */
+  photoQuota?: { refused: number; usedBytes: number; limitBytes: number };
 }
 
 // --------------------------------------------------------------------------------------------------------------
@@ -298,27 +355,32 @@ export function recipeImageKey(data: unknown): string | null {
  * anderen Eintrag, einem Community-Rezept oder der Galerie gehört (z. B. Kopie eines geteilten Rezepts), bekommen eine
  * eigene Datei – so bleibt das Foto, auch wenn das Original verschwindet. Fotos im Netz (https, z. B. Katalog) bleiben
  * verlinkt. Liefert die Adresse, die gespeichert wird (unverändert dieselbe), bzw. null, wenn das Foto wegfällt (eine
- * Datei auf dem Gerät, die der Server nicht lesen kann, ein unbekanntes Format). `created` sammelt die neuen Dateien
- * (zum Aufräumen, falls die Transaktion scheitert).
+ * Datei auf dem Gerät, die der Server nicht lesen kann, ein unbekanntes Format – oder mit `space` ein Foto, das keinen
+ * Platz mehr hat). `created` sammelt die neuen Dateien (zum Aufräumen, falls die Transaktion scheitert).
  */
-async function storeImage(images: ImageStore, uri: string, currentKey: string | null, created: string[]): Promise<string | null> {
+async function storeImage(images: ImageStore, uri: string, currentKey: string | null, created: string[], space?: PhotoSpace): Promise<string | null> {
   const key = imageKeyOf(uri);
   if (key !== null && key === currentKey) return uri;
   if (/^https:\/\//i.test(uri)) return uri;
   const stored = key !== null ? await images.get(key) : decodeDataUri(uri);
   if (!stored) return null;
   const fresh = newImageKey(stored.type);
+  if (space) {
+    // Das bisherige Foto des Eintrags fällt so oder so weg (ersetzt oder, ohne Platz, entfernt) – sein Platz zählt mit.
+    space.release(currentKey);
+    if (!space.take(fresh, stored.bytes.length)) return null;
+  }
   await images.put(fresh, stored);
   created.push(fresh);
   return imageUri(fresh);
 }
 
 /** Foto eines eigenen Rezepts zum Speichern (wie storeImage); ohne Änderung dasselbe Objekt. */
-async function storeOwnImage(images: ImageStore, change: SyncRecord, currentKey: string | null, created: string[]): Promise<SyncRecord> {
+async function storeOwnImage(images: ImageStore, change: SyncRecord, currentKey: string | null, created: string[], space?: PhotoSpace): Promise<SyncRecord> {
   const data = change.data as OwnRecipeData;
   const image = data.recipe.media?.image;
   if (!image) return change;
-  const uri = await storeImage(images, image.uri, currentKey, created);
+  const uri = await storeImage(images, image.uri, currentKey, created, space);
   if (uri === image.uri) return change;
   const next: RecipeImage | undefined = uri === null ? undefined : { ...image, uri };
   return { ...change, data: { ...data, recipe: withImage(data.recipe, next) } };
@@ -331,9 +393,20 @@ async function deleteImages(images: ImageStore, keys: readonly string[]) {
 
 /**
  * Abgleich einer Art mit Fotos im Bildspeicher (`kind.prepare` legt sie ab): Scheitert das Speichern, kommen die neuen
- * Dateien (`created`) wieder weg; danach die ersetzten und gelöschten (`obsolete`).
+ * Dateien (`created`) wieder weg; sonst merkt sich der Server ihre Größe (`space`), und die ersetzten und gelöschten
+ * (`obsolete`) kommen weg.
  */
-async function syncWithImages(store: SyncStore, images: ImageStore, kind: SyncKind, owner: string, since: number, changes: readonly SyncRecord[], created: string[], obsolete: string[]) {
+async function syncWithImages(
+  store: SyncStore,
+  images: ImageStore,
+  kind: SyncKind,
+  owner: string,
+  since: number,
+  changes: readonly SyncRecord[],
+  created: string[],
+  obsolete: string[],
+  space: PhotoSpace | undefined,
+) {
   let result: SyncResult;
   try {
     result = await store.sync(kind, owner, since, changes);
@@ -341,24 +414,32 @@ async function syncWithImages(store: SyncStore, images: ImageStore, kind: SyncKi
     await deleteImages(images, created);
     throw e;
   }
+  await space?.remember(created);
   await deleteImages(images, obsolete);
   return result;
 }
 
+/** Ein Foto des Eintrags fällt weg (ersetzt, entfernt, gelöscht): nach der Transaktion löschen, sein Platz ist frei. */
+function dropOld(old: string | null, kept: string | null, obsolete: string[], space: PhotoSpace | undefined) {
+  if (old === null || old === kept) return;
+  obsolete.push(old);
+  space?.release(old);
+}
+
 /** Abgleich eigener Rezepte mit ihren Fotos: neue Fotos in den Bildspeicher, ersetzte und gelöschte danach weg. */
-async function syncRecipes(store: SyncStore, images: ImageStore, owner: string, since: number, changes: readonly SyncRecord[]) {
+async function syncRecipes(store: SyncStore, images: ImageStore, owner: string, since: number, changes: readonly SyncRecord[], space?: PhotoSpace) {
   const created: string[] = [];
   const obsolete: string[] = [];
   const kind: SyncKind = {
     ...USER_DATA.recipes,
     prepare: async (change, current) => {
       const old = current?.data ? recipeImageKey(current.data) : null;
-      const next = change.data === null ? change : await storeOwnImage(images, change, old, created);
-      if (old !== null && old !== recipeImageKey(next.data)) obsolete.push(old);
+      const next = change.data === null ? change : await storeOwnImage(images, change, old, created, space);
+      dropOld(old, recipeImageKey(next.data), obsolete, space);
       return next;
     },
   };
-  return syncWithImages(store, images, kind, owner, since, changes, created, obsolete);
+  return syncWithImages(store, images, kind, owner, since, changes, created, obsolete, space);
 }
 
 // --------------------------------------------------------------------------------------------------------------
@@ -392,7 +473,15 @@ function withPhotoUri(change: SyncRecord, uri: string | null): SyncRecord {
  * (noch) zum selben Rezept gibt, sonst steht der Eintrag ohne Foto da; die Datei der Galerie fasst er nicht an. Ohne
  * `gallery` (z. B. in Tests) kennt er keine öffentlichen Fotos.
  */
-async function syncPhotos(store: SyncStore, images: ImageStore, gallery: GalleryLookup | undefined, owner: string, since: number, changes: readonly SyncRecord[]) {
+async function syncPhotos(
+  store: SyncStore,
+  images: ImageStore,
+  gallery: GalleryLookup | undefined,
+  owner: string,
+  since: number,
+  changes: readonly SyncRecord[],
+  space?: PhotoSpace,
+) {
   const remoteIds = changes.flatMap((c) => {
     const data = c.data as OwnPhotoData | null;
     return data?.public && data.remoteId ? [data.remoteId] : [];
@@ -411,55 +500,101 @@ async function syncPhotos(store: SyncStore, images: ImageStore, gallery: Gallery
         const photo = data.remoteId ? published.get(data.remoteId) : undefined;
         next = withPhotoUri(change, photo?.recipeId === data.recipeId ? photo.uri : null);
       } else if (data?.uri !== undefined) {
-        next = withPhotoUri(change, await storeImage(images, data.uri, old, created));
+        next = withPhotoUri(change, await storeImage(images, data.uri, old, created, space));
       }
-      if (old !== null && old !== photoImageKey(next.data)) obsolete.push(old);
+      dropOld(old, photoImageKey(next.data), obsolete, space);
       return next;
     },
   };
-  return syncWithImages(store, images, kind, owner, since, changes, created, obsolete);
+  return syncWithImages(store, images, kind, owner, since, changes, created, obsolete, space);
+}
+
+/** Ob ein Abgleich neue Dateien in den Bildspeicher legen könnte: Fotos als data-URI oder Pfad (Fotos im Netz nicht). */
+function bringsImages(request: UserDataSyncRequest): boolean {
+  const local = (uri: unknown) => typeof uri === "string" && !/^https:\/\//i.test(uri);
+  const recipes = request.kinds.recipes?.changes ?? [];
+  const photos = request.kinds.photos?.changes ?? [];
+  return recipes.some((c) => local(recipeUri(c.data))) || photos.some((c) => local(privatePhotoUri(c.data)));
 }
 
 /**
  * Gleicht jede genannte Art ab (je Art eine Transaktion, siehe SyncStore.sync). Wirft SyncFullError, wenn das Konto bei
  * einer Art zu viele Einträge hätte – die Arten davor sind dann schon gespeichert; die App schickt beim nächsten Mal
  * alles noch einmal, das schadet nicht. `images`: Bildspeicher für die Fotos eigener Rezepte und eigene Fotos der
- * Galerie; `gallery`: findet öffentliche Fotos in der Galerie (FeedbackStore.galleryPhotos). Nennt die App eine andere
- * Kennung der Datenbank (`request.database`), übernimmt der Server nichts und antwortet mit `reset` – sonst landeten
- * etwa Pfade zu Fotos, die diese Datenbank nicht kennt, ohne Foto im Konto, bevor die App von vorn abgleicht.
+ * Galerie; `gallery`: findet öffentliche Fotos in der Galerie (FeedbackStore.galleryPhotos); `quota`: Speicherplatz für
+ * Fotos je Konto – was nicht mehr passt, steht ohne Foto im Konto (`photoQuota` in der Antwort). Nennt die App eine
+ * andere Kennung der Datenbank (`request.database`), übernimmt der Server nichts und antwortet mit `reset` – sonst
+ * landeten etwa Pfade zu Fotos, die diese Datenbank nicht kennt, ohne Foto im Konto, bevor die App von vorn abgleicht.
  */
-export async function syncUserData(store: SyncStore, owner: string, request: UserDataSyncRequest, images: ImageStore, gallery?: GalleryLookup): Promise<UserDataSyncResponse> {
+export async function syncUserData(
+  store: SyncStore,
+  owner: string,
+  request: UserDataSyncRequest,
+  images: ImageStore,
+  gallery?: GalleryLookup,
+  quota?: PhotoQuota,
+): Promise<UserDataSyncResponse> {
   const database = await store.databaseId();
-  if (request.database !== undefined && request.database !== database) return { owner, database, reset: true, kinds: {} };
+  const reset: UserDataSyncResponse = { owner, database, reset: true, kinds: {} };
+  if (request.database !== undefined && request.database !== database) return reset;
+  // Kennt die App bei einer Art eine Revision von vor dem Löschen (Widerruf, removeSyncedData) oder eine, die der Server
+  // nicht hat: ebenfalls nichts übernehmen, alle Arten von vorn (storage/sync.ts, stale). Ältere Apps ohne Kennung der
+  // Datenbank kennen reset nicht – für sie wie bisher.
+  if (request.database !== undefined) {
+    const since = Object.fromEntries(USER_DATA_KINDS.flatMap((name) => (request.kinds[name] ? [[name, request.kinds[name].since]] : [])));
+    if (await store.stale(owner, since)) return reset;
+  }
+  // Platz für Fotos vor den Transaktionen rechnen (darin fragt der Server die Datenbank nur über deren `tx`).
+  const space = quota && bringsImages(request) ? await quota.space(owner) : undefined;
   const kinds: UserDataSyncResponse["kinds"] = {};
   for (const name of USER_DATA_KINDS) {
     const body = request.kinds[name];
     if (!body) continue;
-    if (name === "recipes") kinds[name] = await syncRecipes(store, images, owner, body.since, body.changes);
-    else if (name === "photos") kinds[name] = await syncPhotos(store, images, gallery, owner, body.since, body.changes);
+    if (name === "recipes") kinds[name] = await syncRecipes(store, images, owner, body.since, body.changes, space);
+    else if (name === "photos") kinds[name] = await syncPhotos(store, images, gallery, owner, body.since, body.changes, space);
     else kinds[name] = await store.sync(USER_DATA[name], owner, body.since, body.changes);
+  }
+  if (space && space.refused > 0) {
+    return { owner, database, kinds, photoQuota: { refused: space.refused, usedBytes: space.usedBytes, limitBytes: space.limitBytes } };
   }
   return { owner, database, kinds };
 }
 
 /** Beim Löschen des Kontos: alle abgeglichenen Daten (auch das Tagebuch) samt den eigenen Dateien im Bildspeicher. */
 export async function removeUserData(store: SyncStore, owner: string, images: ImageStore): Promise<void> {
-  const keys = [
-    ...(await store.records(USER_DATA.recipes, owner)).map((r) => recipeImageKey(r.data)),
-    ...(await store.records(USER_DATA.photos, owner)).map((r) => photoImageKey(r.data)),
-  ].filter((k): k is string => k !== null);
+  const keys = await syncedImageKeys(store, owner);
   await store.remove(owner);
   await deleteImages(images, keys);
 }
 
 /**
+ * Widerruf der Einwilligung in den Abgleich (Datenschutzerklärung B6, consent/store.ts): alle Arten aus USER_DATA samt
+ * Fotos im Bildspeicher löschen – nicht die Sicherung des Tagebuchs (eigene Einwilligung, B5) und nicht das Konto. Die
+ * Zähler bleiben als Grenze (SyncStore.clear): Geräte, die vorher abgeglichen haben, gleichen danach von vorn ab.
+ */
+export async function removeSyncedData(store: SyncStore, owner: string, images: ImageStore): Promise<void> {
+  const keys = await syncedImageKeys(store, owner);
+  for (const name of USER_DATA_KINDS) await store.clear(owner, USER_DATA[name]);
+  await deleteImages(images, keys);
+}
+
+/** Bilder im Bildspeicher, die zu abgeglichenen Rezepten und privaten Fotos eines Besitzers gehören. */
+async function syncedImageKeys(store: SyncStore, owner: string): Promise<string[]> {
+  return [
+    ...(await store.records(USER_DATA.recipes, owner)).map((r) => recipeImageKey(r.data)),
+    ...(await store.records(USER_DATA.photos, owner)).map((r) => photoImageKey(r.data)),
+  ].filter((k): k is string => k !== null);
+}
+
+/**
  * Für „Meine Daten exportieren“: Einstellungen, Plan mit Häkchen, Vorrat, eigene Rezepte (Fotos als data-URI, damit
- * die Datei auch ohne Server vollständig ist), Favoriten, Rezepttexte und eigene Fotos der Galerie (private als
- * data-URI; öffentliche stehen mit dem Foto unter „photos“, `remoteId` ist dort die ID), wie der Server sie zum Konto
- * hat.
+ * die Datei auch ohne Server vollständig ist), Favoriten, Rezepttexte, eigene Fotos der Galerie (private als
+ * data-URI; öffentliche stehen mit dem Foto unter „photos“, `remoteId` ist dort die ID), den Verlauf vergangener
+ * Plan-Tage (nach Datum) und die Zeilen „Zusätzlich“ der Einkaufsliste (in der Reihenfolge, in der sie dazukamen), wie
+ * der Server sie zum Konto hat.
  */
 export async function exportUserData(store: SyncStore, owner: string, images: ImageStore) {
-  const [settings, plan, pantry, recipes, favorites, texts, photos] = await Promise.all(USER_DATA_KINDS.map((name) => store.records(USER_DATA[name], owner)));
+  const [settings, plan, pantry, recipes, favorites, texts, photos, history, extras] = await Promise.all(USER_DATA_KINDS.map((name) => store.records(USER_DATA[name], owner)));
   const current = plan!.find((r) => r.id === "plan")?.data as Record<string, unknown> | undefined;
   // „c:2026-11-27:0:reis“ → „0:reis“ (Woche und Zutat), wie die App die Häkchen speichert.
   const marks = (type: string) => plan!.filter((r) => r.id.startsWith(`${type}:`)).map((r) => r.id.slice(13));
@@ -501,5 +636,11 @@ export async function exportUserData(store: SyncStore, owner: string, images: Im
     }),
     texts: { translated: textsOf("t"), improved: textsOf("o") },
     myPhotos,
+    planHistory: history!
+      .map((r) => ({ date: r.id, ...(r.data as Record<string, unknown>) }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    shoppingExtras: extras!
+      .map((r) => ({ ingredientId: r.id, ...(r.data as ExtraData) }))
+      .sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.ingredientId.localeCompare(b.ingredientId)),
   };
 }

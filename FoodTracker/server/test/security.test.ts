@@ -217,6 +217,7 @@ describe("Größengrenzen je Schnittstelle", () => {
     }));
     const body = JSON.stringify({ since: 0, changes });
     expect(body.length).toBeGreaterThan(DEFAULT_BODY_LIMIT);
+    await app.request("/api/consents/diary", { method: "PUT", body: JSON.stringify({ version: 1 }), headers: json });
     const res = await app.request("/api/diary/sync", { method: "POST", body, headers: json });
     expect(res.status).toBe(200);
   });
@@ -402,11 +403,21 @@ describe("Rate-Limits", () => {
         body: JSON.stringify({ since: 0, changes }),
         headers: { ...json, "X-Device-Id": device, "X-Forwarded-For": "203.0.113.1", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       });
+    // Einwilligung in die Sicherung (V0.2 Teil 2b) – ohne nimmt der Server gar nichts an.
+    const consent = (device: string, token?: string) =>
+      app.request("/api/consents/diary", {
+        method: "PUT",
+        body: JSON.stringify({ version: 1 }),
+        headers: { ...json, "X-Device-Id": device, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      });
+    await consent("geraet-aaaaaaaa");
+    await consent("geraet-bbbbbbbb");
     expect((await sync("geraet-aaaaaaaa", entries(0, 3))).status).toBe(200);
     // Eine neue, erfundene Geräte-ID hilft nicht: Es zählt die Adresse.
     expect((await sync("geraet-bbbbbbbb", entries(3, 3))).status).toBe(429);
     expect((await sync("geraet-bbbbbbbb", [])).status).toBe(200);
     const { token } = (await (await app.request("/api/auth/dev", { method: "POST", body: JSON.stringify({ name: "Ben" }), headers: json })).json()) as { token: string };
+    await consent("geraet-aaaaaaaa", token);
     expect((await sync("geraet-aaaaaaaa", entries(10, 20), token)).status).toBe(200);
   });
 

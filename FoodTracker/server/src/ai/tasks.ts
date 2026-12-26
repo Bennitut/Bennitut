@@ -182,6 +182,8 @@ export async function importRecipe(
     language: string;
     /** Automatisch erkannter Text aus dem Ton des Videos (ai/whisper.ts); null = keiner. */
     transcript?: string | null;
+    /** „Abbrechen“ beim Video-Import: trennt die Verbindung zur KI (AiRequest.signal). */
+    signal?: AbortSignal;
   },
 ): Promise<Recipe> {
   const caption = [input.post?.caption, input.caption].filter(Boolean).join("\n\n");
@@ -204,6 +206,7 @@ export async function importRecipe(
       `Beschreibung:\n${caption || "(keine)"}\n\n` +
       (transcript ? `Gesprochener Text im Video (automatisch erkannt, kann Hörfehler enthalten):\n${transcript}\n\n` : "") +
       "Die Bilder sind das Vorschaubild bzw. Einzelbilder aus dem Video in zeitlicher Reihenfolge.",
+    ...(input.signal ? { signal: input.signal } : {}),
   });
   if (!result.isRecipe || !result.recipe) throw new AnalysisError("not_a_recipe");
   const recipe = toRecipe(result.recipe, `import_${Date.now().toString(36)}`, input.language, {

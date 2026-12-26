@@ -2,11 +2,12 @@ import { newDb } from "pg-mem";
 import { describe, expect, it } from "vitest";
 import { Ai } from "../src/ai/provider.js";
 import { createApp } from "../src/app.js";
+import { INGREDIENTS } from "../src/data/ingredients.js";
 import { openSqlite, postgresFromPool, type Db, type PgPoolLike } from "../src/storage/db.js";
 import { migrate } from "../src/storage/migrations.js";
 import { MemoryImageStore, imageKeyOf, type StoredImage } from "../src/storage/images.js";
 import { SyncFullError, SyncStore, type SyncRecord } from "../src/storage/sync.js";
-import { MAX_IMAGE_URI, USER_DATA, UserDataSyncBody, exportUserData, syncUserData, type UserDataSyncResponse } from "../src/sync/userData.js";
+import { MAX_IMAGE_URI, USER_DATA, UserDataSyncBody, exportUserData, removeSyncedData, syncUserData, type UserDataSyncResponse } from "../src/sync/userData.js";
 
 // Abgleich von Einstellungen, Plan mit Häkchen und Vorrat (Vorrang 1, 9.2 Teil 4), eigenen Rezepten mit Fotos,
 // Favoriten und Rezepttexten (Teil 5) zwischen den Geräten eines Kontos.
@@ -19,8 +20,17 @@ const app = createApp({ db, auth: { appleAudiences: [], googleAudiences: [], adm
 const store = new SyncStore(db);
 
 const headers = (token?: string) => ({ "Content-Type": "application/json", "X-Device-Id": "device-aaaaaaaa", ...(token ? { Authorization: `Bearer ${token}` } : {}) });
-const devLogin = async (name: string) =>
-  (await (await app.request("/api/auth/dev", { method: "POST", body: JSON.stringify({ name }), headers: headers() })).json()) as { token: string; user: { id: string } };
+/**
+ * Anmelden und dem Abgleich zustimmen: Ohne Einwilligung des Kontos nimmt der Server nichts an (V0.2 Teil 3c, geprüft
+ * in consents.test.ts).
+ */
+const loginAndConsent = async (server: ReturnType<typeof createApp>, name: string) => {
+  const login = (await (await server.request("/api/auth/dev", { method: "POST", body: JSON.stringify({ name }), headers: headers() })).json()) as { token: string; user: { id: string } };
+  const consent = await server.request("/api/consents/sync", { method: "PUT", body: JSON.stringify({ version: 1 }), headers: headers(login.token) });
+  expect(consent.status).toBe(200);
+  return login;
+};
+const devLogin = (name: string) => loginAndConsent(app, name);
 const call = (body: unknown, token?: string) => app.request("/api/sync", { method: "POST", body: JSON.stringify(body), headers: headers(token) });
 const sync = async (body: unknown, token: string) => {
   const res = await call(body, token);
@@ -241,6 +251,197 @@ describe("Abgleich von Einstellungen, Plan und Vorrat (/api/sync)", () => {
 });
 
 // --------------------------------------------------------------------------------------------------------------
+// Verlauf vergangener Plan-Tage (V4.1 Teil 3)
+// --------------------------------------------------------------------------------------------------------------
+
+/** Ein vergangener Plan-Tag, wie ihn die App schickt (app/src/lib/planHistory.ts): je Mahlzeit, was geplant und gegessen war. */
+const pastDay = (recipeName = "Shakshuka", eaten = true) => ({
+  meals: [
+    { mealType: "lunch", recipeId: "shakshuka", recipeName, portions: 2, kcalPerPortion: 540, eaten },
+    { mealType: "dinner", recipeId: "linsen_dal", recipeName: "Linsen-Dal", portions: 2, kcalPerPortion: 610, eaten: false },
+  ],
+});
+
+describe("Abgleich des Verlaufs vergangener Plan-Tage (/api/sync)", () => {
+  it("bringt den Verlauf auf ein zweites Gerät, je Tag ein Eintrag, und die neuere Fassung eines Tages gewinnt", async () => {
+    const { token } = await devLogin("Verlauf");
+    const first = await sync(
+      {
+        kinds: {
+          history: {
+            since: 0,
+            changes: [
+              { id: "2026-12-07", updatedAt: T(1), data: pastDay() },
+              { id: "2026-12-08", updatedAt: T(1), data: pastDay("Shakshuka", false) },
+            ],
+          },
+        },
+      },
+      token,
+    );
+    expect(first.kinds.history).toEqual({ rev: 2, changes: [], more: false });
+    // Zweites Gerät (oder Browserdaten gelöscht): bekommt beide Tage.
+    const second = await sync({ kinds: { history: { since: 0 } } }, token);
+    expect(ids(second.kinds.history?.changes)).toEqual(["2026-12-07", "2026-12-08"]);
+    expect(second.kinds.history?.changes.find((r) => r.id === "2026-12-08")?.data).toEqual(pastDay("Shakshuka", false));
+    // Dort ist das Mittagessen am 8. doch gegessen – das erste Gerät bekommt genau diesen Tag.
+    await sync({ kinds: { history: { since: second.kinds.history!.rev, changes: [{ id: "2026-12-08", updatedAt: T(5), data: pastDay() }] } } }, token);
+    const again = await sync({ kinds: { history: { since: first.kinds.history!.rev } } }, token);
+    expect(again.kinds.history?.changes).toEqual([{ id: "2026-12-08", updatedAt: T(5), data: pastDay() }]);
+  });
+
+  it("hat Platz für mehr als 100 Jahre – ein Eintrag je Tag", () => {
+    expect(USER_DATA.history.maxRecords).toBeGreaterThanOrEqual(366 * 100);
+  });
+
+  it("lehnt Ungültiges beim Verlauf ab und behält, was eine neuere App mitschickt", async () => {
+    const { token } = await devLogin("Verlauf prüfen");
+    const status = async (id: string, data: unknown) => (await call({ kinds: { history: { since: 0, changes: [{ id, updatedAt: T(1), data }] } } }, token)).status;
+    const lunch = pastDay().meals[0]!;
+    expect(await status("8.12.2026", pastDay())).toBe(400);
+    expect(await status("2026-12-8", pastDay())).toBe(400);
+    expect(await status("plan", pastDay())).toBe(400);
+    expect(await status("2026-12-08", { meals: "Shakshuka" })).toBe(400);
+    expect(await status("2026-12-08", { meals: [{ ...lunch, portions: -1 }] })).toBe(400);
+    expect(await status("2026-12-08", { meals: [{ ...lunch, kcalPerPortion: "viel" }] })).toBe(400);
+    expect(await status("2026-12-08", { meals: [{ ...lunch, eaten: "ja" }] })).toBe(400);
+    expect(await status("2026-12-08", { meals: [{ ...lunch, recipeId: "" }] })).toBe(400);
+    expect(await status("2026-12-08", { meals: [{ ...lunch, recipeName: "x".repeat(301) }] })).toBe(400);
+    expect(await status("2026-12-08", { meals: Array.from({ length: 11 }, () => lunch) })).toBe(400);
+    // Weitere Mahlzeiten oder Felder einer neueren App (z. B. Gäste) bleiben erhalten.
+    expect(await status("2026-12-08", { meals: [{ ...lunch, mealType: "snack", guests: 4 }], water: 1500 })).toBe(200);
+    const stored = await sync({ kinds: { history: { since: 0 } } }, token);
+    expect(stored.kinds.history?.changes[0]?.data).toEqual({ meals: [{ ...lunch, mealType: "snack", guests: 4 }], water: 1500 });
+  });
+
+  it("gehört zu „Meine Daten exportieren“ (nach Datum) und verschwindet mit dem Konto", async () => {
+    const { token, user } = await devLogin("Verlauf exportieren");
+    await sync(
+      {
+        kinds: {
+          history: {
+            since: 0,
+            changes: [
+              { id: "2026-12-08", updatedAt: T(1), data: pastDay() },
+              { id: "2026-11-30", updatedAt: T(2), data: pastDay("Kaiserschmarrn") },
+              { id: "2026-12-01", updatedAt: T(3), data: null },
+            ],
+          },
+        },
+      },
+      token,
+    );
+    const exported = (await (await app.request("/api/auth/export", { headers: headers(token) })).json()) as Record<string, unknown>;
+    expect(exported.planHistory).toEqual([
+      { date: "2026-11-30", ...pastDay("Kaiserschmarrn") },
+      { date: "2026-12-08", ...pastDay() },
+    ]);
+    expect((await app.request("/api/auth/me", { method: "DELETE", body: "{}", headers: headers(token) })).status).toBe(204);
+    expect(await db.all("SELECT id FROM sync_records WHERE owner = ? AND kind = ?", [`user:${user.id}`, "history"])).toEqual([]);
+  });
+});
+
+// --------------------------------------------------------------------------------------------------------------
+// Zeilen „Zusätzlich“ der Einkaufsliste (V5.2 Teil 4b)
+// --------------------------------------------------------------------------------------------------------------
+
+/** Eine Zeile „Zusätzlich“, wie die App sie schickt (app/src/lib/shoppingExtras.ts): je Rezept die fehlende Menge. */
+const extraLine = (needs: Record<string, number> = { vg_shakshuka: 150 }, checked = false) => ({ needs, checked, addedAt: "2026-12-26T03:10:00.000Z" });
+
+describe("Abgleich der Zeilen „Zusätzlich“ der Einkaufsliste (/api/sync)", () => {
+  it("bringt die Zeilen auf ein zweites Gerät, je Zutat ein Eintrag – Abhaken ändert ihn, Buchen und „✕“ sind Löschmarken", async () => {
+    const { token } = await devLogin("Zusätzlich");
+    const first = await sync(
+      {
+        kinds: {
+          extras: {
+            since: 0,
+            changes: [
+              { id: "spinat", updatedAt: T(1), data: extraLine({ vg_shakshuka: 150, linsen_dal: 40 }) },
+              { id: "feta", updatedAt: T(1), data: extraLine({ vg_shakshuka: 100 }) },
+            ],
+          },
+        },
+      },
+      token,
+    );
+    expect(first.kinds.extras).toEqual({ rev: 2, changes: [], more: false });
+    // Zweites Gerät (oder Browserdaten gelöscht): bekommt beide Zeilen.
+    const second = await sync({ kinds: { extras: { since: 0 } } }, token);
+    expect(ids(second.kinds.extras?.changes)).toEqual(["feta", "spinat"]);
+    expect(second.kinds.extras?.changes.find((r) => r.id === "spinat")?.data).toEqual(extraLine({ vg_shakshuka: 150, linsen_dal: 40 }));
+    // Dort den Spinat abgehakt und den Feta mit „✕“ von der Liste genommen – das erste Gerät bekommt genau das.
+    const changes = [
+      { id: "spinat", updatedAt: T(5), data: extraLine({ vg_shakshuka: 150, linsen_dal: 40 }, true) },
+      { id: "feta", updatedAt: T(5), data: null },
+    ];
+    await sync({ kinds: { extras: { since: second.kinds.extras!.rev, changes } } }, token);
+    const again = await sync({ kinds: { extras: { since: first.kinds.extras!.rev } } }, token);
+    expect([...(again.kinds.extras?.changes ?? [])].sort((a, b) => a.id.localeCompare(b.id))).toEqual([changes[1], changes[0]]);
+    // Gebucht: auch der Spinat wird eine Löschmarke; eine ältere Fassung (ein Gerät ohne Verbindung) ändert daran nichts.
+    await sync({ kinds: { extras: { since: 0, changes: [{ id: "spinat", updatedAt: T(7), data: null }] } } }, token);
+    const late = await sync({ kinds: { extras: { since: 0, changes: [{ id: "spinat", updatedAt: T(6), data: extraLine() }] } } }, token);
+    expect(late.kinds.extras?.changes.filter((r) => r.data !== null)).toEqual([]);
+  });
+
+  it("hat Platz für jede Zutat des Katalogs – je Zutat höchstens ein Eintrag", () => {
+    expect(USER_DATA.extras.maxRecords).toBeGreaterThanOrEqual(INGREDIENTS.length);
+  });
+
+  it("lehnt Ungültiges bei „Zusätzlich“ ab und behält, was eine neuere App mitschickt", async () => {
+    const { token } = await devLogin("Zusätzlich prüfen");
+    const status = async (id: string, data: unknown) => (await call({ kinds: { extras: { since: 0, changes: [{ id, updatedAt: T(1), data }] } } }, token)).status;
+    const line = extraLine();
+    expect(await status("Spinat", line)).toBe(400);
+    expect(await status("spinat@2026-12-26", line)).toBe(400);
+    expect(await status("x".repeat(61), line)).toBe(400);
+    expect(await status("spinat", { ...line, needs: "vg_shakshuka" })).toBe(400);
+    expect(await status("spinat", { ...line, needs: {} })).toBe(400);
+    expect(await status("spinat", { ...line, needs: { "vg shakshuka": 150 } })).toBe(400);
+    expect(await status("spinat", { ...line, needs: { vg_shakshuka: 0 } })).toBe(400);
+    expect(await status("spinat", { ...line, needs: { vg_shakshuka: -1 } })).toBe(400);
+    expect(await status("spinat", { ...line, needs: { vg_shakshuka: 1_000_001 } })).toBe(400);
+    expect(await status("spinat", { ...line, needs: { vg_shakshuka: "viel" } })).toBe(400);
+    expect(await status("spinat", { ...line, needs: Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`rezept_${i}`, 1])) })).toBe(400);
+    expect(await status("spinat", { ...line, checked: "ja" })).toBe(400);
+    expect(await status("spinat", { needs: line.needs, addedAt: line.addedAt })).toBe(400);
+    expect(await status("spinat", { ...line, addedAt: "x".repeat(41) })).toBe(400);
+    expect(await status("spinat", "spinat")).toBe(400);
+    // Eine leere Angabe, wann die Zeile dazukam (Zeilen von vor dem Abgleich), und Felder einer neueren App gehen.
+    expect(await status("spinat", { ...line, addedAt: "", note: "Bio" })).toBe(200);
+    const stored = await sync({ kinds: { extras: { since: 0 } } }, token);
+    expect(stored.kinds.extras?.changes[0]?.data).toEqual({ ...line, addedAt: "", note: "Bio" });
+  });
+
+  it("gehört zu „Meine Daten exportieren“ (in der Reihenfolge, in der sie dazukamen) und verschwindet mit dem Konto", async () => {
+    const { token, user } = await devLogin("Zusätzlich exportieren");
+    const at = (minute: number) => `2026-12-26T03:${String(minute).padStart(2, "0")}:00.000Z`;
+    await sync(
+      {
+        kinds: {
+          extras: {
+            since: 0,
+            changes: [
+              { id: "spinat", updatedAt: T(1), data: { ...extraLine({ vg_shakshuka: 150 }, true), addedAt: at(20) } },
+              { id: "feta", updatedAt: T(2), data: { ...extraLine({ vg_shakshuka: 100 }), addedAt: at(10) } },
+              { id: "milch", updatedAt: T(3), data: null },
+            ],
+          },
+        },
+      },
+      token,
+    );
+    const exported = (await (await app.request("/api/auth/export", { headers: headers(token) })).json()) as Record<string, unknown>;
+    expect(exported.shoppingExtras).toEqual([
+      { ingredientId: "feta", needs: { vg_shakshuka: 100 }, checked: false, addedAt: at(10) },
+      { ingredientId: "spinat", needs: { vg_shakshuka: 150 }, checked: true, addedAt: at(20) },
+    ]);
+    expect((await app.request("/api/auth/me", { method: "DELETE", body: "{}", headers: headers(token) })).status).toBe(204);
+    expect(await db.all("SELECT id FROM sync_records WHERE owner = ? AND kind = ?", [`user:${user.id}`, "extras"])).toEqual([]);
+  });
+});
+
+// --------------------------------------------------------------------------------------------------------------
 // Eigene Rezepte mit Fotos, Favoriten und Rezepttexte (9.2 Teil 5)
 // --------------------------------------------------------------------------------------------------------------
 
@@ -269,8 +470,7 @@ describe("Abgleich eigener Rezepte, Favoriten und Rezepttexte (/api/sync)", () =
   const photoDb = openSqlite(":memory:");
   const photoApp = createApp({ db: photoDb, images, auth: { appleAudiences: [], googleAudiences: [], adminEmails: [], allowDevLogin: true }, ai: noAi });
   const photoStore = new SyncStore(photoDb);
-  const login = async (name: string) =>
-    (await (await photoApp.request("/api/auth/dev", { method: "POST", body: JSON.stringify({ name }), headers: headers() })).json()) as { token: string; user: { id: string } };
+  const login = (name: string) => loginAndConsent(photoApp, name);
   const send = (body: unknown, token: string) => photoApp.request("/api/sync", { method: "POST", body: JSON.stringify(body), headers: headers(token) });
   const syncAs = async (body: unknown, token: string) => {
     const res = await send(body, token);
@@ -495,8 +695,7 @@ describe("Abgleich eigener Fotos der Galerie (/api/sync)", () => {
   const galleryDb = openSqlite(":memory:");
   const galleryApp = createApp({ db: galleryDb, images, auth: { appleAudiences: [], googleAudiences: [], adminEmails: [], allowDevLogin: true }, ai: noAi });
   const galleryStore = new SyncStore(galleryDb);
-  const login = async (name: string) =>
-    (await (await galleryApp.request("/api/auth/dev", { method: "POST", body: JSON.stringify({ name }), headers: headers() })).json()) as { token: string; user: { id: string } };
+  const login = (name: string) => loginAndConsent(galleryApp, name);
   const send = (body: unknown, token: string) => galleryApp.request("/api/sync", { method: "POST", body: JSON.stringify(body), headers: headers(token) });
   const syncAs = async (body: unknown, token: string) => {
     const res = await send(body, token);
@@ -705,7 +904,7 @@ describe.each(BACKENDS)("Abgleich der Kontodaten mit %s", (_name, open) => {
     const gone = await syncUserData(synced, "user:1", request({ pantry: { since: 1, changes: [{ id: "reis@2026-11-27", updatedAt: EPOCH, data: null }] } }), images);
     expect(gone.kinds.pantry?.changes).toEqual([]);
     expect(await synced.count(USER_DATA.pantry, "user:1")).toBe(0);
-    expect(await exportUserData(synced, "user:1", images)).toEqual({ settings: null, plan: null, pantry: [], recipes: [], favorites: [], texts: { translated: {}, improved: {} }, myPhotos: [] });
+    expect(await exportUserData(synced, "user:1", images)).toEqual({ settings: null, plan: null, pantry: [], recipes: [], favorites: [], texts: { translated: {}, improved: {} }, myPhotos: [], planHistory: [], shoppingExtras: [] });
   });
 
   it("speichert Fotos eigener Rezepte als Dateien und räumt neue wieder weg, wenn das Speichern scheitert", async () => {
@@ -762,5 +961,73 @@ describe.each(BACKENDS)("Abgleich der Kontodaten mit %s", (_name, open) => {
     await synced.sync(kind, "user:1", 0, [{ id: "settings", updatedAt: T(1), data: { onboarded: true } }]);
     await expect(synced.sync(kind, "user:1", 1, [{ id: "settings-2", updatedAt: T(2), data: {} }])).rejects.toBeInstanceOf(SyncFullError);
     expect((await synced.records(kind, "user:1")).map((r) => r.id)).toEqual(["settings"]);
+  });
+
+  // V0.2 Teil 3a: Nach dem Widerruf löscht der Server das Abgeglichene (removeSyncedData). Ein Gerät, das vorher
+  // abgeglichen hat, muss danach von vorn abgleichen – auch wenn ein anderes Gerät inzwischen mehr hochgeladen hat, als es
+  // kannte; sonst ginge, was es schon hochgeladen hatte, nie wieder hoch, und vom anderen bekäme es nur einen Teil.
+  const post = (ingredient: string, minute: number) => ({ id: `${ingredient}@2026-12-01`, updatedAt: T(minute), data: { amount: 100 + minute } });
+  const withDatabase = (database: string, kinds: unknown) => UserDataSyncBody.parse({ database, kinds });
+
+  it("sagt nach dem Löschen reset, auch wenn ein anderes Gerät inzwischen mehr hochgeladen hat", async () => {
+    const synced = await ready();
+    const database = await synced.databaseId();
+    const laptop = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1), post("linsen", 2)] } }), images);
+    expect(laptop.kinds.pantry?.rev).toBe(2);
+    await removeSyncedData(synced, "user:1", images);
+    expect(await synced.count(USER_DATA.pantry, "user:1")).toBe(0);
+    // Nach dem erneuten Ja lädt das Handy von vorn hoch – drei Posten, mehr als der Laptop kannte.
+    const phone = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1), post("hafer", 3), post("tofu", 4)] } }), images);
+    expect(phone).not.toHaveProperty("reset");
+    // Der Laptop mit seinem alten Stand: nichts übernommen, von vorn.
+    const stale = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: laptop.kinds.pantry!.rev, changes: [post("nudeln", 5)] } }), images);
+    expect(stale).toEqual({ owner: "user:1", database, reset: true, kinds: {} });
+    expect(await synced.count(USER_DATA.pantry, "user:1")).toBe(3);
+    // Von vorn: Er lädt alles hoch und bekommt alles, was der Server vorher hatte.
+    const fresh = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1), post("linsen", 2), post("nudeln", 5)] } }), images);
+    expect(fresh).not.toHaveProperty("reset");
+    expect(ids(fresh.kinds.pantry?.changes)).toEqual(["hafer@2026-12-01", "reis@2026-12-01", "tofu@2026-12-01"]);
+    expect(await synced.count(USER_DATA.pantry, "user:1")).toBe(5);
+    // Danach gilt sein neuer Stand.
+    const next = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: fresh.kinds.pantry!.rev } }), images);
+    expect(next).not.toHaveProperty("reset");
+    expect(next.kinds.pantry?.changes).toEqual([]);
+  });
+
+  it("gleicht nach dem Löschen nur einmal von vorn ab – auch ohne Daten", async () => {
+    const synced = await ready();
+    const database = await synced.databaseId();
+    await syncUserData(synced, "user:1", withDatabase(database, { settings: { since: 0, changes: [{ id: "settings", updatedAt: T(1), data: { onboarded: true } }] } }), images);
+    await removeSyncedData(synced, "user:1", images);
+    const fresh = await syncUserData(synced, "user:1", withDatabase(database, { settings: { since: 0 }, pantry: { since: 0 } }), images);
+    expect(fresh).not.toHaveProperty("reset");
+    expect(fresh.kinds.settings?.changes).toEqual([]);
+    const again = await syncUserData(synced, "user:1", withDatabase(database, { settings: { since: fresh.kinds.settings!.rev }, pantry: { since: fresh.kinds.pantry!.rev } }), images);
+    expect(again).not.toHaveProperty("reset");
+  });
+
+  it("sagt reset, wenn die App eine Revision kennt, die der Server nicht hat – ältere Apps ohne Kennung wie bisher", async () => {
+    const synced = await ready();
+    const database = await synced.databaseId();
+    const first = await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1), post("linsen", 2)] } }), images);
+    // Etwa nach dem Zurückspielen einer älteren Sicherung der Datenbank.
+    await synced.remove("user:1", USER_DATA.pantry);
+    expect(await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: first.kinds.pantry!.rev } }), images)).toEqual({ owner: "user:1", database, reset: true, kinds: {} });
+    // Ältere Apps ohne Kennung der Datenbank kennen reset nicht.
+    await syncUserData(synced, "user:2", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1)] } }), images);
+    await removeSyncedData(synced, "user:2", images);
+    expect(await syncUserData(synced, "user:2", request({ pantry: { since: 1, changes: [post("hafer", 3)] } }), images)).not.toHaveProperty("reset");
+    expect(await synced.count(USER_DATA.pantry, "user:2")).toBe(1);
+  });
+
+  it("löscht nur das Konto, das widerruft, und Arten, die es nie abgeglichen hat, bleiben bei 0", async () => {
+    const synced = await ready();
+    const database = await synced.databaseId();
+    await syncUserData(synced, "user:1", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1)] } }), images);
+    const other = await syncUserData(synced, "user:2", withDatabase(database, { pantry: { since: 0, changes: [post("reis", 1)] } }), images);
+    await removeSyncedData(synced, "user:1", images);
+    expect(await synced.count(USER_DATA.pantry, "user:2")).toBe(1);
+    expect(await syncUserData(synced, "user:2", withDatabase(database, { pantry: { since: other.kinds.pantry!.rev } }), images)).not.toHaveProperty("reset");
+    expect(await synced.revision(USER_DATA.settings, "user:1")).toBe(0);
   });
 });

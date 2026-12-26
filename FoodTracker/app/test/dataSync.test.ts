@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { openSqlite } from "../../server/src/storage/db";
 import { MemoryImageStore, imageKeyOf } from "../../server/src/storage/images";
 import { migrate } from "../../server/src/storage/migrations";
+import { PhotoQuota } from "../../server/src/storage/photoQuota";
 import { SyncStore } from "../../server/src/storage/sync";
 import { USER_DATA, UserDataSyncBody, syncUserData } from "../../server/src/sync/userData";
 import {
@@ -24,15 +25,18 @@ import {
   trackChanges,
   unknownKindsIn,
   uploadRecords,
+  withPastDaysKept,
   type DataSyncRequest,
   type DataSyncResponse,
   type SyncedData,
   type SyncedState,
 } from "../src/lib/dataSync";
 import { SyncResetError } from "../src/lib/diary";
-import type { StockItem } from "../src/lib/pantry";
-import type { MonthPlan, MyPhoto, Recipe, ShoppingItem } from "../src/lib/types";
-import { meal, recipe, settings } from "./fixtures";
+import { addToPantry, type StockItem } from "../src/lib/pantry";
+import type { PastMeal } from "../src/lib/planHistory";
+import { addMissing, bookExtras, removeExtra, toggleExtra, type ShoppingExtra } from "../src/lib/shoppingExtras";
+import { MAX_MEAL_PEOPLE, type MealType, type MonthPlan, type MyPhoto, type Recipe, type ShoppingItem } from "../src/lib/types";
+import { ingredient, meal, recipe, settings } from "./fixtures";
 
 // Abgleich von Einstellungen, Plan mit Einkaufsliste und Vorrat (Vorrang 1, 9.2 Teil 4), eigenen Rezepten mit Fotos,
 // Favoriten und Rezepttexten (Teil 5) und eigenen Fotos der Galerie (Teil 6) mit dem Konto.
@@ -86,6 +90,8 @@ class Device {
       translations: {},
       textOverrides: {},
       myPhotos: [],
+      planHistory: {},
+      shoppingExtras: [],
       ...data,
     };
     // Daten von vor dem Abgleich tragen den Zeitpunkt 0; ein neues Gerät hat noch nichts.
@@ -103,12 +109,14 @@ class Device {
 /**
  * Derselbe Abgleich wie im Server (POST /api/sync, Datenbank SQLite im Speicher) – mit derselben Prüfung der Anfrage.
  * `gallery`: öffentliche Fotos der Galerie (ID → Rezept und Pfad), wie sie der Server in recipe_photos findet.
+ * `photoQuotaBytes`: Platz für Fotos je Konto wie PHOTO_QUOTA_MB (server/src/storage/photoQuota.ts); ohne keine Grenze.
  */
-async function server() {
+async function server(options: { photoQuotaBytes?: number } = {}) {
   const db = openSqlite(":memory:");
   await migrate(db);
   const store = new SyncStore(db);
   const images = new MemoryImageStore();
+  const quota = options.photoQuotaBytes === undefined ? undefined : new PhotoQuota(db, images, options.photoQuotaBytes);
   const gallery = new Map<string, { recipeId: string; uri: string }>();
   const lookup = async (ids: readonly string[]) => new Map(ids.flatMap((id) => (gallery.has(id) ? [[id, gallery.get(id)!] as const] : [])));
   const requests: DataSyncRequest[] = [];
@@ -118,7 +126,7 @@ async function server() {
       requests.push(request);
       // Wie über HTTP: JSON hin und zurück, und der Server prüft die Anfrage (400 bei allem, was er nicht annimmt).
       const body = UserDataSyncBody.parse(JSON.parse(JSON.stringify(request)));
-      return JSON.parse(JSON.stringify(await syncUserData(store, owner, body, images, lookup))) as DataSyncResponse;
+      return JSON.parse(JSON.stringify(await syncUserData(store, owner, body, images, lookup, quota))) as DataSyncResponse;
     };
   const run = async (device: Device, owner = "user:1") => {
     device.state = (await syncData(device.state, owner, call(owner))).apply(device.state);
@@ -159,6 +167,8 @@ describe("Abgleich: Einträge aus dem Zustand", () => {
       translations: {},
       textOverrides: {},
       myPhotos: [],
+      planHistory: {},
+      shoppingExtras: [],
     };
     assert.deepEqual([...recordsOf("settings", d).keys()], ["settings"]);
     const plan = recordsOf("plan", d);
@@ -181,7 +191,10 @@ describe("Abgleich: Einträge aus dem Zustand", () => {
       favorites: ["linsen_dal", "community_3f9c2a10-1111-4222-8333-444455556666", "eigen_ä", "a/b"],
       texts: ["t:en:linsen_dal", "o:de:eigen_lr8x2k9abc12", "t:de-AT:linsen_dal", "x:en:linsen_dal", "t:english:linsen_dal", "t:en:", "t:EN:linsen_dal", "o:de:eigen:1"],
       photos: ["mi8x2k3fa1b2c3", "lr8x2k9abc12", "p_1", "p:1", "foto 1", "x".repeat(101), ""],
+      history: ["2026-12-08", "2026-12-8", "08.12.2026", "2026-12-08x", "plan", ""],
+      extras: ["spinat", "kichererbsen_dose", "Spinat", "spinat@2026-12-26", "c:2026-11-27:0:spinat", "x".repeat(60), "x".repeat(61), ""],
     };
+    assert.deepEqual([...DATA_KINDS].sort(), Object.keys(samples).sort());
     for (const kind of DATA_KINDS) {
       for (const id of samples[kind]) assert.equal(SYNC_IDS[kind].test(id), USER_DATA[kind].validId(id), `${kind}: ${id}`);
     }
@@ -250,6 +263,46 @@ describe("Abgleich mit dem Konto auf dem Server", () => {
     assert.deepEqual(browser.state.shoppingChecked, ["0:reis"]);
     assert.deepEqual(browser.state.eatenMeals, []);
     assert.deepEqual(Object.keys(browser.state.dataSync.plan.at).sort(), ["c:2026-12-01:0:reis", "plan"]);
+    assert.deepEqual(data(browser), data(phone));
+  });
+
+  it("bringt einen geänderten Tag (V4.2) mit entfernter Mahlzeit auf das andere Gerät", async () => {
+    const { run } = await server();
+    const phone = new Device({ settings: settings({ people: 2 }), plan: monthPlan("2026-11-27") }, true);
+    await run(phone);
+    const browser = new Device();
+    await run(browser);
+    // Am Handy: Mittagessen an Tag 0 entfernt, Abendessen an Tag 1 ersetzt (wie lib/dayEdit.ts).
+    phone.change((s) => {
+      const week = s.plan!.weeks[0]!;
+      const meals = week.meals.filter((m) => m.day !== 0).map((m) => ({ ...m, recipeId: "kaiserschmarrn", recipeName: "kaiserschmarrn", locked: true }));
+      return { plan: { ...s.plan!, weeks: [{ ...week, meals, shoppingList: [shopping("reis")] }], skipped: ["0:lunch"] } };
+    });
+    await run(phone);
+    await run(browser);
+    assert.deepEqual(browser.state.plan?.skipped, ["0:lunch"]);
+    assert.deepEqual(
+      browser.state.plan?.weeks[0]!.meals.map((m) => [m.day, m.mealType, m.recipeId, m.locked]),
+      [[1, "dinner", "kaiserschmarrn", true]],
+    );
+    assert.deepEqual(data(browser), data(phone));
+  });
+
+  it("bringt Gäste an einem Tag (V4.3) auf das andere Gerät", async () => {
+    const { run } = await server();
+    const phone = new Device({ settings: settings({ people: 2 }), plan: monthPlan("2026-11-27") }, true);
+    await run(phone);
+    const browser = new Device();
+    await run(browser);
+    // Am Handy: Abendessen an Tag 1 für sechs Personen (wie lib/dayEdit.ts: dreifache Portionen, mehr auf der Liste).
+    phone.change((s) => {
+      const week = s.plan!.weeks[0]!;
+      const meals = week.meals.map((m) => (m.day === 1 && m.mealType === "dinner" ? { ...m, portions: m.portions * 3 } : m));
+      return { plan: { ...s.plan!, weeks: [{ ...week, meals, shoppingList: [shopping("reis")] }], slotPeople: { "1:dinner": 6 } } };
+    });
+    await run(phone);
+    await run(browser);
+    assert.deepEqual(browser.state.plan?.slotPeople, { "1:dinner": 6 });
     assert.deepEqual(data(browser), data(phone));
   });
 
@@ -362,6 +415,167 @@ describe("Abgleich: was vom Server kommt", () => {
     assert.deepEqual(newer.dataSync.pantry.pending, [], "die neuere Fassung vom Server ersetzt die eigene");
   });
 
+  it("übernimmt entfernte Mahlzeiten eines Plans (V4.2) und übergeht ungültige Einträge", () => {
+    const s = base();
+    const record = (skipped: unknown) => [{ id: "plan", updatedAt: at(6000), data: { plan: { ...monthPlan("2026-11-27"), skipped }, recipes: [] } }];
+    // Der Plan hier hat eine Woche (Tage 0 bis 6).
+    const valid = applyRemote(s, "plan", record(["2:breakfast", 5, "7:lunch", "3:brunch", "6:dinner", "x:lunch"]));
+    assert.deepEqual(valid.plan?.skipped, ["2:breakfast", "6:dinner"]);
+    for (const skipped of ["2:breakfast", { 0: "2:breakfast" }, [], null]) {
+      const next = applyRemote(s, "plan", record(skipped));
+      assert.equal(next.plan?.startDate, "2026-11-27", JSON.stringify(skipped));
+      assert.ok(!("skipped" in next.plan!), JSON.stringify(skipped));
+    }
+  });
+
+  it("übernimmt die Mahlzeiten, mit denen ein Plan geplant wurde (V4.2 Teil 3), nur wenn sie stimmen", () => {
+    const s = base();
+    const record = (mealTypes: unknown) => [{ id: "plan", updatedAt: at(6000), data: { plan: { ...monthPlan("2026-11-27"), mealTypes }, recipes: [] } }];
+    assert.deepEqual(applyRemote(s, "plan", record(["lunch", "dinner"])).plan?.mealTypes, ["lunch", "dinner"]);
+    // Sonst hielte die App beim nächsten Neuplanen Falsches für hinzugefügt (lib/replan.ts) oder stürzte ab.
+    for (const mealTypes of ["lunch", ["lunch", "brunch"], ["lunch", 3], [], { 0: "lunch" }, null]) {
+      const next = applyRemote(s, "plan", record(mealTypes));
+      assert.equal(next.plan?.startDate, "2026-11-27", JSON.stringify(mealTypes));
+      assert.ok(!("mealTypes" in next.plan!), JSON.stringify(mealTypes));
+    }
+  });
+
+  it("übernimmt die Personen je Platz eines Plans (Gäste, V4.3) und übergeht ungültige Einträge", () => {
+    const s = base();
+    const record = (slotPeople: unknown) => [{ id: "plan", updatedAt: at(6000), data: { plan: { ...monthPlan("2026-11-27"), slotPeople }, recipes: [] } }];
+    // Der Plan hier hat eine Woche (Tage 0 bis 6); höchstens MAX_MEAL_PEOPLE Personen, ganze Zahlen.
+    const valid = applyRemote(
+      s,
+      "plan",
+      record({ "2:dinner": 6, "6:lunch": 1, "0:breakfast": MAX_MEAL_PEOPLE, "7:lunch": 4, "3:brunch": 5, "x:lunch": 3, "4:dinner": 0, "5:dinner": MAX_MEAL_PEOPLE + 1, "1:lunch": 2.5, "1:dinner": "6" }),
+    );
+    assert.deepEqual(valid.plan?.slotPeople, { "2:dinner": 6, "6:lunch": 1, "0:breakfast": MAX_MEAL_PEOPLE });
+    for (const slotPeople of [["2:dinner", 6], "2:dinner", {}, { "4:dinner": 0 }, null]) {
+      const next = applyRemote(s, "plan", record(slotPeople));
+      assert.equal(next.plan?.startDate, "2026-11-27", JSON.stringify(slotPeople));
+      assert.ok(!("slotPeople" in next.plan!), JSON.stringify(slotPeople));
+    }
+  });
+
+  it("übernimmt, für wie viele Personen eine Woche geplant ist (V4.3 Teil 3a), nur als ganze Zahl von 1 bis MAX_MEAL_PEOPLE", () => {
+    const s = base();
+    const record = (people: unknown) => {
+      const plan = monthPlan("2026-11-27");
+      return [{ id: "plan", updatedAt: at(6000), data: { plan: { ...plan, weeks: plan.weeks.map((w) => ({ ...w, people })) }, recipes: [] } }];
+    };
+    for (const people of [1, 3, MAX_MEAL_PEOPLE]) assert.equal(applyRemote(s, "plan", record(people)).plan?.weeks[0]?.people, people);
+    // Sonst rechneten Tagesdialog und Gäste mit einer unsinnigen Zahl (lib/dayEdit.ts); ohne Angabe gilt der Fragebogen.
+    for (const people of [0, -2, MAX_MEAL_PEOPLE + 1, 2.5, "2", null, [2]]) {
+      const next = applyRemote(s, "plan", record(people));
+      assert.equal(next.plan?.startDate, "2026-11-27", JSON.stringify(people));
+      assert.equal(next.plan?.weeks.length, 1, JSON.stringify(people));
+      assert.ok(!("people" in next.plan!.weeks[0]!), JSON.stringify(people));
+    }
+  });
+
+  it("übernimmt, was ein Gericht aus Vorrat nimmt, den der Plan nicht kennt (V5.2 Teil 3b), nur mit gültigen Mengen", () => {
+    const s = base();
+    const record = (fromStock: unknown) => {
+      const plan = monthPlan("2026-11-27");
+      const [first, ...rest] = plan.weeks[0]!.meals;
+      return [{ id: "plan", updatedAt: at(6000), data: { plan: { ...plan, weeks: [{ ...plan.weeks[0]!, meals: [{ ...first!, fromStock }, ...rest] }] }, recipes: [] } }];
+    };
+    const meal0 = (next: SyncedState) => next.plan!.weeks[0]!.meals[0]!;
+    const valid = applyRemote(
+      s,
+      "plan",
+      record([
+        { ingredientId: "feta", amount: 60 },
+        { ingredientId: "eier", amount: 0 },
+        { ingredientId: "", amount: 5 },
+        { ingredientId: "milch", amount: -1 },
+        { ingredientId: "reis", amount: "100" },
+        { ingredientId: "spinat", amount: Number.POSITIVE_INFINITY },
+        "feta",
+        { ingredientId: "paprika", amount: 0.5 },
+      ]),
+    );
+    assert.deepEqual(meal0(valid).fromStock, [
+      { ingredientId: "feta", amount: 60 },
+      { ingredientId: "paprika", amount: 0.5 },
+    ]);
+    // Sonst rechnete die Einkaufsliste mit Unsinn (lib/dayEdit.ts); ohne Angabe kauft sie alles ein, wie bisher.
+    for (const fromStock of [[], [{ ingredientId: "feta", amount: 0 }], "feta", { feta: 60 }, null]) {
+      const next = applyRemote(s, "plan", record(fromStock));
+      assert.equal(next.plan?.startDate, "2026-11-27", JSON.stringify(fromStock));
+      assert.equal(next.plan?.weeks[0]?.meals.length, 2, JSON.stringify(fromStock));
+      assert.ok(!("fromStock" in meal0(next)), JSON.stringify(fromStock));
+    }
+  });
+
+  it("übernimmt doppelt gekochte Gerichte und ihre Reste (V5.3) nur als gültiges Paar", () => {
+    const s = base();
+    // Tag 1 abends doppelt gekocht, Reste an Tag 2 mittags.
+    const DISH = { day: 1, mealType: "dinner" };
+    const REST = { day: 2, mealType: "lunch" };
+    const record = (dish: Record<string, unknown>, rest: Record<string, unknown>) => {
+      const plan = monthPlan("2026-11-27");
+      const meals = [
+        { ...meal({ recipeId: "linsen_dal", day: 1, mealType: "dinner", portions: 2, locked: true }), ...dish },
+        { ...meal({ recipeId: "linsen_dal", day: 2, mealType: "lunch", portions: 2, locked: true }), ...rest },
+      ];
+      return [{ id: "plan", updatedAt: at(6000), data: { plan: { ...plan, weeks: [{ ...plan.weeks[0]!, meals }] }, recipes: [] } }];
+    };
+    const meals = (next: SyncedState) => next.plan!.weeks[0]!.meals;
+    const valid = applyRemote(s, "plan", record({ leftovers: { ...REST, portions: 2.4, neu: 1 } }, { leftoverOf: { ...DISH, neu: 1 } }));
+    assert.deepEqual(meals(valid)[0]!.leftovers, { ...REST, portions: 2.4 });
+    assert.deepEqual(meals(valid)[1]!.leftoverOf, DISH);
+    // Sonst kauften Reste nichts ein, ohne dass ein Gericht für sie kocht (lib/dayEdit.ts) – ohne gültiges Paar sind beide
+    // eigene Gerichte wie in älteren Plänen.
+    const later = { day: 6, mealType: "lunch" };
+    for (const [dish, rest] of [
+      [{ leftovers: { ...REST, portions: 2 } }, {}],
+      [{}, { leftoverOf: DISH }],
+      [{ leftovers: { ...REST, portions: 2 } }, { leftoverOf: { day: 1, mealType: "lunch" } }],
+      [{ leftovers: { ...REST, portions: 2 } }, { leftoverOf: DISH, recipeId: "shakshuka" }],
+      [{ leftovers: { ...REST, portions: 0 } }, { leftoverOf: DISH }],
+      [{ leftovers: { ...REST, portions: "2" } }, { leftoverOf: DISH }],
+      [{ leftovers: { day: 2.5, mealType: "lunch", portions: 2 } }, { leftoverOf: DISH }],
+      [{ leftovers: { day: 2, mealType: "brunch", portions: 2 } }, { leftoverOf: DISH }],
+      [{ leftovers: "2:lunch" }, { leftoverOf: DISH }],
+      [{ leftovers: { ...REST, portions: 2 }, leftoverOf: REST }, { leftoverOf: DISH, leftovers: { ...DISH, portions: 2 } }],
+      [{ leftovers: { ...later, portions: 2 } }, { day: 6, leftoverOf: DISH }],
+    ] as [Record<string, unknown>, Record<string, unknown>][]) {
+      const next = applyRemote(s, "plan", record(dish, rest));
+      const label = JSON.stringify([dish, rest]);
+      assert.equal(meals(next).length, 2, label);
+      for (const m of meals(next)) assert.ok(!("leftovers" in m) && !("leftoverOf" in m), label);
+    }
+  });
+
+  it("übernimmt Reste, deren Gericht vor dem Plan liegt (V5.3 Teil 5), nur wenn sie dorthin passen", () => {
+    const s = base();
+    // „Neu planen“ am 27.11.: Die Reste vom Vorabend stehen an Tag 0 zu Mittag, das Gericht (Tag -1) nicht mehr im Plan.
+    const record = (rest: Record<string, unknown>) => {
+      const plan = monthPlan("2026-11-27");
+      const meals = [{ ...meal({ recipeId: "linsen_dal", day: 0, mealType: "lunch", portions: 2.4 }), ...rest }];
+      return [{ id: "plan", updatedAt: at(6000), data: { plan: { ...plan, weeks: [{ ...plan.weeks[0]!, meals }] }, recipes: [] } }];
+    };
+    const meal0 = (next: SyncedState) => next.plan!.weeks[0]!.meals[0]!;
+    const valid = applyRemote(s, "plan", record({ leftoverOf: { day: -1, mealType: "dinner", neu: 1 } }));
+    assert.deepEqual(meal0(valid).leftoverOf, { day: -1, mealType: "dinner" });
+    // Drei Tage davor geht noch, auch zu Mittag nach einem Frühstück.
+    assert.deepEqual(meal0(applyRemote(s, "plan", record({ leftoverOf: { day: -3, mealType: "breakfast" } }))).leftoverOf, { day: -3, mealType: "breakfast" });
+    for (const rest of [
+      { leftoverOf: { day: -4, mealType: "dinner" } },
+      { leftoverOf: { day: -1.5, mealType: "dinner" } },
+      { leftoverOf: { day: -1, mealType: "brunch" } },
+      { leftoverOf: "-1:dinner" },
+      { leftoverOf: { day: -1, mealType: "dinner" }, portions: 0 },
+      { leftoverOf: { day: -1, mealType: "dinner" }, leftovers: { day: 1, mealType: "lunch", portions: 2 } },
+    ]) {
+      const next = applyRemote(s, "plan", record(rest));
+      const label = JSON.stringify(rest);
+      assert.equal(next.plan?.weeks[0]?.meals.length, 1, label);
+      assert.ok(!("leftoverOf" in meal0(next)) && !("leftovers" in meal0(next)), label);
+    }
+  });
+
   it("prüft Einstellungen Feld für Feld", () => {
     const current = settings({ people: 2, language: "de", region: "AT" });
     const read = readSettings({ people: "viele", language: "kl", region: "AT", diet: "vegan", allergens: ["nuesse", 3], body: { sex: "w" }, neu: true }, current);
@@ -372,6 +586,38 @@ describe("Abgleich: was vom Server kommt", () => {
     assert.equal(read.body, null);
     assert.equal("neu" in read, false);
     assert.deepEqual(readSettings([1, 2], current), current);
+  });
+
+  it("übernimmt die Darstellung (hell, dunkel, wie das Gerät) nur mit bekanntem Wert", () => {
+    const current = settings({ theme: "auto" });
+    assert.equal(readSettings({ theme: "dark" }, current).theme, "dark");
+    assert.equal(readSettings({ theme: "light" }, settings({ theme: "dark" })).theme, "light");
+    for (const broken of ["lila", "Dark", "", 1, null, {}]) assert.equal(readSettings({ theme: broken }, current).theme, "auto", String(broken));
+    // Ein älteres Gerät kennt die Darstellung noch nicht und schickt sie nicht mit: Die eigene Wahl bleibt.
+    assert.equal(readSettings({ people: 3 }, settings({ theme: "dark" })).theme, "dark");
+  });
+
+  it("übernimmt „Reste einplanen“ nur als Ja oder Nein; ein älteres Gerät ohne die Angabe ändert nichts (V5.3 Teil 4)", () => {
+    assert.equal(readSettings({ planLeftovers: true }, settings()).planLeftovers, true);
+    assert.equal(readSettings({ planLeftovers: false }, settings({ planLeftovers: true })).planLeftovers, false);
+    for (const broken of ["ja", 1, null, {}]) assert.equal(readSettings({ planLeftovers: broken }, settings()).planLeftovers, false, String(broken));
+    assert.equal(readSettings({ people: 3 }, settings({ planLeftovers: true })).planLeftovers, true);
+  });
+
+  it("übernimmt Läden mit ihrer Reihenfolge geprüft und ergänzt; Unbrauchbares behält die eigenen (V5.4)", () => {
+    const own = settings({ shops: [{ id: "1", name: "", order: ["vorrat", "gemuese", "obst", "milch_ei", "fleisch", "fisch", "pflanzlich", "getreide", "huelsenfruechte", "nuesse_samen"] }], shopId: "1" });
+    // Vom anderen Gerät: ein zweiter Laden mit unvollständiger Reihenfolge und einem Feld einer neueren App.
+    const read = readSettings({ shops: [{ id: "1", name: " Hofer ", order: ["obst"] }, { id: "2", name: "Markt", order: ["fisch", "gemuese"], neu: 1 }], shopId: "2" }, own);
+    assert.deepEqual(read.shops, [
+      { id: "1", name: "Hofer", order: ["gemuese", "obst", "milch_ei", "fleisch", "fisch", "pflanzlich", "getreide", "huelsenfruechte", "nuesse_samen", "vorrat"] },
+      { id: "2", name: "Markt", order: ["fisch", "pflanzlich", "getreide", "huelsenfruechte", "nuesse_samen", "vorrat", "gemuese", "obst", "milch_ei", "fleisch"] },
+    ]);
+    assert.equal(read.shopId, "2");
+    for (const broken of ["Hofer", null, { id: "1" }, 3]) assert.deepEqual(readSettings({ shops: broken }, own).shops, own.shops, String(broken));
+    for (const broken of ["Laden 2", "x".repeat(21), 2, null]) assert.equal(readSettings({ shopId: broken }, own).shopId, "1", String(broken));
+    // Ein älteres Gerät kennt keine Läden und schickt sie nicht mit: Die eigenen bleiben.
+    assert.deepEqual(readSettings({ people: 3 }, own).shops, own.shops);
+    assert.equal(readSettings({ shopId: "" }, own).shopId, "");
   });
 
   it("liest einen gespeicherten Abgleich-Stand und ergänzt fehlende Zeitpunkte", () => {
@@ -586,6 +832,49 @@ describe("Abgleich eigener Rezepte, Favoriten und Texte mit dem Konto", () => {
     assert.equal(images.keys().length, 2);
     assert.notEqual(findOwn(d, "eigen_a")?.media?.image?.server, known?.server);
     assert.equal(photoUri(findOwn(d, "eigen_a")), jpeg(1));
+  });
+
+  it("meldet Fotos, die im Konto keinen Platz mehr hatten – sie bleiben auf dem Gerät (V0.3 Teil 1b)", async () => {
+    const { call } = await server({ photoQuotaBytes: 2500 });
+    // Je rund 1500 Bytes: Das erste passt, das zweite nicht mehr.
+    const d = new Device({ settings: settings(), myRecipes: [withPhoto("eigen_a", jpeg(1, 1500)), withPhoto("eigen_b", jpeg(2, 1500))] }, true);
+    const first = await syncData(d.state, "user:1", call("user:1"));
+    d.state = first.apply(d.state);
+    assert.deepEqual(first.photoQuota, { refused: 1, usedBytes: 1505, limitBytes: 2500 });
+    assert.equal(first.imagesSent, 2);
+    // Beide Fotos bleiben auf dem Gerät; einen Pfad im Konto hat nur das, das Platz hatte.
+    assert.equal(photoUri(findOwn(d, "eigen_a")), jpeg(1, 1500));
+    assert.equal(photoUri(findOwn(d, "eigen_b")), jpeg(2, 1500));
+    assert.equal(["eigen_a", "eigen_b"].filter((id) => findOwn(d, id)?.media?.image?.server).length, 1);
+    assert.deepEqual(d.pending(), []);
+
+    // Ohne neue Fotos meldet der Abgleich nichts – auch nicht, wenn ein Rezept mit Foto im Konto geändert wird (es geht
+    // mit dem Pfad hoch, nicht mit dem Foto).
+    const stored = ["eigen_a", "eigen_b"].find((id) => findOwn(d, id)?.media?.image?.server)!;
+    d.change((s) => ({ favoriteIds: ["linsen_dal"], myRecipes: s.myRecipes.map((r) => (r.id === stored ? { ...r, name: "Umbenannt" } : r)) }));
+    const quiet = await syncData(d.state, "user:1", call("user:1"));
+    d.state = quiet.apply(d.state);
+    assert.equal(quiet.photoQuota, null);
+    assert.equal(quiet.imagesSent, 0);
+
+    // Platz geschaffen (das Rezept mit Foto im Konto gelöscht), dann ein neues „Nur ich“-Foto: Es hat Platz.
+    const photo: MyPhoto = { id: "foto-1", recipeId: "shakshuka", uri: jpeg(3, 500), public: false, remoteId: null, createdAt: "2026-12-18T01:00:00.000Z" };
+    d.change((s) => ({ myRecipes: s.myRecipes.filter((r) => r.id !== stored), myPhotos: [photo] }));
+    const freed = await syncData(d.state, "user:1", call("user:1"));
+    assert.equal(freed.photoQuota, null);
+    assert.equal(freed.imagesSent, 1);
+  });
+
+  it("zählt Fotos ohne Platz über mehrere Anfragen eines Abgleichs zusammen", async () => {
+    // Fotos mit je rund 1,4 MB: höchstens zwei je Anfrage (UPLOAD_CHARS), Platz für eines.
+    const { call, requests } = await server({ photoQuotaBytes: 1_500_000 });
+    const big = [1, 2, 3].map((n) => withPhoto(`eigen_${n}`, jpeg(n, 1_400_000)));
+    const d = new Device({ settings: settings(), myRecipes: big }, true);
+    const outcome = await syncData(d.state, "user:1", call("user:1"));
+    assert.ok(requests.length >= 2, `${requests.length} Anfragen`);
+    assert.equal(outcome.photoQuota?.refused, 2);
+    assert.equal(outcome.photoQuota?.limitBytes, 1_500_000);
+    assert.equal(outcome.imagesSent, 3);
   });
 
   it("teilt viele große Fotos auf mehrere Anfragen auf", async () => {
@@ -1027,5 +1316,258 @@ describe("Abgleich: neuere App, älterer Server", () => {
     assert.deepEqual(unknownKindsIn(new HttpError("network")), []);
     assert.deepEqual(unknownKindsIn(new Error("network")), []);
     assert.deepEqual(unknownKindsIn(null), []);
+  });
+});
+
+// --------------------------------------------------------------------------------------------------------------
+// Verlauf vergangener Plan-Tage (V4.1 Teil 3)
+// --------------------------------------------------------------------------------------------------------------
+
+const past = (mealType: MealType, recipeId: string, eaten = false): PastMeal => ({ mealType, recipeId, recipeName: recipeId, portions: 2, kcalPerPortion: 500, eaten });
+/** Der 8.12. mit diesen Gerichten. */
+const day8 =
+  (...meals: PastMeal[]) =>
+  (s: SyncedState) => ({ planHistory: { ...s.planHistory, "2026-12-08": meals } });
+
+describe("Abgleich des Verlaufs vergangener Plan-Tage (V4.1 Teil 3)", () => {
+  it("leitet je Tag einen Eintrag ab und merkt neue und geänderte Tage – ein fehlender Tag wird keine Löschmarke", () => {
+    const d = new Device({ planHistory: { "2026-12-07": [past("lunch", "shakshuka", true)] } }, true);
+    assert.deepEqual(Object.fromEntries(recordsOf("history", d.state)), { "2026-12-07": { meals: [past("lunch", "shakshuka", true)] } });
+    assert.deepEqual({ ...d.state.dataSync.history.at }, { "2026-12-07": 0 });
+    d.change(day8(past("dinner", "linsen_dal")), 1000);
+    assert.deepEqual(d.pending(), ["2026-12-08"]);
+    // Fehlt ein Tag auf dem Gerät (z. B. Speicher unlesbar), bleibt er im Konto: keine Löschmarke, nichts zum Hochladen.
+    d.change({ planHistory: {} }, 2000);
+    assert.deepEqual(d.pending(), ["2026-12-08"]);
+    assert.equal(d.state.dataSync.history.at["2026-12-08"], 1000);
+    const upload = uploadRecords("history", d.state);
+    assert.deepEqual(upload.records, []);
+    assert.deepEqual(upload.skipped.sort(), ["2026-12-07", "2026-12-08"]);
+  });
+
+  it("prüft Tage von anderen Geräten und übergeht Löschmarken – über den Abgleich verschwindet nichts", () => {
+    const d = new Device({ planHistory: { "2026-12-07": [past("lunch", "shakshuka", true)] } }, true);
+    const at = new Date(Date.UTC(2026, 11, 9)).toISOString();
+    assert.equal(applyRemote(d.state, "history", [{ id: "2026-12-07", updatedAt: at, data: null }]), d.state, "Löschmarke");
+    const bad = [{ meals: "x" }, { meals: [] }, { meals: [{ ...past("lunch", "x"), portions: -1 }] }, { meals: [{ ...past("lunch", "x"), mealType: "snack" }] }, { meals: [{ ...past("lunch", "x"), eaten: "ja" }] }, "x"];
+    for (const data of bad) assert.equal(applyRemote(d.state, "history", [{ id: "2026-12-08", updatedAt: at, data }]), d.state, JSON.stringify(data));
+    assert.equal(applyRemote(d.state, "history", [{ id: "2026-13-01", updatedAt: at, data: { meals: [past("lunch", "x")] } }]), d.state, "kein Datum");
+    // Was eine neuere App mehr hat (eine weitere Mahlzeit, weitere Felder), fällt weg; der Rest kommt an.
+    const next = applyRemote(d.state, "history", [{ id: "2026-12-08", updatedAt: at, data: { meals: [{ ...past("dinner", "linsen_dal"), guests: 4 }, { ...past("lunch", "x"), mealType: "snack" }] } }]);
+    assert.deepEqual(next.planHistory, { "2026-12-07": [past("lunch", "shakshuka", true)], "2026-12-08": [past("dinner", "linsen_dal")] });
+    assert.equal(next.dataSync.history.at["2026-12-08"], Date.parse(at));
+    assert.deepEqual(next.dataSync.history.pending, []);
+  });
+
+  it("bringt den Verlauf auf ein neues Gerät; ändern zwei Geräte denselben Tag, bleiben die Mahlzeiten beider", async () => {
+    const { run } = await server();
+    const phone = new Device({ planHistory: { "2026-12-07": [past("lunch", "shakshuka", true)], "2026-12-08": [past("breakfast", "porridge", true)] } }, true);
+    await run(phone);
+    assert.deepEqual(phone.pending(), []);
+    const browser = new Device();
+    await run(browser);
+    assert.deepEqual(browser.state.planHistory, phone.state.planHistory);
+    assert.deepEqual(browser.pending(), []);
+
+    // Im Browser kommt am 8. das Abendessen dazu, am Handy (etwas früher, noch ohne Verbindung) das Mittagessen.
+    phone.change(day8(past("breakfast", "porridge", true), past("lunch", "shakshuka")), Date.UTC(2026, 11, 9, 7));
+    browser.change(day8(past("breakfast", "porridge", true), past("dinner", "linsen_dal", true)), Date.UTC(2026, 11, 9, 8));
+    await run(browser);
+    await run(phone);
+    const both = [past("breakfast", "porridge", true), past("lunch", "shakshuka"), past("dinner", "linsen_dal", true)];
+    assert.deepEqual(phone.state.planHistory["2026-12-08"], both, "das Handy behält sein Mittagessen neben dem neueren Abendessen");
+    assert.deepEqual(phone.pending(), ["2026-12-08"], "… und schickt den Tag zusammen wieder hoch");
+    await run(phone);
+    await run(browser);
+    assert.deepEqual(browser.state.planHistory, phone.state.planHistory);
+    assert.deepEqual(phone.pending(), []);
+    assert.deepEqual(browser.pending(), []);
+  });
+
+  it("schreibt Tage, die beim Übernehmen eines Plans von einem anderen Gerät in den Verlauf kommen, auch ins Konto", async () => {
+    const { run, call } = await server();
+    const phone = new Device({ settings: settings(), plan: monthPlan("2026-12-01"), eatenMeals: ["0:lunch"] }, true);
+    await run(phone);
+    const browser = new Device();
+    await run(browser);
+    // Am 9. plant der Browser neu; das Handy übernimmt den neuen Plan wie store.tsx (withPastDaysKept).
+    browser.change({ plan: monthPlan("2026-12-09", "kaiserschmarrn"), eatenMeals: [] }, Date.UTC(2026, 11, 9, 8));
+    await run(browser);
+    const outcome = await syncData(phone.state, "user:1", call("user:1"));
+    phone.state = withPastDaysKept(phone.state, outcome.apply(phone.state), "2026-12-09", Date.UTC(2026, 11, 9, 9));
+    assert.equal(phone.state.plan?.startDate, "2026-12-09");
+    assert.deepEqual(Object.keys(phone.state.planHistory).sort(), ["2026-12-01", "2026-12-02"]);
+    assert.equal(phone.state.planHistory["2026-12-01"]?.[0]?.eaten, true);
+    assert.deepEqual(phone.pending(), ["2026-12-01", "2026-12-02"]);
+    await run(phone);
+    await run(browser);
+    assert.deepEqual(browser.state.planHistory, phone.state.planHistory);
+    assert.deepEqual(phone.pending(), []);
+    // Ohne neuen Plan ändert sich nichts.
+    const quiet = (await syncData(phone.state, "user:1", call("user:1"))).apply(phone.state);
+    assert.equal(withPastDaysKept(phone.state, quiet, "2026-12-09"), quiet);
+  });
+
+  it("gleicht mit einem Server von vor dem Verlauf alles andere ab – der Verlauf wartet auf dem Gerät", async () => {
+    const { call, store } = await server();
+    const withoutHistory = (request: DataSyncRequest): DataSyncRequest => {
+      const { history: _history, ...kinds } = request.kinds;
+      return { ...request, kinds };
+    };
+    const d = new Device({ pantry: [post("reis", 500)], planHistory: { "2026-12-07": [past("lunch", "shakshuka", true)] } }, true);
+    const older = await syncData(d.state, "user:1", async (request) => call("user:1")(withoutHistory(request)));
+    d.state = older.apply(d.state);
+    assert.deepEqual(older.unknown, ["history"]);
+    assert.equal(await store.count(USER_DATA.pantry, "user:1"), 1);
+    assert.equal(await store.count(USER_DATA.history, "user:1"), 0);
+    assert.equal(d.state.dataSync.history.mark, null);
+    // Server aktualisiert: Jetzt kommt der Verlauf ins Konto.
+    d.state = (await syncData(d.state, "user:1", call("user:1"))).apply(d.state);
+    assert.equal(await store.count(USER_DATA.history, "user:1"), 1);
+    assert.equal(syncedWith(d.state.dataSync, "user:1"), true);
+  });
+});
+
+// --------------------------------------------------------------------------------------------------------------
+// Zeilen „Zusätzlich“ der Einkaufsliste (V5.2 Teil 4b)
+// --------------------------------------------------------------------------------------------------------------
+
+const extraIngredients = new Map(
+  [ingredient({ id: "feta", category: "milch_ei", packSize: 200, packPrice: 2.49 }), ingredient({ id: "spinat", packSize: 250, packPrice: 1.99 })].map((i) => [i.id, i]),
+);
+const ADDED = "2026-12-26T03:10:00.000Z";
+/** „🛒 Fehlendes auf die Liste“ für ein Rezept (Zutat → fehlende Menge), wie in store.tsx. */
+const addFor = (recipeId: string, items: Record<string, number>) => (s: SyncedState) => ({
+  shoppingExtras: addMissing(
+    s.shoppingExtras,
+    recipeId,
+    Object.entries(items).map(([ingredientId, amount]) => ({ ingredientId, amount })),
+    extraIngredients,
+    ADDED,
+  ),
+});
+/** „Abgehaktes in den Vorrat“ für die Zeilen „Zusätzlich“, wie in store.tsx (ohne Plan), gebucht am 26.12. */
+const bookAll = (s: SyncedState) => {
+  const booked = bookExtras(s.shoppingExtras, extraIngredients);
+  return { shoppingExtras: booked.extras, pantry: addToPantry(s.pantry, booked.items, "2026-12-26") };
+};
+const line = (ingredientId: string, needs: Record<string, number>, checked = false): ShoppingExtra => ({ ingredientId, needs, checked, addedAt: ADDED });
+
+describe("Abgleich der Zeilen „Zusätzlich“ der Einkaufsliste (V5.2 Teil 4b)", () => {
+  it("leitet je Zutat einen Eintrag ab und merkt Hinzufügen und Abhaken – Buchen und „✕“ werden Löschmarken", () => {
+    const d = new Device({ shoppingExtras: [line("spinat", { vg_shakshuka: 150 }), line("feta", { vg_shakshuka: 100 })] }, true);
+    assert.deepEqual(Object.fromEntries(recordsOf("extras", d.state)), {
+      spinat: { needs: { vg_shakshuka: 150 }, checked: false, addedAt: ADDED },
+      feta: { needs: { vg_shakshuka: 100 }, checked: false, addedAt: ADDED },
+    });
+    assert.deepEqual({ ...d.state.dataSync.extras.at }, { spinat: 0, feta: 0 });
+    // Dasselbe Rezept noch einmal ändert nichts – nichts wartet.
+    d.change(addFor("vg_shakshuka", { spinat: 150 }), 1000);
+    assert.deepEqual(d.pending(), []);
+    d.change(addFor("linsen_dal", { spinat: 40 }), 1000);
+    d.change((s) => ({ shoppingExtras: toggleExtra(s.shoppingExtras, "feta") }), 1001);
+    assert.deepEqual(d.pending(), ["feta", "spinat"]);
+    assert.deepEqual(uploadRecords("extras", d.state, ["spinat"]).records, [
+      { id: "spinat", updatedAt: new Date(1000).toISOString(), data: { needs: { vg_shakshuka: 150, linsen_dal: 40 }, checked: false, addedAt: ADDED } },
+    ]);
+    // Gebucht (Feta war abgehakt) bzw. mit „✕“ von der Liste: Löschmarken.
+    d.change(bookAll, 2000);
+    d.change((s) => ({ shoppingExtras: removeExtra(s.shoppingExtras, "spinat") }), 2001);
+    assert.deepEqual(d.state.shoppingExtras, []);
+    const upload = uploadRecords("extras", d.state, d.state.dataSync.extras.pending);
+    assert.deepEqual(
+      upload.records.sort((a, b) => a.id.localeCompare(b.id)),
+      [
+        { id: "feta", updatedAt: new Date(2000).toISOString(), data: null },
+        { id: "spinat", updatedAt: new Date(2001).toISOString(), data: null },
+      ],
+    );
+  });
+
+  it("prüft Zeilen von anderen Geräten – eine Löschmarke nimmt die Zeile von der Liste", () => {
+    const d = new Device({ shoppingExtras: [line("spinat", { vg_shakshuka: 150 })] }, true);
+    const at = new Date(Date.UTC(2026, 11, 26, 4)).toISOString();
+    const bad = [
+      "x",
+      { checked: false, addedAt: ADDED },
+      { needs: {}, checked: false, addedAt: ADDED },
+      { needs: { vg_shakshuka: 0 }, checked: false, addedAt: ADDED },
+      { needs: { "vg shakshuka": 100 }, checked: false, addedAt: ADDED },
+      { needs: { vg_shakshuka: 1_000_001 }, checked: false, addedAt: ADDED },
+      { needs: { vg_shakshuka: 100 }, checked: "ja", addedAt: ADDED },
+      { needs: { vg_shakshuka: 100 }, checked: false, addedAt: 5 },
+    ];
+    for (const data of bad) assert.equal(applyRemote(d.state, "extras", [{ id: "feta", updatedAt: at, data }]), d.state, JSON.stringify(data));
+    assert.equal(applyRemote(d.state, "extras", [{ id: "Feta", updatedAt: at, data: { needs: { vg_shakshuka: 100 }, checked: false, addedAt: ADDED } }]), d.state, "keine Zutat");
+    // Neue Zeile (Felder einer neueren App fallen weg), geänderte Zeile und Löschmarke.
+    const added = applyRemote(d.state, "extras", [{ id: "feta", updatedAt: at, data: { needs: { vg_shakshuka: 100 }, checked: true, addedAt: ADDED, note: "Bio" } }]);
+    assert.deepEqual(added.shoppingExtras, [line("spinat", { vg_shakshuka: 150 }), line("feta", { vg_shakshuka: 100 }, true)]);
+    assert.equal(added.dataSync.extras.at.feta, Date.parse(at));
+    const changed = applyRemote(added, "extras", [{ id: "spinat", updatedAt: at, data: { needs: { vg_shakshuka: 150, linsen_dal: 40 }, checked: true, addedAt: ADDED } }]);
+    assert.deepEqual(changed.shoppingExtras, [line("spinat", { vg_shakshuka: 150, linsen_dal: 40 }, true), line("feta", { vg_shakshuka: 100 }, true)]);
+    const gone = applyRemote(changed, "extras", [{ id: "spinat", updatedAt: at, data: null }]);
+    assert.deepEqual(gone.shoppingExtras, [line("feta", { vg_shakshuka: 100 }, true)]);
+    assert.deepEqual(gone.dataSync.extras.pending, []);
+    // Eine Löschmarke für eine Zeile, die es hier nicht gibt, ändert nur den Zeitpunkt.
+    assert.equal(applyRemote(gone, "extras", [{ id: "milch", updatedAt: at, data: null }]).shoppingExtras, gone.shoppingExtras);
+  });
+
+  it("bringt die Zeilen auf ein neues Gerät – Abhaken, „✕“ und Buchen gehen in beide Richtungen, nichts kommt zurück", async () => {
+    const { run } = await server();
+    const phone = new Device({ settings: settings() }, true);
+    phone.change(addFor("vg_shakshuka", { spinat: 150, feta: 100 }));
+    await run(phone);
+    assert.deepEqual(phone.pending(), []);
+    const browser = new Device();
+    await run(browser);
+    assert.deepEqual(browser.state.shoppingExtras, phone.state.shoppingExtras);
+    assert.deepEqual(browser.pending(), []);
+
+    // Im Browser: Spinat abgehakt, Feta mit „✕“ von der Liste. Das Handy bekommt beides.
+    browser.change((s) => ({ shoppingExtras: removeExtra(toggleExtra(s.shoppingExtras, "spinat"), "feta") }));
+    await run(browser);
+    await run(phone);
+    assert.deepEqual(phone.state.shoppingExtras, [line("spinat", { vg_shakshuka: 150 }, true)]);
+    // Am Handy gebucht: 1 × 250 g Spinat in den Vorrat, die Zeile ist auf beiden Geräten weg – auch nach einem weiteren
+    // Abgleich kommt sie nicht zurück, und der Browser bucht sie nicht noch einmal.
+    phone.change(bookAll);
+    await run(phone);
+    await run(browser);
+    assert.deepEqual(browser.state.shoppingExtras, []);
+    assert.deepEqual(browser.state.pantry, [post("spinat", 250, "2026-12-26")]);
+    await run(phone);
+    assert.deepEqual(phone.state.shoppingExtras, []);
+    assert.deepEqual(bookAll(browser.state).pantry, browser.state.pantry, "nichts mehr zu buchen");
+    assert.deepEqual([...phone.pending(), ...browser.pending()], []);
+  });
+
+  it("schickt keine Zeile, die der Server ablehnen würde – sie bleibt auf dem Gerät", () => {
+    const many = Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`rezept_${i}`, 1]));
+    const d = new Device({ shoppingExtras: [line("spinat", many), line("feta", { vg_shakshuka: 100 })] }, true);
+    const upload = uploadRecords("extras", d.state);
+    assert.deepEqual(
+      upload.records.map((r) => r.id),
+      ["feta"],
+    );
+    assert.deepEqual(upload.skipped, ["spinat"]);
+  });
+
+  it("gleicht mit einem Server von vor „Zusätzlich“ alles andere ab – die Zeilen warten auf dem Gerät", async () => {
+    const { call, store } = await server();
+    const withoutExtras = (request: DataSyncRequest): DataSyncRequest => {
+      const { extras: _extras, ...kinds } = request.kinds;
+      return { ...request, kinds };
+    };
+    const d = new Device({ pantry: [post("reis", 500)], shoppingExtras: [line("spinat", { vg_shakshuka: 150 })] }, true);
+    const older = await syncData(d.state, "user:1", async (request) => call("user:1")(withoutExtras(request)));
+    d.state = older.apply(d.state);
+    assert.deepEqual(older.unknown, ["extras"]);
+    assert.equal(await store.count(USER_DATA.pantry, "user:1"), 1);
+    assert.equal(await store.count(USER_DATA.extras, "user:1"), 0);
+    assert.equal(d.state.dataSync.extras.mark, null);
+    // Server aktualisiert: Jetzt kommen die Zeilen ins Konto.
+    d.state = (await syncData(d.state, "user:1", call("user:1"))).apply(d.state);
+    assert.equal(await store.count(USER_DATA.extras, "user:1"), 1);
+    assert.equal(syncedWith(d.state.dataSync, "user:1"), true);
   });
 });

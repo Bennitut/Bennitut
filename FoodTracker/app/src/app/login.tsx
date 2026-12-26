@@ -1,46 +1,36 @@
 import * as AppleAuthentication from "expo-apple-authentication";
-import * as Google from "expo-auth-session/providers/google";
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
-import { Platform, Text, TextInput } from "react-native";
+import { Platform, Text } from "react-native";
 import { ComingSoon } from "../components/ComingSoon";
+import { GoogleSignIn } from "../components/GoogleSignIn";
 import { PasswordSignIn } from "../components/PasswordSignIn";
-import { Button, Card, ErrorText, Field, Muted, Screen, styles } from "../components/ui";
+import { Button, Card, ErrorText, Field, Input, Muted, Screen, useAppTheme } from "../components/ui";
 import { api, hasServer, type AuthConfig } from "../lib/api";
+import { googleOption, type GoogleOption } from "../lib/googleSignIn";
 import { useI18n } from "../lib/i18n";
 import type { Session } from "../lib/session";
 import { useStore } from "../lib/store";
 
-// Schließt das Browserfenster der Google-Anmeldung, wenn die App zurückkehrt.
-WebBrowser.maybeCompleteAuthSession();
-
-/** Google-Client-IDs aus der App-Konfiguration (EXPO_PUBLIC_…); ohne sie gibt es keinen Google-Button. */
-const GOOGLE_IDS = {
-  iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
-  androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
-  webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
-};
-const googleConfigured = Boolean(
-  Platform.select({ ios: GOOGLE_IDS.iosClientId, android: GOOGLE_IDS.androidClientId, default: GOOGLE_IDS.webClientId }),
-);
-
 type Done = (login: Session) => void;
 
-function GoogleButton({ onDone, onError }: { onDone: Done; onError: (e: unknown) => void }) {
-  const { t } = useI18n();
-  const [request, response, promptAsync] = Google.useIdTokenAuthRequest(GOOGLE_IDS);
-
-  useEffect(() => {
-    if (response?.type !== "success") return;
-    const idToken = response.params.id_token;
-    if (idToken) api.loginGoogle(idToken).then(onDone).catch(onError);
-  }, [response, onDone, onError]);
-
-  return <Button label={`G  ${t("account.google")}`} variant="secondary" disabled={!request} onPress={() => promptAsync()} />;
+/**
+ * Was die Seite zu Google zeigt (lib/googleSignIn.ts): im Browser den Knopf mit der Client-ID vom Server (sonst aus
+ * EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID), in Expo Go einen Satz statt des Knopfs.
+ */
+function googleFor(config: AuthConfig | null): GoogleOption {
+  if (!config) return { kind: "off" };
+  return googleOption({
+    platform: Platform.OS,
+    serverGoogle: config.google,
+    serverClientId: config.googleWebClientId,
+    envClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+    page: Platform.OS === "web" && typeof window !== "undefined" ? window.location : undefined,
+  });
 }
 
 export default function LoginScreen() {
+  const { styles } = useAppTheme();
   const { setAuth } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -50,6 +40,8 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // „Passwort vergessen?“ aus der Frage nach dem Passwort beim Verknüpfen mit Google: öffnet das Zurücksetzen mit der Adresse.
+  const [forgot, setForgot] = useState<{ email: string; count: number } | null>(null);
 
   useEffect(() => {
     if (!hasServer()) return;
@@ -108,14 +100,22 @@ export default function LoginScreen() {
 
   const withPassword = config?.password === true;
   const withApple = appleAvailable && config?.apple === true;
-  const withGoogle = config?.google === true && googleConfigured;
+  const google = googleFor(config);
 
   return (
     <Screen>
       <Card title={t("account.signInTitle")} icon="🔐">
         <Muted>{t("account.signInText")}</Muted>
-        {config && withPassword ? <PasswordSignIn config={config} onDone={done} /> : null}
-        {withPassword && (withApple || withGoogle) ? <Muted>{t("account.orWith")}</Muted> : null}
+        {config && withPassword ? (
+          <PasswordSignIn
+            key={forgot?.count ?? 0}
+            config={config}
+            onDone={done}
+            initialMode={forgot ? "forgot" : undefined}
+            initialEmail={forgot?.email}
+          />
+        ) : null}
+        {withPassword && (withApple || google.kind === "button") ? <Muted>{t("account.orWith")}</Muted> : null}
         {withApple ? (
           <AppleAuthentication.AppleAuthenticationButton
             buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
@@ -125,8 +125,13 @@ export default function LoginScreen() {
             onPress={signInWithApple}
           />
         ) : null}
-        {withGoogle ? (
-          <GoogleButton onDone={done} onError={fail} />
+        {google.kind !== "off" ? (
+          <GoogleSignIn
+            option={google}
+            passwordReset={config?.passwordReset === true}
+            onDone={done}
+            onForgot={(email) => setForgot((f) => ({ email, count: (f?.count ?? 0) + 1 }))}
+          />
         ) : config && !withPassword ? (
           // Älterer Server ohne Konten mit Passwort: wie bisher erklären, warum hier nur Apple steht.
           <Muted>{t("account.googleMissing")}</Muted>
@@ -138,11 +143,10 @@ export default function LoginScreen() {
         <Card title={t("account.devTitle")} icon="🧪">
           <Muted>{t("account.devHint")}</Muted>
           <Field label={t("account.name")}>
-            <TextInput style={styles.input} value={name} onChangeText={setName} maxLength={40} accessibilityLabel={t("account.name")} />
+            <Input value={name} onChangeText={setName} maxLength={40} accessibilityLabel={t("account.name")} />
           </Field>
           <Field label={t("account.email")}>
-            <TextInput
-              style={styles.input}
+            <Input
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"

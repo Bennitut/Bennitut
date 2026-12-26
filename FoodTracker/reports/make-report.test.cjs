@@ -5,7 +5,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { describe, it } = require("node:test");
-const { backlog, backlogProblems, html } = require("./make-report.cjs");
+const os = require("node:os");
+const { backlog, backlogProblems, html, screensOf } = require("./make-report.cjs");
 
 const SAMPLE = `# FoodTracker – Backlog
 
@@ -136,5 +137,32 @@ describe("BACKLOG.md hat das Format, das der Tagesbericht liest", () => {
   it("abgehakte Aufgaben mit Notiz, erledigte Abschnitte und Ideen mit Datum", () => {
     const text = fs.readFileSync(path.join(__dirname, "..", "BACKLOG.md"), "utf8");
     assert.deepEqual(backlogProblems(text), []);
+  });
+});
+
+describe("Tagesbericht: Screenshots aus reports/screens/<Tag>/", () => {
+  it("nimmt Bilder in der Reihenfolge der Dateinamen und beschriftet sie mit Seite und Schema", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bericht-"));
+    fs.writeFileSync(path.join(dir, "2-profil-dunkel.jpg"), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    fs.writeFileSync(path.join(dir, "1-heute-hell.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    fs.writeFileSync(path.join(dir, "notizen.txt"), "kein Bild");
+    const screens = screensOf(dir);
+    assert.deepEqual(
+      screens.map((s) => s.label),
+      ["Heute · hell", "Profil · dunkel"],
+    );
+    assert.equal(screens[0].src, `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64")}`);
+    assert.match(screens[1].src, /^data:image\/jpeg;base64,/);
+    fs.rmSync(dir, { recursive: true });
+  });
+
+  it("gibt ohne Ordner keine Bilder und zeigt dann auch keinen Abschnitt", () => {
+    assert.deepEqual(screensOf(path.join(os.tmpdir(), "gibt-es-nicht-12345")), []);
+    const bl = backlog("2026-11-24", "# FoodTracker – Backlog\n");
+    assert.doesNotMatch(html("2026-11-24", [], bl, null), /Screenshots/);
+    const page = html("2026-11-24", [], bl, null, [{ label: "Profil · dunkel", src: "data:image/jpeg;base64,AAAA" }]);
+    assert.match(page, /<h2>Screenshots<\/h2>/);
+    assert.match(page, /<img src="data:image\/jpeg;base64,AAAA" alt="Profil · dunkel">/);
+    assert.match(page, /<figcaption>Profil · dunkel<\/figcaption>/);
   });
 });

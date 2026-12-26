@@ -1,12 +1,10 @@
 import { View } from "react-native";
 import { useI18n } from "../lib/i18n";
-import { Badge, Card, Muted, colors } from "./ui";
-
-/** Dunkles Orange für Text auf `colors.accentTint` (Kontrast 4,9 : 1; `colors.warning` hätte nur 2,6 : 1). */
-const SOON_TEXT = colors.warningText;
+import { Badge, Card, Muted, useAppTheme } from "./ui";
 
 /** Freundlicher Hinweis statt Fehlermeldung, wenn eine Funktion den Server braucht, die App aber ohne läuft. */
 export function ComingSoon() {
+  const { colors } = useAppTheme();
   const { t } = useI18n();
   return (
     <Card title={t("comingSoon.title")} icon="🚧" tint={colors.accentTint}>
@@ -16,14 +14,15 @@ export function ComingSoon() {
 }
 
 /**
- * Derselbe Hinweis innerhalb einer Karte, z. B. unter „Liefern lassen“: Abzeichen „🚧 Bald verfügbar“ und ein Satz,
+ * Derselbe Hinweis innerhalb einer Karte, z. B. unter „Teilen“ im Rezept: Abzeichen „🚧 Bald verfügbar“ und ein Satz,
  * was bis dahin ohne Server geht.
  */
 export function ComingSoonNote({ text }: { text: string }) {
+  const { colors } = useAppTheme();
   const { t } = useI18n();
   return (
     <View style={{ gap: 6 }}>
-      <Badge label={`🚧 ${t("comingSoon.title")}`} color={SOON_TEXT} tint={colors.accentTint} />
+      <Badge label={`🚧 ${t("comingSoon.title")}`} color={colors.warning} tint={colors.accentTint} />
       <Muted>{text}</Muted>
     </View>
   );

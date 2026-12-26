@@ -1,9 +1,9 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 import { ComingSoonNote } from "../../components/ComingSoon";
 import { RecipeRow } from "../../components/RecipeRow";
-import { Button, Card, Chip, ChipRow, Muted, Screen, ShowMore, styles } from "../../components/ui";
+import { Button, Card, Chip, ChipRow, Input, Muted, Screen, ShowMore, useAppTheme } from "../../components/ui";
 import { api, hasServer } from "../../lib/api";
 import { communityCache } from "../../lib/communityCache";
 import { useI18n } from "../../lib/i18n";
@@ -14,6 +14,7 @@ import type { CommunityRecipe, Recipe } from "../../lib/types";
 type Segment = "mine" | "favorites" | "discover";
 
 export default function RecipesScreen() {
+  const { colors, styles } = useAppTheme();
   const { myRecipes, favoriteIds, recipes, catalog, ratings } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
@@ -76,8 +77,9 @@ export default function RecipesScreen() {
           <Button label={t("recipes.importRecipe")} variant="secondary" onPress={() => router.push("/recipe/import")} />
         </View>
       </View>
+      <Button label={t("leftovers.open")} variant="secondary" onPress={() => router.push("/leftovers")} />
 
-      <TextInput style={styles.input} placeholder={t("recipes.searchPlaceholder")} value={query} onChangeText={search} clearButtonMode="while-editing" />
+      <Input placeholder={t("recipes.searchPlaceholder")} value={query} onChangeText={search} clearButtonMode="while-editing" />
 
       {segment === "mine" ? (
         <Card>
@@ -101,7 +103,7 @@ export default function RecipesScreen() {
 
       {segment === "discover" ? (
         <>
-          <Card title={t("recipes.community")} icon="💬" tint="#ECEBF8">
+          <Card title={t("recipes.community")} icon="💬" tint={colors.violetTint}>
             {hasServer() ? (
               <>
                 <ChipRow>
@@ -123,7 +125,7 @@ export default function RecipesScreen() {
             )}
           </Card>
           {best.length > 0 && !query.trim() ? (
-            <Card title={t("feedback.topRated")} icon="🏆" tint="#FFF4D6">
+            <Card title={t("feedback.topRated")} icon="🏆" tint={colors.yellowTint}>
               {best.map((r) => (
                 <RecipeRow key={r.id} recipe={recipes.get(r.id) ?? r} favorite={isFavorite(r.id)} />
               ))}
