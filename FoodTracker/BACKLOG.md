@@ -13,8 +13,8 @@ heißt hier immer „✅ … erledigt TT.MM.JJJJ“, neue Punkte unter „Ideen 
 (Einzelheiten im Kopf von `reports/make-report.cjs`).
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
-PR #2 (Nachtschicht KW 48) ist am 08.12.2026 gemergt; seitdem ist #3 der offene Nachtschicht-PR
-(`claude/nightly` → `feature/food-tracker-app`). Die Web-Version läuft unter https://bennitut.github.io/Bennitut/.
+PR #2 (Nachtschicht KW 48) ist am 08.12.2026 gemergt, PR #3 (KW 50) am 27.12.2026 um 0:22 Uhr; seitdem ist #4 (KW 52,
+als Entwurf angelegt) der offene Nachtschicht-PR (`claude/nightly` → `feature/food-tracker-app`). Die Web-Version läuft unter https://bennitut.github.io/Bennitut/.
 Antwort zur Telefonnummer im Impressum (08.12.2026): Variante 1 – sie bleibt bis Weg (b), dann aufs Kontaktformular umstellen
 (umgestellt am 18.12.2026 mit dem Schluss von V0.2; seitdem braucht der Pages-Workflow die Variable `FOODTRACKER_API_URL`).
 Die Nachtschicht läuft alle 2 Stunden (Benjamins Entscheidung vom 03.12.2026).
@@ -214,8 +214,10 @@ Portionen, die es für sie gekocht hat, auch ohne Haken „Gegessen“; Tagesdia
 verschieben, gespeichert und mit Konto abgeglichen, „Standardreihenfolge“ mit Rückfrage; Abgehaktes rutscht in seinem
 Bereich nach unten, ein ganz abgehakter Bereich ans Ende). Seit 26.12.2026, 23 Uhr ist **V5.4 fertig** (Teil 2: mehrere
 Läden – je Laden ein Chip über der Liste, „＋ Laden“ mit Namen, Umbenennen und Löschen mit Rückfrage, der letzte bleibt;
-der gewählte Laden gilt mit Konto auf allen Geräten).
-**Jetzt** weiter mit **Vorrang 5** (V5.5: Wasser trinken), dann Vorrang 6, danach Aufgabe 15
+der gewählte Laden gilt mit Konto auf allen Geräten). Seit 27.12.2026, 1 Uhr ist **V5.5 Teil 1 fertig** (Wasser im
+Tagebuch: jedes Glas ein Eintrag mit Menge, Glasgröße und Tagesziel in den Einstellungen, Sicherung und Abgleich – ein
+älterer Server bekommt kein Wasser, es wartet auf dem Gerät; in der App noch nicht sichtbar).
+**Jetzt** weiter mit **Vorrang 5** (V5.5 Teil 2: die Karte auf „Heute“), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1709,6 +1711,41 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
 - [ ] **V5.5 Wasser trinken.** Auf „Heute“ eine kleine Karte: Glas per Tipp dazu (Größe einstellbar, Standard 250 ml),
   Rückgängig, Tagesziel (Standard 2 l, im Profil änderbar), im Tagebuch und in der Historie mit gespeichert
   (für immer, V4.1) und mit Konto gesichert.
+  In drei Teilen (aufgeteilt am 27.12.2026, unten): erst Daten, Speicher und Sicherung, dann die Karte auf „Heute“ samt
+  Tagesziel im Profil, zuletzt Historie, Hinweis im Profil und Datenschutzerklärung.
+- [x] **V5.5 Teil 1: Wasser im Tagebuch – Daten, Speicher und Sicherung.** Jedes Glas ein Eintrag im Tagebuch
+  (`lib/water.ts`), Glasgröße und Tagesziel in den Einstellungen, Sicherung und Abgleich mit dem Server (auch mit älteren
+  Servern), Historie und „Heute“ zählen Wasser nicht als Mahlzeit, Spalte in der CSV. In der App noch nicht sichtbar. –
+  erledigt 27.12.2026: Jedes Glas ist ein Eintrag im Tagebuch (`source: "wasser"`, Menge in `water`, ohne Nährwerte,
+  Titel „💧 250 ml“; `waterEntry`, `isWater` bzw. `isMeal` in `lib/water.ts`). `waterOfDay` liefert Menge und Zahl der
+  Gläser eines Tages und das zuletzt eingetragene (neuester Zeitpunkt) für „Rückgängig“. Glasgröße `waterGlassMl`
+  (Standard 250, ganze ml von 50 bis 2000, Auswahl `GLASS_CHOICES` von 200 bis 1000 ml) und Tagesziel `waterGoalMl`
+  (Standard 2000, 500 bis 6000) stehen in den Einstellungen, `readSettings` prüft sie. Im Speicher steht die Menge als
+  elftes Feld der Zeile (Mahlzeiten wie bisher), Sicherungsdatei und Import nehmen sie mit; `normalizeEntry` verlangt bei
+  Wasser eine gültige Menge und setzt die Nährwerte auf 0. Server: `/api/diary/sync` nimmt die Quelle „wasser“ nur mit
+  ganzer Menge von 50 bis 2000 ml an (eine Menge bei Mahlzeiten lehnt er ab) und nennt in jeder Antwort außer `reset` die
+  Quellen, die er annimmt (`sources`); „Meine Daten exportieren“ gibt Gläser mit Menge aus. App: `syncDiary` schickt nur,
+  was der Server laut seiner letzten Antwort annimmt (`DiarySyncMark.sources`). Ohne dieses Wissen (erster Abgleich, von
+  vorn) geht Wasser nach der ersten Antwort hinterher; ein älterer Server bekommt keins, es bleibt offen – auch nach einem
+  Abgleich von vorn – und stößt keinen neuen Abgleich an (`pendingUploads`, im Store `diarySync.waitingForServer`).
+  Lehnt ein Server Wasser trotz Marke ab (400 `invalid_request`), gleicht die App einmal ohne ab und vergisst die
+  Quellen. Der Store gibt den Bildschirmen nur Mahlzeiten (`diary` als `MealEntry`), die Historie zählt Wasser nicht als
+  Mahlzeit, die CSV hat eigene Zeilen für Gläser und die Spalte „Wasser (ml)“ (fünf Sprachen). 19 App- und 3
+  Server-Tests; Web-Rauchtest, `web:account` und Bundles für iOS und Android grün. Vorläufige Entscheidungen (im PR):
+  (1) Jedes Glas ein Eintrag statt einer Summe je Tag – zwei Geräte ohne Verbindung verlieren keine Gläser, und
+  „Rückgängig“ geht über Geräte hinweg; dafür etwa 90 Byte je Glas im Speicher. (2) Wasser geht mit der Sicherung des
+  Tagebuchs („Ja, sichern“), nicht mit dem Abgleich des Kontos; Glasgröße und Ziel gleichen sich mit den Einstellungen
+  ab. (3) Ein Tag nur mit Wasser ist kein erfasster Tag der Historie. (4) Titel „💧 250 ml“, damit ältere Fassungen keinen
+  leeren Eintrag zeigen (Idee „Wasser in älteren App-Fassungen“ unten).
+- [ ] **V5.5 Teil 2: Karte auf „Heute“ und Tagesziel im Profil.** Karte „💧 Wasser“ auf „Heute“: ein Tipp gibt ein Glas
+  dazu (Größe per Auswahl aus `GLASS_CHOICES`, gemerkt in `waterGlassMl`), „Rückgängig“ nimmt das zuletzt eingetragene
+  Glas des Tages zurück (`waterOfDay`), Fortschritt zum Tagesziel („1,25 von 2 l“). Tagesziel im Profil (Schritte zu
+  250 ml, 0,5 bis 6 l) mit einem sachlichen Satz zum Richtwert (Quelle prüfen und nennen; wer wegen einer Erkrankung
+  weniger trinken soll, folgt der ärztlichen Vorgabe). Fünf Sprachen, hell und dunkel, Web-Rauchtest, Screenshots.
+- [ ] **V5.5 Teil 3: Historie, Hinweis und Datenschutz.** Wasser in der Ernährungshistorie (je Tag in der Liste der
+  Tage, Durchschnitt je Tag mit Wasser, je Balken), Hinweis im Profil, solange der Server Wasser noch nicht annimmt
+  (`diarySync.waitingForServer`), Datenschutzerklärung B5 (Wasser gehört zum Tagebuch), README, `web:account` (ein Glas
+  kommt auf dem zweiten Gerät an). Danach ist V5.5 fertig.
 - [ ] **V5.6 Gewicht und Fortschritt.** Gewicht eintragen (Datum, kg; lb je nach Region), Verlauf als Kurve in der
   Ernährungshistorie neben den Kalorien, mit Export in CSV/JSON. Sind Körperdaten eingetragen (`settings.body`),
   schlägt die App bei deutlicher Änderung vor, das Kalorienziel neu zu berechnen – nur als Vorschlag, nie automatisch.
@@ -3066,6 +3103,12 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Wasser in älteren App-Fassungen:** Eine App von vor V5.5 liest ein Glas als Mahlzeit „💧 250 ml“ mit 0 kcal (unbekannte
+  Quelle gilt dort als „von Hand“) und speichert es beim nächsten Mal so; zurück in der neuen Fassung bleibt es eine
+  Mahlzeit, weil sich sein Zeitpunkt nicht ändert. Das betrifft nur, wer auf demselben Gerät bzw. im selben Browser zu
+  einem älteren Stand zurückwechselt; ein zweites Gerät mit älterer App zeigt die Gläser eines neuen Servers nur als
+  Mahlzeiten. Abhilfe, falls es vorkommt: beim Laden Einträge „von Hand“ mit genau diesem Titel und 0 kcal wieder als Glas
+  lesen. Gesehen bei V5.5 Teil 1. (27.12.2026)
 - **Neuer Laden mit der Reihenfolge eines anderen:** „＋ Laden“ beginnt mit der Standardreihenfolge (V5.4 Teil 2,
   vorläufige Entscheidung 1). Sind sich zwei Läden ähnlich (etwa zwei Filialen derselben Kette), ginge „Reihenfolge von
   … übernehmen“ beim Anlegen schneller. Erst, wenn es Benjamin beim Testen fehlt. Gesehen bei V5.4 Teil 2. (26.12.2026)
