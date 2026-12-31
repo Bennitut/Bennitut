@@ -246,8 +246,11 @@ ein älterer Server Wasser nicht annimmt; Wasser in der Datenschutzerklärung, A
 ist **Aufgabe 22 fertig** (Abhängigkeiten: in der App der Expo-Patchstand vom 16.12. – expo 58.1.4, expo-router 58.1.1,
 react-native 0.88.2 –, im Server vite 8.4.4 und hono 4.13.27; nur Fassungen, die mindestens zwei Wochen alt sind, der
 Rest folgt mit Aufgabe 23 ab 10.01.2027). **Sobald Expo SDK 59 stabil ist, geht Aufgabe 24 allem vor** (zu Beginn
-jedes Laufs `npm view expo dist-tags.latest` prüfen; am 31.12. noch 58.1.5, SDK 59 ist Beta).
-**Jetzt** weiter mit **Vorrang 5** (V5.6 Gewicht und Fortschritt), dann Vorrang 6, danach Aufgabe 15
+jedes Laufs `npm view expo dist-tags.latest` prüfen; am 01.01.2027 noch 58.1.5, SDK 59 ist als `next` 59.0.7 Beta).
+Seit 01.01.2027, 1 Uhr ist **V5.6 Teil 1 fertig** (Gewicht im Tagebuch: jedes Wiegen ein Eintrag in kg, je Tag ein Wert,
+kg oder lb in den Einstellungen, CSV und JSON; der Server nimmt es nur mit Konto und der Einwilligung in Fassung 2 an,
+sonst wartet es auf dem Gerät; in der App noch nicht sichtbar).
+**Jetzt** weiter mit **Vorrang 5** (V5.6 Teil 2: Eintragen und Kurve), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1828,6 +1831,47 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Geht das Gewicht mit der Sicherung des Tagebuchs, die Einwilligung dazu in Fassung 2 (`DIARY_CONSENT_VERSION`, Text
   `diaryConsent.what`): Gewicht und Wasser nennen – die App fragt dann einmal neu (vorgemerkt bei V5.5 Teil 3).
   Keine Diät-Versprechen, keine extremen Ziele (Mindestkalorien wie bisher).
+  In drei Teilen (aufgeteilt am 01.01.2027, unten): erst Daten, Speicher und Sicherung, dann Eintragen und Kurve,
+  zuletzt der Vorschlag fürs Kalorienziel, die Einwilligung in Fassung 2 und die Datenschutzerklärung.
+- [x] **V5.6 Teil 1: Gewicht im Tagebuch – Daten, Speicher und Sicherung.** Jedes Wiegen ein Eintrag im Tagebuch
+  (`lib/weight.ts`), je Tag ein Wert, kg oder lb in den Einstellungen, Export in CSV und JSON, auf dem Server nur mit Konto
+  und der Einwilligung in Fassung 2. In der App noch nicht sichtbar. – erledigt 01.01.2027: Jedes Wiegen ist ein Eintrag
+  im Tagebuch (`source: "gewicht"`, Gewicht in kg in `weight`, ohne Nährwerte, Titel „⚖️ 72.5 kg“ für Sicherungsdateien
+  und ältere Fassungen; `weightEntry`, `isWeight`; `isMeal` zählt es nicht als Mahlzeit). Gespeichert wird in kg mit
+  höchstens zwei Nachkommastellen, 20 bis 400 kg (`readWeightKg`); `parseWeight` liest „72,5“ wie „72.5“ in kg oder lb,
+  `formatWeight` zeigt eine Nachkommastelle im Format der Sprache – ein Wert in lb kommt ohne Rundungsfehler zurück
+  (geprüft für 45 bis 880 lb). Je Tag ein Wert: `setWeight` (`lib/diary.ts`) ersetzt den Wert eines Tages mit derselben
+  Kennung und neuem Zeitpunkt und räumt weitere Werte des Tages mit Löschmarke weg, `removeWeight` löscht ihn;
+  `weightOfDay` und `weightSeries` liefern Tag und Verlauf. Im Speicher steht das Gewicht wie die Menge eines Glases als
+  elftes Feld der Zeile. Einstellung `weightUnit` (kg oder lb, mit Konto abgeglichen; Vorgabe lb nur auf Geräten aus den
+  USA, Liberia und Myanmar, `defaultWeightUnit`). Server: `/api/diary/sync` nimmt „gewicht“ nur mit Konto und der
+  Einwilligung „diary“ in Fassung 2 an (`diarySourcesFor`, `WEIGHT_CONSENT_VERSION`; `whileConsented` reicht die geltende
+  Einwilligung an den Abgleich), mit 20 bis 400 kg und höchstens zwei Nachkommastellen, sonst 400; `sources` nennt es nur
+  dann – sonst wartet es auf dem Gerät (`pendingUploads`), ohne dass der Abgleich ständig neu anfängt. „Meine Daten
+  exportieren“, CSV (Spalte „Gewicht (kg)“ bzw. „(lb)“, fünf Sprachen) und JSON-Sicherung nehmen es mit;
+  `heldBackByServer` zählt auf Wunsch nur eine Quelle (der Hinweis zum Wasser zählt kein Gewicht). 26 neue App-Tests
+  (956) und 4 Server-Tests (784); Web-Rauchtest, `web:account` und Bundles für iOS und Android grün; README. Vorläufige
+  Entscheidungen (im PR): (1) Das Gewicht ist ein Eintrag im Tagebuch wie ein Glas Wasser statt einer eigenen Liste –
+  Speicher, Sicherung, Abgleich, Löschmarken, Export und Import gibt es damit schon. (2) Je Tag ein Wert: Neu eintragen
+  ersetzt den Wert des Tages; zwei Werte am selben Tag entstehen nur auf zwei Geräten ohne Verbindung, dann gilt der
+  zuletzt eingetragene. (3) „Nur mit Konto“ und „Fassung 2“ prüft der Server selbst, nicht nur die App – auch eine ältere
+  oder fremde App legt kein Gewicht unter einer Geräte-Kennung ab. (4) Statt „lb je nach Region“ eine eigene Einstellung
+  mit Vorgabe aus der Region des Geräts: Die Regionen der App (DE, AT, CH, International) kennen die USA nicht.
+  (5) 20 bis 400 kg fängt Tippfehler wie 7,25 oder 725 statt 72,5 ab.
+- [ ] **V5.6 Teil 2: Eintragen und Kurve.** Gewicht für heute oder einen anderen Tag eintragen, ändern und löschen
+  (`setWeight`, `removeWeight`) in der gewählten Einheit (`parseWeight`, `formatWeight`; Platz der Karte im Lauf
+  entscheiden, z. B. im Profil bei der Ernährungshistorie); Einheit kg oder lb im Profil wählbar (`weightUnit`). Verlauf
+  als Kurve in der Ernährungshistorie neben den Kalorien (`weightSeries` für den gewählten Zeitraum), das Gewicht je Tag
+  in der Liste zum Blättern. Fünf Sprachen, hell und dunkel, Kontrast, Web-Rauchtest, Screenshots.
+- [ ] **V5.6 Teil 3: Vorschlag, Einwilligung und Datenschutz.** Sind Körperdaten eingetragen (`settings.body`), bei
+  deutlicher Änderung gegenüber dem Gewicht im Fragebogen vorschlagen, das Kalorienziel neu zu berechnen (`dailyKcal`) –
+  nur als Vorschlag mit Knopf, nie automatisch, keine Diät-Versprechen, Mindestkalorien wie bisher. Einwilligung in die
+  Sicherung in Fassung 2 (`DIARY_CONSENT_VERSION`, Text `diaryConsent.what` nennt Wasser und Gewicht; die App fragt einmal
+  neu) und gleich danach abgleichen, damit wartendes Gewicht hochgeht (nur offene, sendbare Einträge stoßen einen Abgleich
+  an); Hinweis im Profil, solange das Gewicht ohne Konto bzw. bis zum Ja auf dem Gerät bleibt (`heldBackByServer(…,
+  "gewicht")`); Datenschutzerklärung (Abschnitt 2 und B5: Gewicht als Gesundheitsdatum, auf dem Server nur mit Konto),
+  README, `web:account` (Gewicht im Konto und im frischen Browser, ohne Konto bleibt es auf dem Gerät). Danach ist V5.6
+  fertig.
 - [ ] **V5.7 Erinnerungen.** Lokale Benachrichtigungen (`expo-notifications`; vorher in der Expo-Doku prüfen, was in
   Expo Go auf iPhone und Android geht – lokale Benachrichtigungen ja, Push von außen nicht –, und im Browser ehrlich
   „nur in der App“): Mahlzeiten abhaken (Uhrzeiten je Mahlzeit), Einkaufen (Wochentag und Uhrzeit), Vorrat läuft
@@ -3217,6 +3261,14 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Gewicht im Fragebogen in lb:** Seit V5.6 Teil 1 gibt es die Einheit `weightUnit` (kg oder lb), der Fragebogen
+  fragt das Körpergewicht (`settings.body.weightKg`) aber weiter nur in kg ab und das Profil zeigt es in kg. Mit lb sollte
+  beides in lb erscheinen (gespeichert bleibt kg) – am besten zusammen mit V5.6 Teil 2, wo die Einheit wählbar wird.
+  (01.01.2027)
+- **Gewicht in älteren App-Fassungen:** Wie beim Wasser (Idee „Wasser in älteren App-Fassungen“) zeigt eine ältere
+  Fassung der App auf einem zweiten, noch nicht aktualisierten Gerät ein Wiegen aus dem Konto als Mahlzeit „⚖️ 72.5 kg“
+  mit 0 kcal; löscht man es dort, ist auch das Gewicht weg. Erst wichtig, wenn Tester:innen mehrere Geräte nutzen – dann
+  in `docs/TESTER.md` „alle Geräte aktualisieren“ ergänzen. (01.01.2027)
 - **Rauchtest für `dist-pages` mit Server-Adresse:** Seit 18.12.2026 baut `npm run web:pages` nur mit Server-Adresse
   (Kontaktformular im Impressum). `npm run web:smoke -- dist-pages` rechnet aber fest ohne Server und scheitert dann an
   fünf Prüfungen (Impressum ohne „Entwurf“, „Bald verfügbar“, Profil → Server, Kontaktformular, Community unter
