@@ -482,7 +482,12 @@ describe("Sicherung des Tagebuchs (B5, Backlog V0.1 Teil 2b und V0.2 Teil 2)", (
     assert.ok(text.includes("bei Gläsern Wasser, die du auf „Heute“ einträgst, die Menge"), text.slice(0, 400));
     assert.ok(text.includes("(Foto, Plan, von Hand, Wasser)"), text.slice(0, 400));
     const device = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "2. Daten auf deinem Gerät")?.blocks.join("\n") ?? "";
-    assert.ok(device.includes("Tagebuch (gegessene Mahlzeiten mit Nährwerten und getrunkenes Wasser)"), device.slice(0, 600));
+    assert.ok(device.includes("Tagebuch (gegessene Mahlzeiten mit Nährwerten, getrunkenes Wasser"), device.slice(0, 600));
+  });
+
+  it("nennt das Gewicht als Teil des Tagebuchs auf dem Gerät (V5.6 Teil 2)", () => {
+    const device = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "2. Daten auf deinem Gerät")?.blocks.join("\n") ?? "";
+    assert.ok(device.includes("Tagebuch (gegessene Mahlzeiten mit Nährwerten, getrunkenes Wasser und dein Gewicht)"), device.slice(0, 600));
   });
 
   it("sagt in „Kurz gesagt“, dass das Tagebuch nur mit Einwilligung auf den Server geht", () => {
