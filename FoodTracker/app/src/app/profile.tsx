@@ -11,6 +11,7 @@ import { StorageWarning } from "../components/StorageWarning";
 import { SyncConsentCard, SyncConsentQuestion } from "../components/SyncConsent";
 import { Badge, Button, Card, Chip, ChipRow, Field, Muted, NutrientRow, Screen, ShowMore, SyncedInput, useAppTheme } from "../components/ui";
 import { WaterGoalCard } from "../components/WaterCard";
+import { WeightCard, WeightCurve } from "../components/WeightCard";
 import type { TKey } from "../i18n";
 import { providerName } from "../lib/account";
 import { api, hasServer } from "../lib/api";
@@ -28,6 +29,7 @@ import { today } from "../lib/pantry";
 import { useStore } from "../lib/store";
 import { THEME_PREFERENCES } from "../lib/theme";
 import { formatLiters } from "../lib/water";
+import { formatWeight, formatWeightChange } from "../lib/weight";
 
 const RANGE_LABELS: Record<HistoryRange, TKey> = { 7: "profile.days7", 30: "profile.days30", 365: "history.days365", all: "history.daysAll" };
 const BAR_LEGEND: Record<"day" | "week" | "month", TKey> = { day: "history.barsDay", week: "history.barsWeek", month: "history.barsMonth" };
@@ -35,6 +37,11 @@ const WATER_LEGEND: Record<"day" | "week" | "month", TKey> = {
   day: "history.waterBarsDay",
   week: "history.waterBarsWeek",
   month: "history.waterBarsMonth",
+};
+const WEIGHT_LEGEND: Record<"day" | "week" | "month", TKey> = {
+  day: "history.weightPointsDay",
+  week: "history.weightPointsWeek",
+  month: "history.weightPointsMonth",
 };
 /** Was zu einer Art des Abgleichs gehört – für den Hinweis, wenn ein älterer Server sie nicht kennt. */
 const KIND_LABELS: Record<DataKind, TKey> = {
@@ -170,6 +177,11 @@ export default function ProfileScreen() {
   const history = useMemo(() => historySummary(diaryState.entries, range, today()), [diaryState.entries, range]);
   const thisYear = today().slice(0, 4);
   const liters = (ml: number) => formatLiters(ml, i18n.language);
+  // Gewicht (V5.6 Teil 2) in der gewählten Einheit, gespeichert ist es in kg.
+  const weightUnit = settings.weightUnit;
+  const weightText = (kg: number) => formatWeight(kg, weightUnit, i18n.language);
+  const firstWeight = history.weight.first;
+  const lastWeight = history.weight.last;
 
   /** „14:05“ bzw. mit Datum, wenn es nicht heute war. */
   const syncTime = (iso: string | null) => {
@@ -435,6 +447,8 @@ export default function ProfileScreen() {
 
       {/* Wasser trinken (V5.5 Teil 2): Tagesziel für die Karte auf „Heute“, mit Konto auf allen Geräten. */}
       <WaterGoalCard />
+      {/* Gewicht (V5.6 Teil 2): eintragen, ändern und löschen, kg oder lb; die Kurve steht in der Ernährungshistorie. */}
+      <WeightCard />
 
       <Card title={t("profile.history")} icon="📈" tint={colors.accentTint}>
         {/* Standard „Alles“; welchen Zeitraum man zuletzt gewählt hat, merkt sich das Gerät (V4.1). */}
@@ -494,6 +508,45 @@ export default function ProfileScreen() {
               ) : null}
               </>
             ) : null}
+            {/* Gewicht (V5.6 Teil 2): zuletzt und die Änderung im Zeitraum, je Balken ein Punkt der Kurve (Ø der Tage mit
+                Gewicht). Ohne Ziellinie und ohne Wertung – keine Diät-Versprechen. */}
+            {firstWeight && lastWeight ? (
+              <Field label={`⚖️ ${t("weight.title")}`}>
+                <Text style={styles.text}>
+                  {t("history.weightLast", { weight: weightText(lastWeight.kg), unit: weightUnit, date: formatDate(lastWeight.date, i18n.language) })}
+                </Text>
+                {firstWeight.date !== lastWeight.date ? (
+                  <Muted>
+                    {t("history.weightChange", {
+                      change: formatWeightChange(lastWeight.kg - firstWeight.kg, weightUnit, i18n.language),
+                      unit: weightUnit,
+                      date: formatDate(firstWeight.date, i18n.language),
+                    })}
+                  </Muted>
+                ) : null}
+                <Muted>{t("history.weightDays", { n: history.weight.days, total: history.totalDays })}</Muted>
+                <WeightCurve
+                  bars={history.bars}
+                  unit={weightUnit}
+                  label={
+                    firstWeight.date !== lastWeight.date
+                      ? t("history.weightChart", {
+                          first: weightText(firstWeight.kg),
+                          last: weightText(lastWeight.kg),
+                          unit: weightUnit,
+                          firstDate: formatDate(firstWeight.date, i18n.language),
+                          lastDate: formatDate(lastWeight.date, i18n.language),
+                        })
+                      : t("history.weightChartOne", { weight: weightText(lastWeight.kg), unit: weightUnit, date: formatDate(lastWeight.date, i18n.language) })
+                  }
+                />
+                <View style={styles.row}>
+                  <Muted>{formatDate(history.from, i18n.language)}</Muted>
+                  <Muted>{formatDate(history.to, i18n.language)}</Muted>
+                </View>
+                <Muted>{t(WEIGHT_LEGEND[history.unit])}</Muted>
+              </Field>
+            ) : null}
             {/* Wasser (V5.5 Teil 3): Ø an Tagen mit Wasser, je Balken genauso; die Linie ist das Tagesziel aus dem Profil.
                 Über dem Ziel bleibt der Balken blau – mehr Wasser ist kein Zuviel. */}
             {history.water.days > 0 ? (
@@ -512,7 +565,7 @@ export default function ProfileScreen() {
                 <Muted>{t(WATER_LEGEND[history.unit])}</Muted>
               </Field>
             ) : null}
-            {/* Alle Tage mit Mahlzeiten oder Wasser, neueste zuerst, zum Blättern in Seiten zu 30 Tagen. */}
+            {/* Alle Tage mit Mahlzeiten, Wasser oder Gewicht, neueste zuerst, zum Blättern in Seiten zu 30 Tagen. */}
             {history.list.slice(0, shownDays).map((d) => (
               <View key={d.date} style={{ gap: 2, paddingVertical: 6, borderTopWidth: 1, borderColor: colors.border }}>
                 <View style={styles.row}>
@@ -526,6 +579,7 @@ export default function ProfileScreen() {
                 {d.entries.length > 0 ? <Muted>{d.entries.map((e) => e.title).join(", ")}</Muted> : null}
                 {d.entries.length > 0 ? <NutrientRow nutrients={d.total} /> : null}
                 {d.water > 0 ? <Muted>{t("history.dayWater", { liters: liters(d.water) })}</Muted> : null}
+                {d.weight !== null ? <Muted>{t("history.dayWeight", { weight: weightText(d.weight), unit: weightUnit })}</Muted> : null}
               </View>
             ))}
             <ShowMore shown={Math.min(shownDays, history.list.length)} total={history.list.length} onPress={() => setShownDays((n) => n + DAYS_PAGE)} />

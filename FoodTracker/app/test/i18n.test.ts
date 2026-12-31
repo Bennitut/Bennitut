@@ -147,6 +147,18 @@ describe("Übersetzungen", () => {
     }
   });
 
+  it("nennt beim Gewicht die Knöpfe der Sicherung so, wie sie heißen (V5.6 Teil 2)", () => {
+    // Das Gewicht bleibt vorerst auf dem Gerät; in den Dateien der Sicherung ist es dabei – der Hinweis nennt die Knöpfe.
+    for (const language of UI_LANGUAGES) {
+      const text = translate(language, "weight.localOnly");
+      assert.notEqual(text, "weight.localOnly", `${language}: Text fehlt`);
+      for (const key of ["history.exportCsv", "history.exportJson"] as const) {
+        const label = translate(language, key).replace(/^[^\p{L}]+/u, "");
+        assert.ok(text.includes(label), `${language}: „${label}“ fehlt in „${text}“`);
+      }
+    }
+  });
+
   it("richtet Fehlermeldungen an alle, die die App nutzen – nicht an den Betrieb des Servers", () => {
     // Über einen Server im Internet (Weg a mit Tunnel) sehen auch Tester:innen diese Meldungen; was auf dem Server
     // fehlt (Ollama, Modell, ffmpeg), steht im Serverfenster und im Profil unter „Server“.

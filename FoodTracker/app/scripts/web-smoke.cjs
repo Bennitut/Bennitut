@@ -33,6 +33,8 @@
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # Wasser in der Ernährungshistorie (Ø an Tagen mit Wasser, Balken, je Tag),
+//                                     # Gewicht im Profil (Eintragen, Ändern, gestern, lb, Löschen mit Rückfrage) und
+//                                     # in der Ernährungshistorie (zuletzt, Änderung, Kurve, je Tag),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
 //                                     # gespeichert“, merkt sich die Wahl, Umzug aus dem alten Speicherort,
 //                                     # Export (JSON, CSV), Import nach gelöschten Browserdaten ohne Duplikate und
@@ -3178,6 +3180,176 @@ async function main() {
     );
   } catch (e) {
     failures.push(`Wasser in der Historie: ${e.message.split("\n")[0]}`);
+  }
+
+  // Gewicht eintragen und Kurve (V5.6 Teil 2): Karte „Gewicht“ im Profil – ohne Wert „noch nichts eingetragen“, „›“ an
+  // heute gesperrt, ein Tippfehler (7,25) meldet den Bereich, Speichern und Ändern ersetzen den Wert des Tages (ein
+  // Eintrag); „‹“ zeigt gestern mit seinem Wert im Feld, „Pfund (lb)“ rechnet um und speichert in kg, „Löschen“ fragt
+  // nach und setzt eine Löschmarke; „Zurück zu heute“. In der Ernährungshistorie zuletzt, Änderung im Zeitraum, an wie
+  // vielen Tagen gewogen, die Kurve (Bild mit Beschreibung, zwei Punkte und ein Strich) und je Tag das Gewicht – auch
+  // ein Tag nur mit Gewicht; alles bleibt nach dem Neuladen. Hell und dunkel ohne Schrift unter 4,5 : 1; mit
+  // WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("smoke/weightSeeded")) return;
+      localStorage.setItem("smoke/weightSeeded", "1");
+      const day = (offset) => {
+        const d = new Date();
+        d.setDate(d.getDate() - offset);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      };
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({ deviceId: "smoke-device-weight", settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1 } }),
+      );
+      // Zeilen wie in lib/diary.ts: ID, Tag, Uhrzeit, Titel, kcal, Eiweiß, KH, Fett, Quelle, geändert, beim Gewicht kg.
+      const weighed = (id, date, kg) => [id, date, "07:00", `⚖️ ${kg} kg`, 0, 0, 0, 0, "gewicht", `${date}T06:00:00.000Z`, kg];
+      const rows = [weighed("g3", day(3), 73.4), ["m1", day(1), "19:00", "Rösti", 700, 12, 80, 30, "manuell", `${day(1)}T18:00:00.000Z`], weighed("g1", day(1), 72.9)];
+      const years = [...new Set(rows.map((row) => row[1].slice(0, 4)))].sort();
+      for (const year of years) localStorage.setItem(`foodtracker/diary/v1/${year}`, JSON.stringify(rows.filter((row) => row[1].startsWith(year))));
+      localStorage.setItem("foodtracker/diary/v1", JSON.stringify({ version: 1, years, deleted: [], pending: [], sync: null }));
+    });
+    const p = await ctx.newPage();
+    watch(p, "Gewicht");
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    /** Gewichte im Speicher des Tagebuchs als „Tag=kg“ (älteste zuerst), Zahl der Löschmarken und die Einheit. */
+    const stored = () =>
+      p.evaluate(() => {
+        const meta = JSON.parse(localStorage.getItem("foodtracker/diary/v1") ?? "{}");
+        const rows = (meta.years ?? []).flatMap((year) => JSON.parse(localStorage.getItem(`foodtracker/diary/v1/${year}`) ?? "[]"));
+        const weights = rows.filter((row) => row[8] === "gewicht").map((row) => `${row[1]}=${row[10]}`).sort();
+        return { weights: weights.join(" "), count: weights.length, deleted: (meta.deleted ?? []).length, unit: JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings?.weightUnit };
+      });
+    const days = await p.evaluate(() =>
+      [0, 1, 3].map((offset) => {
+        const d = new Date();
+        d.setDate(d.getDate() - offset);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }),
+    );
+    const [today, yesterday, threeAgo] = days;
+    const scan = async (what) => {
+      for (const scheme of ["dark", "light"]) {
+        await p.emulateMedia({ colorScheme: scheme });
+        await p.waitForTimeout(400);
+        for (const low of (await p.evaluate(contrastScan)).low) failures.push(`${what} ${scheme}: Kontrast ${low}`);
+      }
+    };
+
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText(/^Heute, /).waitFor({ timeout: 10_000 });
+    await p.getByText("Für diesen Tag ist noch nichts eingetragen.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (!(await button("Einen Tag weiter").isDisabled())) throw new Error("„›“ ist an heute nicht gesperrt");
+    if ((await button("Speichern").count()) !== 1) throw new Error("„Speichern“ steht nicht genau einmal im Profil");
+    const input = p.getByRole("textbox", { name: "Gewicht in kg", exact: true });
+    // Die Karte passt in 390 px: Kein Vorfahr des Felds ist breiter als sein sichtbarer Teil (ohne `minWidth: 0` am Feld
+    // schob es „Speichern“ über den Rand, und die Seite ließ sich seitlich verschieben).
+    const tooWide = await input.evaluate((el) => {
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (node.scrollWidth > node.clientWidth + 1) return `${node.tagName} ${node.scrollWidth} > ${node.clientWidth}`;
+      }
+      return null;
+    });
+    if (tooWide) throw new Error(`Karte „Gewicht“ zu breit für 390 px: ${tooWide}`);
+
+    // Tippfehler: 7,25 statt 72,5 – die Meldung nennt den Bereich, nichts wird gespeichert.
+    await input.fill("7,25");
+    await button("Speichern").click();
+    await p.getByText("Bitte ein Gewicht zwischen 20 und 400 kg eingeben, z. B. 72,5.", { exact: true }).waitFor({ timeout: 5_000 });
+    if ((await stored()).count !== 2) throw new Error("Ein Tippfehler wurde gespeichert");
+
+    // Speichern, dann ändern (Enter im Feld): ein Eintrag für heute mit dem neuen Wert.
+    await input.fill("72,4");
+    await button("Speichern").click();
+    await p.getByText("Eingetragen: 72,4 kg", { exact: true }).waitFor({ timeout: 5_000 });
+    if (await p.getByText(/^Bitte ein Gewicht/).count()) throw new Error("Die Meldung zum Tippfehler bleibt nach dem Speichern");
+    await input.fill("72,1");
+    await input.press("Enter");
+    await p.getByText("Eingetragen: 72,1 kg", { exact: true }).waitFor({ timeout: 5_000 });
+    const afterSave = await stored();
+    if (afterSave.weights !== `${threeAgo}=73.4 ${yesterday}=72.9 ${today}=72.1`) throw new Error(`Im Speicher nach dem Ändern: ${JSON.stringify(afterSave)}`);
+
+    // Gestern: Wert im Feld, „›“ wieder frei; in lb umgerechnet, 160 lb gespeichert (in kg), dann gelöscht.
+    await button("Einen Tag zurück").click();
+    await p.getByText(/^Gestern, /).waitFor({ timeout: 5_000 });
+    await p.getByText("Eingetragen: 72,9 kg", { exact: true }).waitFor({ timeout: 5_000 });
+    if ((await input.inputValue()) !== "72,9") throw new Error(`Feld für gestern zeigt „${await input.inputValue()}“`);
+    if (await button("Einen Tag weiter").isDisabled()) throw new Error("„›“ ist an gestern gesperrt");
+    await button("Pfund (lb)").click();
+    await p.getByText("Eingetragen: 160,7 lb", { exact: true }).waitFor({ timeout: 5_000 });
+    // Unverändert „Speichern“ ändert nichts – sonst würde aus 72,9 kg über die Anzeige „160,7“ lb 72,89 kg.
+    await button("Speichern").click();
+    await p.waitForTimeout(300);
+    const unchanged = await stored();
+    if (unchanged.weights !== `${threeAgo}=73.4 ${yesterday}=72.9 ${today}=72.1`) throw new Error(`Unverändert gespeichert: ${JSON.stringify(unchanged)}`);
+    const lbInput = p.getByRole("textbox", { name: "Gewicht in lb", exact: true });
+    await lbInput.fill("160");
+    await button("Speichern").click();
+    await p.getByText("Eingetragen: 160 lb", { exact: true }).waitFor({ timeout: 5_000 });
+    const inPounds = await stored();
+    if (inPounds.weights !== `${threeAgo}=73.4 ${yesterday}=72.57 ${today}=72.1` || inPounds.unit !== "lb") throw new Error(`Im Speicher mit lb: ${JSON.stringify(inPounds)}`);
+    await scan("Gewicht (gestern, lb)");
+    if (screens) {
+      await p.emulateMedia({ colorScheme: "light" });
+      await p.getByText("Gewicht", { exact: true }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await p.waitForTimeout(400);
+      await p.screenshot({ path: path.join(screens, "52-gewicht-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    let question = "";
+    p.once("dialog", (d) => {
+      question = d.message();
+      d.accept();
+    });
+    await p.getByRole("button", { name: /^Gewicht vom .* löschen$/ }).click();
+    await p.getByText("Für diesen Tag ist noch nichts eingetragen.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (!/^Gewicht vom .* löschen\?/.test(question) || !question.includes("160 lb")) throw new Error(`Rückfrage „${question}“`);
+    const afterDelete = await stored();
+    if (afterDelete.weights !== `${threeAgo}=73.4 ${today}=72.1` || afterDelete.deleted !== 1) throw new Error(`Im Speicher nach dem Löschen: ${JSON.stringify(afterDelete)}`);
+
+    // Zurück zu heute, wieder kg.
+    await button("↩️ Zurück zu heute").click();
+    await p.getByText(/^Heute, /).waitFor({ timeout: 5_000 });
+    await button("Kilogramm (kg)").click();
+    await p.getByText("Eingetragen: 72,1 kg", { exact: true }).waitFor({ timeout: 5_000 });
+
+    // Ernährungshistorie („Alles“ ab dem ersten Wiegen vor drei Tagen): zuletzt, Änderung, Tage, Kurve und Liste.
+    const checkHistory = async (what) => {
+      await p.getByText(/^Zuletzt 72,1 kg am /).waitFor({ timeout: 10_000 });
+      await p.getByText(/^−1,3 kg seit /).waitFor({ timeout: 5_000 });
+      await p.getByText("An 2 von 4 Tagen gewogen", { exact: true }).waitFor({ timeout: 5_000 });
+      await p.getByText("Ein Punkt pro Tag mit Gewicht.", { exact: true }).waitFor({ timeout: 5_000 });
+      const curve = p.getByRole("img", { name: /^Gewichtsverlauf von 73,4 kg am .* bis 72,1 kg am / });
+      await curve.waitFor({ timeout: 5_000 });
+      const parts = await curve.evaluate((el) => el.children.length);
+      if (parts !== 5) throw new Error(`${what}: Kurve mit ${parts} Teilen statt 5 (zwei Linien der Achse, ein Strich, zwei Punkte)`);
+      const perDay = (await p.getByText(/^⚖️ [\d,]+ kg$/).allTextContents()).join(" · ");
+      if (perDay !== "⚖️ 72,1 kg · ⚖️ 73,4 kg") throw new Error(`${what}: Gewicht je Tag in der Liste „${perDay}“`);
+      await p.getByText("1 von 4 Tagen erfasst", { exact: true }).waitFor({ timeout: 5_000 });
+    };
+    await checkHistory("Historie");
+    await scan("Gewicht in der Historie");
+    if (screens) {
+      await p.emulateMedia({ colorScheme: "dark" });
+      await p.getByText(/^Zuletzt 72,1 kg am /).evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await p.waitForTimeout(600);
+      await p.screenshot({ path: path.join(screens, "53-historie-gewicht-dunkel.jpg"), type: "jpeg", quality: 75 });
+      await p.emulateMedia({ colorScheme: "light" });
+    }
+
+    // Neuladen: alles bleibt, Einheit kg.
+    await p.reload({ waitUntil: "networkidle" });
+    await checkHistory("Nach dem Neuladen");
+    const saved = await stored();
+    if (saved.unit !== "kg" || saved.count !== 2) throw new Error(`Im Speicher am Ende: ${JSON.stringify(saved)}`);
+    await ctx.close();
+    console.log(
+      "Gewicht: Karte im Profil – ohne Wert „noch nichts eingetragen“, „›“ an heute gesperrt, Tippfehler mit Bereich, Speichern und Ändern (ein Eintrag), gestern mit Wert im Feld, lb umgerechnet und in kg gespeichert, Löschen mit Rückfrage und Löschmarke, „Zurück zu heute“; Historie mit „Zuletzt“, Änderung im Zeitraum, Tagen mit Gewicht, Kurve (2 Punkte, 1 Strich, Beschreibung) und Gewicht je Tag, auch an einem Tag nur mit Gewicht; Neuladen behält alles; Kontrast hell und dunkel.",
+    );
+  } catch (e) {
+    failures.push(`Gewicht: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“

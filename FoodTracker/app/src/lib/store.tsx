@@ -34,7 +34,21 @@ import { applyDayEdit, type DayEdit, type DayEditRefusal, type DayEditResult } f
 import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, withPastDaysKept, type DataKind, type DataSync } from "./dataSync";
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
-import { addEntry, addGlass, emptyDiary, heldBackByServer, loadDiary, pendingUploads, removeEntry, saveDiary, syncDiary, undoGlass, type DiaryState } from "./diary";
+import {
+  addEntry,
+  addGlass,
+  emptyDiary,
+  heldBackByServer,
+  loadDiary,
+  pendingUploads,
+  removeEntry,
+  removeWeight,
+  saveDiary,
+  setWeight,
+  syncDiary,
+  undoGlass,
+  type DiaryState,
+} from "./diary";
 import {
   DEFAULT_DIARY_BACKUP,
   DIARY_CONSENT_VERSION,
@@ -460,6 +474,13 @@ interface Store extends PersistedState {
   drinkWater: (ml: number) => void;
   /** „Rückgängig“: nimmt das zuletzt eingetragene Glas von heute zurück, auch eines von einem anderen Gerät. */
   undoWater: () => void;
+  /**
+   * Gewicht eines Tages eintragen oder ändern (Karte „Gewicht“ im Profil, V5.6 Teil 2): je Tag ein Wert, ein neuer ersetzt
+   * ihn (lib/diary.ts, setWeight); gespeichert in kg, außerhalb von 20 bis 400 kg ändert sich nichts.
+   */
+  saveWeight: (date: string, kg: number) => void;
+  /** Gewicht eines Tages löschen – mit Löschmarke, damit es beim Abgleich nicht zurückkommt. */
+  deleteWeight: (date: string) => void;
   addPantryItems: (items: PantryItem[]) => void;
   /** Setzt die Gesamtmenge einer Zutat im Vorrat (0 = entfernen). */
   setPantryAmount: (ingredientId: string, amount: number) => void;
@@ -1173,6 +1194,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       // Am aktuellen Stand rechnen: Bei schnellen Tipps nimmt jeder ein anderes Glas zurück.
       undoWater: () => setDiary((d) => undoGlass(d, today())),
+      saveWeight: (date, kg) => {
+        const id = newId();
+        const time = nowTime();
+        setDiary((d) => setWeight(d, id, date, time, kg));
+      },
+      deleteWeight: (date) => setDiary((d) => removeWeight(d, date)),
       importDiary: (text) => {
         const result = importDiaryJson(diary, text);
         if (!result.ok) return result;

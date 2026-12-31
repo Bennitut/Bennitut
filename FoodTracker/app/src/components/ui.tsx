@@ -12,7 +12,9 @@ export { AppThemeProvider, useAppTheme } from "./theme";
 export function Screen({ children }: { children: ReactNode }) {
   const { styles } = useAppTheme();
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.screenContent}>
+    // „handled“: Ein Tipp auf einen Knopf wirkt auch bei offener Tastatur (etwa „Speichern“ neben dem Feld für das Gewicht,
+    // dessen Ziffernblock auf dem iPhone keine Eingabetaste hat); ein Tipp daneben schließt die Tastatur wie bisher.
+    <ScrollView style={styles.screen} contentContainerStyle={styles.screenContent} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
   );

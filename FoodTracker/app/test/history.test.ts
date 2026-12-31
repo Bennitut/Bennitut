@@ -236,7 +236,7 @@ describe("Ernährungshistorie: Gewicht ist keine Mahlzeit (V5.6)", () => {
     assert.equal(h.avg.kcal, 1800);
     assert.deepEqual(h.top, [["Linsen-Bolognese", 1]]);
     assert.deepEqual(h.bars.map((b) => b.logged), [0, 0, 0, 0, 0, 0, 1]);
-    assert.deepEqual(h.list.map((d) => d.date), ["2026-11-24"], "ein Tag nur mit Gewicht ist (noch) kein Tag der Liste");
+    assert.deepEqual(h.list.map((d) => d.date), ["2026-11-24", "2026-11-23"], "seit V5.6 Teil 2 steht auch ein Tag nur mit Gewicht in der Liste");
   });
 
   it("CSV: das Gewicht als eigene Zeile in der Spalte „Gewicht“ – in der gewählten Einheit, eine Nachkommastelle", () => {
@@ -255,5 +255,56 @@ describe("Ernährungshistorie: Gewicht ist keine Mahlzeit (V5.6)", () => {
     assert.ok(restored.ok);
     assert.deepEqual(restored.state.entries, phone.entries);
     assert.equal(restored.state.entries.find((e) => e.id === "g")?.weight, 72.76);
+  });
+});
+
+describe("Ernährungshistorie: Gewicht je Tag, je Balken und im Zeitraum (V5.6 Teil 2)", () => {
+  const weighed = (id: string, date: string, kg: number, updatedAt = `${date}T06:10:00.000Z`): DiaryEntry => ({
+    ...weightEntry(id, date, "07:10", kg),
+    updatedAt,
+  });
+
+  it("nennt je Tag das Gewicht und listet auch Tage nur mit Gewicht – erfasste Tage bleiben die mit Mahlzeiten", () => {
+    const entries = [entry("a", "2026-11-24", 1800), weighed("g1", "2026-11-24", 72.5), weighed("g2", "2026-11-22", 73.1), weighed("vorher", "2026-11-10", 75)];
+    const h = historySummary(entries, 7, TODAY);
+    assert.deepEqual(h.list.map((d) => [d.date, d.weight, d.entries.length, d.water]), [["2026-11-24", 72.5, 1, 0], ["2026-11-22", 73.1, 0, 0]], "neueste zuerst, nur im Zeitraum");
+    assert.deepEqual(h.days.map((d) => d.date), ["2026-11-24"]);
+    assert.equal(historySummary([entry("a", "2026-11-24", 1800)], 7, TODAY).list[0]?.weight, null, "ohne Wiegen kein Gewicht");
+  });
+
+  it("zwei Werte am selben Tag (zwei Geräte ohne Verbindung): es gilt der zuletzt eingetragene", () => {
+    const entries = [weighed("früh", "2026-11-24", 73, "2026-11-24T06:00:00.000Z"), weighed("später", "2026-11-24", 72.4, "2026-11-24T19:00:00.000Z")];
+    const h = historySummary(entries, 7, TODAY);
+    assert.deepEqual(h.list.map((d) => [d.date, d.weight]), [["2026-11-24", 72.4]]);
+    assert.deepEqual([h.bars.at(-1)?.weightDays, h.bars.at(-1)?.weight], [1, 72.4]);
+  });
+
+  it("je Balken: Tage mit Gewicht und Ø kg der Tage mit Gewicht – pro Tag wie pro Woche, Kalorien und Wasser bleiben", () => {
+    const daily = historySummary([weighed("g1", "2026-11-24", 72), weighed("g2", "2026-11-22", 73)], 7, TODAY);
+    assert.deepEqual(
+      daily.bars.map((b) => [b.weightDays, b.weight]),
+      [[0, 0], [0, 0], [0, 0], [0, 0], [1, 73], [0, 0], [1, 72]],
+    );
+    // 1 Jahr: Die Woche ab Montag, 23.11., hat 72 und 73 kg – Ø 72,5 kg; Mahlzeit und Glas zählen wie bisher.
+    const water = { ...waterEntry("w", "2026-11-23", "09:00", 500), updatedAt: "2026-11-23T08:00:00.000Z" };
+    const weekly = historySummary([weighed("g1", "2026-11-24", 72), weighed("g2", "2026-11-23", 73), entry("a", "2026-11-23", 1800), water], 365, TODAY);
+    const week = weekly.bars.at(-1);
+    assert.deepEqual([week?.start, week?.weightDays, week?.weight, week?.logged, week?.kcal, week?.waterDays, week?.water], ["2026-11-23", 2, 72.5, 1, 1800, 1, 500]);
+  });
+
+  it("im Zeitraum: an wie vielen Tagen gewogen, erster und letzter Wert", () => {
+    const entries = [weighed("g1", "2026-11-24", 72.5), weighed("g2", "2026-11-20", 73.1), weighed("g3", "2026-11-22", 72.9), weighed("vorher", "2026-11-10", 75)];
+    assert.deepEqual(historySummary(entries, 7, TODAY).weight, {
+      days: 3,
+      first: { date: "2026-11-20", kg: 73.1 },
+      last: { date: "2026-11-24", kg: 72.5 },
+    });
+    assert.deepEqual(historySummary([entry("a", "2026-11-24", 1800)], 7, TODAY).weight, { days: 0, first: null, last: null });
+  });
+
+  it("„Alles“ beginnt mit dem ersten Eintrag, auch einem Wiegen; nur mit Gewicht gibt es keinen erfassten Tag", () => {
+    assert.equal(historySummary([weighed("g0", "2026-11-01", 74), entry("a", "2026-11-24", 1800)], "all", TODAY).from, "2026-11-01");
+    const onlyWeight = historySummary([weighed("g0", "2026-11-20", 74)], "all", TODAY);
+    assert.deepEqual([onlyWeight.from, onlyWeight.days.length, onlyWeight.list.length, onlyWeight.weight.days], ["2026-11-20", 0, 1, 1]);
   });
 });

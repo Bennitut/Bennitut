@@ -9,13 +9,17 @@ import {
   WEIGHT_MIN_KG,
   defaultWeightUnit,
   formatWeight,
+  formatWeightChange,
   isWeight,
   isWeightUnit,
   kgToLb,
   lbToKg,
   parseWeight,
   readWeightKg,
+  stepWeightDay,
+  weightAxis,
   weightEntry,
+  weightToSave,
   weightOfDay,
   weightSeries,
 } from "../src/lib/weight";
@@ -222,5 +226,51 @@ describe("Gewicht eintragen und löschen (V5.6)", () => {
     assert.deepEqual(state.deleted, [{ id: "g1", deletedAt: LATER.toISOString() }]);
     assert.deepEqual(state.pending, ["g1"]);
     assert.equal(removeWeight(state, "2026-12-29", LATER), state, "ohne Gewicht an dem Tag ändert sich nichts");
+  });
+});
+
+describe("Gewicht – Kurve und Eintragen in der App (V5.6 Teil 2)", () => {
+  it("Achse in ganzen kg: vom abgerundeten kleinsten bis zum aufgerundeten größten Wert", () => {
+    assert.deepEqual(weightAxis([70.2, 75.6, 72], "kg"), { lo: 70, hi: 76 });
+  });
+
+  it("Achse mit mindestens 2 kg bzw. 4 lb um die Mitte der Werte – kleine Schwankungen sehen nicht wie große aus", () => {
+    assert.deepEqual(weightAxis([72.3, 72.8], "kg"), { lo: 71, hi: 74 }, "Mitte 72,55 – die Achse 71 bis 74 hat ihre Mitte bei 72,5");
+    assert.deepEqual(weightAxis([72], "kg"), { lo: 71, hi: 73 }, "ein Wert steht in der Mitte");
+    assert.deepEqual(weightAxis([72.5], "kg"), { lo: 71, hi: 74 }, "auch ein Wert mit Nachkommastelle");
+    assert.deepEqual(weightAxis([160.4], "lb"), { lo: 158, hi: 163 });
+    assert.equal(weightAxis([], "kg"), null);
+  });
+
+  it("Änderung mit Vorzeichen in der gewählten Einheit, eine Nachkommastelle", () => {
+    assert.equal(formatWeightChange(-0.8, "kg", "de"), "−0,8");
+    assert.equal(formatWeightChange(1.25, "kg", "en"), "+1.3");
+    assert.equal(formatWeightChange(-0.5, "lb", "en"), "−1.1");
+    assert.equal(formatWeightChange(0.02, "kg", "de"), "±0", "weniger als 0,05 ist keine Änderung");
+  });
+
+  it("Speichern: ein unverändertes Feld speichert nichts – auch wenn die Anzeige mit einer Nachkommastelle rundet", () => {
+    assert.deepEqual(weightToSave("72,5", "kg", 72.45, false), { kind: "unchanged" }, "sonst würde aus 72,45 kg 72,5 kg");
+    assert.deepEqual(weightToSave("159,8", "lb", 72.5, false), { kind: "unchanged" }, "sonst würde aus 72,5 kg 72,48 kg");
+  });
+
+  it("Speichern: Getipptes wird in kg gespeichert, derselbe Wert wie bisher ändert nichts", () => {
+    assert.deepEqual(weightToSave("72,4", "kg", 72.45, true), { kind: "save", kg: 72.4 });
+    assert.deepEqual(weightToSave("160", "lb", null, true), { kind: "save", kg: 72.57 });
+    assert.deepEqual(weightToSave("72.5", "kg", 72.5, true), { kind: "unchanged" });
+  });
+
+  it("Speichern: ein leeres oder unbrauchbares Feld meldet den Bereich", () => {
+    assert.deepEqual(weightToSave("7,25", "kg", null, true), { kind: "invalid" });
+    assert.deepEqual(weightToSave("", "kg", null, false), { kind: "invalid" });
+    assert.deepEqual(weightToSave("abc", "kg", 72.5, true), { kind: "invalid" });
+  });
+
+  it("Tag zum Eintragen: einen Tag zurück oder vor, nie nach heute", () => {
+    assert.equal(stepWeightDay("2027-01-01", -1, "2027-01-01"), "2026-12-31");
+    assert.equal(stepWeightDay("2026-12-31", 1, "2027-01-01"), "2027-01-01");
+    assert.equal(stepWeightDay("2027-01-01", 1, "2027-01-01"), "2027-01-01", "nicht in die Zukunft");
+    assert.equal(stepWeightDay("2027-01-03", -1, "2027-01-01"), "2027-01-01", "ein Tag nach heute (Uhr umgestellt) springt auf heute");
+    assert.equal(stepWeightDay("2000-01-01", -1, "2027-01-01"), "2000-01-01", "nicht vor 2000");
   });
 });

@@ -5,6 +5,7 @@
 // bisherigen (lib/diary.ts, setWeight). Gespeichert wird immer in kg mit höchstens zwei Nachkommastellen – so kommt ein
 // Wert in lb mit einer Nachkommastelle ohne Rundungsfehler zurück –, angezeigt in kg oder lb (`weightUnit` in den
 // Einstellungen). Ohne native Module, damit alles in test/ läuft.
+import { addDays } from "./dates";
 import type { DiaryEntry } from "./types";
 
 export type WeightUnit = "kg" | "lb";
@@ -100,4 +101,68 @@ export function weightSeries(entries: readonly DiaryEntry[], from?: string, to?:
     if (!best || later(entry, best) > 0) byDate.set(entry.date, entry);
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ date: e.date, kg: e.weight }));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Eintragen und Kurve in der App (V5.6 Teil 2: components/WeightCard.tsx und die Ernährungshistorie im Profil)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Kleinste Spanne der Achse: 2 kg bzw. 4 lb. Sonst füllte schon eine Schwankung von 0,3 kg die ganze Höhe – das
+ * Gewicht schwankt von Tag zu Tag ohnehin, und die Kurve soll nicht dramatischer wirken, als sie ist.
+ */
+export const WEIGHT_AXIS_MIN_SPAN: Record<WeightUnit, number> = { kg: 2, lb: 4 };
+/** Früher lässt sich kein Tag wählen – wie bei der Ernährungshistorie (lib/history.ts). */
+export const WEIGHT_EARLIEST_DAY = "2000-01-01";
+
+/**
+ * Achse der Kurve für Werte in der gewählten Einheit: ganze Zahlen vom abgerundeten kleinsten bis zum aufgerundeten
+ * größten Wert. Ist das weniger als `WEIGHT_AXIS_MIN_SPAN`, reicht die Achse von der Mitte der Werte so weit nach unten
+ * und oben (auf ganze Zahlen gerundet) – die Werte stehen dann etwa in der Mitte, ein einzelner genau. null ohne Werte.
+ */
+export function weightAxis(values: readonly number[], unit: WeightUnit): { lo: number; hi: number } | null {
+  if (values.length === 0) return null;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  let lo = Math.floor(min);
+  let hi = Math.ceil(max);
+  const span = WEIGHT_AXIS_MIN_SPAN[unit];
+  if (hi - lo < span) {
+    const middle = (min + max) / 2;
+    lo = Math.min(lo, Math.floor(middle - span / 2));
+    hi = Math.max(hi, Math.ceil(middle + span / 2));
+  }
+  return { lo, hi };
+}
+
+export type WeightSave = { kind: "unchanged" } | { kind: "invalid" } | { kind: "save"; kg: number };
+
+/**
+ * Was „Speichern“ mit dem Feld der Karte tut. Steht der Wert des Tages noch so im Feld, wie die App ihn zeigt
+ * (`edited` false), ändert sich nichts – sonst würde die Anzeige mit einer Nachkommastelle den gespeicherten Wert runden
+ * (72,45 kg → 72,5; 72,5 kg in lb gezeigt als 159,8 → 72,48 kg). Getipptes zählt in kg, derselbe Wert wie bisher ändert
+ * nichts; ein leeres oder unbrauchbares Feld ist "invalid".
+ */
+export function weightToSave(text: string, unit: WeightUnit, current: number | null, edited: boolean): WeightSave {
+  if (!edited && current !== null) return { kind: "unchanged" };
+  const kg = parseWeight(text, unit);
+  if (kg === null) return { kind: "invalid" };
+  return kg === current ? { kind: "unchanged" } : { kind: "save", kg };
+}
+
+/**
+ * Änderung zwischen zwei Werten in der gewählten Einheit mit Vorzeichen und einer Nachkommastelle: „−0,8“, „+1,3“;
+ * unter 0,05 „±0“. Mit echtem Minuszeichen (U+2212), das Screenreader als „minus“ lesen.
+ */
+export function formatWeightChange(deltaKg: number, unit: WeightUnit, language: string): string {
+  const delta = Math.round((unit === "lb" ? kgToLb(deltaKg) : deltaKg) * 10) / 10;
+  if (delta === 0) return "±0";
+  return `${delta > 0 ? "+" : "−"}${formatOneDecimal(Math.abs(delta), language)}`;
+}
+
+/** Tag zum Eintragen einen Tag zurück (-1) oder vor (1): nie nach heute und nicht vor 2000. */
+export function stepWeightDay(date: string, direction: 1 | -1, today: string): string {
+  const next = addDays(date, direction);
+  if (next > today) return today;
+  return next < WEIGHT_EARLIEST_DAY ? WEIGHT_EARLIEST_DAY : next;
 }
