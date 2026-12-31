@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DIARY_SOURCES, DiaryStore } from "../../server/src/diary/store";
+import { DIARY_SOURCES, DiaryStore, diarySourcesFor } from "../../server/src/diary/store";
 import { openSqlite } from "../../server/src/storage/db";
 import { migrate } from "../../server/src/storage/migrations";
 import {
@@ -24,6 +24,7 @@ import {
 } from "../src/lib/diary";
 import type { DiaryEntry } from "../src/lib/types";
 import { isWater, waterEntry } from "../src/lib/water";
+import { isWeight, weightEntry } from "../src/lib/weight";
 
 /** Speicher wie AsyncStorage bzw. localStorage – mit Liste der Schreibvorgänge, „voll“ und „unlesbar“. */
 class MemoryStorage implements KeyValueStorage {
@@ -332,13 +333,16 @@ describe("Tagebuch: Wasser trinken (V5.5)", () => {
   const glass = (id: string, date: string, ml = 250) => waterEntry(id, date, "08:15", ml);
   const BASE = ["foto", "plan", "manuell"];
   const rejected = () => Object.assign(new Error("invalid_request"), { code: "invalid_request" });
-  /** Neuerer Server: nennt in jeder Antwort die Quellen, die er annimmt (wie server/src/app.ts), über JSON. */
+  /**
+   * Neuerer Server: nennt in jeder Antwort die Quellen, die er für den Besitzer annimmt (wie server/src/app.ts – hier
+   * mit der Einwilligung in Fassung 1, also ohne Gewicht), über JSON.
+   */
   const newer =
     (store: DiaryStore, calls: DiarySyncRequest[] = [], owner = "user:1") =>
     async (request: DiarySyncRequest): Promise<DiarySyncResponse> => {
       calls.push(JSON.parse(JSON.stringify(request)) as DiarySyncRequest);
       const result = await store.sync(owner, request.since, request.changes, request.database);
-      return JSON.parse(JSON.stringify({ owner, ...result, ...(result.reset ? {} : { sources: DIARY_SOURCES }) })) as DiarySyncResponse;
+      return JSON.parse(JSON.stringify({ owner, ...result, ...(result.reset ? {} : { sources: diarySourcesFor(owner, 1) }) })) as DiarySyncResponse;
     };
   /** Älterer Server: nennt keine Quellen und lehnt Einträge mit unbekannter Quelle ab (400 „invalid_request“). */
   const older =
@@ -460,5 +464,91 @@ describe("Tagebuch: Wasser trinken (V5.5)", () => {
     assert.deepEqual(readSyncMark({ ...mark, sources: ["wasser", 3, null, "x".repeat(41)] })?.sources, ["wasser"]);
     assert.equal(readSyncMark({ ...mark, sources: "wasser" })?.sources, undefined);
     assert.equal(readSyncMark(mark)?.sources, undefined);
+  });
+});
+
+describe("Tagebuch: Gewicht (V5.6)", () => {
+  const weighed = (id: string, date: string, kg = 72.5) => weightEntry(id, date, "07:10", kg);
+  const glass = (id: string, date: string) => waterEntry(id, date, "08:15", 250);
+  const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+  const rejected = () => Object.assign(new Error("invalid_request"), { code: "invalid_request" });
+  /**
+   * Server wie server/src/app.ts: nennt die Quellen, die er für diesen Besitzer annimmt – das Gewicht nur mit Konto und
+   * der Einwilligung in Fassung 2 – und lehnt Einträge mit anderen ab (400 „invalid_request“).
+   */
+  const server =
+    (store: DiaryStore, owner: string, consentVersion: number, calls: DiarySyncRequest[] = []) =>
+    async (request: DiarySyncRequest): Promise<DiarySyncResponse> => {
+      calls.push(clone(request));
+      const sources = diarySourcesFor(owner, consentVersion);
+      if (request.changes.some((r) => r.entry && !sources.includes(r.entry.source))) throw rejected();
+      const result = await store.sync(owner, request.since, request.changes, request.database);
+      return clone({ owner, ...result, ...(result.reset ? {} : { sources }) }) as DiarySyncResponse;
+    };
+  const runAs = async (state: DiaryState, owner: string, call: (request: DiarySyncRequest) => Promise<DiarySyncResponse>) =>
+    (await syncDiary(state, owner, call))(state);
+  const sent = (calls: DiarySyncRequest[]) => calls.map((c) => c.changes.map((r) => r.id).sort());
+
+  it("prüft Wiegen aus Speicher, Server und Dateien: Gewicht nötig (20 bis 400 kg), keine Nährwerte, Gewicht nur dort", () => {
+    const weight = { ...weighed("g", "2026-12-31"), updatedAt: "2026-12-31T06:10:00.000Z" };
+    assert.deepEqual(normalizeEntry(weight), weight);
+    assert.deepEqual(normalizeEntry({ ...weight, nutrients: { kcal: 90, protein: 1, carbs: 2, fat: 3 } })?.nutrients, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+    assert.equal(normalizeEntry({ ...weight, nutrients: undefined })?.weight, 72.5, "ohne Nährwerte brauchbar");
+    assert.equal(normalizeEntry({ ...weight, weight: 72.761 })?.weight, 72.76, "auf 0,01 kg gerundet");
+    for (const broken of [undefined, 19.9, 400.1, "72.5", null]) assert.equal(normalizeEntry({ ...weight, weight: broken }), null, String(broken));
+    assert.equal("weight" in normalizeEntry({ ...meal("m", "2026-12-31"), weight: 72.5 })!, false);
+    assert.equal("weight" in normalizeEntry({ ...glass("w", "2026-12-31"), weight: 72.5 })!, false);
+    assert.equal("water" in normalizeEntry({ ...weight, water: 250 })!, false);
+  });
+
+  it("speichert das Gewicht am Ende der Zeile – Mahlzeiten und Gläser wie bisher – und lädt es wieder", async () => {
+    const storage = new MemoryStorage();
+    let state = addEntry(addEntry(emptyDiary(), meal("m", "2026-12-31")), glass("w", "2026-12-31"));
+    state = addEntry(state, weighed("g", "2026-12-31", 72.76));
+    await saveDiary(storage, state, new Map());
+    const rows = JSON.parse(storage.data.get(`${DIARY_KEY}/2026`)!) as unknown[][];
+    assert.equal(rows.find((r) => r[0] === "m")?.length, 10);
+    assert.equal(rows.find((r) => r[0] === "w")?.at(-1), 250);
+    assert.deepEqual(rows.find((r) => r[0] === "g")?.slice(8), ["gewicht", state.entries.find((e) => e.id === "g")!.updatedAt, 72.76]);
+    const loaded = await loadDiary(storage, undefined, at("2026-12-31T10:00:00Z"));
+    assert.deepEqual(loaded.state.entries, state.entries);
+  });
+
+  it("sichert das Gewicht nur mit Konto und der Einwilligung in Fassung 2 – sonst wartet es auf dem Gerät", async () => {
+    const store = await serverStore();
+    const calls: DiarySyncRequest[] = [];
+    let state = addEntry(addEntry(addEntry(emptyDiary(), meal("m1", "2026-12-31")), glass("w1", "2026-12-31")), weighed("g1", "2026-12-31"));
+    // Ohne Konto geht alles außer dem Gewicht hoch – auch mit der neuen Einwilligung.
+    for (const version of [1, 2]) {
+      calls.length = 0;
+      state = await runAs(state, "device:abcd1234", server(store, "device:abcd1234", version, calls));
+      assert.ok(!calls.some((c) => c.changes.some((r) => r.id === "g1")), `Gerät, Fassung ${version}`);
+      assert.deepEqual(pendingUploads(state), { send: [], waiting: ["g1"] }, "wartet, ohne dass der Abgleich ständig neu anfängt");
+    }
+    assert.equal(await store.count("device:abcd1234"), 2);
+    // Mit Konto, aber noch der Einwilligung in Fassung 1: das Gewicht wartet weiter.
+    calls.length = 0;
+    state = await runAs(state, "user:1", server(store, "user:1", 1, calls));
+    assert.ok(!calls.some((c) => c.changes.some((r) => r.id === "g1")));
+    assert.deepEqual(state.pending, ["g1"]);
+    // Nach dem Ja zu Fassung 2 geht es mit dem nächsten Abgleich hoch.
+    calls.length = 0;
+    state = await runAs(state, "user:1", server(store, "user:1", 2, calls));
+    assert.deepEqual(sent(calls), [[], ["g1"]], "erst ohne, nach der Antwort mit dem Gewicht");
+    assert.deepEqual(state.pending, []);
+    assert.ok(state.sync?.sources?.includes("gewicht"));
+    // Ein neues Gerät mit demselben Konto bekommt das Gewicht zurück.
+    const browser = await runAs(emptyDiary(), "user:1", server(store, "user:1", 2));
+    assert.deepEqual(browser.entries.filter(isWeight).map((e) => [e.id, e.weight]), [["g1", 72.5]]);
+  });
+
+  it("zählt für den Hinweis zum Wasser nur wartende Gläser – ein wartendes Gewicht hat einen eigenen", async () => {
+    const store = await serverStore();
+    let state = addEntry(addEntry(emptyDiary(), glass("w1", "2026-12-31")), weighed("g1", "2026-12-31"));
+    state = await runAs(state, "device:abcd1234", server(store, "device:abcd1234", 2));
+    assert.equal(heldBackByServer(state, "device:abcd1234"), 1);
+    assert.equal(heldBackByServer(state, "device:abcd1234", "wasser"), 0);
+    assert.equal(heldBackByServer(state, "device:abcd1234", "gewicht"), 1);
+    assert.equal(heldBackByServer(state, "user:1", "gewicht"), 0, "die Antwort galt einem anderen Besitzer");
   });
 });

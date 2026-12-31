@@ -111,6 +111,7 @@ import type {
   Settings,
 } from "./types";
 import { DEFAULT_GLASS_ML, DEFAULT_WATER_GOAL_ML, isMeal } from "./water";
+import { defaultWeightUnit } from "./weight";
 
 /**
  * Zustand der App unter einem Schlüssel. Das Tagebuch gehört nicht dazu: Es liegt unter eigenen Schlüsseln
@@ -232,6 +233,8 @@ function defaultSettings(): Settings {
     shopId: "",
     waterGlassMl: DEFAULT_GLASS_ML,
     waterGoalMl: DEFAULT_WATER_GOAL_ML,
+    // Pfund nur, wo man das Körpergewicht so angibt (V5.6, lib/weight.ts) – die Regionen der App kennen die USA nicht.
+    weightUnit: defaultWeightUnit(locale?.regionCode),
   };
 }
 
@@ -351,9 +354,9 @@ export interface DiarySyncStatus {
   state: "off" | "unasked" | "disabled" | "waiting" | "syncing" | "synced" | "offline";
   pending: number;
   /**
-   * Einträge, die der Server laut seiner letzten Antwort für diesen Besitzer nicht annimmt (Wasser bei einem älteren
-   * Server, lib/diary.ts): Sie bleiben auf dem Gerät, bis er sie kennt – das Profil sagt es; `state` und `pending`
-   * gelten für die übrigen.
+   * Gläser Wasser, die der Server laut seiner letzten Antwort für diesen Besitzer nicht annimmt (ein älterer Server,
+   * lib/diary.ts): Sie bleiben auf dem Gerät, bis er sie kennt – das Profil sagt es; `state` und `pending` gelten für
+   * die übrigen. Ein wartendes Gewicht (V5.6: ohne Konto bzw. ohne Einwilligung in Fassung 2) zählt hier nicht.
    */
   waitingForServer: number;
   /** Letzter erfolgreicher Abgleich (ISO). */
@@ -1256,7 +1259,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                     : "synced",
         pending: pendingCount,
         // Erst nach der Antwort des Servers für diesen Besitzer bekannt (lib/diary.ts) – vorher kein Hinweis im Profil.
-        waitingForServer: heldBackByServer(diary, owner),
+        // Nur Wasser (Hinweis für einen älteren Server); ein wartendes Gewicht (ohne Konto bzw. Fassung 2) zählt hier nicht.
+        waitingForServer: heldBackByServer(diary, owner, "wasser"),
         at: diary.sync?.at ?? null,
       },
       dataSyncStatus: {

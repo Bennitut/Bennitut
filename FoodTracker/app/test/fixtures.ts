@@ -75,6 +75,7 @@ export function settings(patch: Partial<Settings> = {}): Settings {
     shopId: "",
     waterGlassMl: 250,
     waterGoalMl: 2000,
+    weightUnit: "kg",
     ...patch,
   };
 }

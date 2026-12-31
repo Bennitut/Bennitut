@@ -230,7 +230,8 @@ export default function ProfileScreen() {
       kind === "json"
         ? diaryJson(diaryState)
         : diaryCsv(
-            // Mit den Gläsern Wasser (V5.5): eigene Zeilen mit der Menge in der Spalte „Wasser (ml)“.
+            // Mit den Gläsern Wasser (V5.5) und dem Gewicht (V5.6): eigene Zeilen mit der Menge in „Wasser (ml)“ bzw. dem
+            // Gewicht in der gewählten Einheit.
             diaryState.entries,
             {
               date: t("history.csvDate"),
@@ -246,11 +247,14 @@ export default function ProfileScreen() {
                 plan: t("history.sourcePlan"),
                 manuell: t("history.sourceManuell"),
                 wasser: t("history.sourceWasser"),
+                gewicht: t("history.sourceGewicht"),
               },
               water: t("history.csvWater"),
+              weight: t(settings.weightUnit === "lb" ? "history.csvWeightLb" : "history.csvWeightKg"),
             },
             // Deutsch, Französisch, Italienisch und Spanisch schreiben 1,5 – Excel trennt dort Spalten mit „;“.
             i18n.language !== "en",
+            settings.weightUnit,
           );
     try {
       if ((await offerFile(name, text, kind, t("profile.history"))) === "downloaded") {

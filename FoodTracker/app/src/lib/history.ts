@@ -5,6 +5,7 @@ import { isoTime, mergeRecords, normalizeEntry, type DiaryRecord, type DiaryStat
 import { sumNutrients } from "./pantry";
 import type { DiaryEntry, DiarySource, MealEntry, Nutrients } from "./types";
 import { isMeal, isWater } from "./water";
+import { formatWeight, type WeightUnit } from "./weight";
 
 export const HISTORY_RANGES = [7, 30, 365, "all"] as const;
 export type HistoryRange = (typeof HISTORY_RANGES)[number];
@@ -171,6 +172,8 @@ export interface CsvLabels {
   sources: Record<DiarySource, string>;
   /** Spalte mit der Menge eines Glases Wasser (bei Mahlzeiten leer). */
   water: string;
+  /** Spalte mit dem Gewicht eines Wiegens samt Einheit, z. B. „Gewicht (kg)“ (V5.6; sonst leer). */
+  weight: string;
 }
 
 const byDateTime = (a: DiaryEntry, b: DiaryEntry) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
@@ -179,8 +182,9 @@ const byDateTime = (a: DiaryEntry, b: DiaryEntry) => a.date.localeCompare(b.date
  * Tabelle für Excel, Numbers oder LibreOffice. Mit Dezimalkomma (Deutsch, Französisch, Italienisch, Spanisch) trennt
  * „;“ die Spalten, sonst „,“ – so öffnet Excel die Datei in der jeweiligen Sprache direkt richtig. Mit BOM, damit
  * Umlaute stimmen; Texte, die mit = + - @ beginnen, bekommen ein ' davor, damit Excel sie nicht als Formel ausführt.
+ * Das Gewicht (V5.6) steht in der gewählten Einheit (`weightUnit`) mit einer Nachkommastelle – so, wie man es einträgt.
  */
-export function diaryCsv(entries: readonly DiaryEntry[], labels: CsvLabels, decimalComma: boolean): string {
+export function diaryCsv(entries: readonly DiaryEntry[], labels: CsvLabels, decimalComma: boolean, weightUnit: WeightUnit = "kg"): string {
   const separator = decimalComma ? ";" : ",";
   const cell = (value: string) => {
     const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
@@ -190,7 +194,7 @@ export function diaryCsv(entries: readonly DiaryEntry[], labels: CsvLabels, deci
     const text = String(Math.round(value * 10) / 10);
     return decimalComma ? text.replace(".", ",") : text;
   };
-  const header = [labels.date, labels.time, labels.title, labels.kcal, labels.protein, labels.carbs, labels.fat, labels.source, labels.water].map(cell);
+  const header = [labels.date, labels.time, labels.title, labels.kcal, labels.protein, labels.carbs, labels.fat, labels.source, labels.water, labels.weight].map(cell);
   const rows = [...entries]
     .sort(byDateTime)
     .map((e) => [
@@ -203,6 +207,7 @@ export function diaryCsv(entries: readonly DiaryEntry[], labels: CsvLabels, deci
       num(e.nutrients.fat),
       cell(labels.sources[e.source]),
       e.source === "wasser" && e.water !== undefined ? num(e.water) : "",
+      e.source === "gewicht" && e.weight !== undefined ? formatWeight(e.weight, weightUnit, decimalComma ? "de" : "en") : "",
     ]);
   return `﻿${[header, ...rows].map((r) => r.join(separator)).join("\r\n")}\r\n`;
 }

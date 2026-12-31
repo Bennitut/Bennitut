@@ -137,7 +137,8 @@ export class ConsentStore {
 
   /**
    * Führt `run` nur aus, wenn für `owner` eine Einwilligung der Art `kind` gilt (gleich welcher Fassung – welche
-   * Fassung sie braucht, weiß die App). Danach ein zweiter Blick: Kam währenddessen ein Widerruf (etwa von einem anderen
+   * Fassung sie braucht, weiß die App; `run` bekommt die geltende, etwa fürs Gewicht im Tagebuch). Danach ein zweiter
+   * Blick: Kam währenddessen ein Widerruf (etwa von einem anderen
    * Gerät des Kontos), hat der gelöscht, was es gab – `run` kann danach aber noch geschrieben haben. Dann läuft `undo`,
    * und das Ergebnis gilt nicht. Ohne Einwilligung: `allowed: false` mit dem letzten Ereignis (null, wenn es keins gibt).
    * Wirft `run`, geht der Fehler weiter – außer nach einem Widerruf: `run` kann vor dem Fehler schon geschrieben haben
@@ -146,7 +147,7 @@ export class ConsentStore {
   async whileConsented<T>(
     owner: string,
     kind: ConsentKind,
-    run: () => Promise<T>,
+    run: (consent: ConsentEvent) => Promise<T>,
     undo: () => Promise<void>,
   ): Promise<{ allowed: true; value: T } | { allowed: false; consent: ConsentEvent | null }> {
     const before = await latest(this.db, owner, kind);
@@ -160,7 +161,7 @@ export class ConsentStore {
     };
     let value: T;
     try {
-      value = await run();
+      value = await run(before);
     } catch (e) {
       const refused = await withdrawnMeanwhile();
       if (refused) return refused;

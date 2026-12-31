@@ -21,7 +21,8 @@ export const WATER_GOAL_STEP_ML = 250;
 export type WaterEntry = DiaryEntry & { source: "wasser"; water: number };
 
 export const isWater = (entry: DiaryEntry): entry is WaterEntry => entry.source === "wasser";
-export const isMeal = (entry: DiaryEntry): entry is MealEntry => entry.source !== "wasser";
+/** Eine Mahlzeit: weder ein Glas Wasser noch ein Wiegen (Backlog V5.6, lib/weight.ts). */
+export const isMeal = (entry: DiaryEntry): entry is MealEntry => entry.source !== "wasser" && entry.source !== "gewicht";
 
 const wholeMl = (value: unknown, min: number, max: number): number | null =>
   typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : null;

@@ -3,6 +3,7 @@ import type { Allergen, Cuisine, Diet, FoodRule, MealType, Nutrients, Recipe } f
 import type { Region, UILanguage } from "../i18n";
 import type { Shop } from "./shopOrder";
 import type { ThemePreference } from "./theme";
+import type { WeightUnit } from "./weight";
 
 export type {
   Allergen,
@@ -52,9 +53,12 @@ export interface Body {
   activity: Activity;
 }
 
-/** Woher ein Eintrag im Tagebuch kommt: Foto, Plan, von Hand – oder ein Glas Wasser (Backlog V5.5, lib/water.ts). */
-export type DiarySource = "foto" | "plan" | "manuell" | "wasser";
-export const DIARY_SOURCES: readonly DiarySource[] = ["foto", "plan", "manuell", "wasser"];
+/**
+ * Woher ein Eintrag im Tagebuch kommt: Foto, Plan, von Hand – oder ein Glas Wasser (Backlog V5.5, lib/water.ts) bzw. ein
+ * Wiegen (Backlog V5.6, lib/weight.ts).
+ */
+export type DiarySource = "foto" | "plan" | "manuell" | "wasser" | "gewicht";
+export const DIARY_SOURCES: readonly DiarySource[] = ["foto", "plan", "manuell", "wasser", "gewicht"];
 
 export interface DiaryEntry {
   id: string;
@@ -65,12 +69,14 @@ export interface DiaryEntry {
   source: DiarySource;
   /** Nur bei `source: "wasser"`: getrunkene Menge in ml (lib/water.ts). */
   water?: number;
+  /** Nur bei `source: "gewicht"`: Körpergewicht in kg, höchstens zwei Nachkommastellen (lib/weight.ts). */
+  weight?: number;
   /** Letzte Änderung (ISO) – für den Abgleich mit dem Server; fehlt bei Einträgen aus älteren Versionen. */
   updatedAt?: string;
 }
 
-/** Eine Mahlzeit im Tagebuch – alles außer Wasser. */
-export type MealEntry = DiaryEntry & { source: Exclude<DiarySource, "wasser"> };
+/** Eine Mahlzeit im Tagebuch – alles außer Wasser und Gewicht. */
+export type MealEntry = DiaryEntry & { source: Exclude<DiarySource, "wasser" | "gewicht"> };
 
 export interface MealAnalysis {
   description: string;
@@ -252,4 +258,6 @@ export interface Settings {
   waterGlassMl: number;
   /** Tagesziel fürs Trinken in ml (Standard 2000), im Profil änderbar. */
   waterGoalMl: number;
+  /** Einheit fürs Körpergewicht (Backlog V5.6, lib/weight.ts): kg oder lb; gespeichert wird immer in kg. */
+  weightUnit: WeightUnit;
 }

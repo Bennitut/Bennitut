@@ -614,6 +614,13 @@ describe("Abgleich: was vom Server kommt", () => {
     assert.deepEqual([older.waterGlassMl, older.waterGoalMl], [330, 2500]);
   });
 
+  it("übernimmt die Einheit fürs Gewicht nur als kg oder lb; ein älteres Gerät ohne sie ändert nichts (V5.6)", () => {
+    assert.equal(readSettings({ weightUnit: "lb" }, settings()).weightUnit, "lb");
+    assert.equal(readSettings({ weightUnit: "kg" }, settings({ weightUnit: "lb" })).weightUnit, "kg");
+    for (const broken of ["st", "KG", "", null, 1]) assert.equal(readSettings({ weightUnit: broken }, settings({ weightUnit: "lb" })).weightUnit, "lb", String(broken));
+    assert.equal(readSettings({ people: 3 }, settings({ weightUnit: "lb" })).weightUnit, "lb");
+  });
+
   it("übernimmt Läden mit ihrer Reihenfolge geprüft und ergänzt; Unbrauchbares behält die eigenen (V5.4)", () => {
     const own = settings({ shops: [{ id: "1", name: "", order: ["vorrat", "gemuese", "obst", "milch_ei", "fleisch", "fisch", "pflanzlich", "getreide", "huelsenfruechte", "nuesse_samen"] }], shopId: "1" });
     // Vom anderen Gerät: ein zweiter Laden mit unvollständiger Reihenfolge und einem Feld einer neueren App.

@@ -25,7 +25,7 @@ import {
 } from "./contact/messages.js";
 import { CommunityStore } from "./community/store.js";
 import { ACCOUNT_ONLY_CONSENTS, CONSENT_KINDS, ConsentStore, type ConsentKind } from "./consent/store.js";
-import { DIARY_SOURCES, DiaryFullError, DiaryStore, WATER_MAX_ML, WATER_MIN_ML } from "./diary/store.js";
+import { DIARY_SOURCES, DiaryFullError, DiaryStore, WATER_MAX_ML, WATER_MIN_ML, WEIGHT_MAX_KG, WEIGHT_MIN_KG, diarySourcesFor } from "./diary/store.js";
 import { INGREDIENTS, RECIPES, ingredientById } from "./data/catalog.js";
 import { linesFromShoppingList, pantryFromOrder, type DeliveryProvider } from "./delivery/providers.js";
 import { LEFTOVER_MAX_DAYS, leftoverFits, leftoverPairs, slotKey } from "./planner/leftovers.js";
@@ -228,8 +228,9 @@ const PhotoBody = z.object({
 
 const Amount = z.number().min(0).max(100_000);
 /**
- * Ein Eintrag im Tagebuch. Ein Glas Wasser (`source: "wasser"`, Backlog V5.5) braucht seine Menge in ganzen ml, eine
- * Mahlzeit hat keine – so steht in der Sicherung nichts Halbes.
+ * Ein Eintrag im Tagebuch. Ein Glas Wasser (`source: "wasser"`, Backlog V5.5) braucht seine Menge in ganzen ml, ein
+ * Wiegen (`source: "gewicht"`, V5.6) sein Gewicht in kg mit höchstens zwei Nachkommastellen; eine Mahlzeit hat beides
+ * nicht – so steht in der Sicherung nichts Halbes. Ob der Besitzer das Gewicht schicken darf, prüft /api/diary/sync.
  */
 const DiaryEntryBody = z
   .object({
@@ -239,8 +240,15 @@ const DiaryEntryBody = z
     nutrients: z.object({ kcal: Amount, protein: Amount, carbs: Amount, fat: Amount }),
     source: z.enum(DIARY_SOURCES),
     water: z.number().int().min(WATER_MIN_ML).max(WATER_MAX_ML).optional(),
+    weight: z
+      .number()
+      .min(WEIGHT_MIN_KG)
+      .max(WEIGHT_MAX_KG)
+      .refine((kg) => Math.round(kg * 100) / 100 === kg, { message: "höchstens zwei Nachkommastellen" })
+      .optional(),
   })
-  .refine((e) => (e.source === "wasser") === (e.water !== undefined), { message: "Menge nur und immer bei Wasser", path: ["water"] });
+  .refine((e) => (e.source === "wasser") === (e.water !== undefined), { message: "Menge nur und immer bei Wasser", path: ["water"] })
+  .refine((e) => (e.source === "gewicht") === (e.weight !== undefined), { message: "Gewicht nur und immer beim Wiegen", path: ["weight"] });
 const DiarySyncBody = z.object({
   /** Kennung der Datenbank, mit der die App zuletzt abgeglichen hat (storage/identity.ts). */
   database: DatabaseIdField,
@@ -958,11 +966,18 @@ export function createApp({
       // Nur mit Einwilligung (Datenschutzerklärung B5, Backlog V0.2 Teil 2b) – mit Konto die des Kontos. Ohne bzw.
       // nach einem Widerruf, auch einem, der mitten in diesen Abgleich fällt: 403 mit dem letzten Ereignis; die App
       // fragt dann neu bzw. bleibt aus (app/src/lib/diaryBackup.ts).
+      /** Quellen, die der Server für diesen Besitzer annimmt (das Gewicht nur mit Konto und Fassung 2, V5.6). */
+      let sources: string[] = diarySourcesFor(owner, 0);
       const outcome = await consents.whileConsented(
         owner,
         "diary",
-        async () => {
-          const body = DiarySyncBody.parse(await readJson(c));
+        async (consent) => {
+          sources = diarySourcesFor(owner, consent.version);
+          const accepted = new Set(sources);
+          const body = DiarySyncBody.refine((b) => b.changes.every((r) => !r.entry || accepted.has(r.entry.source)), {
+            message: "Quelle für diesen Besitzer nicht angenommen",
+            path: ["changes"],
+          }).parse(await readJson(c));
           // Ohne Konto: Geräte-IDs kann sich jede:r ausdenken – deshalb höchstens so viele Einträge je Adresse und
           // Stunde, wie ein Gerät mit jahrelanger Historie beim ersten Abgleich schickt (Konten haben ihre Obergrenze
           // im Speicher).
@@ -976,9 +991,10 @@ export function createApp({
         () => removeDiaryBackup(owner),
       );
       if (!outcome.allowed) return c.json({ error: "consent_required", kind: "diary", consent: outcome.consent }, 403);
-      // Welche Quellen der Server annimmt (Wasser seit V5.5): Ältere Server nennen keine – die App schickt ihnen dann
-      // nur Mahlzeiten, das Wasser wartet auf dem Gerät (app/src/lib/diary.ts). Bei `reset` gilt die nächste Antwort.
-      return c.json({ owner, ...outcome.value, ...(outcome.value.reset ? {} : { sources: DIARY_SOURCES }) });
+      // Welche Quellen der Server für diesen Besitzer annimmt (Wasser seit V5.5, das Gewicht seit V5.6 nur mit Konto und
+      // Fassung 2): Ältere Server nennen keine – die App schickt dann nur Mahlzeiten, der Rest wartet auf dem Gerät
+      // (app/src/lib/diary.ts). Bei `reset` gilt die nächste Antwort.
+      return c.json({ owner, ...outcome.value, ...(outcome.value.reset ? {} : { sources }) });
     } catch (e) {
       if (e instanceof DiaryFullError) return c.json({ error: "diary_full" }, 413);
       throw e;

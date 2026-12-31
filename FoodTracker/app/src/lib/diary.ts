@@ -7,10 +7,13 @@
 // - Bei zwei Fassungen desselben Eintrags gewinnt die neuere (`updatedAt`), bei Gleichstand das Löschen.
 // - Das Tagebuch liegt nicht mehr im übrigen Zustand der App, sondern unter eigenen Schlüsseln (ein Teil pro Jahr),
 //   damit es auch dann gespeichert wird, wenn Plan, Fotos und importierte Rezepte den Speicher füllen.
-// - Auch jedes Glas Wasser ist ein Eintrag (`source: "wasser"`, lib/water.ts). Ältere Server kennen Wasser nicht: Die
-//   App schickt nur, was der Server laut seiner letzten Antwort annimmt (`sources`); der Rest wartet auf dem Gerät.
+// - Auch jedes Glas Wasser ist ein Eintrag (`source: "wasser"`, lib/water.ts) und jedes Wiegen (`source: "gewicht"`,
+//   lib/weight.ts). Ältere Server kennen Wasser nicht, das Gewicht nimmt der Server nur mit Konto und der Einwilligung in
+//   Fassung 2 an: Die App schickt nur, was der Server laut seiner letzten Antwort annimmt (`sources`); der Rest wartet auf
+//   dem Gerät.
 import { DIARY_SOURCES, type DiaryEntry, type DiarySource } from "./types";
 import { readWaterAmount, waterEntry, waterOfDay } from "./water";
+import { readWeightKg, weightEntry, weightOfDay, weightTitle } from "./weight";
 
 /** Gelöschter Eintrag. */
 export interface DiaryTombstone {
@@ -104,7 +107,8 @@ function legacyUpdatedAt(date: string, time: string): string {
 
 /**
  * Prüft einen Eintrag aus Speicher, Server oder Sicherungsdatei; null, wenn er unbrauchbar ist. Ein Glas Wasser braucht
- * seine Menge und hat keine Nährwerte; bei Mahlzeiten fällt eine Menge weg.
+ * seine Menge, ein Wiegen sein Gewicht (auf 0,01 kg gerundet); beide haben keine Nährwerte. Bei Mahlzeiten fallen Menge
+ * und Gewicht weg.
  */
 export function normalizeEntry(raw: unknown): DiaryEntry | null {
   if (!raw || typeof raw !== "object") return null;
@@ -125,6 +129,11 @@ export function normalizeEntry(raw: unknown): DiaryEntry | null {
     const water = readWaterAmount(e.water);
     if (water === null) return null;
     return { ...base, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 }, source, water, updatedAt };
+  }
+  if (source === "gewicht") {
+    const weight = readWeightKg(e.weight);
+    if (weight === null) return null;
+    return { ...base, nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 }, source, weight, updatedAt };
   }
   const kcal = amount(n.kcal);
   if (kcal === null) return null;
@@ -183,6 +192,36 @@ export function addGlass(state: DiaryState, id: string, date: string, time: stri
 export function undoGlass(state: DiaryState, date: string, now = new Date()): DiaryState {
   const { last } = waterOfDay(state.entries, date);
   return last ? removeEntry(state, last.id, now) : state;
+}
+
+/**
+ * Gewicht eines Tages eintragen (V5.6): Hat der Tag schon einen Wert, bekommt dieser Eintrag das neue Gewicht, die neue
+ * Uhrzeit und einen neuen Zeitpunkt (dieselbe Kennung – `id` gilt nur für einen neuen Eintrag). Weitere Werte desselben
+ * Tages (zwei Geräte ohne Verbindung) fallen mit Löschmarke weg, damit je Tag einer bleibt. Ein Gewicht außerhalb von 20
+ * bis 400 kg ändert nichts; gespeichert wird auf 0,01 kg gerundet.
+ */
+export function setWeight(state: DiaryState, id: string, date: string, time: string, kg: number, now = new Date()): DiaryState {
+  const weight = readWeightKg(kg);
+  if (weight === null) return state;
+  const { last, all } = weightOfDay(state.entries, date);
+  if (!last) return addEntry(state, weightEntry(id, date, time, weight), now);
+  const at = now.toISOString();
+  const others = new Set(all.filter((e) => e.id !== last.id).map((e) => e.id));
+  const changed = new Set([last.id, ...others]);
+  return {
+    ...state,
+    entries: state.entries
+      .filter((e) => !others.has(e.id))
+      .map((e) => (e.id === last.id ? { ...e, time, title: weightTitle(weight), weight, updatedAt: at } : e))
+      .sort(byDateTime),
+    deleted: [...state.deleted.filter((d) => !changed.has(d.id)), ...[...others].map((other) => ({ id: other, deletedAt: at }))],
+    pending: [...state.pending.filter((p) => !changed.has(p)), ...changed],
+  };
+}
+
+/** Gewicht eines Tages löschen (V5.6): alle Werte des Tages, jeweils mit Löschmarke. Ohne Gewicht an dem Tag ändert sich nichts. */
+export function removeWeight(state: DiaryState, date: string, now = new Date()): DiaryState {
+  return weightOfDay(state.entries, date).all.reduce((current, entry) => removeEntry(current, entry.id, now), state);
 }
 
 /** Neuere Fassung gewinnt; bei Gleichstand gewinnt das Löschen, sonst bleibt, was da ist. */
@@ -292,12 +331,17 @@ export function pendingUploads(state: DiaryState): { send: string[]; waiting: st
 }
 
 /**
- * Einträge, die der Server laut seiner letzten Antwort für diesen Besitzer nicht annimmt (Wasser bei einem älteren
- * Server) – für den Hinweis im Profil (V5.5 Teil 3). Vor der ersten Antwort für diesen Besitzer (erster Abgleich,
- * An- oder Abmelden) weiß die App das noch nicht: dann 0, auch wenn Gläser bis zur Antwort warten.
+ * Einträge, die der Server laut seiner letzten Antwort für diesen Besitzer nicht annimmt – für die Hinweise im Profil:
+ * Wasser bei einem älteren Server (V5.5 Teil 3), das Gewicht ohne Konto bzw. ohne Einwilligung in Fassung 2 (V5.6);
+ * `source` zählt nur Einträge dieser Quelle. Vor der ersten Antwort für diesen Besitzer (erster Abgleich, An- oder
+ * Abmelden) weiß die App das noch nicht: dann 0, auch wenn Einträge bis zur Antwort warten.
  */
-export function heldBackByServer(state: DiaryState, owner: string): number {
-  return state.sync?.owner === owner ? pendingUploads(state).waiting.length : 0;
+export function heldBackByServer(state: DiaryState, owner: string, source?: DiarySource): number {
+  if (state.sync?.owner !== owner) return 0;
+  const waiting = pendingUploads(state).waiting;
+  if (!source) return waiting.length;
+  const ofSource = new Set(state.entries.filter((e) => e.source === source).map((e) => e.id));
+  return waiting.filter((id) => ofSource.has(id)).length;
 }
 
 /**
@@ -425,7 +469,10 @@ interface DiaryMeta {
   sync: DiarySyncMark | null;
 }
 
-/** Eintrag in Kurzform (etwa halb so lang wie als Objekt); ein Glas Wasser hat am Ende seine Menge. */
+/**
+ * Eintrag in Kurzform (etwa halb so lang wie als Objekt); ein Glas Wasser hat am Ende seine Menge in ml, ein Wiegen sein
+ * Gewicht in kg (V5.6) – Mahlzeiten haben dort nichts.
+ */
 type Row = [string, string, string, string, number, number, number, number, string, string] | [string, string, string, string, number, number, number, number, string, string, number];
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -442,12 +489,15 @@ const toRow = (e: DiaryEntry): Row => {
     e.source,
     e.updatedAt ?? "",
   ];
-  return e.source === "wasser" && e.water !== undefined ? [...row, e.water] : row;
+  if (e.source === "wasser" && e.water !== undefined) return [...row, e.water];
+  if (e.source === "gewicht" && e.weight !== undefined) return [...row, e.weight];
+  return row;
 };
 const fromRow = (row: unknown): DiaryEntry | null => {
   if (!Array.isArray(row)) return null;
-  const [id, date, time, title, kcal, protein, carbs, fat, source, updatedAt, water] = row as unknown[];
-  return normalizeEntry({ id, date, time, title, nutrients: { kcal, protein, carbs, fat }, source, updatedAt, water });
+  // Das elfte Feld ist die Menge eines Glases bzw. das Gewicht – normalizeEntry nimmt, was zur Quelle passt.
+  const [id, date, time, title, kcal, protein, carbs, fat, source, updatedAt, amount] = row as unknown[];
+  return normalizeEntry({ id, date, time, title, nutrients: { kcal, protein, carbs, fat }, source, updatedAt, water: amount, weight: amount });
 };
 
 /** Alle Schlüssel mit ihrem Inhalt; Jahre ohne Einträge bekommen einen leeren Teil, damit nichts Altes stehen bleibt. */

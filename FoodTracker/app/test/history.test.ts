@@ -15,6 +15,7 @@ import {
 } from "../src/lib/history";
 import type { DiaryEntry } from "../src/lib/types";
 import { waterEntry } from "../src/lib/water";
+import { weightEntry } from "../src/lib/weight";
 
 const entry = (id: string, date: string, kcal: number, title = "Linsen-Bolognese", time = "12:30"): DiaryEntry => ({
   id,
@@ -98,8 +99,9 @@ const LABELS: CsvLabels = {
   carbs: "Kohlenhydrate (g)",
   fat: "Fett (g)",
   source: "Quelle",
-  sources: { foto: "Foto", plan: "Plan", manuell: "von Hand", wasser: "Wasser" },
+  sources: { foto: "Foto", plan: "Plan", manuell: "von Hand", wasser: "Wasser", gewicht: "Gewicht" },
   water: "Wasser (ml)",
+  weight: "Gewicht (kg)",
 };
 
 describe("Ernährungshistorie: Export und Import", () => {
@@ -109,11 +111,11 @@ describe("Ernährungshistorie: Export und Import", () => {
       { ...entry("a", "2026-11-24", 450.06, "=HYPERLINK(1)"), time: "08:00", source: "foto" as const },
     ];
     const csv = diaryCsv(entries, LABELS, true);
-    assert.ok(csv.startsWith("﻿Datum;Uhrzeit;Gericht;kcal;Eiweiß (g);Kohlenhydrate (g);Fett (g);Quelle;Wasser (ml)\r\n"));
+    assert.ok(csv.startsWith("﻿Datum;Uhrzeit;Gericht;kcal;Eiweiß (g);Kohlenhydrate (g);Fett (g);Quelle;Wasser (ml);Gewicht (kg)\r\n"));
     const lines = csv.slice(1).trimEnd().split("\r\n");
-    assert.equal(lines[1], "2026-11-24;08:00;'=HYPERLINK(1);450,1;20;50;10;Foto;", "nach Uhrzeit sortiert, Formel entschärft");
-    assert.equal(lines[2], '2026-11-24;19:00;"Pasta ""al forno""; extra";612,4;20;50;10;Plan;');
-    assert.equal(diaryCsv(entries, LABELS, false).split("\r\n")[1], "2026-11-24,08:00,'=HYPERLINK(1),450.1,20,50,10,Foto,");
+    assert.equal(lines[1], "2026-11-24;08:00;'=HYPERLINK(1);450,1;20;50;10;Foto;;", "nach Uhrzeit sortiert, Formel entschärft");
+    assert.equal(lines[2], '2026-11-24;19:00;"Pasta ""al forno""; extra";612,4;20;50;10;Plan;;');
+    assert.equal(diaryCsv(entries, LABELS, false).split("\r\n")[1], "2026-11-24,08:00,'=HYPERLINK(1),450.1,20,50,10,Foto,,");
     assert.equal(backupFileName(TODAY, "csv"), "FoodTracker-Historie-2026-11-24.csv");
   });
 
@@ -173,8 +175,8 @@ describe("Ernährungshistorie: Wasser ist keine Mahlzeit (V5.5)", () => {
   it("CSV: Gläser als eigene Zeilen mit der Menge in der Spalte „Wasser (ml)“", () => {
     const csv = diaryCsv([entry("a", "2026-11-24", 500), water("w", "2026-11-24", 330)], LABELS, true);
     const lines = csv.slice(1).trimEnd().split("\r\n");
-    assert.equal(lines[1], "2026-11-24;09:00;💧 330 ml;0;0;0;0;Wasser;330");
-    assert.equal(lines[2], "2026-11-24;12:30;Linsen-Bolognese;500;20;50;10;Plan;");
+    assert.equal(lines[1], "2026-11-24;09:00;💧 330 ml;0;0;0;0;Wasser;330;");
+    assert.equal(lines[2], "2026-11-24;12:30;Linsen-Bolognese;500;20;50;10;Plan;;");
   });
 
   it("JSON-Sicherung: Gläser kommen mit ihrer Menge zurück", () => {
@@ -220,5 +222,38 @@ describe("Ernährungshistorie: Wasser je Tag, im Durchschnitt und je Balken (V5.
     assert.equal(historySummary([water("w0", "2026-11-01"), entry("a", "2026-11-24", 1800)], "all", TODAY).from, "2026-11-01");
     const onlyWater = historySummary([water("w0", "2026-11-20")], "all", TODAY);
     assert.deepEqual([onlyWater.from, onlyWater.days.length, onlyWater.list.length, onlyWater.water.days], ["2026-11-20", 0, 1, 1]);
+  });
+});
+
+describe("Ernährungshistorie: Gewicht ist keine Mahlzeit (V5.6)", () => {
+  const weighed = (id: string, date: string, kg = 72.5): DiaryEntry => ({ ...weightEntry(id, date, "07:10", kg), updatedAt: `${date}T06:10:00.000Z` });
+
+  it("zählt das Gewicht nicht bei Kalorien, erfassten Tagen und häufigsten Gerichten", () => {
+    const entries = [entry("a", "2026-11-24", 1800), weighed("g1", "2026-11-24"), weighed("g2", "2026-11-23")];
+    const h = historySummary(entries, 7, TODAY);
+    assert.deepEqual(h.days.map((d) => d.date), ["2026-11-24"]);
+    assert.deepEqual(h.days[0]?.entries.map((e) => e.id), ["a"]);
+    assert.equal(h.avg.kcal, 1800);
+    assert.deepEqual(h.top, [["Linsen-Bolognese", 1]]);
+    assert.deepEqual(h.bars.map((b) => b.logged), [0, 0, 0, 0, 0, 0, 1]);
+    assert.deepEqual(h.list.map((d) => d.date), ["2026-11-24"], "ein Tag nur mit Gewicht ist (noch) kein Tag der Liste");
+  });
+
+  it("CSV: das Gewicht als eigene Zeile in der Spalte „Gewicht“ – in der gewählten Einheit, eine Nachkommastelle", () => {
+    const entries = [entry("a", "2026-11-24", 500), weighed("g", "2026-11-24", 72.76)];
+    const kg = diaryCsv(entries, LABELS, true).slice(1).trimEnd().split("\r\n");
+    assert.equal(kg[1], "2026-11-24;07:10;⚖️ 72.76 kg;0;0;0;0;Gewicht;;72,8");
+    assert.equal(kg[2], "2026-11-24;12:30;Linsen-Bolognese;500;20;50;10;Plan;;");
+    const lb = diaryCsv(entries, { ...LABELS, weight: "Weight (lb)" }, false, "lb").slice(1).trimEnd().split("\r\n");
+    assert.ok(lb[0]!.endsWith(",Weight (lb)"));
+    assert.equal(lb[1], "2026-11-24,07:10,⚖️ 72.76 kg,0,0,0,0,Gewicht,,160.4");
+  });
+
+  it("JSON-Sicherung: das Gewicht kommt zurück", () => {
+    const phone = addEntry(addEntry(emptyDiary(), entry("a", "2026-11-24", 500)), weighed("g", "2026-11-24", 72.76));
+    const restored = importDiaryJson(emptyDiary(), diaryJson(phone));
+    assert.ok(restored.ok);
+    assert.deepEqual(restored.state.entries, phone.entries);
+    assert.equal(restored.state.entries.find((e) => e.id === "g")?.weight, 72.76);
   });
 });
