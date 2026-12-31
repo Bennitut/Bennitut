@@ -505,7 +505,9 @@ Einträge mit ihrer Menge – `lib/water.ts`, Glasgröße und Tagesziel, keine M
 CSV; ein älterer Server, der Wasser nicht kennt, bekommt keins, es wartet auf dem Gerät; ein Glas dazu und
 „Rückgängig“ für das zuletzt eingetragene mit Löschmarke, Tagesziel in Schritten zu 250 ml, Liter im Format der Sprache;
 Wasser in der Historie je Tag, im Ø an Tagen mit Wasser und je Balken, Tage nur mit Wasser in der Liste, „Alles“ ab dem
-ersten Glas; der Hinweis auf einen älteren Server erst nach dessen Antwort für diesen Besitzer), Impressum/Datenschutz (Platzhalter erkennen, vollständige
+ersten Glas; der Hinweis auf einen älteren Server erst nach dessen Antwort für diesen Besitzer; das Gewicht als Eintrag
+in kg – `lib/weight.ts`, 20 bis 400 kg, kg oder lb ohne Rundungsfehler hin und zurück, je Tag ein Wert, keine Mahlzeit,
+eigene Spalte in der CSV, auf dem Server nur mit Konto und Einwilligung in Fassung 2), Impressum/Datenschutz (Platzhalter erkennen, vollständige
 Texte ohne Server, Teil B nur mit Server, lückenlose Nummerierung) und die Anmeldung (Sitzung im eigenen Speicher, Umzug
 vom alten Speicherort, gesperrter Schlüsselbund; Passwortlänge genau wie im Server, E-Mail-Adresse, Wartezeit nach zu
 vielen Versuchen) sowie die Einwilligung vor der KI (gilt nur für die aktuelle Fassung, Unlesbares heißt „nicht erlaubt“,
@@ -551,8 +553,9 @@ wie bei Supabase; Wiederholen bei 503, verständliche Fehler mit Hinweis, Probe 
 Umgebung, Auslieferung über `/api/images/`, Umzug mit `photos:copy` in beide Richtungen),
 die Sicherung des Tagebuchs (ebenfalls auf beiden Datenbanken: Seiten, neuere Fassung gewinnt, Grenze ohne halbe
 Änderungen, viele Einträge in Paketen, gleichzeitige Abgleiche, Übernahme ins Konto, Umzug aus `data/diary/` mit
-denselben Revisionen; Gläser Wasser nur mit ganzer Menge von 50 bis 2000 ml, jede Antwort nennt die Quellen, die der
-Server annimmt – `sources`, ältere nennen keine), der Abgleich von Einstellungen, Plan und Vorrat (`POST /api/sync`: nur mit Konto, zwei Geräte,
+denselben Revisionen; Gläser Wasser nur mit ganzer Menge von 50 bis 2000 ml, das Gewicht nur mit Konto und der
+Einwilligung in Fassung 2 und mit 20 bis 400 kg, jede Antwort nennt die Quellen, die der Server für den Besitzer
+annimmt – `sources`, ältere nennen keine), der Abgleich von Einstellungen, Plan und Vorrat (`POST /api/sync`: nur mit Konto, zwei Geräte,
 Häkchen eines abgelösten Plans verschwinden, bei gleichem Zeitpunkt gilt der Server, Prüfung von IDs und Größe,
 unbekannte Arten einer neueren App werden übergangen, Export und Löschen, Grenze pro Konto) sowie von eigenen Rezepten, Favoriten und Texten (Foto als Datei statt data-URI, die App
 bekommt den Pfad zurück, unverändertes Foto ohne neue Datei, ersetzte und gelöschte Fotos verschwinden, Kopien
@@ -1011,6 +1014,19 @@ Glas. Kennt der Server Wasser nicht (älter als die App), steht unter 💾 Siche
 diesem Gerät …“ – erst nach seiner Antwort für diesen Besitzer (`heldBackByServer` in `lib/diary.ts`). Wasser gehört zum
 Tagebuch: Datenschutzerklärung Abschnitt 2 und B5. Der Web-Rauchtest prüft die Historie mit Gläsern an drei Tagen und
 Mahlzeiten an zweien, `web:account` das Glas im zweiten Browser und den älteren Server ohne Wasser.
+
+**Gewicht im Tagebuch** (V5.6 Teil 1, `app/src/lib/weight.ts` und `lib/diary.ts`; in der App noch nicht sichtbar): Jedes
+Wiegen ist ein Eintrag im Tagebuch (`source: "gewicht"`, Gewicht in kg in `weight`, ohne Nährwerte, Titel „⚖️ 72.5 kg“
+für Sicherungsdateien und ältere Fassungen). Je Tag zählt ein Wert: `setWeight` ersetzt den Wert eines Tages (dieselbe
+Kennung, neuer Zeitpunkt) und räumt weitere Werte des Tages – zwei Geräte ohne Verbindung – mit Löschmarke weg,
+`removeWeight` löscht ihn; `weightOfDay` und `weightSeries` liefern den Wert eines Tages bzw. den Verlauf für die Kurve.
+Gespeichert wird in kg mit höchstens zwei Nachkommastellen (20 bis 400 kg), angezeigt in kg oder lb (`weightUnit` in den
+Einstellungen, mit Konto abgeglichen; Pfund als Vorgabe nur auf Geräten aus den USA, Liberia und Myanmar –
+`defaultWeightUnit`); `parseWeight` liest „72,5“ wie „72.5“, und ein Wert in lb mit einer Nachkommastelle kommt ohne
+Rundungsfehler zurück. Das Gewicht ist ein Gesundheitsdatum: Der Server nimmt es nur mit Konto und der Einwilligung in
+die Sicherung in Fassung 2 an (`diarySourcesFor` in `server/src/diary/store.ts`) und nennt es nur dann in `sources` –
+sonst bleibt es auf dem Gerät, ohne dass der Abgleich ständig neu anfängt. „Meine Daten exportieren“, die CSV (Spalte
+„Gewicht (kg)“ bzw. „(lb)“) und die JSON-Sicherung nehmen es mit; die Historie zählt es nicht als Mahlzeit.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
