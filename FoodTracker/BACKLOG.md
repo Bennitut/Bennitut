@@ -249,8 +249,10 @@ Rest folgt mit Aufgabe 23 ab 10.01.2027). **Sobald Expo SDK 59 stabil ist, geht 
 jedes Laufs `npm view expo dist-tags.latest` prüfen; am 01.01.2027 noch 58.1.5, SDK 59 ist als `next` 59.0.7 Beta).
 Seit 01.01.2027, 1 Uhr ist **V5.6 Teil 1 fertig** (Gewicht im Tagebuch: jedes Wiegen ein Eintrag in kg, je Tag ein Wert,
 kg oder lb in den Einstellungen, CSV und JSON; der Server nimmt es nur mit Konto und der Einwilligung in Fassung 2 an,
-sonst wartet es auf dem Gerät; in der App noch nicht sichtbar).
-**Jetzt** weiter mit **Vorrang 5** (V5.6 Teil 2: Eintragen und Kurve), dann Vorrang 6, danach Aufgabe 15
+sonst wartet es auf dem Gerät; in der App noch nicht sichtbar). Seit 01.01.2027, 5 Uhr ist **V5.6 Teil 2 fertig** (Karte
+„⚖️ Gewicht“ im Profil: heute oder einen Tag davor eintragen, ändern und mit Rückfrage löschen, kg oder lb; in der
+Ernährungshistorie zuletzt, die Änderung im Zeitraum, eine Kurve und je Tag das Gewicht; vorerst nur auf dem Gerät).
+**Jetzt** weiter mit **Vorrang 5** (V5.6 Teil 3: Vorschlag, Einwilligung und Datenschutz), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1858,11 +1860,38 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   oder fremde App legt kein Gewicht unter einer Geräte-Kennung ab. (4) Statt „lb je nach Region“ eine eigene Einstellung
   mit Vorgabe aus der Region des Geräts: Die Regionen der App (DE, AT, CH, International) kennen die USA nicht.
   (5) 20 bis 400 kg fängt Tippfehler wie 7,25 oder 725 statt 72,5 ab.
-- [ ] **V5.6 Teil 2: Eintragen und Kurve.** Gewicht für heute oder einen anderen Tag eintragen, ändern und löschen
+- [x] **V5.6 Teil 2: Eintragen und Kurve.** Gewicht für heute oder einen anderen Tag eintragen, ändern und löschen
   (`setWeight`, `removeWeight`) in der gewählten Einheit (`parseWeight`, `formatWeight`; Platz der Karte im Lauf
   entscheiden, z. B. im Profil bei der Ernährungshistorie); Einheit kg oder lb im Profil wählbar (`weightUnit`). Verlauf
   als Kurve in der Ernährungshistorie neben den Kalorien (`weightSeries` für den gewählten Zeitraum), das Gewicht je Tag
-  in der Liste zum Blättern. Fünf Sprachen, hell und dunkel, Kontrast, Web-Rauchtest, Screenshots.
+  in der Liste zum Blättern. Fünf Sprachen, hell und dunkel, Kontrast, Web-Rauchtest, Screenshots. – erledigt
+  01.01.2027: Karte „⚖️ Gewicht“ im Profil über der Ernährungshistorie (`components/WeightCard.tsx`): oben der Tag – heute
+  oder mit „‹“ davor, „›“ bis heute, „↩️ Zurück zu heute“ (`stepWeightDay`: nie nach heute, nicht vor 2000; nach
+  Mitternacht springt die Karte von selbst auf den neuen Tag) –, „Eingetragen: 72,4 kg“ und das Feld mit dem Wert des
+  Tages; „Speichern“ bzw. die Eingabetaste ersetzt ihn (`saveWeight` im Store, `setWeight`), ein Tippfehler meldet den
+  Bereich (20 bis 400 kg bzw. 44,1 bis 881,8 lb), unverändert speichert nichts (`weightToSave` – sonst rundete die Anzeige
+  72,45 kg auf 72,5), „🗑️ Löschen“ mit Rückfrage (`deleteWeight`), die Einheit als Chips kg und lb (`weightUnit`, mit
+  Konto abgeglichen) und der Hinweis, dass das Gewicht vorerst auf dem Gerät bleibt und in den Dateien der Sicherung
+  dabei ist. In der Ernährungshistorie gleich unter den Kalorien „⚖️ Gewicht“: zuletzt, die Änderung im Zeitraum
+  (`formatWeightChange`, mit echtem Minus), an wie vielen Tagen gewogen und die Kurve – je Balken ein Punkt mit dem Ø der
+  Tage mit Gewicht (`weightDays`, `weight` in `HistoryBar`), Achse in ganzen kg bzw. lb mit mindestens 2 kg bzw. 4 lb um
+  die Mitte der Werte (`weightAxis`), gezeichnet ohne SVG aus Punkten und gedrehten Strichen (`lib/lineChart.ts`),
+  Screenreader hören den Verlauf als Satz; in der Liste je Tag „⚖️ 72,1 kg“, auch an Tagen nur mit Gewicht (`weight` in
+  `HistoryDay`). Datenschutzerklärung Abschnitt 2: das Gewicht gehört zum Tagebuch auf dem Gerät (Stand 1. Jänner 2027;
+  B5 folgt mit Teil 3). Fünf Sprachen, 19 neue Tests (975); der Web-Rauchtest spielt Eintragen, Tippfehler, Ändern,
+  gestern, lb, unverändertes Speichern, Löschen mit Rückfrage, die Historie samt Kurve und Neuladen durch, prüft den
+  Kontrast hell und dunkel und dass die Karte bei 390 px nicht zu breit ist; Screenshots; Bundles für iOS und Android
+  grün. Nach dem Review (Unter-Agent `sonnet` mit der Rolle `react-reviewer`): unverändertes Speichern, der Tag nach
+  Mitternacht, Live-Bereiche als View (auf Android wirkt `aria-live` nur an einer View), Getipptes beim Wechsel von Tag
+  oder Einheit verwerfen, Achse um die Mitte, italienische Datumsangaben mit „in data“ statt „il/del“; dazu
+  `keyboardShouldPersistTaps="handled"` für alle Bildschirme (`Screen` in `ui.tsx`): Ein Tipp auf „Speichern“ wirkt bei
+  offener Tastatur – der Ziffernblock des iPhones hat keine Eingabetaste. Vorläufige Entscheidungen (im PR): (1) Die
+  Karte steht im Profil über der Ernährungshistorie, nicht auf „Heute“ – man wiegt sich seltener, als man trinkt, und
+  die Kurve steht dort. (2) Der Tag wird mit „‹“ und „›“ gewählt statt mit einem Kalender – geht ohne weiteres Paket in
+  Expo Go und im Browser, meist trägt man heute oder gestern ein. (3) Das Gewicht steht in der Historie gleich unter den
+  Kalorien, das Wasser darunter. (4) Keine Ziellinie und keine Farben für Zu- oder Abnahme – keine Wertung, keine
+  Diät-Versprechen. (5) Die Achse reicht mindestens 2 kg bzw. 4 lb, damit Schwankungen von Tag zu Tag nicht dramatisch
+  wirken. (6) Bis Teil 3 sagt die Karte offen, dass das Gewicht auf dem Gerät bleibt.
 - [ ] **V5.6 Teil 3: Vorschlag, Einwilligung und Datenschutz.** Sind Körperdaten eingetragen (`settings.body`), bei
   deutlicher Änderung gegenüber dem Gewicht im Fragebogen vorschlagen, das Kalorienziel neu zu berechnen (`dailyKcal`) –
   nur als Vorschlag mit Knopf, nie automatisch, keine Diät-Versprechen, Mindestkalorien wie bisher. Einwilligung in die
@@ -3264,7 +3293,15 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Gewicht im Fragebogen in lb:** Seit V5.6 Teil 1 gibt es die Einheit `weightUnit` (kg oder lb), der Fragebogen
   fragt das Körpergewicht (`settings.body.weightKg`) aber weiter nur in kg ab und das Profil zeigt es in kg. Mit lb sollte
   beides in lb erscheinen (gespeichert bleibt kg) – am besten zusammen mit V5.6 Teil 2, wo die Einheit wählbar wird.
-  (01.01.2027)
+  (01.01.2027) Nicht in Teil 2 gemacht (dort ist die Einheit in der Karte „Gewicht“ wählbar, Fragebogen und „Über dich“
+  zeigen weiter kg); passt zu Teil 3, dessen Vorschlag mit diesem Gewicht vergleicht. (01.01.2027)
+- **„1 Einträge“ in der Ernährungshistorie:** Die Liste der Tage zeigt „700 kcal · 1 Einträge“ – `profile.entries` hat
+  in allen fünf Sprachen keine Einzahl. Besser „1 Eintrag“, etwa mit `Intl.PluralRules` oder zwei Schlüsseln. Gesehen auf
+  dem Screenshot der Historie mit Gewicht. (01.01.2027)
+- **Live-Bereiche an Text wirken auf Android nicht:** `aria-live` an einem `Text` setzt React Native nur im Browser um;
+  auf Android übersetzt nur `View` es in `accessibilityLiveRegion` (`View.js`, nicht `Text.js`). Die Karte „Gewicht“ nutzt
+  deshalb Views; die Karte „Wasser“ (Menge auf „Heute“, Tagesziel im Profil) noch `Text` – TalkBack sagt dort die neue
+  Menge nicht an. (01.01.2027)
 - **Gewicht in älteren App-Fassungen:** Wie beim Wasser (Idee „Wasser in älteren App-Fassungen“) zeigt eine ältere
   Fassung der App auf einem zweiten, noch nicht aktualisierten Gerät ein Wiegen aus dem Konto als Mahlzeit „⚖️ 72.5 kg“
   mit 0 kcal; löscht man es dort, ist auch das Gewicht weg. Erst wichtig, wenn Tester:innen mehrere Geräte nutzen – dann
