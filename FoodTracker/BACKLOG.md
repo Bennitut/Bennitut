@@ -242,7 +242,11 @@ Tagebuch: jedes Glas ein Eintrag mit Menge, Glasgröße und Tagesziel in den Ein
 zurück, Glasgröße zum Aufklappen, Fortschritt zum Tagesziel; im Profil das Tagesziel in Schritten zu 250 ml mit dem
 Richtwert der DGE). Seit 27.12.2026, 9 Uhr ist **V5.5 fertig** (Teil 3: Wasser in der Ernährungshistorie – je Tag, im Ø
 an Tagen mit Wasser und mit eigenen Balken samt Tagesziel, Tage nur mit Wasser in der Liste; Hinweis im Profil, solange
-ein älterer Server Wasser nicht annimmt; Wasser in der Datenschutzerklärung, Abschnitt 2 und B5).
+ein älterer Server Wasser nicht annimmt; Wasser in der Datenschutzerklärung, Abschnitt 2 und B5). Seit 31.12.2026, 21 Uhr
+ist **Aufgabe 22 fertig** (Abhängigkeiten: in der App der Expo-Patchstand vom 16.12. – expo 58.1.4, expo-router 58.1.1,
+react-native 0.88.2 –, im Server vite 8.4.4 und hono 4.13.27; nur Fassungen, die mindestens zwei Wochen alt sind, der
+Rest folgt mit Aufgabe 23 ab 10.01.2027). **Sobald Expo SDK 59 stabil ist, geht Aufgabe 24 allem vor** (zu Beginn
+jedes Laufs `npm view expo dist-tags.latest` prüfen; am 31.12. noch 58.1.5, SDK 59 ist Beta).
 **Jetzt** weiter mit **Vorrang 5** (V5.6 Gewicht und Fortschritt), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
@@ -3165,7 +3169,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
     unbeaufsichtigt hineinkommen, ebenfalls Aufgabe 22. Checks: App-Typecheck, Lint und 476 Tests, Web-Export,
     Web-Rauchtest, Bundles für iOS und Android grün; `npx expo-doctor` meldet nur die sieben Pakete hinter dem
     neuesten Patchstand von SDK 58 (gab es schon vorher).
-- [ ] **22. Abhängigkeiten nachziehen (frühestens 30.12.2026, dann vor der obersten offenen Aufgabe):** In `app/`
+- [x] **22. Abhängigkeiten nachziehen (frühestens 30.12.2026, dann vor der obersten offenen Aufgabe):** In `app/`
   `npx expo install --fix` auf den dann neuesten Patchstand von SDK 58 (am 17.12.2026: expo 58.1.4, expo-router
   58.1.1, react-native 0.88.2, react-native-screens 4.31.0, expo-file-system 58.0.18, expo-secure-store 58.0.4,
   expo-status-bar 58.0.6) und `npx expo-doctor` ohne Fehler; danach `npm audit` – verlangt ein neues
@@ -3173,9 +3177,54 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   aber nur der Entwicklungsserver von Vite, den hier niemand startet; `vite` kommt als Peer von `vitest`, die Lösung
   brächte am 17.12.2026 vite 8.4.4 vom 15.12. und rolldown 1.5.1 vom 16.12.). Alle Checks samt `web:account`,
   `web:e2e` und Bundles. Idee „Abhängigkeiten erst nach zwei Wochen“.
+  - 31.12.2026: In `app/` der Patchstand vom 16.12.2026 – expo 58.1.4, expo-router 58.1.1, react-native 0.88.2,
+    react-native-screens 4.31.0, expo-file-system 58.0.18, expo-secure-store 58.0.4, expo-status-bar 58.0.6 – mit
+    `npx expo install expo@~58.1.4` und danach `EXPO_OFFLINE=1 npx expo install --fix` (Paketliste von expo 58.1.4
+    statt der neuesten aus dem Netz), alles mit `npm_config_before=2026-12-17T00:00:00Z` aufgelöst: Jede neue Fassung im
+    Lockfile ist mindestens zwei Wochen alt (je Paket geprüft, die jüngste ist expo 58.1.4 vom 16.12., 19:39 UTC).
+    `npx expo-doctor` gegen expo 58.1.4 (offline) 20/20; online meldet es vier Pakete vom 22.12. (expo 58.1.5,
+    expo-linking 58.0.18, expo-router 58.1.2, expo-sharing 58.0.25) – die kommen mit Aufgabe 23. `npm audit` kennt seit
+    dem 17.12. neue Lücken: `js-yaml` 4.3.3 (hoch; ESLint und `@expo/xcpretty`) und `ua-parser-js` 1.0.42 (mittel; über
+    fbjs in react-native-web) mit `npm update js-yaml ua-parser-js` behoben (genau zwei Einträge im Lockfile). Offen
+    bleiben `ws` (hoch; Metro und Expo CLI, Lösung vom 18.12.), `minimatch` und `@isaacs/nonrecursive-glob-match`
+    (mittel; ESLint, Lösung vom 25.12.), `node-forge` (hoch; Expo CLI für `expo start --https`, 1.5.0 vom 27.12.) und
+    `minimatch` in `@expo/fingerprint` (wartet weiter auf Expo) – alles Werkzeuge auf dem Laptop, nicht die App; Aufgabe
+    23. Im Server vite 8.4.4 mit rolldown 1.5.1 und hono 4.13.27 (Lücke im Lambda-Adapter, hier nicht genutzt) – `npm
+    audit` ohne Befund. npm 10.9 stürzt beim Aktualisieren von vite in den Peer-Abhängigkeiten von vitest ab („Cannot
+    read properties of null (reading 'edgesOut')“, auch ohne `--before`), deshalb hat `npx npm@12.2.3 update vite` das
+    Lockfile geschrieben; `npm ci` mit npm 10 läuft damit. Checks: App 930 und Server 780 Tests, Typecheck und Lint,
+    Web-Export und Web-Rauchtest, `web:account`, `web:e2e`, `web:google`, `web:pages` unter `/Bennitut/` (ohne
+    Server-Adresse mit Rauchtest grün; mit der Render-Adresse baut es, der Rauchtest scheitert aber an den fünf Prüfungen,
+    die ohne Server rechnen – Idee „Rauchtest für `dist-pages` mit Server-Adresse“), Bundles für iOS und Android grün.
+    Vorläufige Entscheidung (im PR): Auch der Patchstand vom 22.12. wartet zwei Wochen, obwohl die Aufgabe „den dann
+    neuesten“ nennt – derselbe Grund wie in der Idee; für Expo Go macht ein Patchstand keinen Unterschied.
+- [ ] **23. Abhängigkeiten, zweite Runde (frühestens 10.01.2027, dann vor der obersten offenen Aufgabe):** Wie Aufgabe
+  22 mit `npm_config_before=<heute minus zwei Wochen>`: in `app/` der dann neueste Patchstand von SDK 58, der zwei Wochen
+  alt ist (am 31.12.2026 waren es expo 58.1.5, expo-linking 58.0.18, expo-router 58.1.2 und expo-sharing 58.0.25 vom
+  22.12.), danach `npm update ws minimatch @isaacs/nonrecursive-glob-match node-forge` (Lösungen vom 18., 25. und
+  27.12.2026; bei node-forge folgten 1.6.0 und 1.7.0 binnen drei Tagen) und `npm audit`; `minimatch` in
+  `@expo/fingerprint` nur, wenn Expo es anhebt. Stürzt npm 10 ab, `npx npm@12.2.3` nehmen (wie in Aufgabe 22). Ist SDK
+  59 bis dahin stabil, gilt zuerst Aufgabe 24. Alle Checks wie bei Aufgabe 22.
+- [ ] **24. Expo SDK 59, sobald es stabil ist (zu Beginn jedes Laufs prüfen; dann vor allem anderen):** SDK 59 ist seit
+  09.12.2026 Beta (`expo@next`, am 31.12. 59.0.7; React Native 0.89). Wird es stabil – `npm view expo dist-tags.latest`
+  beginnt mit 59, bzw. `beta` fehlt bei 59.0.0 in https://api.expo.dev/v2/versions/latest –, gibt es im App Store bald
+  nur noch Expo Go für SDK 59; das iPhone aktualisiert es von selbst, und die App öffnet dort nicht mehr („Project is
+  incompatible with this version of Expo Go“, wie am 24.11.2026 bei SDK 58). Dann wie im Vorrang „Expo SDK 58“
+  unten: Upgrade-Leitfaden, Changelog und Breaking Changes von SDK 59 lesen, `npx expo install expo@^59.0.0`, `npx expo
+  install --fix`, `npx expo-doctor`, alle Checks samt Bundles für iOS und Android, „In 5 Minuten testen“ im PR anpassen.
+  Ausnahme von der Zwei-Wochen-Regel: Ohne Update kann Benjamin auf dem iPhone nicht testen. Während der Beta nichts
+  tun.
 
 ## Ideen und Erkenntnisse
 
+- **Rauchtest für `dist-pages` mit Server-Adresse:** Seit 18.12.2026 baut `npm run web:pages` nur mit Server-Adresse
+  (Kontaktformular im Impressum). `npm run web:smoke -- dist-pages` rechnet aber fest ohne Server und scheitert dann an
+  fünf Prüfungen (Impressum ohne „Entwurf“, „Bald verfügbar“, Profil → Server, Kontaktformular, Community unter
+  „Entdecken“); den Render-Server erreicht die Cloud ohnehin nicht. Kopf von `scripts/web-pages.cjs` und README nennen
+  den Befehl trotzdem als „Rauchtest wie auf GitHub Pages“. Besser: Der Rauchtest erkennt die Adresse im Build und
+  beantwortet Anfragen dorthin mit einem Nachbau (wie `web:account` beim älteren Server), sonst die fünf Prüfungen mit
+  Hinweis überspringen. Bis dahin prüft die Nachtschicht `npm run web:pages -- --entwurf` ohne Adresse samt Rauchtest
+  (so am 31.12.2026 bei Aufgabe 22). (31.12.2026)
 - **Diagramme der Historie für Screenreader:** Die Balken für Kalorien und Wasser (`GoalBars` im Profil) sind für
   Screenreader leer; die Werte stehen nur in den Zeilen darüber und in der Liste der Tage. Ein Label mit einer kurzen
   Zusammenfassung (z. B. höchster Balken und wie viele über dem Ziel liegen) wäre besser, als die Legende zu wiederholen.
@@ -3619,12 +3668,15 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   Ab etwa 13.12. (zwei Wochen alt) mit `npm audit fix` bzw. dem nächsten Expo-Update anheben und alle Checks laufen
   lassen; der Server meldet nichts. (05.12.2026) Erledigt 17.12.2026: `cross-spawn` 7.1.2 und `minimatch` 11.0.13 für
   ESLint (Aufgabe 21); `minimatch` in `@expo/fingerprint` wartet auf Expo (Aufgabe 22).
-- **Abhängigkeiten erst nach zwei Wochen:** Am 17.12.2026 meldet `npm audit` im Server `vite` 8.3.4 als kritisch (der
+- ✅ **Abhängigkeiten erst nach zwei Wochen:** Am 17.12.2026 meldet `npm audit` im Server `vite` 8.3.4 als kritisch (der
   Entwicklungsserver von Vite ist übers Netz angreifbar; hier läuft er nicht, `vite` kommt nur als Peer von `vitest`
   mit), und `npx expo-doctor` in `app/` findet sieben Pakete hinter dem neuesten Patchstand von SDK 58. Die Lösungen
   sind ein bis zwei Tage alt (vite 8.4.4, rolldown 1.5.1, expo 58.1.4, expo-router 58.1.1); wie bei `cross-spawn`
   erst nach etwa zwei Wochen übernehmen, damit eine fehlerhafte oder kompromittierte Fassung nicht unbeaufsichtigt
-  hineinkommt – Aufgabe 22, frühestens 30.12.2026. (17.12.2026)
+  hineinkommt – Aufgabe 22, frühestens 30.12.2026. (17.12.2026) Erledigt 31.12.2026: alle sieben Pakete und vite 8.4.4
+  mit rolldown 1.5.1 übernommen, aufgelöst mit `npm_config_before=2026-12-17T00:00:00Z` – so kommt keine Fassung
+  hinein, die jünger als zwei Wochen ist, auch keine indirekte (Aufgabe 22). Was seitdem erschienen ist, folgt mit
+  Aufgabe 23 ab 10.01.2027.
 - ✅ **Englische App-Texte mischen Schreibweisen:** `src/i18n/en.ts` hat „favourite“ und „favorite“, „catalogue“ und
   „catalog“ nebeneinander. Die Store-Texte nehmen amerikanisches Englisch (Eintrag „English (U.S.)“); die App bei
   Gelegenheit auf eine Schreibweise bringen. (05.12.2026) Erledigt 08.12.2026: alle App-Texte amerikanisch (favorite, catalog, analyze, recognize, canceled), ein Test findet britische Schreibweisen (Aufgabe 12). Rezepte und Zutaten auf Englisch sind noch britisch – eigener Punkt „Katalog auf Englisch britisch“.
