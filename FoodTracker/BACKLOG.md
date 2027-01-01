@@ -256,8 +256,12 @@ Seit 01.01.2027, 9 Uhr ist **V5.6 Teil 3a fertig** (Einwilligung in die Sicherun
 wer Fassung 1 zugestimmt hatte, wird einmal neu gefragt, bis dahin pausiert die Sicherung; mit Konto und Ja geht das
 Gewicht ins Konto, die Karte „⚖️ Gewicht“ sagt, wo es liegt; Datenschutzerklärung B5). Seit 01.01.2027, 13 Uhr ist
 **V5.6 fertig** (Teil 3b: weicht das Gewicht deutlich vom Fragebogen ab, schlägt die Karte „⚖️ Gewicht“ das neu berechnete
-Kalorienziel vor – nur mit Knopf, danach „Rückgängig“; „Nein, danke“ merkt sich nur das Gerät).
-**Jetzt** weiter mit **Vorrang 5** (V5.7 Erinnerungen, dann V5.8 Haushalt teilen), dann Vorrang 6, danach Aufgabe 15
+Kalorienziel vor – nur mit Knopf, danach „Rückgängig“; „Nein, danke“ merkt sich nur das Gerät). Seit 01.01.2027, 17 Uhr
+ist **V5.7 Teil 1 fertig** (Logik für Erinnerungen: was die App für heute und die sechs Tage danach plant – Mahlzeiten mit
+dem Gericht aus dem Plan, Einkaufen, Vorrat, der nur noch bis morgen hält, und Wasser –, alles standardmäßig aus, nur auf
+diesem Gerät; in der App noch nicht sichtbar).
+**Jetzt** weiter mit **Vorrang 5** (V5.7 Teil 2 – Einschalten im Profil und Planen –, dann Teil 3, dann V5.8 Haushalt
+teilen), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1968,6 +1972,46 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   „nur in der App“): Mahlzeiten abhaken (Uhrzeiten je Mahlzeit), Einkaufen (Wochentag und Uhrzeit), Vorrat läuft
   morgen ab, Wasser (optional). Alles standardmäßig aus, im Profil einzeln einschaltbar, Erlaubnis erst beim Einschalten
   erfragen.
+  In drei Teilen (aufgeteilt am 01.01.2027, unten): erst die Logik, dann Einschalten im Profil und Planen beim
+  Betriebssystem, zuletzt das Tippen auf die Benachrichtigung, Datenschutz und Feinschliff. Geprüft in der Expo-Doku zu
+  SDK 58 (01.01.2027): `expo-notifications` (empfohlen ~58.1.12) plant lokale Benachrichtigungen auch in Expo Go auf
+  iPhone und Android; Push von außen geht in Expo Go auf Android seit SDK 53 nicht (brauchen wir nicht). Nur Android und
+  iOS, nicht im Browser. Android 13 fragt erst nach der Erlaubnis, wenn es einen Kanal gibt (`setNotificationChannelAsync`
+  vorher); auf die Minute genau bräuchte Android `SCHEDULE_EXACT_ALARM` – ohne kommt eine Erinnerung vielleicht ein paar
+  Minuten später, das reicht. iOS behält nur die nächsten 64 geplanten Benachrichtigungen einer App.
+- [x] **V5.7 Teil 1: Logik in `lib/reminders.ts`.** Einstellungen (alles aus), was die App für die nächsten Tage plant,
+  Texte der Benachrichtigungen in fünf Sprachen; in der App noch nicht sichtbar. – erledigt 01.01.2027: `ReminderSettings`
+  mit dem Standard „alles aus“ und Uhrzeiten, die beim Einschalten schon passen (Frühstück 8:00, Mittagessen 12:30,
+  Abendessen 18:30, Einkaufen Samstag 10:00, Vorrat 18:00 am Vortag, Wasser 9–19 Uhr alle 2 Stunden; Abstände 2, 3 oder 4
+  Stunden); `readReminders` nimmt für Unlesbares je Angabe den Standard. Im Store als `reminders` mit `setReminders`, nur
+  auf diesem Gerät (kein Abgleich). `plannedReminders` plant heute und die sechs Tage danach, nur was nach der laufenden
+  Minute kommt, nach Zeitpunkt geordnet und höchstens 60 (iOS behält 64, der Rest bleibt z. B. für Timer): Mahlzeiten mit
+  dem Gericht aus dem Plan („Linsen-Bolognese – schon gegessen? Auf „Heute“ hakst du es ab.“, Reste als „Reste von …“),
+  nichts für Gegessenes und Entferntes; ohne Gericht an dem Platz bzw. ohne Plan die Bitte ums Eintragen, außer in den
+  zwei Stunden davor steht schon eine Mahlzeit im Tagebuch. Wasser zu den Uhrzeiten von–bis, nicht mehr nach dem
+  Tagesziel und nicht, wenn in der Stunde davor ein Glas dazukam. Vorrat am Vortag seines letzten Tages (Einkauf plus
+  Haltbarkeit – der Tag, an dem der Vorrat „heute verbrauchen“ zeigt) mit bis zu drei Namen („Joghurt, Milch und 2
+  weitere halten nur noch bis morgen.“). Einkaufen am gewählten Wochentag. Feste Kennungen
+  (`ft-reminder-meal-2027-01-02-lunch`) zum Abgleich mit dem Geplanten, je Erinnerung der Bildschirm für den Tipp (`/`,
+  `/shopping`, `/pantry`). Texte in fünf Sprachen, 20 neue Tests (1036), Server unverändert (784). Vorläufige
+  Entscheidungen (im PR): (1) Einzelne Termine für die nächsten sieben Tage statt täglich wiederkehrender – so nennt die
+  Erinnerung das Gericht, fällt für Gegessenes weg und hört nach dem Tagesziel auf; dafür pausieren die Erinnerungen, wenn
+  man die App eine Woche nicht öffnet (das sagt die Karte in Teil 2). (2) Die Einstellungen gelten nur für dieses Gerät.
+  (3) Wasser höchstens alle 2 Stunden. (4) Einkaufen ohne Zahl der offenen Einträge – welche Woche der Liste gemeint ist,
+  hängt vom Einkaufstag ab; der Text stimmt immer. (5) Ohne geplantes Gericht bittet die Erinnerung ums Eintragen.
+- [ ] **V5.7 Teil 2: Einschalten im Profil und Planen beim Betriebssystem.** `npx expo install expo-notifications` (in
+  `app.config.js` das Plugin mit `enableRemoteNotifications: false`, nur lokale), Karte „🔔 Erinnerungen“ im Profil: je
+  Erinnerung ein Schalter und ihre Uhrzeiten (je Mahlzeit, Einkaufen mit Wochentag, Vorrat am Vortag, Wasser von–bis mit
+  Abstand), Erlaubnis erst beim ersten Einschalten (Android: vorher den Kanal anlegen); abgelehnt → Hinweis mit
+  „Einstellungen öffnen“, der Schalter bleibt aus; im Browser ehrlich „Erinnerungen gibt es nur in der App auf dem Handy“.
+  Planen: `plannedReminders` mit dem Geplanten vergleichen (Kennung, Zeitpunkt, Text) und nur Geändertes absagen bzw.
+  neu planen (`DATE`-Auslöser), beim Start, wenn die App wieder nach vorn kommt und wenn sich Plan, Gegessenes, Vorrat,
+  Tagebuch, Sprache oder Einstellungen ändern (entprellt). Ein Satz in der Karte: Die App plant jeweils für die nächsten
+  Tage, eine Woche nicht geöffnet, pausieren die Erinnerungen. Fünf Sprachen, hell und dunkel, Web-Rauchtest.
+- [ ] **V5.7 Teil 3: Tippen, Datenschutz und Feinschliff.** Ein Tipp auf die Benachrichtigung öffnet „Heute“, die
+  Einkaufsliste bzw. den Vorrat (auch wenn die App geschlossen war); Datenschutzerklärung Abschnitt 2 (Erinnerungen plant
+  das Gerät, nichts geht an einen Server oder Push-Dienst); README; Screenshots; dann prüfen, ob der Kochmodus zum
+  Timer-Ende eine Benachrichtigung planen kann (Idee „Kochmodus: Timer bei gesperrtem Handy“).
 - [ ] **V5.8 Haushalt teilen.** Mehrere Konten teilen Plan, Einkaufsliste und Vorrat (Tagebuch, Gewicht und
   Essgewohnheiten bleiben persönlich). Einladen per Link oder Code (Ablauf nach z. B. 7 Tagen, einmal verwendbar),
   Mitglieder sehen und entfernen, Haushalt verlassen; beim Beitreten fragen, ob die eigenen Planungsdaten übernommen oder
@@ -3352,6 +3396,13 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Vorrat: „noch ca. 1 Tage“:** Hält eine Zutat nur noch einen Tag, zeigt der Vorrat „noch ca. 1 Tage“ (ebenso „about 1
+  days left“, „encore env. 1 jours“ …): `pantry.daysLeft` hat keine Einzahl. Ein eigener Text für einen Tag in fünf
+  Sprachen wie bei `leftovers.soonDay`. Gesehen bei V5.7 Teil 1. (01.01.2027)
+- **Erinnerungen: „＋ 1 Glas“ direkt in der Benachrichtigung:** Die Erinnerung ans Wasser könnte einen Knopf haben, der ein
+  Glas einträgt, ohne die App zu öffnen (`setNotificationCategoryAsync`). Ob das in Expo Go ohne geöffnete App einträgt
+  (Hintergrund-Aufgabe), vorher in der Doku prüfen; sonst öffnet der Knopf die App und trägt dort ein. Gesehen bei V5.7
+  Teil 1. (01.01.2027)
 - **Sicherung ohne Gewicht:** Seit V5.6 Teil 3a gibt es eine Einwilligung für das ganze Tagebuch (Fassung 2 mit Wasser
   und Gewicht). Wer das Gewicht nicht auf dem Server haben will, kann nur „Nein“ sagen – dann ist die ganze Sicherung aus.
   Falls Tester:innen das wollen: ein Schalter „Gewicht mitsichern“ (eigene Art oder Fassung der Einwilligung), an den sich
