@@ -27,7 +27,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Einkaufsliste** | Je Woche des Plans, nach Bereichen (Gemüse, Obst, Milchprodukte & Eier …) in der Reihenfolge des eigenen Ladens: „🏪 Reihenfolge im Laden“ verschiebt die Bereiche mit Pfeilen nach oben und unten, die Liste folgt gleich – gespeichert und mit Konto auf allen Geräten gleich; „Standardreihenfolge“ (frisch zuerst, Vorratsschrank zuletzt) fragt vorher nach. Mehrere Läden mit eigener Reihenfolge: je Laden ein Chip über der Liste, „＋ Laden“ mit Namen, Umbenennen und Löschen mit Rückfrage (der letzte bleibt); der gewählte Laden gilt mit Konto auf allen Geräten. Abgehaktes rutscht in seinem Bereich nach unten, ein ganz abgehakter Bereich ans Ende – oben steht immer, was noch fehlt. |
 | **Lieferdienst** | Vorbereitet, aber noch ohne echten Anbieter (dafür braucht es einen Partnervertrag): „Liefern lassen“ unter der Einkaufsliste erscheint nur, wenn der Server einen Anbieter nennt. Zum Testen gibt es den Demo-Lieferdienst mit `DELIVERY_DEMO=1` in `server/.env` – er bestellt die Einkaufsliste mit einem Tipp nur zum Schein, die „gelieferte“ Ware landet im Vorrat. |
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
-| **Gewicht** | Karte „⚖️ Gewicht“ unter 👤 Profil: für heute oder mit „‹“ einen Tag davor eintragen, ändern und mit Rückfrage löschen – ein Wert je Tag, kg oder lb (gilt mit Konto auf allen Geräten). In der Ernährungshistorie zuletzt, die Änderung im Zeitraum und eine Kurve (ein Punkt je Tag, Woche oder Monat), in der Liste das Gewicht je Tag. Auf den Server geht es nur mit Konto und dem Ja zur Sicherung (Einwilligung in Fassung 2); die Karte sagt, wo es liegt. In den Dateien der Sicherung ist es immer dabei. |
+| **Gewicht** | Karte „⚖️ Gewicht“ unter 👤 Profil: für heute oder mit „‹“ einen Tag davor eintragen, ändern und mit Rückfrage löschen – ein Wert je Tag, kg oder lb (gilt mit Konto auf allen Geräten). In der Ernährungshistorie zuletzt, die Änderung im Zeitraum und eine Kurve (ein Punkt je Tag, Woche oder Monat), in der Liste das Gewicht je Tag. Auf den Server geht es nur mit Konto und dem Ja zur Sicherung (Einwilligung in Fassung 2); die Karte sagt, wo es liegt. In den Dateien der Sicherung ist es immer dabei. Weicht das Gewicht deutlich vom Fragebogen ab, schlägt die Karte vor, das Kalorienziel neu zu berechnen – nur mit Knopf, nie automatisch. |
 | **Wasser** | Karte „💧 Wasser“ auf „Heute“: Ein Tipp gibt ein Glas dazu, „↩️ Rückgängig“ nimmt das zuletzt eingetragene von heute zurück, der Balken zeigt den Weg zum Tagesziel („1,25 von 2 l“). Die Glasgröße (200 ml bis 1 l, Standard 250 ml) klappt in der Karte auf, das Tagesziel (0,5 bis 6 l in Schritten zu 250 ml, Standard 2 l) steht unter 👤 Profil → 💧 Wasser mit dem Richtwert der DGE; beides gilt mit Konto auf allen Geräten. Jedes Glas ist ein Eintrag im Tagebuch – für immer gespeichert und mit der Sicherung des Tagebuchs gesichert. In der Ernährungshistorie stehen das Wasser je Tag, der Durchschnitt an Tagen mit Wasser und eigene Balken mit dem Tagesziel; kennt ein älterer Server Wasser noch nicht, bleiben die Gläser auf dem Gerät, und das Profil sagt es. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
 | **Darstellung** | Hell, dunkel oder wie das Gerät (Standard), unter 👤 Profil → 🌓 Darstellung. „Automatisch“ folgt dem iPhone, Android-Handy oder Browser und wechselt mit, sobald es sich umstellt; „Hell“ und „Dunkel“ gelten unabhängig davon – am Handy auch für Tastatur und Systemdialoge, im Browser auch für die Farbe der Browserleiste. Mit Konto gilt die Wahl auf allen eigenen Geräten. Schrift erreicht in beiden Farbschemata mindestens 4,5 : 1 Kontrast (WCAG AA). |
@@ -511,7 +511,8 @@ in kg – `lib/weight.ts`, 20 bis 400 kg, kg oder lb ohne Rundungsfehler hin und
 eigene Spalte in der CSV, auf dem Server nur mit Konto und Einwilligung in Fassung 2; Gewicht in der Historie je Tag, je
 Balken als Ø der Tage mit Gewicht, erster und letzter Wert im Zeitraum, Tage nur mit Gewicht in der Liste; Achse der Kurve
 in ganzen kg bzw. lb mit mindestens 2 kg bzw. 4 lb, Änderung mit Vorzeichen, Tag zum Eintragen nie nach heute; Punkte und
-Striche der Kurve – `lib/lineChart.ts`), Impressum/Datenschutz (Platzhalter erkennen, vollständige
+Striche der Kurve – `lib/lineChart.ts`; der Vorschlag fürs Kalorienziel mit dem Ø der Woche, 2 kg bzw. 3 %, höchstens zwei
+Wochen altem Wiegen, gleichem Ziel und Mindestkalorien, Annehmen in ganzen kg und „Nein, danke“ – `lib/profile.ts`), Impressum/Datenschutz (Platzhalter erkennen, vollständige
 Texte ohne Server, Teil B nur mit Server, lückenlose Nummerierung) und die Anmeldung (Sitzung im eigenen Speicher, Umzug
 vom alten Speicherort, gesperrter Schlüsselbund; Passwortlänge genau wie im Server, E-Mail-Adresse, Wartezeit nach zu
 vielen Versuchen) sowie die Einwilligung vor der KI (gilt nur für die aktuelle Fassung, Unlesbares heißt „nicht erlaubt“,
@@ -1066,6 +1067,22 @@ Datenschutzerklärung B5: das Gewicht als Gesundheitsdatum, auf dem Server nur m
 und dass FoodTracker bei einem geänderten Text neu fragt. `web:account` prüft das Gewicht ohne Konto (bleibt auf dem
 Gerät, keine Anfragen in Schleife), mit Konto (im Konto und im frischen Browser) und ein Konto mit Fassung 1 (neue Frage,
 bis dahin kein Abgleich, danach Mahlzeit und Gewicht im Konto).
+
+**Vorschlag fürs Kalorienziel** (V5.6 Teil 3b, `app/src/lib/profile.ts`, in `components/WeightCard.tsx`): Sind im
+Fragebogen Körperdaten eingetragen (`settings.body`) und weicht das Gewicht zurzeit deutlich davon ab, steht in der Karte
+„⚖️ Gewicht“ „💡 Kalorienziel neu berechnen?“ mit dem Ziel, das dieselbe Rechnung wie im Fragebogen ergibt (`dailyKcal`,
+nie unter 1200 kcal). Gewicht zurzeit ist der Ø der Tage mit Gewicht in der Woche bis zum letzten Wiegen (`recentWeight`),
+damit eine einzelne Schwankung nichts auslöst; war das letzte Wiegen vor mehr als zwei Wochen, gibt es keinen Vorschlag.
+„Deutlich“ heißt mindestens 2 kg und mindestens 3 % des Gewichts im Fragebogen, und das neue Ziel ist ein anderes als das,
+das gerade gilt (`kcalSuggestion`). Nur der Knopf „Auf … kcal anpassen“ ändert etwas: Er schreibt das Gewicht in ganzen kg
+in den Fragebogen und das neue Ziel in die Einstellungen (`acceptKcalSuggestion`; mit Konto auf allen Geräten), danach
+eine Zeile mit „↩️ Rückgängig“. „Heute“ rechnet gleich mit dem neuen Ziel; ein bestehender Plan erst ab dem nächsten
+„Neu planen“ – das sagt die Karte, sobald es einen Plan gibt. „Nein, danke“ merkt sich beide Gewichte
+(`dismissKcalSuggestion`, im Store `kcalDismissal`) nur auf diesem Gerät, weil es das Gewicht aus dem Tagebuch enthält,
+das nur mit Konto und der Einwilligung in die Sicherung auf den Server geht; ein neuer Vorschlag kommt erst, wenn sich
+das Gewicht im Fragebogen geändert hat oder das Gewicht zurzeit noch einmal deutlich vom Wert beim Ablehnen abweicht.
+Die Gewichte stehen in kg oder lb wie in der Karte. Datenschutzerklärung Abschnitt 2 nennt das „Nein, danke“ als Angabe
+auf dem Gerät. Der Web-Rauchtest spielt Vorschlag, „Nein, danke“, Neuladen, Plan, lb, Annehmen und „Rückgängig“ durch.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
