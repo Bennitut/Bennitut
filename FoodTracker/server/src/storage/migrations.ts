@@ -251,6 +251,35 @@ export const MIGRATIONS: readonly Migration[] = [
     // Server beim ersten Zählen einmal aus dem Bildspeicher.
     up: ["CREATE TABLE image_sizes (image_key TEXT PRIMARY KEY, bytes INTEGER NOT NULL)"],
   },
+  {
+    version: 11,
+    name: "Haushalte: Mitglieder und Einladungen",
+    // Haushalt teilen (Backlog V5.8, household/store.ts): Ein Konto ist höchstens in einem Haushalt (user_id ist der
+    // Schlüssel der Mitgliedschaft), Rolle „owner“ (Verwaltung) oder „member“. Einladungen nur mit der SHA-256-Prüfsumme
+    // des Codes, 7 Tage gültig; eine benutzte bzw. zurückgezogene Einladung löscht der Server. Mitgliedschaften gehen mit
+    // dem Konto, Einladungen mit dem Haushalt.
+    up: [
+      `CREATE TABLE households (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE TABLE household_members (
+        user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+        household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+        role TEXT NOT NULL,
+        joined_at TEXT NOT NULL
+      )`,
+      "CREATE INDEX household_members_by_household ON household_members (household_id)",
+      `CREATE TABLE household_invites (
+        id TEXT PRIMARY KEY,
+        household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+        code_hash TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+      )`,
+      "CREATE INDEX household_invites_by_household ON household_invites (household_id)",
+    ],
+  },
 ];
 
 /** Die Datenbank wurde schon von einer neueren Server-Fassung umgebaut – lieber nicht starten als Daten verderben. */
