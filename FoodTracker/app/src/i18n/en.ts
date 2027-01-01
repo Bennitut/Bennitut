@@ -1175,7 +1175,7 @@ export const en: Dictionary = {
     intro: "Notifications on this phone – everything is off until you turn it on here. These settings apply to this device only.",
     webOnly: "Reminders are only available in the app on your phone.",
     meals: "Check off meals",
-    mealsHint: "With the dish from your plan – not for meals you've eaten. Without a plan, it asks you to log your meal.",
+    mealsHint: "With the dish from your plan, not for meals you've already eaten. Without a plan, the reminder asks you to log your meal.",
     shoppingName: "Shopping",
     shoppingHint: "Once a week on your shopping day.",
     pantryName: "Pantry",
