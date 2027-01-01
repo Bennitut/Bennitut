@@ -5,7 +5,10 @@
 //                                     # spielt durch: Sicherung des Tagebuchs ohne Konto erst nach „Ja, sichern“
 //                                     # (Frage auf „Heute“, „Nein“ löscht eine ältere Sicherung, „Sicherung
 //                                     # ausschalten“ widerruft und löscht, bleibt nach dem Neuladen aus, älterer
-//                                     # Server ohne Einwilligungen);
+//                                     # Server ohne Einwilligungen); ein Gewicht ohne Konto bleibt auf dem Gerät (Hinweis
+//                                     # in der Karte und unter 💾 Sicherung, keine Anfragen in Schleife); wer Fassung 1
+//                                     # der Einwilligung zugestimmt hatte, wird einmal neu gefragt (Sicherung pausiert
+//                                     # bis dahin), nach dem Ja geht das wartende Gewicht ins Konto (V5.6 Teil 3);
 //                                     # „Bewertung zurücknehmen“ für Rezept und Foto (älterer Server ohne Knopf,
 //                                     # fremde Sterne bleiben); ohne Konto kein öffentliches Foto und kein Teilen
 //                                     # (Hinweis und „Anmelden oder registrieren“, nichts an den Server; der Server
@@ -431,7 +434,7 @@ async function main() {
       };
       const switchOn = async (what) => {
         await bpButton("☁️ Automatische Sicherung einschalten").click();
-        await bpSee("Was du isst, kann etwas über deine Gesundheit verraten", `Frage beim Einschalten (${what})`);
+        await bpSee("Was du isst und wiegst, kann etwas über deine Gesundheit verraten", `Frage beim Einschalten (${what})`);
         await bpButton("☁️ Ja, sichern").click();
         await backupUntil(() => recordsOf(dbFile, owner) === 1, `Tagebuch nach „Ja, sichern“ nicht gesichert (${what})`);
         await bpSee("Automatisch auf dem Server gesichert", `Sicherung nach dem Einschalten (${what})`);
@@ -454,7 +457,17 @@ async function main() {
       if (recordsOf(dbFile, owner) !== 0 || (await consentOf()) !== null) failures.push("„Abbrechen“ hat etwas auf dem Server gespeichert");
       await switchOn("Profil");
       const given = await consentOf();
-      if (given?.action !== "given" || given?.version !== 1) failures.push(`Einwilligung nicht auf dem Server: ${JSON.stringify(given)}`);
+      if (given?.action !== "given" || given?.version !== 2) failures.push(`Einwilligung nicht auf dem Server: ${JSON.stringify(given)}`);
+
+      // Gewicht ohne Konto (V5.6 Teil 3): Es bleibt auf dem Gerät, auch bei eingeschalteter Sicherung – der Server nimmt es
+      // nur mit Konto an. Karte und 💾 Sicherung sagen es, und der Abgleich fängt seinetwegen nicht immer wieder an.
+      await bp.getByRole("textbox", { name: "Gewicht in kg", exact: true }).fill("71,8");
+      await bpButton("Speichern").click();
+      await bpSee("Eingetragen: 71,8 kg", "Gewicht ohne Konto eingetragen");
+      await bpSee("Auf dem Server sichert FoodTracker es nur mit Konto", "Hinweis in der Karte „Gewicht“ ohne Konto");
+      await bpSee("Dein Gewicht sichert FoodTracker nur mit Konto", "Hinweis unter 💾 Sicherung ohne Konto");
+      await noSyncs("Gewicht ohne Konto");
+      if (recordsOf(dbFile, owner) !== 1) failures.push(`Gewicht ohne Konto auf dem Server: ${recordsOf(dbFile, owner)} Einträge statt 1`);
 
       // Wer bisher automatisch sicherte (gespeichert wie vor V0.2), wird gefragt; die Sicherung bleibt bis zur Antwort,
       // „Nein“ löscht sie auf dem Server. Danach kommt die Frage nicht wieder, und nichts geht mehr hoch.
@@ -511,7 +524,98 @@ async function main() {
       if (recordsOf(dbFile, owner) !== 0) failures.push("Älterer Server: Sicherung nach dem Ausschalten noch da");
       await backupContext.unroute(`${API}/api/consents**`);
       await backupContext.close();
-      step("Sicherung des Tagebuchs ohne Konto erst nach „Ja, sichern“: Frage auf „Heute“, „Nein“ löscht eine ältere Sicherung, ausschalten widerruft und löscht, älterer Server ohne Einwilligungen");
+      step("Sicherung des Tagebuchs ohne Konto erst nach „Ja, sichern“: Frage auf „Heute“, „Nein“ löscht eine ältere Sicherung, ausschalten widerruft und löscht, älterer Server ohne Einwilligungen; ein Gewicht ohne Konto bleibt auf dem Gerät");
+    }
+
+    // Fassung 2 der Einwilligung (V5.6 Teil 3): Wer Fassung 1 zugestimmt hatte – auf dem Gerät und im Konto –, wird einmal
+    // neu gefragt; bis zur Antwort pausiert die Sicherung (kein Abgleich, Hinweis im Profil). Nach „Ja, sichern“ gilt
+    // Fassung 2 im Konto, und Mahlzeit und Gewicht, die auf dem Gerät gewartet haben, gehen ins Konto.
+    {
+      const renewer = await (
+        await fetch(`${API}/api/auth/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: "fassung1@example.org", password: "Passwort aus Fassung 1", name: "Fassung 1" }),
+        })
+      ).json();
+      const renewerAuth = { Authorization: `Bearer ${renewer.token}` };
+      await fetch(`${API}/api/consents/diary`, { method: "PUT", headers: { "Content-Type": "application/json", ...renewerAuth }, body: JSON.stringify({ version: 1 }) });
+      const renewContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+      const rp = await renewContext.newPage();
+      rp.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Fassung 1): ${e.message}`));
+      await rp.addInitScript((seed) => {
+        if (localStorage.getItem("foodtracker/state/v2")) return;
+        const d = new Date();
+        const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        localStorage.setItem(
+          "foodtracker/state/v2",
+          JSON.stringify({
+            deviceId: "e2e-fassung-1",
+            claimedFor: seed.user.id,
+            settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1 },
+            diaryBackup: { on: true, version: 1, at: "2026-12-20T10:00:00.000Z", owner: `user:${seed.user.id}` },
+          }),
+        );
+        localStorage.setItem("foodtracker.session.v1", JSON.stringify({ token: seed.token, user: seed.user }));
+        // Zeilen wie in lib/diary.ts: ID, Tag, Uhrzeit, Titel, kcal, Eiweiß, KH, Fett, Quelle, geändert, beim Gewicht kg.
+        const rows = [
+          ["e2e-fassung-mahlzeit", day, "08:00", "Porridge", 380, 12, 60, 9, "manuell", `${day}T07:00:00.000Z`],
+          ["e2e-fassung-gewicht", day, "07:00", "⚖️ 72.4 kg", 0, 0, 0, 0, "gewicht", `${day}T06:00:00.000Z`, 72.4],
+        ];
+        localStorage.setItem(`foodtracker/diary/v1/${day.slice(0, 4)}`, JSON.stringify(rows));
+        localStorage.setItem("foodtracker/diary/v1", JSON.stringify({ version: 1, years: [day.slice(0, 4)], deleted: [], pending: rows.map((r) => r[0]), sync: null }));
+      }, renewer);
+      let renewSyncs = 0;
+      rp.on("request", (r) => r.url().includes("/api/diary/sync") && renewSyncs++);
+      const rpSee = async (text, what) => {
+        try {
+          await rp.getByText(text, { exact: false }).first().waitFor({ timeout: 15_000 });
+        } catch {
+          throw new Error(`${what}: „${text}“ nicht gefunden`);
+        }
+      };
+      await rp.goto(`${site}/`, { waitUntil: "networkidle" });
+      await rpSee("Tagebuch auf dem Server sichern?", "Frage nach der Sicherung mit Fassung 1");
+      await rpSee("Der Text hat sich geändert: Er nennt jetzt auch getrunkenes Wasser", "Hinweis auf den geänderten Text");
+      await rpSee("„Nein, nur auf diesem Gerät“ schaltet sie aus, dann löscht der Server sie", "Was „Nein“ bei der neuen Frage bewirkt");
+      // Für den Tagesbericht (WEB_SMOKE_SCREENS): die neue Frage auf „Heute“, nach dem Ja die Karte „Gewicht“ mit Konto.
+      const renewScreens = process.env.WEB_SMOKE_SCREENS;
+      if (renewScreens) {
+        await rp.getByText("Tagebuch auf dem Server sichern?", { exact: true }).scrollIntoViewIfNeeded();
+        await rp.screenshot({ path: path.join(renewScreens, "54-sicherung-neue-frage-hell.jpg"), type: "jpeg", quality: 75 });
+      }
+      await rp.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await rpSee("Die Sicherung pausiert: Der Text dazu hat sich geändert", "Profil: Sicherung pausiert");
+      await rpSee("Dein Gewicht bleibt auf diesem Gerät, bis du der automatischen Sicherung zustimmst", "Karte „Gewicht“ vor dem Ja");
+      // Im Profil gibt es bis zur Antwort kein „Sicherung ausschalten“ – die Frage bietet deshalb auch dort „Nein“ an.
+      await rp.getByRole("button", { name: "☁️ Automatische Sicherung einschalten", exact: true }).click();
+      await rpSee("Der Text hat sich geändert", "Hinweis auf den geänderten Text im Profil");
+      if ((await rp.getByRole("button", { name: "Nein, nur auf diesem Gerät", exact: true }).count()) !== 1) failures.push("Fassung 1: im Profil kein „Nein, nur auf diesem Gerät“");
+      await rp.getByRole("button", { name: "Abbrechen", exact: true }).click();
+      if (renewSyncs !== 0) failures.push(`Fassung 1: ${renewSyncs} Abgleich(e) des Tagebuchs vor der neuen Antwort`);
+      await rp.goto(`${site}/`, { waitUntil: "networkidle" });
+      await rp.getByRole("button", { name: "☁️ Ja, sichern", exact: true }).click();
+      await rp.getByText("Tagebuch auf dem Server sichern?", { exact: true }).waitFor({ state: "detached", timeout: 10_000 });
+      let renewed = [];
+      for (let i = 0; i < 60; i++) {
+        renewed = (await diaryOf(renewerAuth)).map((r) => (r.entry?.source === "gewicht" ? `gewicht=${r.entry.weight}` : `${r.entry?.source}=${r.entry?.title}`)).sort();
+        if (renewed.length === 2) break;
+        await rp.waitForTimeout(250);
+      }
+      if (JSON.stringify(renewed) !== JSON.stringify(["gewicht=72.4", "manuell=Porridge"])) failures.push(`Fassung 2: im Konto ${JSON.stringify(renewed)} statt Mahlzeit und Gewicht`);
+      const renewedConsent = (await (await fetch(`${API}/api/consents`, { headers: renewerAuth })).json()).consents?.diary;
+      if (renewedConsent?.action !== "given" || renewedConsent?.version !== 2) failures.push(`Fassung 2 nicht im Konto: ${JSON.stringify(renewedConsent)}`);
+      await rp.goto(`${site}/profile`, { waitUntil: "networkidle" });
+      await rpSee("Dein Gewicht wird mit deinem Konto gesichert", "Karte „Gewicht“ nach dem Ja");
+      if (renewScreens) {
+        await rp.emulateMedia({ colorScheme: "dark" });
+        await rp.getByText("Dein Gewicht wird mit deinem Konto gesichert", { exact: false }).first().scrollIntoViewIfNeeded();
+        await rp.waitForTimeout(400);
+        await rp.screenshot({ path: path.join(renewScreens, "55-gewicht-konto-dunkel.jpg"), type: "jpeg", quality: 75 });
+        await rp.emulateMedia({ colorScheme: "light" });
+      }
+      await renewContext.close();
+      step("Fassung 1 der Einwilligung: einmal neu gefragt (was neu ist, was „Nein“ bewirkt – auch im Profil mit „Nein“), bis zur Antwort kein Abgleich und „pausiert“ im Profil; nach dem Ja Fassung 2 im Konto, Mahlzeit und das wartende Gewicht im Konto");
     }
 
     // „Bewertung zurücknehmen“ (Backlog V0.1 Teil 2b, Benjamins Antwort 3): Sterne für das Rezept und für das Foto aus
@@ -959,6 +1063,23 @@ async function main() {
     if (JSON.stringify(firstGlass) !== "[250]") failures.push(`Glas Wasser nicht im Konto: ${JSON.stringify(firstGlass)}`);
     else step("Wasser: ein Glas auf „Heute“ geht mit der Sicherung des Tagebuchs samt Menge ins Konto");
 
+    // Gewicht (V5.6 Teil 3): Mit Konto und dem Ja zur Sicherung in Fassung 2 (oben) geht es ins Konto – die Karte sagt es –
+    // und kommt unten im frischen Browser an.
+    const weightsOf = async () =>
+      (await diaryOf({ Authorization: `Bearer ${await currentToken()}` })).filter((r) => r.entry?.source === "gewicht").map((r) => r.entry.weight);
+    await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
+    await page.getByRole("textbox", { name: "Gewicht in kg", exact: true }).fill("72,4");
+    await button("Speichern").click();
+    await see("Eingetragen: 72,4 kg", "Gewicht mit Konto eingetragen");
+    await see("Dein Gewicht wird mit deinem Konto gesichert", "Karte „Gewicht“ mit Konto");
+    let accountWeights = [];
+    for (let i = 0; i < 60 && JSON.stringify(accountWeights) !== "[72.4]"; i++) {
+      await page.waitForTimeout(250);
+      accountWeights = await weightsOf();
+    }
+    if (JSON.stringify(accountWeights) !== "[72.4]") failures.push(`Gewicht nicht im Konto: ${JSON.stringify(accountWeights)}`);
+    else step("Gewicht mit Konto: im Profil eingetragen, geht mit der Sicherung des Tagebuchs ins Konto, die Karte sagt es");
+
     // Frischer Browser ohne gespeicherte Daten: Im Plan der Hinweis „Anmelden“, danach sind Plan, Häkchen und Vorrat da.
     const freshContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
     const other = await freshContext.newPage();
@@ -1004,6 +1125,14 @@ async function main() {
       step("Wasser im zweiten Browser: das Glas aus dem ersten auf „Heute“ (0,25 von 2 l) und in der Ernährungshistorie");
     } catch {
       failures.push("Das Glas Wasser aus dem ersten Browser fehlt im zweiten („Heute“ bzw. Historie)");
+    }
+    // Das Gewicht aus dem ersten Browser (V5.6 Teil 3): in der Karte für heute und in der Liste der Ernährungshistorie.
+    try {
+      await other.getByText("Eingetragen: 72,4 kg", { exact: true }).waitFor({ timeout: 15_000 });
+      await other.getByText("⚖️ 72,4 kg", { exact: true }).first().waitFor({ timeout: 15_000 });
+      step("Gewicht im zweiten Browser: der Wert aus dem ersten in der Karte „Gewicht“ und in der Ernährungshistorie");
+    } catch {
+      failures.push("Das Gewicht aus dem ersten Browser fehlt im zweiten (Karte bzw. Historie)");
     }
 
     // Aufgabe 13: Wünsche im Plan und Anzeigename kommen vom anderen Gerät auch in Felder, die gerade offen sind. Im
@@ -2008,8 +2137,9 @@ async function main() {
           body: JSON.stringify({ email: "wechsel@example.org", password: "Passwort zum Wechseln", name: "Wechsel" }),
         })
       ).json();
-      // Das Konto hat der Sicherung schon zugestimmt (z. B. auf einem anderen Gerät) – dann sichert die App ohne Frage.
-      await fetch(`${API}/api/consents/diary`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${switcher.token}` }, body: JSON.stringify({ version: 1 }) });
+      // Das Konto hat der Sicherung schon zugestimmt (z. B. auf einem anderen Gerät, in der Fassung, die die App jetzt
+      // zeigt) – dann sichert die App ohne Frage.
+      await fetch(`${API}/api/consents/diary`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${switcher.token}` }, body: JSON.stringify({ version: 2 }) });
       const serverContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
       const sp = await serverContext.newPage();
       sp.on("pageerror", (e) => failures.push(`JavaScript-Fehler (Server wechseln): ${e.message}`));
