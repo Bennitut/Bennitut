@@ -283,8 +283,12 @@ im Profil: je Erinnerung ein Schalter mit Uhrzeit, die Erlaubnis erst beim erste
 öffnen“; die App plant über `expo-notifications` nur Geändertes – beim Start, bei der Rückkehr in die App und nach jeder
 Änderung; im Browser „nur in der App auf dem Handy“). Seit 02.01.2027, 1 Uhr ist **V5.7 fertig** (Teil 3: ein Tipp auf
 die Erinnerung öffnet „Heute“, die Einkaufsliste bzw. den Vorrat, auch wenn die App dafür erst startet; Rezept-Editor,
-Import und Fragebogen bleiben dabei offen; Abschnitt 2 der Datenschutzerklärung nennt die Erinnerungen).
-**Jetzt** weiter mit **Vorrang 5** (V5.8 Haushalt teilen), dann Vorrang 6, danach Aufgabe 15
+Import und Fragebogen bleiben dabei offen; Abschnitt 2 der Datenschutzerklärung nennt die Erinnerungen). Seit
+02.01.2027, 5 Uhr ist **V5.8 Teil 1 fertig** (Server: Haushalt anlegen, per Code einladen – 7 Tage gültig, einmal
+verwendbar –, beitreten, Mitglieder entfernen, Verwaltung übergeben, verlassen; nur mit Einwilligung in den Abgleich; in
+der App noch nicht sichtbar).
+**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 2: Plan, Einkaufsliste und Vorrat über den Haushalt im Server), dann
+Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“) und die übrigen nummerierten Aufgaben, **ganz zum Schluss
 Vorrang 7** (Sicherheit, Benjamins Wunsch vom 01.01.2027, direkt unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
@@ -2097,6 +2101,53 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   verloren gehen). Server: Tabellen und Migration, Rechte je Mitglied, Grenzen aus Aufgabe 19 je Haushalt, Datenexport und
   Kontolöschung berücksichtigen, Datenschutzerklärung ergänzen. Mit Tests und `web:e2e` mit zwei Konten. Passt zu V4.3:
   Gäste zählen nur für einen Tag, ein Haushalt dauerhaft (`settings.people` kann dann aus der Mitgliederzahl kommen).
+  In fünf Teilen (aufgeteilt am 02.01.2027, unten): erst die Mitgliedschaft im Server, dann das Teilen im Abgleich des
+  Servers, dann der Haushalt im Profil der App, dann der Abgleich der App über den Haushalt, zuletzt der Ende-zu-Ende-Test
+  mit zwei Konten und Feinschliff.
+- [x] **V5.8 Teil 1: Server – Haushalt, Einladungen und Mitglieder.** Tabellen und Migration; anlegen, per Code einladen
+  (7 Tage, einmal verwendbar), beitreten, Mitglieder sehen und entfernen, Verwaltung übergeben, verlassen; Rechte je
+  Mitglied, Grenzen, Kontolöschung, Widerruf und Datenexport – noch ohne geteilte Daten. – erledigt 02.01.2027:
+  `src/household/store.ts` mit Migration 11 (`households`; `household_members` mit dem Konto als Schlüssel, also höchstens
+  ein Haushalt je Konto; `household_invites` nur mit der SHA-256-Prüfsumme des Codes). Verwaltung („owner“) und Mitglieder
+  („member“): Alle sehen Anzeigename, Rolle und seit wann die anderen dabei sind (keine E-Mail-Adressen) und können gehen;
+  nur die Verwaltung lädt ein, sieht und zieht offene Einladungen zurück, entfernt Mitglieder und übergibt die
+  Verwaltung. Codes mit 10 Zeichen ohne I, O, 0 und 1 („ABCDE-FGHJK“, rund 50 Bit Zufall), 7 Tage gültig, einmal
+  verwendbar, höchstens 5 offen und 10 Mitglieder je Haushalt; scheitert das Beitreten (schon in einem Haushalt, voll),
+  gilt der Code weiter. Geht die Verwaltung, übernimmt, wer am längsten dabei ist; geht das letzte Mitglied, ist der
+  Haushalt samt Einladungen weg. Schnittstelle `GET` und `POST /api/household`, `POST /api/household/invites`, `DELETE
+  /api/household/invites/:id`, `POST /api/household/join` (`{ code, mode }` mit `bring` oder `replace`, wirkt ab Teil 2),
+  `DELETE` und `PATCH /api/household/members/:id`, `POST /api/household/leave`; `/api/health` nennt die Grenzen.
+  Anlegen und Beitreten nur mit Einwilligung in den Abgleich, auch wenn ein Widerruf mitten hineinfällt; Widerruf und
+  „Konto löschen“ nehmen das Konto aus dem Haushalt, der Datenexport nennt die eigene Mitgliedschaft; falsche Codes bremst
+  der Server je Konto (10 in 15 Minuten) und je Adresse. 45 neue Server-Tests (829, SQLite und pg-mem), App unverändert
+  (1064); README. Nach dem Review (Unter-Agent `sonnet` mit der Rolle `security-reviewer`): Entfernen zieht alle offenen
+  Einladungen zurück, ein Widerruf mitten im Beitreten bzw. Anlegen lässt niemanden ohne Einwilligung im Haushalt,
+  „Konto löschen“ verlässt den Haushalt erst nach dem Löschen der Einwilligungen. Vorläufige Entscheidungen (im PR): (1)
+  Nur die Verwaltung lädt ein und entfernt – eine Person behält den Überblick und kann die Verwaltung übergeben. (2)
+  Höchstens 10 Mitglieder und 5 offene Einladungen je Haushalt. (3) Den Code gibt es nur einmal (der Server kennt nur die
+  Prüfsumme); ist er verloren, einfach neu einladen. (4) Entfernen zieht alle offenen Einladungen zurück, auch die für
+  andere – die bekommen eine neue. (5) Ein Haushalt nur mit Einwilligung in den Abgleich; ein Widerruf heißt, den Haushalt
+  zu verlassen. (6) Der Datenexport nennt die eigene Mitgliedschaft und die Zahl der Mitglieder, nicht die anderen Konten.
+- [ ] **V5.8 Teil 2: Server – Plan, Einkaufsliste und Vorrat über den Haushalt.** `POST /api/sync` legt für Mitglieder die
+  Arten `plan` (mit den Häkchen der Einkaufsliste), `pantry` und `extras` unter `household:<ID>` ab, die übrigen bleiben
+  beim Konto (auch der Verlauf vergangener Plan-Tage: jedes Gerät trägt die Tage des gemeinsamen Plans wie bisher selbst
+  ein); die Antwort nennt je Art den Besitzer, damit die App merkt, wenn er wechselt. Beim Anlegen kommen die Daten des
+  Kontos in den Haushalt, beim Beitreten je nach `mode` dazu (die neuere Fassung gewinnt) oder gar nicht; wer geht bzw.
+  entfernt wird, bekommt eine Kopie des Stands ins Konto; das letzte Mitglied löscht die Daten des Haushalts. Austritt und
+  Entfernen wirken sofort (die nächste Anfrage landet wieder beim Konto). Grenzen je Haushalt statt je Konto, Datenexport
+  (der gemeinsame Stand als eigener Abschnitt), Tests.
+- [ ] **V5.8 Teil 3: App – Haushalt im Profil.** Karte „🏠 Haushalt“ (nur mit Konto und einem Server, der Haushalte
+  kennt): anlegen, Einladung mit Code und Link zum Teilen, beitreten mit Code oder Link samt Frage „mitnehmen oder
+  ersetzen“, Mitglieder sehen, entfernen und Verwaltung übergeben mit Rückfrage, verlassen; vorher die Einwilligung in den
+  Abgleich. Fünf Sprachen, hell und dunkel, Datenschutzerklärung (wer was sieht, was beim Gehen bleibt), Web-Rauchtest.
+- [ ] **V5.8 Teil 4: App – Abgleich über den Haushalt.** Die App gleicht Plan, Einkaufsliste und Vorrat mit dem Besitzer ab,
+  den der Server nennt; wechselt er (beitreten, gehen, entfernt), gleicht sie diese Arten von vorn ab – bei „ersetzen“
+  ohne die eigenen Daten. Eigene und importierte Rezepte, die der gemeinsame Plan nutzt, reisen im Plan mit (wie die
+  KI-Rezepte), damit alle sie sehen. Gleichzeitiges Abhaken auf zwei Handys geht nicht verloren; dazu die Idee
+  „„Zusätzlich“: auf zwei Geräten gleichzeitig ergänzt“ lösen.
+- [ ] **V5.8 Teil 5: Zwei Konten Ende zu Ende und Feinschliff.** `web:e2e` mit zwei Konten (einladen, beitreten,
+  gleichzeitig abhaken, entfernen, gehen); Personen im Plan aus der Zahl der Mitglieder vorschlagen (`settings.people`,
+  V4.3); README, Screenshots.
 
 ## Vorrang 6: Genauere Nährwerte für Fitness und Ernährung (Benjamins Wunsch vom 11.12.2026, 11:36 Uhr, im Chat)
 
@@ -4474,7 +4525,9 @@ behobene Lücke bekommt einen Test, der vorher rot war. Review mit dem ECC-Agent
   Tagebuch: zwei Geräte gleichzeitig abgleichen lassen – gleichzeitige Abgleiche desselben Kontos sollen nacheinander
   laufen (Zeilensperre in `sync_revisions`; pg-mem kennt keine Sperren). Seit 9.2 Teil 3 dazu: ein Rezept teilen,
   favorisieren, ein Foto hochladen und bewerten, Konto löschen (Fremdschlüssel von Favoriten und Sternen; `COUNT` und
-  `SUM` kommen bei Postgres als Text und werden mit `Number()` gelesen). (27.11.2026)
+  `SUM` kommen bei Postgres als Text und werden mit `Number()` gelesen). Seit V5.8 Teil 1 dazu: zwei Konten gleichzeitig
+  mit dem letzten Platz bzw. demselben Code beitreten lassen – nur eines darf hinein (Sperre der Zeile in `households`).
+  (27.11.2026)
 - **Fotogrenze bei Postgres nicht ganz streng:** Höchstens 40 Fotos pro Rezept und 5 pro Gerät bzw. Konto und Rezept –
   bei SQLite genau, bei Postgres können zwei gleichzeitige Uploads die Grenze um eins überschreiten (Zählen und Eintragen
   in einer Transaktion, aber ohne Sperre). Harmlos; bei Bedarf mit einer Sperre je Rezept lösen. (27.11.2026)
