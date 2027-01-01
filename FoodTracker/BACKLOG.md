@@ -2038,7 +2038,8 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   hell und dunkel; Bundles für iOS und Android grün; README. Nach dem Review (Unter-Agent `sonnet` mit der Rolle
   `react-reviewer`): Hinweis beim getippten Schalter statt oben in der Karte, neue Prüfung auch nach dem Ablehnen, Ansage
   für VoiceOver, Android meldet eine nie gestellte Frage nicht mehr als „abgelehnt“, Ausschalten sagt auch nach schnellem
-  Beenden der App ab, gerade Fälliges bleibt stehen; der Tipp auf die Benachrichtigung bleibt Teil 3. Vorläufige
+  Beenden der App ab, gerade Fälliges bleibt stehen; der Tipp auf die Benachrichtigung bleibt Teil 3. Danach die Texte
+  auf Deutsch und Englisch geprüft (Skill `unslop`): „die Erinnerung“ statt eines unklaren „sie“. Vorläufige
   Entscheidungen (im PR): (1) Schalter als Chips wie im übrigen Profil, kein neuer Baustein. (2) Uhrzeiten mit „－“/„＋“ in
   Viertelstunden (Wasser in Stunden) statt eines Uhrzeit-Wählers – ohne neues Paket und gut mit dem Screenreader. (3)
   Android-Kanal mit Wichtigkeit „Standard“ (mit Ton in der Leiste, ohne Einblenden über anderen Apps); ohne genaue Wecker
