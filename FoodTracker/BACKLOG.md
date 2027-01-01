@@ -36,6 +36,19 @@ MCP-Server einrichten, keine Rückfragen im Lauf, deutsche Commit-Messages, nich
 Namen, nur was in diesem Lauf wirklich lief bzw. gelesen wurde, auch Skills anderer Plugins; sonst `Modelle-ECC: keine`.
 Daraus baut `reports/checkliste.cjs` die erste Seite des 4-Stunden-Berichts (Test: `node --test reports/checkliste.test.cjs`).
 Dieselbe Zeile steht in der Abschlusszusammenfassung.
+**Nur noch ein Bericht am Tag (Benjamins Wunsch vom 01.01.2027, gegen 22:40 Uhr, im Chat):** Der „FoodTracker
+4-Stunden-Bericht“ heißt jetzt „FoodTracker Tagesbericht“ und kommt einmal täglich gegen 22 Uhr. Wo hier oder in den
+Anweisungen der Nachtschicht „4-Stunden-Bericht“ steht, ist er gemeint. Die Nachtschicht schickt Benjamin selbst nichts mehr:
+keine PDF, kein SendUserFile, keine Push-Benachrichtigung; sie arbeitet und hält BACKLOG.md und den PR aktuell. Das Widget
+„Pantry Mate Status“ liest diese Datei alle 30 Minuten: Checkboxen `- [ ] **V5.6 …**` und „erledigt TT.MM.JJJJ“ deshalb im
+bisherigen Format lassen und nach jedem fertigen Teilschritt pushen.
+**Benjamins Antworten vom 01.01.2027 (gegen 22:40 Uhr, im Chat per Auswahlmenü):** (1) Erste Einnahme: **Premium-Abo**.
+(2) Zielgruppen: Fitness, Familien, Studierende, vegetarisch/vegan; Werbung startet mit **Studierenden mit kleinem Budget**.
+(3) Testteam: Er sucht noch Leute. (4) Store-Gebühren erst ab etwa **20 aktiven Nutzern**. (5) Bekannt machen über TikTok und
+Instagram Reels, YouTube Shorts, Reddit und Foren, Google-Suche mit Rezeptseiten; veröffentlichen nur er selbst. (6) Nur im
+Premium: **KI-Funktionen** sowie **detaillierte Nährwerte und Verlauf**; die genaue Grenze und der Preis sind noch offen,
+deshalb vorerst nichts sperren und keine Zahlung einbauen. (7) Wird das Nutzungslimit knapp, gehen **neue Funktionen** vor:
+Die Reihenfolge Vorrang 5, Vorrang 6, Aufgaben, Vorrang 7 bleibt.
 Die Nachtschicht läuft seit 27.12.2026 alle 4 Stunden (Benjamins Entscheidung); PR #3 ist am 27.12.2026 gemergt, die
 Adresse des Render-Servers steht seitdem als Vorgabe im Pages-Workflow (Variable `FOODTRACKER_API_URL` nicht mehr nötig).
 
@@ -277,7 +290,7 @@ die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (En
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
 bis neue Katalogrezepte dazukommen (Idee „Videos: zweiter Durchgang für die Lücken“).
-Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
+Den Tagesbericht macht seit 01.01.2027 nicht mehr die Nachtschicht (siehe oben). Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
 Sprache), „Impressum & Datenschutz in App und Web-Version“, Impressum Variante B, die Rezeptfotos (Antwort 2) und das
@@ -2677,13 +2690,12 @@ Vorrang 1.
   in Vorrang 1 („Danach“). – erledigt 04.12.2026: Formular in App und Web-Version, Nachrichten per E-Mail oder im
   Admin-Bereich (Einzelheiten bei Vorrang 1, „Danach“); die Frage nach der Telefonnummer unter „Offene Fragen“.
 
-## Daueraufgabe: Tagesbericht als PDF (Benjamins Wunsch vom 23.11.2026)
+## Daueraufgabe: Tagesbericht als PDF (Benjamins Wunsch vom 23.11.2026) – beendet 01.01.2027
 
-Jeden Tag einmal, nach der obersten Aufgabe des Laufs (vorher direkt nach dem Setup): Fehlt
-`reports/<Vortag>.pdf` (Datum des Vortags in Japan-Zeit, `JJJJ-MM-TT`) oder wurde sie noch am Vortag selbst
-committet (vorläufiger Stand), und gab es am Vortag Commits auf `claude/nightly`, dann
-`node FoodTracker/reports/make-report.cjs <Vortag>` ausführen, die PDF committen und pushen, im PR unter
-„Tagesberichte“ verlinken und Benjamin mit SendUserFile schicken (in der Benachrichtigung kurz erwähnen).
+Entfällt für die Nachtschicht (Benjamins Wunsch vom 01.01.2027: nur ein Bericht am Tag, gegen 22 Uhr): kein
+`make-report.cjs` mehr ausführen, keine PDF und keine Screenshots für den Tagesbericht committen, nichts verschicken. Den
+Bericht erstellt allein die geplante Aufgabe „FoodTracker Tagesbericht“, samt eigenen Screenshots. Steht in einer Aufgabe noch
+„Screenshots für den Tagesbericht“, ist das hinfällig; die übrigen Prüfungen bleiben. Die alten PDFs bleiben liegen.
 
 ## Daueraufgabe: Videos je Sprache (8.3, Teil 3, Benjamins Wunsch vom 24.11.2026)
 
