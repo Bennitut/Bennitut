@@ -29,7 +29,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
 | **Gewicht** | Karte „⚖️ Gewicht“ unter 👤 Profil: für heute oder mit „‹“ einen Tag davor eintragen, ändern und mit Rückfrage löschen – ein Wert je Tag, kg oder lb (gilt mit Konto auf allen Geräten). In der Ernährungshistorie zuletzt, die Änderung im Zeitraum und eine Kurve (ein Punkt je Tag, Woche oder Monat), in der Liste das Gewicht je Tag. Auf den Server geht es nur mit Konto und dem Ja zur Sicherung (Einwilligung in Fassung 2); die Karte sagt, wo es liegt. In den Dateien der Sicherung ist es immer dabei. Weicht das Gewicht deutlich vom Fragebogen ab, schlägt die Karte vor, das Kalorienziel neu zu berechnen – nur mit Knopf, nie automatisch. |
 | **Wasser** | Karte „💧 Wasser“ auf „Heute“: Ein Tipp gibt ein Glas dazu, „↩️ Rückgängig“ nimmt das zuletzt eingetragene von heute zurück, der Balken zeigt den Weg zum Tagesziel („1,25 von 2 l“). Die Glasgröße (200 ml bis 1 l, Standard 250 ml) klappt in der Karte auf, das Tagesziel (0,5 bis 6 l in Schritten zu 250 ml, Standard 2 l) steht unter 👤 Profil → 💧 Wasser mit dem Richtwert der DGE; beides gilt mit Konto auf allen Geräten. Jedes Glas ist ein Eintrag im Tagebuch – für immer gespeichert und mit der Sicherung des Tagebuchs gesichert. In der Ernährungshistorie stehen das Wasser je Tag, der Durchschnitt an Tagen mit Wasser und eigene Balken mit dem Tagesziel; kennt ein älterer Server Wasser noch nicht, bleiben die Gläser auf dem Gerät, und das Profil sagt es. |
-| **Erinnerungen** | Karte „🔔 Erinnerungen“ unter 👤 Profil, nur in der App auf dem Handy (auch in Expo Go): ans Abhaken jeder Mahlzeit mit dem Gericht aus dem Plan, ans Einkaufen am Einkaufstag, an Vorrat, der nur noch bis morgen hält, und ans Wassertrinken bis zum Tagesziel – jede einzeln mit Uhrzeit, alles standardmäßig aus. Die Erlaubnis fragt das Betriebssystem erst beim ersten Einschalten. Gilt nur für dieses Gerät; nichts geht an einen Server oder Push-Dienst. |
+| **Erinnerungen** | Karte „🔔 Erinnerungen“ unter 👤 Profil, nur in der App auf dem Handy (auch in Expo Go): ans Abhaken jeder Mahlzeit mit dem Gericht aus dem Plan, ans Einkaufen am Einkaufstag, an Vorrat, der nur noch bis morgen hält, und ans Wassertrinken bis zum Tagesziel – jede einzeln mit Uhrzeit, alles standardmäßig aus. Die Erlaubnis fragt das Betriebssystem erst beim ersten Einschalten. Ein Tipp auf die Erinnerung öffnet „Heute“, die Einkaufsliste bzw. den Vorrat. Gilt nur für dieses Gerät; nichts geht an einen Server oder Push-Dienst. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
 | **Darstellung** | Hell, dunkel oder wie das Gerät (Standard), unter 👤 Profil → 🌓 Darstellung. „Automatisch“ folgt dem iPhone, Android-Handy oder Browser und wechselt mit, sobald es sich umstellt; „Hell“ und „Dunkel“ gelten unabhängig davon – am Handy auch für Tastatur und Systemdialoge, im Browser auch für die Farbe der Browserleiste. Mit Konto gilt die Wahl auf allen eigenen Geräten. Schrift erreicht in beiden Farbschemata mindestens 4,5 : 1 Kontrast (WCAG AA). |
 | **Kontakt** | Unter 👤 Profil → ✉️ Kontakt (auch unter „Impressum & Datenschutz“): Thema, Nachricht, freiwillig Name und Antwortadresse. Mit Server per E-Mail an den Betreiber bzw. in den Admin-Bereich („Nachrichten“), ohne Server über die eigene E-Mail-App. Einzelheiten unter „Kontaktformular“. |
@@ -520,7 +520,8 @@ Tagesziel und nicht gleich nach einem Glas, Vorrat am Vortag mit bis zu drei Nam
 und fünf Sprachen; das Planen beim Betriebssystem – `lib/reminderSchedule.ts`: nur Geändertes über Kennung und
 Fingerabdruck, neu nach einem Wechsel der Zeitzone, gerade Fälliges bleibt bis zu einer Stunde stehen, andere
 Benachrichtigungen unberührt, Schalter und Uhrzeiten in Viertelstunden, Wasser von–bis in Stunden, Wochentage und
-Uhrzeiten in der Sprache), Impressum/Datenschutz (Platzhalter erkennen, vollständige
+Uhrzeiten in der Sprache; der Tipp auf eine Erinnerung öffnet nur „Heute“, Einkaufsliste oder Vorrat, nur für den Tipp
+selbst und unsere Kennungen, denselben Tipp nur einmal), Impressum/Datenschutz (Platzhalter erkennen, vollständige
 Texte ohne Server, Teil B nur mit Server, lückenlose Nummerierung) und die Anmeldung (Sitzung im eigenen Speicher, Umzug
 vom alten Speicherort, gesperrter Schlüsselbund; Passwortlänge genau wie im Server, E-Mail-Adresse, Wartezeit nach zu
 vielen Versuchen) sowie die Einwilligung vor der KI (gilt nur für die aktuelle Fassung, Unlesbares heißt „nicht erlaubt“,
@@ -1116,7 +1117,14 @@ abgesagt bzw. mit dem Auslöser `DATE` neu geplant. Wer nie etwas einschaltet, l
 jedem Start, dass Push dort nicht geht); ob noch etwas geplant sein könnte, merkt sich das Gerät unter
 `foodtracker/reminders/v1`, damit Ausschalten auch nach einem Neustart absagt. Die Karte zeigt, was als Nächstes kommt,
 und sagt: Die App plant jeweils für sieben Tage; eine Woche nicht geöffnet, pausieren die Erinnerungen. Ein Tipp auf die
-Benachrichtigung und die Datenschutzerklärung folgen mit Teil 3.
+Benachrichtigung (Teil 3, `useReminderTaps`) öffnet „Heute“ (Mahlzeiten und Wasser), die Einkaufsliste bzw. den Vorrat –
+auch, wenn die App dafür erst startet (`getLastNotificationResponse`, danach vergessen). `router.dismissTo` schließt, was
+darüber offen ist (Rezept, Kochmodus, Profil, auch ein Fenster wie der Fragebogen), und wechselt den Tab; geändert wird
+nichts. `reminderTapTarget` nimmt nur den Tipp selbst (keine anderen Aktionen), nur Kennungen `ft-reminder-…` und nur
+eines der drei Ziele aus den Daten der Benachrichtigung; denselben Tipp öffnet `reminderTapHandler` nur einmal. Die
+Tipps beobachtet die App nur, solange Erinnerungen an sind oder beim Start noch welche geplant sein konnten. Die
+Datenschutzerklärung nennt die Erinnerungen in Abschnitt 2 (Einstellungen nur auf dem Gerät, geplant beim
+Betriebssystem, kein Server und kein Push-Dienst, je nach Handy auf dem Sperrbildschirm sichtbar).
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
