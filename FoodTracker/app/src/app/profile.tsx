@@ -7,6 +7,7 @@ import { DiaryConsentQuestion } from "../components/DiaryConsent";
 import { DirectoryListing } from "../components/DirectoryListing";
 import { legalDraftState } from "../components/Legal";
 import { PhotoQuotaHint } from "../components/PhotoSpace";
+import { ReminderCard } from "../components/ReminderCard";
 import { StorageWarning } from "../components/StorageWarning";
 import { SyncConsentCard, SyncConsentQuestion } from "../components/SyncConsent";
 import { Badge, Button, Card, Chip, ChipRow, Field, Muted, NutrientRow, Screen, ShowMore, SyncedInput, useAppTheme } from "../components/ui";
@@ -451,6 +452,8 @@ export default function ProfileScreen() {
       <WaterGoalCard />
       {/* Gewicht (V5.6 Teil 2): eintragen, ändern und löschen, kg oder lb; die Kurve steht in der Ernährungshistorie. */}
       <WeightCard />
+      {/* Erinnerungen (V5.7 Teil 2): einzeln einschalten, nur auf diesem Gerät; im Browser der Hinweis „nur in der App“. */}
+      <ReminderCard />
 
       <Card title={t("profile.history")} icon="📈" tint={colors.accentTint}>
         {/* Standard „Alles“; welchen Zeitraum man zuletzt gewählt hat, merkt sich das Gerät (V4.1). */}

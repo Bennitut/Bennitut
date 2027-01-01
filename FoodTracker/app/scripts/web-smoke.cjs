@@ -3518,6 +3518,50 @@ async function main() {
     failures.push(`Kalorienziel: ${e.message.split("\n")[0]}`);
   }
 
+  // Erinnerungen im Browser (V5.7 Teil 2): Die Karte „Erinnerungen“ im Profil sagt ehrlich „nur in der App auf dem Handy“
+  // – ohne Schalter und ohne Uhrzeiten, auch wenn im Speicher eine Erinnerung eingeschaltet ist (etwa aus einer Sicherung
+  // des Handys). Kein Fehler in der Konsole; Kontrast hell und dunkel; mit WEB_SMOKE_SCREENS ein Screenshot.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("smoke/remindersSeeded")) return;
+      localStorage.setItem("smoke/remindersSeeded", "1");
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({
+          deviceId: "smoke-device-reminders",
+          settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1 },
+          reminders: { meals: { lunch: { on: true, time: "12:30" } }, water: { on: true, from: "09:00", to: "19:00", everyHours: 2 } },
+        }),
+      );
+    });
+    const p = await ctx.newPage();
+    watch(p, "Erinnerungen");
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    const note = p.getByText("Erinnerungen gibt es nur in der App auf dem Handy.", { exact: true });
+    await note.waitFor({ timeout: 10_000 });
+    await p.getByText("Erinnerungen", { exact: true }).first().waitFor({ timeout: 5_000 });
+    for (const name of ["Erinnerung: Mittagessen", "Erinnerung: Wasser", "Mittagessen: 15 Minuten später"]) {
+      if (await p.getByRole("button", { name, exact: true }).count()) throw new Error(`Im Browser steht „${name}“`);
+    }
+    if (await p.getByText(/^Als Nächstes:/).count()) throw new Error("Im Browser steht „Als Nächstes: …“");
+    await note.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    for (const scheme of ["dark", "light"]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Erinnerungen im Browser ${scheme}: Kontrast ${low}`);
+    }
+    if (screens) await p.screenshot({ path: path.join(screens, "58-erinnerungen-browser.jpg"), type: "jpeg", quality: 75 });
+    const stored = await p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").reminders);
+    if (stored?.meals?.lunch?.on !== true || stored?.water?.on !== true) throw new Error(`Einstellungen im Speicher verändert: ${JSON.stringify(stored)}`);
+    await ctx.close();
+    console.log("Erinnerungen im Browser: Karte im Profil mit „nur in der App auf dem Handy“, ohne Schalter, Uhrzeiten und „Als Nächstes“, Einstellungen im Speicher unverändert; Kontrast hell und dunkel.");
+  } catch (e) {
+    failures.push(`Erinnerungen im Browser: ${e.message.split("\n")[0]}`);
+  }
+
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“
   // bzw. blenden das Eingabefeld aus, statt „Keine Verbindung zum Server.“ zu melden.
   try {
