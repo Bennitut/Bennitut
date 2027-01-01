@@ -7,6 +7,7 @@ import {
   afterConsentRequired,
   answerDiaryBackup,
   consentRequired,
+  diaryBackupRenewal,
   diaryBackupStatus,
   forgetServerBackup,
   fromServerConsent,
@@ -52,6 +53,61 @@ describe("Antwort auf die Frage nach der Sicherung", () => {
   it("fragt neu, wenn sich der Text wesentlich ändert (neue Fassung)", () => {
     const yes = answerDiaryBackup(true, DEVICE);
     assert.equal(diaryBackupStatus(yes, DEVICE, DIARY_CONSENT_VERSION + 1), "unasked");
+  });
+});
+
+// V5.6 Teil 3: Fassung 2 des Texts nennt getrunkenes Wasser und – nur mit Konto – das Gewicht. Wer Fassung 1
+// zugestimmt hatte, wird einmal neu gefragt; erst Fassung 2 lässt der Server das Gewicht annehmen
+// (server/src/diary/store.ts, WEIGHT_CONSENT_VERSION).
+describe("Fassung 2 mit Wasser und Gewicht (Backlog V5.6 Teil 3)", () => {
+  const v1: DiaryBackup = { on: true, version: 1, at: "2026-12-11T12:00:00.000Z", owner: ACCOUNT };
+
+  it("ist die Fassung, der „Ja, sichern“ jetzt zustimmt – ab ihr nimmt der Server das Gewicht an", () => {
+    assert.equal(DIARY_CONSENT_VERSION, 2);
+    assert.equal(answerDiaryBackup(true, ACCOUNT).version, 2);
+  });
+
+  it("fragt einmal neu, wer Fassung 1 zugestimmt hatte – bis zur Antwort pausiert die Sicherung", () => {
+    assert.equal(diaryBackupStatus(v1, ACCOUNT), "unasked");
+    assert.equal(diaryBackupRenewal(v1, ACCOUNT), true);
+    assert.equal(showDiaryQuestion({ server: true, entries: 3, status: diaryBackupStatus(v1, ACCOUNT), signedIn: true, claimed: true }), true);
+    const yes = answerDiaryBackup(true, ACCOUNT);
+    assert.equal(diaryBackupStatus(yes, ACCOUNT), "on");
+    assert.equal(diaryBackupRenewal(yes, ACCOUNT), false);
+  });
+
+  it("ist keine Erneuerung ohne frühere Zustimmung dieses Besitzers – dann ist es die erste Frage", () => {
+    assert.equal(diaryBackupRenewal(DEFAULT_DIARY_BACKUP, ACCOUNT), false);
+    assert.equal(diaryBackupRenewal(answerDiaryBackup(false, ACCOUNT), ACCOUNT), false);
+    // Angemeldet, abgemeldet oder ein anderer Server: Für den neuen Besitzer gab es noch keine Zustimmung.
+    assert.equal(diaryBackupRenewal(v1, DEVICE), false);
+  });
+
+  it("übernimmt Fassung 2 vom Konto, auch über einer Zustimmung zu Fassung 1 auf diesem Gerät", () => {
+    const given = { kind: "diary", action: "given", version: 2, at: "2027-01-01T08:00:00.000Z" } as const;
+    const after = fromServerConsent(v1, ACCOUNT, given);
+    assert.deepEqual(after, { on: true, version: 2, at: given.at, owner: ACCOUNT });
+    assert.equal(diaryBackupRenewal(after, ACCOUNT), false);
+  });
+
+  it("lässt eine Zustimmung zu Fassung 1 im Konto nicht als neue gelten", () => {
+    const given = { kind: "diary", action: "given", version: 1, at: "2026-12-11T12:00:00.000Z" } as const;
+    assert.equal(fromServerConsent(v1, ACCOUNT, given), v1);
+    assert.equal(diaryBackupStatus(fromServerConsent(v1, ACCOUNT, given), ACCOUNT), "unasked");
+  });
+
+  it("fragt auf einem neuen Gerät bzw. nach dem Anmelden als Erneuerung, wenn das Konto Fassung 1 zugestimmt hatte", () => {
+    // Die Sicherung im Konto gibt es schon: Die Frage muss sagen, dass „Nein“ sie löscht – nicht wie beim ersten Mal.
+    const given = { kind: "diary", action: "given", version: 1, at: "2026-12-11T12:00:00.000Z" } as const;
+    const after = fromServerConsent(DEFAULT_DIARY_BACKUP, ACCOUNT, given);
+    assert.equal(diaryBackupStatus(after, ACCOUNT), "unasked");
+    assert.equal(diaryBackupRenewal(after, ACCOUNT), true);
+    // Eine Zustimmung des Geräts, die beim Anmelden ins Konto kam: dieselbe Erneuerung für das Konto.
+    assert.equal(diaryBackupRenewal(fromServerConsent(answerDiaryBackup(true, DEVICE), ACCOUNT, given), ACCOUNT), true);
+    // Ein Nein auf diesem Gerät bleibt; dieselbe Antwort des Servers schreibt nichts Neues.
+    const no = answerDiaryBackup(false, ACCOUNT);
+    assert.equal(fromServerConsent(no, ACCOUNT, given), no);
+    assert.equal(fromServerConsent(after, ACCOUNT, given), after);
   });
 });
 
@@ -120,10 +176,12 @@ describe("Mit Konto gilt die Einwilligung des Kontos (GET /api/consents)", () =>
     assert.equal(diaryBackupStatus(after, ACCOUNT), "off");
   });
 
-  it("ändert ohne Ereignis oder bei einer älteren Fassung nichts", () => {
+  it("ändert ohne Ereignis nichts – eine ältere Fassung gilt nicht als Zustimmung, die Frage kommt als Erneuerung", () => {
     const no = answerDiaryBackup(false, ACCOUNT);
     assert.equal(fromServerConsent(no, ACCOUNT, undefined), no);
-    assert.equal(fromServerConsent(DEFAULT_DIARY_BACKUP, ACCOUNT, { ...given, version: DIARY_CONSENT_VERSION - 1 }), DEFAULT_DIARY_BACKUP);
+    const older = fromServerConsent(DEFAULT_DIARY_BACKUP, ACCOUNT, { ...given, version: DIARY_CONSENT_VERSION - 1 });
+    assert.equal(diaryBackupStatus(older, ACCOUNT), "unasked");
+    assert.equal(diaryBackupRenewal(older, ACCOUNT), true);
   });
 
   it("schreibt nichts Neues, wenn schon dasselbe gilt", () => {

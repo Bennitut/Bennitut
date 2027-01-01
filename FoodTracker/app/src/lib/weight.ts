@@ -166,3 +166,19 @@ export function stepWeightDay(date: string, direction: 1 | -1, today: string): s
   if (next > today) return today;
   return next < WEIGHT_EARLIEST_DAY ? WEIGHT_EARLIEST_DAY : next;
 }
+
+/**
+ * Wo das Gewicht liegt – für den Hinweis in der Karte „⚖️ Gewicht“ (Backlog V5.6 Teil 3). Das Gewicht ist ein
+ * Gesundheitsdatum: Auf den Server geht es nur mit Konto und der Einwilligung in die Sicherung in Fassung 2
+ * (lib/diaryBackup.ts; der Server prüft beides selbst, server/src/diary/store.ts). `backup`: was für den angemeldeten
+ * Besitzer bei der Sicherung gilt; `heldBack`: Gewichte, die der Server laut seiner letzten Antwort nicht annimmt
+ * (lib/diary.ts, heldBackByServer) – mit Konto und Ja etwa ein Server, der älter ist als die App.
+ */
+export type WeightBackup = "device" | "needsAccount" | "needsConsent" | "waiting" | "account";
+
+export function weightBackup(p: { server: boolean; signedIn: boolean; backup: "unasked" | "on" | "off"; heldBack: number }): WeightBackup {
+  if (!p.server) return "device";
+  if (!p.signedIn) return "needsAccount";
+  if (p.backup !== "on") return "needsConsent";
+  return p.heldBack > 0 ? "waiting" : "account";
+}

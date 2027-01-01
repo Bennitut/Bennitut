@@ -55,6 +55,7 @@ import {
   afterConsentRequired,
   answerDiaryBackup,
   consentRequired,
+  diaryBackupRenewal,
   diaryBackupStatus,
   forgetServerBackup,
   fromServerConsent,
@@ -373,6 +374,11 @@ export interface DiarySyncStatus {
    * die übrigen. Ein wartendes Gewicht (V5.6: ohne Konto bzw. ohne Einwilligung in Fassung 2) zählt hier nicht.
    */
   waitingForServer: number;
+  /**
+   * Gewichte, die der Server laut seiner letzten Antwort für diesen Besitzer nicht annimmt (V5.6 Teil 3: ohne Konto
+   * immer, mit Konto bei einem älteren Server) – für die Hinweise in der Karte „⚖️ Gewicht“ und unter 💾 Sicherung.
+   */
+  weightWaiting: number;
   /** Letzter erfolgreicher Abgleich (ISO). */
   at: string | null;
 }
@@ -411,6 +417,11 @@ interface Store extends PersistedState {
   backupStatus: DiaryBackupStatus;
   /** Die Frage nach der Sicherung auf „Heute“ zeigen (nach dem ersten Eintrag, mit Server, bis zur Antwort). */
   askDiaryBackup: boolean;
+  /**
+   * Die Frage kommt wieder, weil sich der Text geändert hat (lib/diaryBackup.ts, diaryBackupRenewal): Dieser Besitzer
+   * hatte einer älteren Fassung zugestimmt – bis zur Antwort pausiert die Sicherung.
+   */
+  backupRenewal: boolean;
   /**
    * Antwort auf die Frage: „Ja, sichern“ weist die Einwilligung auf dem Server nach (PUT /api/consents/diary), dann
    * beginnt die Sicherung; „Nein“ merkt sich die Antwort und löscht eine Sicherung, die es schon geben kann (bisher
@@ -1222,6 +1233,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         signedIn: session !== null,
         claimed: session !== null && state.claimedFor === session.user.id,
       }),
+      backupRenewal: diaryBackupRenewal(state.diaryBackup, owner),
       answerDiaryBackup: async (yes) => {
         const who = owner;
         consentEpoch.current++;
@@ -1288,6 +1300,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // Erst nach der Antwort des Servers für diesen Besitzer bekannt (lib/diary.ts) – vorher kein Hinweis im Profil.
         // Nur Wasser (Hinweis für einen älteren Server); ein wartendes Gewicht (ohne Konto bzw. Fassung 2) zählt hier nicht.
         waitingForServer: heldBackByServer(diary, owner, "wasser"),
+        weightWaiting: heldBackByServer(diary, owner, "gewicht"),
         at: diary.sync?.at ?? null,
       },
       dataSyncStatus: {

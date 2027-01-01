@@ -90,6 +90,7 @@ export default function ProfileScreen() {
     importDiary,
     diarySync,
     backupStatus,
+    backupRenewal,
     switchOffDiaryBackup,
     refreshConsents,
     dataSyncStatus,
@@ -195,7 +196,8 @@ export default function ProfileScreen() {
       case "off":
         return t("history.syncLocal");
       case "unasked":
-        return t("diaryConsent.unasked");
+        // Der Text hat sich geändert (Fassung 2, V5.6 Teil 3): Die bisherige Sicherung pausiert bis zur Antwort.
+        return t(backupRenewal ? "diaryConsent.paused" : "diaryConsent.unasked");
       case "disabled":
         return t("history.syncDisabled");
       case "synced":
@@ -593,6 +595,8 @@ export default function ProfileScreen() {
           <>
             {/* Ein älterer Server kennt Wasser nicht (V5.5): Die Gläser warten auf dem Gerät, bis er aktualisiert ist. */}
             {diarySync.waitingForServer > 0 ? <Muted>{t("history.waterWaiting")}</Muted> : null}
+            {/* Das Gewicht nimmt der Server nur mit Konto an, mit Konto ein älterer Server nicht (V5.6 Teil 3). */}
+            {diarySync.weightWaiting > 0 ? <Muted>{t(auth ? "history.weightWaiting" : "history.weightNeedsAccount")}</Muted> : null}
             <Muted>{t(auth ? "history.syncSignedIn" : "history.syncAccount")}</Muted>
             <Button label={t("diaryConsent.switchOff")} variant="secondary" loading={switchingOff} onPress={switchOffBackup} />
           </>

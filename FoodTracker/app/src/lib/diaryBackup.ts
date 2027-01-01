@@ -29,8 +29,11 @@ export { consentRequired, type ConsentEvent, type SwitchOffResult, type SwitchOf
  * ändert, was gesichert wird oder wer es bekommt – dann fragt die App neu.
  * 1 (11.12.2026): Tag und Uhrzeit, Gericht, Kalorien und Nährwerte, Herkunft des Eintrags; mit Konto im Konto, sonst
  * unter der Geräte-Kennung.
+ * 2 (01.01.2027, Backlog V5.6 Teil 3): dazu getrunkenes Wasser und – nur mit Konto – das Gewicht. Erst ab dieser Fassung
+ * nimmt der Server das Gewicht an (server/src/diary/store.ts, WEIGHT_CONSENT_VERSION); wer Fassung 1 zugestimmt hatte,
+ * wird einmal neu gefragt (diaryBackupRenewal), bis dahin pausiert die Sicherung.
  */
-export const DIARY_CONSENT_VERSION = 1;
+export const DIARY_CONSENT_VERSION = 2;
 
 /** Antwort auf die Frage nach der Sicherung (lib/consent.ts): an mit Fassung, aus oder noch nicht gefragt, je Besitzer. */
 export type DiaryBackup = ConsentAnswer;
@@ -43,6 +46,14 @@ export type DiaryBackupStatus = ConsentStatus;
 
 export function diaryBackupStatus(backup: DiaryBackup, owner: string, current = DIARY_CONSENT_VERSION): DiaryBackupStatus {
   return consentStatus(backup, owner, current);
+}
+
+/**
+ * Die Frage kommt wieder, weil sich der Text geändert hat: Dieser Besitzer hatte einer älteren Fassung zugestimmt. Die
+ * Frage sagt dann, was neu ist, und dass „Nein“ die Sicherung ausschaltet und auf dem Server löscht.
+ */
+export function diaryBackupRenewal(backup: DiaryBackup, owner: string, current = DIARY_CONSENT_VERSION): boolean {
+  return backup.on && backup.owner === owner && (backup.version ?? 0) < current;
 }
 
 /** Antwort auf die Frage bzw. „Sicherung ausschalten“, jetzt, für diesen Besitzer. */
@@ -74,6 +85,13 @@ export function readDiaryBackup(raw: unknown): DiaryBackup {
  * Antwort auf dem Gerät.
  */
 export function fromServerConsent(backup: DiaryBackup, owner: string, consent: ConsentEvent | undefined, current = DIARY_CONSENT_VERSION): DiaryBackup {
+  // Hat das Konto einer älteren Fassung zugestimmt (z. B. auf einem anderen Gerät oder als Gerät vor dem Anmelden), gibt
+  // es dort schon eine Sicherung: Die Frage kommt dann als Erneuerung – mit dem Hinweis, dass „Nein“ sie löscht. Gesendet
+  // wird bis zur Antwort nichts (eine ältere Fassung gilt als „noch nicht gefragt“).
+  const older = consent?.action === "given" && consent.version < current;
+  if (older && consentStatus(backup, owner, current) === "unasked" && !diaryBackupRenewal(backup, owner, current)) {
+    return { on: true, version: consent.version, at: consent.at, owner };
+  }
   return applyServerConsent(backup, owner, consent, current);
 }
 

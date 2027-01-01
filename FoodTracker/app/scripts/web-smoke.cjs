@@ -3254,6 +3254,10 @@ async function main() {
       return null;
     });
     if (tooWide) throw new Error(`Karte „Gewicht“ zu breit für 390 px: ${tooWide}`);
+    // Ohne Server bleibt das Gewicht auf dem Gerät; in den Dateien der Sicherung ist es dabei (V5.6 Teil 3 – mit Server
+    // sagt die Karte, ob es ein Konto bzw. ein Ja zur Sicherung braucht, siehe web:account).
+    await p.getByText("📱 Dein Gewicht bleibt auf diesem Gerät.", { exact: true }).waitFor({ timeout: 5_000 });
+    await p.getByText("In den Dateien „Als Tabelle (CSV)“ und „Als Sicherung (JSON)“ unter 💾 Sicherung ist es dabei.", { exact: true }).waitFor({ timeout: 5_000 });
 
     // Tippfehler: 7,25 statt 72,5 – die Meldung nennt den Bereich, nichts wird gespeichert.
     await input.fill("7,25");

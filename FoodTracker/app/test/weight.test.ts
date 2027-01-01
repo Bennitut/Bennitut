@@ -18,6 +18,7 @@ import {
   readWeightKg,
   stepWeightDay,
   weightAxis,
+  weightBackup,
   weightEntry,
   weightToSave,
   weightOfDay,
@@ -272,5 +273,36 @@ describe("Gewicht – Kurve und Eintragen in der App (V5.6 Teil 2)", () => {
     assert.equal(stepWeightDay("2027-01-01", 1, "2027-01-01"), "2027-01-01", "nicht in die Zukunft");
     assert.equal(stepWeightDay("2027-01-03", -1, "2027-01-01"), "2027-01-01", "ein Tag nach heute (Uhr umgestellt) springt auf heute");
     assert.equal(stepWeightDay("2000-01-01", -1, "2027-01-01"), "2000-01-01", "nicht vor 2000");
+  });
+});
+
+// V5.6 Teil 3: Die Karte „⚖️ Gewicht“ sagt, wo das Gewicht liegt. Auf den Server geht es nur mit Konto und der
+// Einwilligung in Fassung 2 (lib/diaryBackup.ts); `heldBack`: Gewichte, die der Server laut seiner letzten Antwort für
+// diesen Besitzer nicht annimmt (lib/diary.ts, heldBackByServer) – etwa ein älterer Server.
+describe("Gewicht – wo es gesichert ist (V5.6 Teil 3)", () => {
+  const signedIn = { server: true, signedIn: true, backup: "on", heldBack: 0 } as const;
+
+  it("bleibt ohne Server auf dem Gerät", () => {
+    assert.equal(weightBackup({ ...signedIn, server: false }), "device");
+    assert.equal(weightBackup({ server: false, signedIn: false, backup: "unasked", heldBack: 0 }), "device");
+  });
+
+  it("bleibt ohne Konto auf dem Gerät – auch wenn das übrige Tagebuch gesichert wird", () => {
+    for (const backup of ["on", "off", "unasked"] as const) {
+      assert.equal(weightBackup({ ...signedIn, signedIn: false, backup, heldBack: 3 }), "needsAccount", backup);
+    }
+  });
+
+  it("bleibt mit Konto bis zum Ja zur Sicherung auf dem Gerät", () => {
+    assert.equal(weightBackup({ ...signedIn, backup: "unasked" }), "needsConsent");
+    assert.equal(weightBackup({ ...signedIn, backup: "off" }), "needsConsent");
+  });
+
+  it("wartet mit Konto und Ja, solange der Server es nicht annimmt", () => {
+    assert.equal(weightBackup({ ...signedIn, heldBack: 1 }), "waiting");
+  });
+
+  it("ist mit Konto und Ja im Konto gesichert", () => {
+    assert.equal(weightBackup(signedIn), "account");
   });
 });

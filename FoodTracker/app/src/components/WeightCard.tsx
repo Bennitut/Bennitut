@@ -1,9 +1,10 @@
 // Gewicht und Fortschritt (Backlog V5.6 Teil 2): die Karte „Gewicht“ im Profil zum Eintragen, Ändern und Löschen – für
 // heute oder einen Tag davor, in kg oder lb – und die Kurve in der Ernährungshistorie. Jedes Wiegen ist ein Eintrag im
 // Tagebuch (lib/weight.ts): für immer gespeichert und in den Dateien der Sicherung dabei; auf den Server geht es nur mit
-// Konto und der Einwilligung in Fassung 2 (kommt mit Teil 3), bis dahin bleibt es auf dem Gerät.
+// Konto und der Einwilligung in Fassung 2 (Teil 3, lib/diaryBackup.ts) – die Karte sagt, wo es liegt (weightBackup).
 import { useState } from "react";
 import { Text, View } from "react-native";
+import { hasServer } from "../lib/api";
 import { confirmAction } from "../lib/confirmDialog";
 import { addDays, formatDate, formatDay } from "../lib/dates";
 import type { HistoryBar } from "../lib/history";
@@ -20,8 +21,10 @@ import {
   kgToLb,
   stepWeightDay,
   weightAxis,
+  weightBackup,
   weightOfDay,
   weightToSave,
+  type WeightBackup,
   type WeightUnit,
 } from "../lib/weight";
 import { Button, Card, Chip, ChipRow, Field, Input, Muted, useAppTheme } from "./ui";
@@ -29,13 +32,22 @@ import { Button, Card, Chip, ChipRow, Field, Input, Muted, useAppTheme } from ".
 /** Beispiel in der Meldung bei einer unbrauchbaren Eingabe (in lb umgerechnet). */
 const EXAMPLE_KG = 72.5;
 
+/** Hinweis unter der Karte: wo das Gewicht liegt (V5.6 Teil 3). */
+const STORED_TEXT = {
+  device: "weight.storedDevice",
+  needsAccount: "weight.storedNeedsAccount",
+  needsConsent: "weight.storedNeedsConsent",
+  waiting: "weight.storedWaiting",
+  account: "weight.storedAccount",
+} as const satisfies Record<WeightBackup, string>;
+
 /**
  * Karte „Gewicht“: ein Tag (heute oder davor, mit ‹ und ›), sein Wert, ein Feld zum Eintragen bzw. Ändern, „Löschen“
  * mit Rückfrage und die Einheit kg oder lb (mit Konto auf allen Geräten). Je Tag ein Wert – Speichern ersetzt ihn.
  */
 export function WeightCard() {
   const { colors, styles } = useAppTheme();
-  const { diaryState, settings, saveWeight, deleteWeight, updateSettings } = useStore();
+  const { diaryState, settings, saveWeight, deleteWeight, updateSettings, auth, backupStatus, diarySync } = useStore();
   const { t, language } = useI18n();
   const now = todayOf();
   // null heißt „heute“ – so springt die Karte nach Mitternacht von selbst auf den neuen Tag, statt den nächsten Wert
@@ -170,7 +182,8 @@ export function WeightCard() {
         </ChipRow>
       </Field>
       <Muted>{t("weight.hint")}</Muted>
-      <Muted>{t("weight.localOnly")}</Muted>
+      <Muted>{t(STORED_TEXT[weightBackup({ server: hasServer(), signedIn: auth !== null, backup: backupStatus, heldBack: diarySync.weightWaiting })])}</Muted>
+      <Muted>{t("weight.files")}</Muted>
     </Card>
   );
 }
