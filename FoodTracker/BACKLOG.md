@@ -23,12 +23,19 @@ und kurzer Antwort (höchstens 15 Zeilen). Kleinigkeiten selbst erledigen – ei
 committen und pushen nicht.
 (4) **ECC** liegt in `.claude/` (`.claude/ECC.md`): Nach dem Auschecken von `claude/nightly` mit register_repo_root laden. Sind
 Skills oder Agents danach nicht gelistet, die passende Datei lesen (`.claude/skills/<Name>/SKILL.md`,
-`.claude/agents/<Name>.md`) und einem `general-purpose`-Agenten als Rolle mitgeben. Je Lauf nur ein bis drei passende
-Skills, nie alle. Passend sind oft `ecc-react-native-rules`, `i18n-sync`, `database-migrations`, `accessibility`,
+`.claude/agents/<Name>.md`) und einem `general-purpose`-Agenten als Rolle mitgeben. **Ändert ein Lauf Code, gehören
+dazu** (Benjamins Wunsch vom 01.01.2027: ECC soll wirklich genutzt werden): vor der Arbeit ein bis drei passende Skills
+lesen, nie alle, und vor dem Commit ein Review durch den passenden ECC-Agenten. Reine Logik: `typescript-reviewer`,
+Bildschirme: `react-reviewer`, Anmeldung, Rechte und persönliche Daten: `security-reviewer`, Migrationen:
+`database-reviewer`. Passend sind oft `ecc-react-native-rules`, `i18n-sync`, `database-migrations`, `accessibility`,
 `security-review` sowie die Agents `code-explorer`, `react-reviewer`, `typescript-reviewer` und `security-reviewer`.
 (5) **Vorrang:** Die Anweisungen der Nachtschicht und dieses Repo gehen ECC vor: nichts global installieren, keine
 MCP-Server einrichten, keine Rückfragen im Lauf, deutsche Commit-Messages, nicht mergen, kein `package-lock.json` löschen.
-(6) In der Abschlusszusammenfassung eine Zeile „Modelle/ECC: …“ (welche Unter-Agenten mit welchem Modell, welche Skills).
+(6) **Nachweis:** Der letzte Backlog-Commit jedes Laufs endet im Text mit genau einer Zeile, vor den Co-Authored-By-Zeilen:
+`Modelle-ECC: Agents: react-reviewer (sonnet), Suche (haiku) | Skills: i18n-sync` – Unter-Agenten mit Modell, Skills mit
+Namen, nur was in diesem Lauf wirklich lief bzw. gelesen wurde, auch Skills anderer Plugins; sonst `Modelle-ECC: keine`.
+Daraus baut `reports/checkliste.cjs` die erste Seite des 4-Stunden-Berichts (Test: `node --test reports/checkliste.test.cjs`).
+Dieselbe Zeile steht in der Abschlusszusammenfassung.
 Die Nachtschicht läuft seit 27.12.2026 alle 4 Stunden (Benjamins Entscheidung); PR #3 ist am 27.12.2026 gemergt, die
 Adresse des Render-Servers steht seitdem als Vorgabe im Pages-Workflow (Variable `FOODTRACKER_API_URL` nicht mehr nötig).
 
@@ -38,7 +45,6 @@ PR #2 (Nachtschicht KW 48) ist am 08.12.2026 gemergt, PR #3 (KW 50) am 27.12.202
 als Entwurf angelegt) der offene Nachtschicht-PR (`claude/nightly` → `feature/food-tracker-app`). Die Web-Version läuft unter https://bennitut.github.io/Bennitut/.
 Antwort zur Telefonnummer im Impressum (08.12.2026): Variante 1 – sie bleibt bis Weg (b), dann aufs Kontaktformular umstellen
 (umgestellt am 18.12.2026 mit dem Schluss von V0.2; seitdem braucht der Pages-Workflow die Variable `FOODTRACKER_API_URL`).
-Die Nachtschicht läuft alle 2 Stunden (Benjamins Entscheidung vom 03.12.2026).
 
 **Stand 05.12.2026, 5 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
