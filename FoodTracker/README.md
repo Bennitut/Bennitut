@@ -578,7 +578,12 @@ Fotos, keine Datei bleibt übrig, wenn das Speichern scheitert), von eigenen Fot
 öffentliche mit dem Pfad der Galerie und ohne eigene Datei, „Öffentlich machen“ löscht die private Datei, die der Galerie
 bleibt beim Löschen stehen, fremdes Rezept bzw. unbekannte ID ohne Pfad, Export und Konto löschen) und die Konten (Registrieren, Anmelden, Rate-Limit, gleiche Antwort für unbekannte
 Adressen, Passwort ändern und per Code zurücksetzen, Konto mit allen Daten löschen, Export ohne Passwort-Hash,
-Übernahme der Gerätedaten beim Anmelden ohne Doppeltes, keine Geräte-ID, die sich als Konto ausgibt) und dass ohne
+Übernahme der Gerätedaten beim Anmelden ohne Doppeltes, keine Geräte-ID, die sich als Konto ausgibt), die Haushalte
+auf beiden Datenbanken (`household.test.ts`: anlegen und beitreten nur mit Einwilligung in den Abgleich, auch wenn ein
+Widerruf mitten hineinfällt; Code nur als Prüfsumme, 7 Tage gültig und einmal verwendbar, bleibt gültig, wenn das
+Beitreten scheitert; höchstens 10 Mitglieder und 5 offene Einladungen; nur die Verwaltung lädt ein, entfernt und
+übergibt, Entfernen zieht alle offenen Codes zurück; beim Gehen übernimmt, wer am längsten dabei ist, das letzte
+Mitglied löscht den Haushalt; Konto löschen, Widerruf, Export und die Bremse für falsche Codes) und dass ohne
 Einwilligung keine Anfrage an die KI geht (`403 ai_consent_required` für jede KI-Funktion, Eingaben werden vorher
 geprüft, Planen ohne Wünsche braucht keine), den Monatsdeckel für die KI-Kosten (`aiBudget.test.ts`: Zählung je Konto,
 ohne Konto gemeinsam und für alle in SQLite und Postgres, `429 ai_budget_exceeded` mit Bereich und Tag, Abbruch vor dem
@@ -1212,7 +1217,8 @@ Antwort (angemeldet mit der Adresse des Kontos vorausgefüllt). Die App prüft d
 Alles, was der Server speichert, liegt in einer Datenbank (`src/storage/`): Konten und Sitzungen, die Sicherung der
 Ernährungshistorie, geteilte Rezepte mit Favoriten, Fotos mit Sternen, Sterne für Rezepte, „Problem melden“ und die
 Admin-Änderungen an Katalogrezepten, mit Konto auch Einstellungen, Plan mit Häkchen, Vorrat, eigene Rezepte,
-Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nicht (siehe „Fotos“).
+Favoriten, Rezepttexte, eigene Fotos der Galerie und Haushalte mit Mitgliedern und Einladungen – nur die Fotos selbst
+nicht (siehe „Fotos“).
 
 - **Ohne Einstellung** eine Datei auf dem eigenen Rechner: `server/data/foodtracker.db` (SQLite, in Node.js ab 22.13
   eingebaut – nichts zu installieren, keine nativen Pakete; anderer Ort mit `DATABASE_FILE`). Übersteht auch ein hart
@@ -1359,6 +1365,26 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   der unbekannten warten auf dem Gerät. Die App merkt sich die unbekannten Arten für die Sitzung (sonst finge der
   Abgleich sofort wieder an), zeigt im Profil, was auf dem Gerät bleibt, und fragt beim nächsten Start, beim Öffnen des
   Profils und beim Zurückkehren in die App wieder – nach einem Update des Servers geht es so von selbst weiter.
+- **Haushalte (Backlog V5.8 Teil 1, bisher nur im Server):** `src/household/store.ts`, Tabellen `households`,
+  `household_members` und `household_invites` (Migration 11). Ein Konto ist höchstens in einem Haushalt, als Verwaltung
+  (`owner`) oder Mitglied (`member`). Alle Mitglieder sehen Anzeigename, Rolle und seit wann die anderen dabei sind (keine
+  E-Mail-Adressen) und können gehen; nur die Verwaltung lädt ein, zieht Einladungen zurück, entfernt Mitglieder und
+  übergibt die Verwaltung. Einladungscodes haben 10 Zeichen ohne I, O, 0 und 1 (gezeigt als `ABCDE-FGHJK`), der Server
+  speichert nur die SHA-256-Prüfsumme; 7 Tage gültig, einmal verwendbar, höchstens 5 offen und höchstens 10 Mitglieder
+  je Haushalt. Scheitert das Beitreten (schon in einem Haushalt, Haushalt voll), gilt der Code weiter; Entfernen zieht
+  alle offenen Codes zurück, damit niemand mit einem bekannten Code gleich wieder hereinkommt. Geht die Verwaltung,
+  übernimmt das Mitglied, das am längsten dabei ist; geht das letzte, ist der Haushalt weg. Schnittstelle (nur mit Konto):
+  `GET /api/household` (`{ household: null }` ohne Haushalt; `invites` nur für die Verwaltung, nie mit Code), `POST
+  /api/household` (anlegen), `POST /api/household/invites` (den Code gibt es nur in dieser Antwort), `DELETE
+  /api/household/invites/:id`, `POST /api/household/join` mit `{ code, mode }` (`mode`: eigene Planungsdaten mitnehmen
+  `bring` oder ersetzen `replace` – wirkt ab Teil 2), `DELETE /api/household/members/:id` (entfernen), `PATCH
+  /api/household/members/:id` mit `{ "role": "owner" }` (Verwaltung übergeben) und `POST /api/household/leave`.
+  Fehler als `household_<code>` (z. B. `household_invalid_code`, `household_full`, `household_forbidden`). Anlegen und
+  Beitreten nur mit Einwilligung in den Abgleich (`whileConsented`, sonst `403 consent_required` wie bei `/api/sync`); ein
+  Widerruf, auch mitten im Beitreten, und „Konto löschen“ nehmen das Konto aus dem Haushalt. Falsche Codes zählen je
+  Konto wie falsche Passwörter (10 in 15 Minuten), dazu die Versuche je Adresse. Der Datenexport nennt die eigene
+  Mitgliedschaft (ohne die anderen Konten), `/api/health` die Grenzen (`household`). Plan, Einkaufsliste und Vorrat
+  teilt der Haushalt ab Teil 2 über den Abgleich; in der App kommt er mit Teil 3.
 - **Grenze:** Eine SQLite-Datei gehört genau einem laufenden Server.
 
 ## Instagram, TikTok und YouTube
