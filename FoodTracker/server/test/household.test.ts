@@ -11,8 +11,8 @@ import { migrate } from "../src/storage/migrations.js";
 
 // Haushalt teilen (Backlog V5.8 Teil 1, Server): Ein Konto legt einen Haushalt an und lädt per Code ein (7 Tage gültig,
 // einmal verwendbar, nur als Prüfsumme gespeichert); Mitglieder sehen einander, die Verwaltung entfernt Mitglieder und
-// übergibt die Verwaltung, jede:r kann gehen. Ein Konto ist höchstens in einem Haushalt. Plan, Einkaufsliste und Vorrat
-// teilen kommt mit Teil 2 – hier nur die Mitgliedschaft.
+// übergibt die Verwaltung, jede:r kann gehen. Ein Konto ist höchstens in einem Haushalt. Hier nur die Mitgliedschaft; was
+// Mitglieder teilen (Plan, Einkaufsliste, Vorrat – Teil 2), prüft householdSync.test.ts.
 
 function pgMem(): Db {
   const { Pool } = newDb().adapters.createPg();
@@ -555,7 +555,15 @@ describe("Haushalt über die Schnittstelle (/api/household)", () => {
     const anna = await s.member("Anna");
     await s.request("POST", "/api/household", anna.token);
     const exported = (await (await s.request("GET", "/api/auth/export", anna.token)).json()) as { household: unknown };
-    expect(exported.household).toEqual({ id: expect.any(String), createdAt: expect.any(String), role: "owner", joinedAt: expect.any(String), members: 1 });
+    // Dazu der gemeinsame Stand (V5.8 Teil 2, householdSync.test.ts) – hier noch leer.
+    expect(exported.household).toEqual({
+      id: expect.any(String),
+      createdAt: expect.any(String),
+      role: "owner",
+      joinedAt: expect.any(String),
+      members: 1,
+      shared: { plan: null, pantry: [], shoppingExtras: [] },
+    });
     const health = (await (await s.request("GET", "/api/health")).json()) as { household?: unknown };
     expect(health.household).toEqual({ maxMembers: HOUSEHOLD_MAX_MEMBERS, inviteDays: INVITE_DAYS });
   });

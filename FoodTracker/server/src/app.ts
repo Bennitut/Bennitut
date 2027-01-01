@@ -46,7 +46,8 @@ import { migrate } from "./storage/migrations.js";
 import { DEFAULT_PHOTO_QUOTA_MB, PhotoQuota, PhotoQuotaError } from "./storage/photoQuota.js";
 import { DeviceActivity } from "./storage/retention.js";
 import { SyncFullError, SyncStore } from "./storage/sync.js";
-import { DatabaseIdField, IsoTime, UserDataSyncBody, exportUserData, removeSyncedData, removeUserData, syncUserData } from "./sync/userData.js";
+import { sharedPlanning } from "./sync/household.js";
+import { DatabaseIdField, IsoTime, UserDataSyncBody, exportSharedData, exportUserData, householdOwner, removeSyncedData, removeUserData, syncUserData } from "./sync/userData.js";
 import { ALLERGENS, CUISINES, FOOD_RULES, type Recipe } from "./types.js";
 import { VideoJobs } from "./video/jobs.js";
 import { recipeFromVideo, videoJobFailure, type VideoImportInput, type VideoImportResult, type VideoImportSettings } from "./video/pipeline.js";
@@ -467,8 +468,8 @@ export function createApp({
   const activity = new DeviceActivity(db);
   /** Nachweis der Einwilligungen je Konto bzw. Gerät: Fassung, Zeitpunkt, Widerruf (consent/store.ts). */
   const consents = new ConsentStore(db);
-  /** Haushalte: Mitglieder und Einladungen (household/store.ts, Backlog V5.8). */
-  const households = new HouseholdStore(db);
+  /** Haushalte: Mitglieder, Einladungen und was sie teilen (household/store.ts, sync/household.ts, Backlog V5.8). */
+  const households = new HouseholdStore(db, Date.now, sharedPlanning);
   /** Katalog inklusive Änderungen der Admins. */
   const catalogRecipes = () => overrides.apply(RECIPES);
   const findProvider = (id: string) => delivery.find((p) => p.id === id);
@@ -590,6 +591,8 @@ export function createApp({
     }
     // Kein Platz mehr für Fotos im Konto (storage/photoQuota.ts): wie viel belegt ist und wie viel geht.
     if (err instanceof PhotoQuotaError) return c.json({ error: "storage_full", usedBytes: err.usedBytes, limitBytes: err.limitBytes }, 413);
+    // Zu viele Einträge einer Art beim Besitzer (storage/sync.ts) – z. B. beim Beitreten mit „mitnehmen“ (V5.8).
+    if (err instanceof SyncFullError) return c.json({ error: "sync_full" }, 413);
     if (err instanceof InvalidJsonError) return c.json({ error: "invalid_request" }, 400);
     if (err instanceof AccountRequiredError) return c.json({ error: "account_required" }, 401);
     if (err instanceof z.ZodError) return c.json({ error: "invalid_request", details: err.issues }, 400);
@@ -1070,9 +1073,10 @@ export function createApp({
     const result = await consents.withdraw(owner, kind);
     if (kind === "diary") await removeDiaryBackup(owner);
     if (kind === "sync") {
-      await removeSyncedData(synced, owner, images);
-      // Ein Haushalt teilt über den Abgleich (Backlog V5.8): ohne Einwilligung kein Haushalt mehr.
+      // Ein Haushalt teilt über den Abgleich (Backlog V5.8): ohne Einwilligung kein Haushalt mehr – ohne Kopie des Stands
+      // und vor dem Löschen, damit auch eine Kopie vom gleichzeitigen Entfernen durch die Verwaltung mit weg ist.
       if (owner.startsWith("user:")) await households.leave(owner.slice("user:".length));
+      await removeSyncedData(synced, owner, images);
     }
     return c.json(result);
   });
@@ -1087,7 +1091,8 @@ export function createApp({
   // Abgleich von Einstellungen (Profil und Fragebogen), Plan mit Einkaufsliste, Vorrat, eigenen Rezepten (Fotos in den
   // Bildspeicher), Favoriten, Rezepttexten, eigenen Fotos der Galerie, dem Verlauf vergangener Plan-Tage und den Zeilen
   // „Zusätzlich“ der Einkaufsliste zwischen den Geräten eines Kontos (sync/userData.ts, in der App lib/dataSync.ts) – nur
-  // mit Konto, ohne bleiben diese Daten auf dem Gerät.
+  // mit Konto, ohne bleiben diese Daten auf dem Gerät. In einem Haushalt liegen Plan, Vorrat und „Zusätzlich“ bei ihm
+  // (V5.8 Teil 2); welcher das ist, liest der Server bei jeder Anfrage neu: Gehen und Entfernen wirken sofort.
   app.post("/api/sync", async (c) => {
     const user = await currentUser(c);
     if (!user) throw new AuthError(bearer(c) ? "invalid_token" : "unauthorized");
@@ -1099,7 +1104,11 @@ export function createApp({
       const outcome = await consents.whileConsented(
         owner,
         "sync",
-        async () => syncUserData(synced, owner, UserDataSyncBody.parse(await readJson(c)), images, (ids) => feedback.galleryPhotos(ids), photoQuota),
+        async () => {
+          const body = UserDataSyncBody.parse(await readJson(c));
+          const home = await households.idOf(user.id);
+          return syncUserData(synced, owner, body, images, (ids) => feedback.galleryPhotos(ids), photoQuota, home ? householdOwner(home) : null);
+        },
         () => removeSyncedData(synced, owner, images),
       );
       if (!outcome.allowed) return c.json({ error: "consent_required", kind: "sync", consent: outcome.consent }, 403);
@@ -1287,11 +1296,12 @@ export function createApp({
     const actor = `user:${user.id}`;
     await community.removeActor(actor);
     await feedback.removeActor(actor);
-    await removeUserData(synced, actor, images);
     await consents.remove(actor);
     // Aus dem Haushalt erst nach den Einwilligungen: Ohne Einwilligung in den Abgleich kommt das Konto in keinen Haushalt
-    // mehr (auch kein gleichzeitiges Beitreten). Die Verwaltung geht an das Mitglied, das am längsten dabei ist.
+    // mehr (auch kein gleichzeitiges Beitreten). Die Verwaltung geht an das Mitglied, das am längsten dabei ist. Ohne
+    // Kopie des Stands und vor dem Löschen der Daten, damit auch eine Kopie vom gleichzeitigen Entfernen mit weg ist.
     await households.leave(user.id);
+    await removeUserData(synced, actor, images);
     await spending.removeAccount(user.id);
     if (user.role === "admin") await overrides.anonymize(user.name);
     await users.delete(user.id);
@@ -1325,8 +1335,12 @@ export function createApp({
       aiSpend: await spending.exportFor(user.id),
       // Einwilligungen mit Fassung, Zeitpunkt und Widerruf (consent/store.ts), älteste zuerst.
       consents: await consents.history(actor),
-      // Mitgliedschaft in einem Haushalt (household/store.ts) ohne die anderen Konten; null ohne Haushalt.
-      household: await households.exportFor(user.id),
+      // Mitgliedschaft in einem Haushalt (household/store.ts) ohne die anderen Konten, dazu der gemeinsame Stand von Plan,
+      // Vorrat und „Zusätzlich“ (V5.8 Teil 2); null ohne Haushalt.
+      household: await (async () => {
+        const membership = await households.exportFor(user.id);
+        return membership && { ...membership, shared: await exportSharedData(synced, householdOwner(membership.id)) };
+      })(),
     });
   });
 
@@ -1357,7 +1371,8 @@ export function createApp({
   });
 
   // Haushalt teilen (Backlog V5.8, household/store.ts): anlegen, einladen, beitreten, Mitglieder entfernen, Verwaltung
-  // übergeben, gehen – nur mit Konto. Plan, Einkaufsliste und Vorrat teilt der Haushalt ab V5.8 Teil 2 über den Abgleich.
+  // übergeben, gehen – nur mit Konto. Plan, Einkaufsliste und Vorrat teilt der Haushalt über den Abgleich (/api/sync,
+  // Teil 2); was beim Anlegen, Beitreten und Gehen damit geschieht: sync/household.ts.
 
   /** Der Haushalt, wie ihn das Konto sieht: das eigene Mitglied mit `you`. */
   const householdView = (household: Household | null, userId: string) =>
@@ -1397,9 +1412,11 @@ export function createApp({
   });
 
   /**
-   * Beitreten mit Code. `mode`: eigene Planungsdaten mitnehmen („bring“) oder durch die des Haushalts ersetzen
-   * („replace“) – wirkt ab V5.8 Teil 2. Falsche Codes zählen je Konto wie falsche Passwörter (10 in 15 Minuten), dazu
-   * die Versuche je Adresse: Bei rund 50 Bit Zufall je Code und höchstens 5 offenen je Haushalt ist Raten aussichtslos.
+   * Beitreten mit Code. `mode`: eigene Planungsdaten mitnehmen („bring“: der neuere Plan gilt, Vorrat und „Zusätzlich“
+   * kommen dazu, sync/household.ts; passt es nicht mehr hinein: 413 sync_full) oder durch die des Haushalts ersetzen
+   * („replace“). Falsche Codes zählen je Konto wie
+   * falsche Passwörter (10 in 15 Minuten), dazu die Versuche je Adresse: Bei rund 50 Bit Zufall je Code und höchstens 5
+   * offenen je Haushalt ist Raten aussichtslos.
    */
   app.post("/api/household/join", async (c) => {
     const user = await requireUser(c);
@@ -1409,7 +1426,7 @@ export function createApp({
     if (wait) return tooMany(c, wait);
     const join = async () => {
       try {
-        const household = await households.join(user.id, body.code);
+        const household = await households.join(user.id, body.code, body.mode);
         authLimits.failures.reset(key);
         return household;
       } catch (e) {
@@ -1420,7 +1437,7 @@ export function createApp({
     return withSyncConsent(c, user, join, 200);
   });
 
-  /** Ein anderes Mitglied entfernen (nur die Verwaltung). */
+  /** Ein anderes Mitglied entfernen (nur die Verwaltung); es bekommt eine Kopie des Stands ins Konto. */
   app.delete("/api/household/members/:id", async (c) => {
     const user = await requireUser(c);
     await households.remove(user.id, HouseholdIdParam.parse(c.req.param("id")));
@@ -1436,9 +1453,10 @@ export function createApp({
     return c.body(null, 204);
   });
 
+  /** Gehen: Das Konto bekommt eine Kopie von Plan, Vorrat und „Zusätzlich“ (beim Widerruf und beim Löschen nicht). */
   app.post("/api/household/leave", async (c) => {
     const user = await requireUser(c);
-    if (!(await households.leave(user.id))) throw new HouseholdError("not_found");
+    if (!(await households.leave(user.id, { copy: true }))) throw new HouseholdError("not_found");
     return c.body(null, 204);
   });
 

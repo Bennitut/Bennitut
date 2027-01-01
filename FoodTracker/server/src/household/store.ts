@@ -8,8 +8,10 @@ import type { Db, Queryable } from "../storage/db.js";
 // Geht die Verwaltung, übernimmt das Mitglied, das am längsten dabei ist; geht das letzte Mitglied, ist der Haushalt weg.
 // Einladungscodes: 10 Zeichen ohne I, O, 0 und 1 (rund 50 Bit Zufall), gezeigt als „ABCDE-FGHJK“, nur einmal – der
 // Server speichert nur die SHA-256-Prüfsumme. 7 Tage gültig, einmal verwendbar, höchstens 5 offen je Haushalt; das
-// Durchprobieren bremst app.ts je Konto und Adresse. Was Mitglieder teilen (Plan, Einkaufsliste, Vorrat), kommt mit
-// V5.8 Teil 2 – hier nur die Mitgliedschaft.
+// Durchprobieren bremst app.ts je Konto und Adresse. Was Mitglieder teilen (Plan mit Einkaufsliste, Vorrat, „Zusätzlich“),
+// liegt über den Abgleich beim Haushalt (V5.8 Teil 2, sync/userData.ts). Was beim Anlegen, Beitreten, Entfernen und
+// Gehen mit diesen Daten geschieht, erledigt HouseholdData (sync/household.ts) in derselben Transaktion wie die
+// Mitgliedschaft: Beides wechselt nur zusammen.
 
 export const HOUSEHOLD_MAX_MEMBERS = 10;
 export const HOUSEHOLD_MAX_INVITES = 5;
@@ -23,7 +25,8 @@ const CODE = /^[A-HJ-NP-Z2-9]{10}$/;
 export type HouseholdRole = "owner" | "member";
 /**
  * Was beim Beitreten mit den eigenen Planungsdaten geschieht (Plan, Einkaufsliste, Vorrat): „bring“ nimmt sie in den
- * Haushalt mit, „replace“ ersetzt sie durch die des Haushalts. Wirkt ab V5.8 Teil 2; die Schnittstelle fragt es schon.
+ * Haushalt mit (zusammengeführt: der neuere Plan gilt, Vorrat kommt dazu – sync/household.ts), „replace“ ersetzt sie
+ * durch die des Haushalts. Beim Konto bleiben sie so oder so nicht liegen.
  */
 export const JOIN_MODES = ["bring", "replace"] as const;
 export type JoinMode = (typeof JOIN_MODES)[number];
@@ -99,11 +102,40 @@ async function countOf(q: Queryable, sql: string, params: (string | number)[]): 
   return Number((await q.get<{ n: number | string }>(sql, params))?.n ?? 0);
 }
 
+/**
+ * Was mit den geteilten Daten geschieht, wenn sich die Mitgliedschaft ändert (V5.8 Teil 2, sync/household.ts) – jeweils
+ * in der Transaktion des Haushalts, nach der Änderung der Mitgliedschaft. Wirft es, bleibt alles, wie es war.
+ */
+export interface HouseholdData {
+  /** Neuer Haushalt: Die Planungsdaten des Kontos kommen hinein; `at`: jetzt (ISO). */
+  created(tx: Queryable, userId: string, householdId: string, at: string): Promise<void>;
+  /** Beigetreten: mitnehmen oder ersetzen (JoinMode); `at`: jetzt (ISO), wie beim neuen Mitglied. */
+  joined(tx: Queryable, userId: string, householdId: string, mode: JoinMode, at: string): Promise<void>;
+  /**
+   * Gegangen bzw. entfernt: mit `copy` bekommt das Konto eine Kopie des Stands (nicht beim Widerruf der Einwilligung und
+   * nicht beim Löschen des Kontos); `last`: Es war das letzte Mitglied, der Haushalt ist weg – seine Daten auch.
+   */
+  left(tx: Queryable, userId: string, householdId: string, options: { copy: boolean; last: boolean }): Promise<void>;
+}
+
+/** Nur die Mitgliedschaft, ohne geteilte Daten (z. B. in Tests). */
+const NO_SHARED_DATA: HouseholdData = {
+  created: async () => undefined,
+  joined: async () => undefined,
+  left: async () => undefined,
+};
+
 export class HouseholdStore {
   constructor(
     private readonly db: Db,
     private readonly now: () => number = Date.now,
+    private readonly data: HouseholdData = NO_SHARED_DATA,
   ) {}
+
+  /** ID des Haushalts, in dem das Konto ist – null ohne (beim Abgleich: wohin Plan, Vorrat und „Zusätzlich“ gehören). */
+  async idOf(userId: string): Promise<string | null> {
+    return (await membership(this.db, userId))?.household_id ?? null;
+  }
 
   /** Der Haushalt des Kontos – für die Verwaltung mit den offenen Einladungen; null ohne Haushalt. */
   of(userId: string): Promise<Household | null> {
@@ -124,6 +156,7 @@ export class HouseholdStore {
         now,
       ]);
       if (added === 0) throw new HouseholdError("exists");
+      await this.data.created(tx, userId, id, now);
       return (await this.read(tx, userId))!;
     });
   }
@@ -159,11 +192,12 @@ export class HouseholdStore {
   }
 
   /**
-   * Mit einem Einladungscode beitreten. Die Einladung ist danach verbraucht – außer das Beitreten scheitert (schon in
-   * einem Haushalt, Haushalt voll): Dann bleibt alles, wie es war, und der Code gilt weiter. Alles, was scheitern kann,
-   * wird vor dem ersten Schreiben geprüft; nur bei gleichzeitigen Anfragen hilft das Zurückrollen der Transaktion.
+   * Mit einem Einladungscode beitreten; `mode`: die eigenen Planungsdaten mitnehmen oder ersetzen (JoinMode). Die
+   * Einladung ist danach verbraucht – außer das Beitreten scheitert (schon in einem Haushalt, Haushalt voll, zu viele
+   * Einträge zusammen: SyncFullError): Dann bleibt alles, wie es war, und der Code gilt weiter. Was an der Mitgliedschaft
+   * scheitern kann, wird vor dem ersten Schreiben geprüft; sonst hilft das Zurückrollen der Transaktion.
    */
-  join(userId: string, input: string): Promise<Household> {
+  join(userId: string, input: string, mode: JoinMode = "replace"): Promise<Household> {
     const code = normalizeInviteCode(input);
     if (!code) return Promise.reject(new HouseholdError("invalid_code"));
     return this.db.transaction(async (tx) => {
@@ -185,6 +219,7 @@ export class HouseholdStore {
         now,
       ]);
       if (added === 0) throw new HouseholdError("exists");
+      await this.data.joined(tx, userId, invite.household_id, mode, now);
       return (await this.read(tx, userId))!;
     });
   }
@@ -192,7 +227,8 @@ export class HouseholdStore {
   /**
    * Ein anderes Mitglied entfernen (nur die Verwaltung; sich selbst nicht – dafür gibt es `leave`). Alle offenen
    * Einladungen des Haushalts gelten danach nicht mehr: Wer entfernt wurde, kennt vielleicht einen Code (aus der Zeit
-   * als Verwaltung oder aus dem Familienchat) und käme sonst gleich wieder herein.
+   * als Verwaltung oder aus dem Familienchat) und käme sonst gleich wieder herein. Wer entfernt wird, bekommt eine Kopie
+   * des Stands ins Konto.
    */
   async remove(userId: string, memberId: string): Promise<void> {
     await this.db.transaction(async (tx) => {
@@ -201,6 +237,7 @@ export class HouseholdStore {
       const removed = await tx.run("DELETE FROM household_members WHERE user_id = ? AND household_id = ?", [memberId, mine.household_id]);
       if (removed === 0) throw new HouseholdError("member_not_found");
       await tx.run("DELETE FROM household_invites WHERE household_id = ?", [mine.household_id]);
+      await this.data.left(tx, memberId, mine.household_id, { copy: true, last: false });
     });
   }
 
@@ -218,9 +255,10 @@ export class HouseholdStore {
   /**
    * Den Haushalt verlassen – auch beim Löschen des Kontos und beim Widerruf der Einwilligung in den Abgleich (app.ts).
    * Geht die Verwaltung, übernimmt das Mitglied, das am längsten dabei ist; geht das letzte, ist der Haushalt samt
-   * Einladungen weg (`deleted`). Ohne Haushalt null.
+   * Einladungen und geteilten Daten weg (`deleted`). `copy`: Das Konto bekommt eine Kopie des Stands – nur wenn jemand
+   * selbst geht, nicht beim Widerruf und nicht beim Löschen des Kontos (daher ohne Angabe nicht). Ohne Haushalt null.
    */
-  leave(userId: string): Promise<{ householdId: string; deleted: boolean } | null> {
+  leave(userId: string, options: { copy?: boolean } = {}): Promise<{ householdId: string; deleted: boolean } | null> {
     return this.db.transaction(async (tx) => {
       const mine = await this.locked(tx, userId);
       if (!mine) return null;
@@ -229,6 +267,7 @@ export class HouseholdStore {
       const rest = await tx.all<{ user_id: string; role: string }>("SELECT user_id, role FROM household_members WHERE household_id = ? ORDER BY joined_at, user_id", [
         householdId,
       ]);
+      await this.data.left(tx, userId, householdId, { copy: options.copy === true, last: rest.length === 0 });
       if (rest.length === 0) {
         await tx.run("DELETE FROM household_invites WHERE household_id = ?", [householdId]);
         await tx.run("DELETE FROM households WHERE id = ?", [householdId]);
