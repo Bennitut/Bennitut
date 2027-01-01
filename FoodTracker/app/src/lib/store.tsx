@@ -73,6 +73,7 @@ import { addToPantry, consumeMeal, migrateStock, newId, nowTime, setPantryAmount
 import { nextPhotoQuotaNotice, type PhotoQuotaNotice } from "./photoSpace";
 import { keepPastDays, loadPlanHistory, savePlanHistory, type PlanHistory } from "./planHistory";
 import { readKcalDismissal, type KcalDismissal } from "./profile";
+import { DEFAULT_REMINDERS, readReminders, type ReminderSettings } from "./reminders";
 import { withStoredTexts } from "./recipeText";
 import { carryEaten, mealKey } from "./replan";
 import { loadSession, sessionFor, sessionWriter, type Session } from "./session";
@@ -201,6 +202,11 @@ interface PersistedState {
    */
   kcalDismissal: KcalDismissal | null;
   /**
+   * Erinnerungen (Backlog V5.7, lib/reminders.ts): was eingeschaltet ist und zu welcher Uhrzeit – merkt sich nur dieses
+   * Gerät, kein Abgleich (Benachrichtigungen erlaubt man je Gerät). Standard: alles aus.
+   */
+  reminders: ReminderSettings;
+  /**
    * Antwort auf die Frage nach der Sicherung des Tagebuchs auf dem Server (lib/diaryBackup.ts): noch nicht gefragt,
    * „Ja, sichern“ mit der Fassung der Einwilligung oder aus – je Besitzer (Konto bzw. Geräte-Kennung), kein Abgleich;
    * mit Konto gilt die Einwilligung des Kontos (GET /api/consents).
@@ -286,6 +292,7 @@ function initialState(): PersistedState {
     aiConsent: DEFAULT_AI_CONSENT,
     historyRange: DEFAULT_HISTORY_RANGE,
     kcalDismissal: null,
+    reminders: DEFAULT_REMINDERS,
     diaryBackup: DEFAULT_DIARY_BACKUP,
     syncConsent: DEFAULT_SYNC_CONSENT,
     settings: defaultSettings(),
@@ -331,6 +338,7 @@ async function loadState(): Promise<{ state: PersistedState; legacyDiary: unknow
       aiConsent: readAiConsent(saved.aiConsent),
       historyRange: readHistoryRange(saved.historyRange),
       kcalDismissal: readKcalDismissal(saved.kcalDismissal),
+      reminders: readReminders(saved.reminders),
       diaryBackup: readDiaryBackup(saved.diaryBackup),
       syncConsent: readSyncConsent(saved.syncConsent),
       settings: { ...base.settings, ...saved.settings },
@@ -424,6 +432,8 @@ interface Store extends PersistedState {
   /** „Nein, danke“ beim Vorschlag fürs Kalorienziel (lib/profile.ts); null = nicht abgelehnt. Nur auf diesem Gerät. */
   kcalDismissal: KcalDismissal | null;
   setKcalDismissal: (value: KcalDismissal | null) => void;
+  /** Erinnerungen ein- und ausschalten bzw. Uhrzeiten ändern (lib/reminders.ts). Nur auf diesem Gerät. */
+  setReminders: (reminders: ReminderSettings) => void;
   diarySync: DiarySyncStatus;
   /** Was für den angemeldeten Besitzer (Konto bzw. Gerät) bei der Sicherung gilt (lib/diaryBackup.ts). */
   backupStatus: DiaryBackupStatus;
@@ -1238,6 +1248,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Ebenso ohne update: Das „Nein, danke“ enthält das Gewicht zurzeit aus dem Tagebuch und bleibt auf dem Gerät.
       kcalDismissal: state.kcalDismissal,
       setKcalDismissal: (kcalDismissal) => setState((s) => (s.kcalDismissal === kcalDismissal ? s : { ...s, kcalDismissal })),
+      // Ebenso ohne update: Erinnerungen gelten je Gerät (lib/reminders.ts).
+      setReminders: (reminders) => setState((s) => (s.reminders === reminders ? s : { ...s, reminders })),
       // Ohne update: Die Antwort gilt nur für diesen Besitzer auf diesem Gerät und geht nicht in den Abgleich
       // (lib/dataSync.ts); mit Konto kommt die des Kontos über GET /api/consents.
       backupStatus,
