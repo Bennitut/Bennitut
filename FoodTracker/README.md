@@ -512,7 +512,11 @@ eigene Spalte in der CSV, auf dem Server nur mit Konto und Einwilligung in Fassu
 Balken als Ø der Tage mit Gewicht, erster und letzter Wert im Zeitraum, Tage nur mit Gewicht in der Liste; Achse der Kurve
 in ganzen kg bzw. lb mit mindestens 2 kg bzw. 4 lb, Änderung mit Vorzeichen, Tag zum Eintragen nie nach heute; Punkte und
 Striche der Kurve – `lib/lineChart.ts`; der Vorschlag fürs Kalorienziel mit dem Ø der Woche, 2 kg bzw. 3 %, höchstens zwei
-Wochen altem Wiegen, gleichem Ziel und Mindestkalorien, Annehmen in ganzen kg und „Nein, danke“ – `lib/profile.ts`), Impressum/Datenschutz (Platzhalter erkennen, vollständige
+Wochen altem Wiegen, gleichem Ziel und Mindestkalorien, Annehmen in ganzen kg und „Nein, danke“ – `lib/profile.ts`; Erinnerungen – `lib/reminders.ts`: alles standardmäßig aus,
+Unlesbares je Angabe auf den Standard, nur Kommendes in den nächsten sieben Tagen, das Gericht aus dem Plan und Reste,
+nichts für Gegessenes und Entferntes, Eintragen ohne Gericht außer nach einer Mahlzeit im Tagebuch, Wasser bis zum
+Tagesziel und nicht gleich nach einem Glas, Vorrat am Vortag mit bis zu drei Namen, Einkaufstag, Reihenfolge, Obergrenze
+und fünf Sprachen), Impressum/Datenschutz (Platzhalter erkennen, vollständige
 Texte ohne Server, Teil B nur mit Server, lückenlose Nummerierung) und die Anmeldung (Sitzung im eigenen Speicher, Umzug
 vom alten Speicherort, gesperrter Schlüsselbund; Passwortlänge genau wie im Server, E-Mail-Adresse, Wartezeit nach zu
 vielen Versuchen) sowie die Einwilligung vor der KI (gilt nur für die aktuelle Fassung, Unlesbares heißt „nicht erlaubt“,
@@ -1083,6 +1087,19 @@ das nur mit Konto und der Einwilligung in die Sicherung auf den Server geht; ein
 das Gewicht im Fragebogen geändert hat oder das Gewicht zurzeit noch einmal deutlich vom Wert beim Ablehnen abweicht.
 Die Gewichte stehen in kg oder lb wie in der Karte. Datenschutzerklärung Abschnitt 2 nennt das „Nein, danke“ als Angabe
 auf dem Gerät. Der Web-Rauchtest spielt Vorschlag, „Nein, danke“, Neuladen, Plan, lb, Annehmen und „Rückgängig“ durch.
+
+**Erinnerungen** (V5.7 Teil 1, `app/src/lib/reminders.ts`; in der App noch nicht sichtbar): Lokale Benachrichtigungen ans
+Abhaken der Mahlzeiten, ans Einkaufen, an Vorrat, der nur noch bis morgen hält, und ans Wassertrinken – alles
+standardmäßig aus (`DEFAULT_REMINDERS`), die Einstellungen nur auf diesem Gerät (`reminders` im Store, `readReminders`,
+kein Abgleich). `plannedReminders` rechnet aus, was das Gerät für heute und die sechs Tage danach planen soll: nur
+Zeitpunkte nach der laufenden Minute, nach Zeit geordnet, höchstens 60 (iOS behält je App nur die nächsten 64).
+Mahlzeiten nennen das Gericht aus dem Plan (Reste als „Reste von …“) und fallen für Gegessenes und Entferntes weg; ohne
+Gericht an dem Platz bitten sie ums Eintragen, außer in den zwei Stunden davor steht schon eine Mahlzeit im Tagebuch.
+Wasser kommt zu den Uhrzeiten von–bis (alle 2, 3 oder 4 Stunden), nicht mehr nach dem Tagesziel und nicht, wenn in der
+Stunde davor ein Glas dazukam. Der Vorrat meldet sich am Vortag des Tages, an dem er „heute verbrauchen“ zeigt, mit bis
+zu drei Namen; Einkaufen am gewählten Wochentag. Jede Erinnerung hat eine feste Kennung (`ft-reminder-…`), damit die App
+nur Geändertes neu planen muss, und den Bildschirm, den ein Tipp öffnet. Einschalten im Profil und Planen beim
+Betriebssystem (`expo-notifications`, lokale Benachrichtigungen gehen auch in Expo Go) folgen mit Teil 2.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
