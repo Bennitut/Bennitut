@@ -583,7 +583,11 @@ auf beiden Datenbanken (`household.test.ts`: anlegen und beitreten nur mit Einwi
 Widerruf mitten hineinfällt; Code nur als Prüfsumme, 7 Tage gültig und einmal verwendbar, bleibt gültig, wenn das
 Beitreten scheitert; höchstens 10 Mitglieder und 5 offene Einladungen; nur die Verwaltung lädt ein, entfernt und
 übergibt, Entfernen zieht alle offenen Codes zurück; beim Gehen übernimmt, wer am längsten dabei ist, das letzte
-Mitglied löscht den Haushalt; Konto löschen, Widerruf, Export und die Bremse für falsche Codes) und dass ohne
+Mitglied löscht den Haushalt; Konto löschen, Widerruf, Export und die Bremse für falsche Codes), was ein Haushalt teilt
+(`householdSync.test.ts`, beide Datenbanken: Anlegen, Mitnehmen mit Plan, Vorrat und „Zusätzlich“ samt Löschmarken und
+doppelter Kopie, Ersetzen, Kopie beim Gehen und Entfernen, keine Kopie bei Widerruf und Konto löschen – auch wenn das
+Entfernen dazwischenfällt –, das letzte Mitglied, Grenzen je Haushalt, Besitzer nur vom Server, ältere Apps, Wechsel
+des Besitzers, veraltete Revisionen je Besitzer, Export) und dass ohne
 Einwilligung keine Anfrage an die KI geht (`403 ai_consent_required` für jede KI-Funktion, Eingaben werden vorher
 geprüft, Planen ohne Wünsche braucht keine), den Monatsdeckel für die KI-Kosten (`aiBudget.test.ts`: Zählung je Konto,
 ohne Konto gemeinsam und für alle in SQLite und Postgres, `429 ai_budget_exceeded` mit Bereich und Tag, Abbruch vor dem
@@ -1365,7 +1369,7 @@ nicht (siehe „Fotos“).
   der unbekannten warten auf dem Gerät. Die App merkt sich die unbekannten Arten für die Sitzung (sonst finge der
   Abgleich sofort wieder an), zeigt im Profil, was auf dem Gerät bleibt, und fragt beim nächsten Start, beim Öffnen des
   Profils und beim Zurückkehren in die App wieder – nach einem Update des Servers geht es so von selbst weiter.
-- **Haushalte (Backlog V5.8 Teil 1, bisher nur im Server):** `src/household/store.ts`, Tabellen `households`,
+- **Haushalte (Backlog V5.8 Teil 1 und 2, bisher nur im Server):** `src/household/store.ts`, Tabellen `households`,
   `household_members` und `household_invites` (Migration 11). Ein Konto ist höchstens in einem Haushalt, als Verwaltung
   (`owner`) oder Mitglied (`member`). Alle Mitglieder sehen Anzeigename, Rolle und seit wann die anderen dabei sind (keine
   E-Mail-Adressen) und können gehen; nur die Verwaltung lädt ein, zieht Einladungen zurück, entfernt Mitglieder und
@@ -1377,14 +1381,35 @@ nicht (siehe „Fotos“).
   `GET /api/household` (`{ household: null }` ohne Haushalt; `invites` nur für die Verwaltung, nie mit Code), `POST
   /api/household` (anlegen), `POST /api/household/invites` (den Code gibt es nur in dieser Antwort), `DELETE
   /api/household/invites/:id`, `POST /api/household/join` mit `{ code, mode }` (`mode`: eigene Planungsdaten mitnehmen
-  `bring` oder ersetzen `replace` – wirkt ab Teil 2), `DELETE /api/household/members/:id` (entfernen), `PATCH
+  `bring` oder ersetzen `replace`, siehe unten), `DELETE /api/household/members/:id` (entfernen), `PATCH
   /api/household/members/:id` mit `{ "role": "owner" }` (Verwaltung übergeben) und `POST /api/household/leave`.
   Fehler als `household_<code>` (z. B. `household_invalid_code`, `household_full`, `household_forbidden`). Anlegen und
   Beitreten nur mit Einwilligung in den Abgleich (`whileConsented`, sonst `403 consent_required` wie bei `/api/sync`); ein
   Widerruf, auch mitten im Beitreten, und „Konto löschen“ nehmen das Konto aus dem Haushalt. Falsche Codes zählen je
   Konto wie falsche Passwörter (10 in 15 Minuten), dazu die Versuche je Adresse. Der Datenexport nennt die eigene
-  Mitgliedschaft (ohne die anderen Konten), `/api/health` die Grenzen (`household`). Plan, Einkaufsliste und Vorrat
-  teilt der Haushalt ab Teil 2 über den Abgleich; in der App kommt er mit Teil 3.
+  Mitgliedschaft (ohne die anderen Konten), `/api/health` die Grenzen (`household`). In der App kommt der Haushalt mit
+  Teil 3 und 4.
+- **Was ein Haushalt teilt (V5.8 Teil 2):** Für Mitglieder liegen beim Abgleich (`POST /api/sync`) `plan` (mit den
+  Häkchen der Einkaufsliste), `pantry` und `extras` beim Haushalt (Besitzer `household:<ID>` in `sync_records`,
+  `SHARED_KINDS` in `src/sync/userData.ts`), alle übrigen Arten beim Konto – auch der Verlauf vergangener Plan-Tage. Den
+  Haushalt liest der Server bei jeder Anfrage aus der Mitgliedschaft (`HouseholdStore.idOf`), nie aus der Anfrage: Gehen
+  und Entfernen wirken ab der nächsten Anfrage. Die Antwort nennt bei Mitgliedern die Arten des Haushalts in `owners`
+  (`{ "pantry": "household:…" }`); die App schickt je Art `owner` mit, den Besitzer ihrer Revision. Weicht er ab (eine
+  Revision ohne `owner` gehört zum Konto), übernimmt der Server nichts davon und schickt den Stand des jetzigen
+  Besitzers von vorn. Ohne `households: true` in der Anfrage (Apps vor V5.8 Teil 4) gleicht er bei Mitgliedern diese
+  drei Arten nicht ab – sie fehlen in der Antwort und warten auf dem Gerät. Veraltete Revisionen (`reset`) prüft er je
+  Besitzer. Was mit den Daten geschieht, steht in `src/sync/household.ts` und läuft in der Transaktion des Haushalts:
+  Anlegen bringt Plan, Vorrat und „Zusätzlich“ des Kontos in den Haushalt; Beitreten mit `bring` führt zusammen (der
+  neuere Plan gilt samt Häkchen, die des abgelösten bekommen Löschmarken; derselbe Vorratsposten – Zutat und Tag – zählt
+  zusammen; dieselbe Zeile „Zusätzlich“ bekommt je Rezept die größere Menge und ist nur abgehakt, wenn beide es waren;
+  Löschmarken des Kontos bleiben zurück; genau derselbe Eintrag zählt nur einmal; was auf einen Eintrag des Haushalts
+  trifft, bekommt den Zeitpunkt des Beitretens), mit `replace` bleibt der Haushalt, wie er ist. Beim Konto bleibt davon
+  nichts liegen (gelöscht mit Revisionsgrenze, ältere Stände der Geräte gleichen von vorn ab). Gehen und Entfernen geben
+  dem Konto eine Kopie des Stands ohne Löschmarken (`copyRecords`, ebenfalls mit Grenze); Widerruf der Einwilligung und
+  „Konto löschen“ nicht – sie nehmen das Konto zuerst aus dem Haushalt und löschen danach seine Daten. Das letzte
+  Mitglied löscht die Daten des Haushalts. Die Grenzen je Art gelten je Haushalt; passt beim Mitnehmen nicht alles
+  hinein, scheitert das Beitreten mit `413 sync_full`. Der Datenexport eines Mitglieds nennt unter `household.shared`
+  den gemeinsamen Plan, Vorrat und „Zusätzlich“.
 - **Grenze:** Eine SQLite-Datei gehört genau einem laufenden Server.
 
 ## Instagram, TikTok und YouTube
