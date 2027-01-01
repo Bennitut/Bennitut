@@ -286,8 +286,10 @@ die Erinnerung öffnet „Heute“, die Einkaufsliste bzw. den Vorrat, auch wenn
 Import und Fragebogen bleiben dabei offen; Abschnitt 2 der Datenschutzerklärung nennt die Erinnerungen). Seit
 02.01.2027, 5 Uhr ist **V5.8 Teil 1 fertig** (Server: Haushalt anlegen, per Code einladen – 7 Tage gültig, einmal
 verwendbar –, beitreten, Mitglieder entfernen, Verwaltung übergeben, verlassen; nur mit Einwilligung in den Abgleich; in
-der App noch nicht sichtbar).
-**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 2: Plan, Einkaufsliste und Vorrat über den Haushalt im Server), dann
+der App noch nicht sichtbar). Seit 02.01.2027, 9 Uhr ist **V5.8 Teil 2 fertig** (Server: Plan mit Einkaufsliste, Vorrat
+und „Zusätzlich“ liegen für Mitglieder beim Haushalt; „mitnehmen“ führt zusammen, „ersetzen“ nicht; wer geht oder entfernt
+wird, bekommt eine Kopie, beim Widerruf und beim Löschen des Kontos nicht; in der App noch nicht sichtbar).
+**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 3: App – Haushalt im Profil), dann
 Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“) und die übrigen nummerierten Aufgaben, **ganz zum Schluss
 Vorrang 7** (Sicherheit, Benjamins Wunsch vom 01.01.2027, direkt unter „Aufgaben“);
@@ -2128,23 +2130,49 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Prüfsumme); ist er verloren, einfach neu einladen. (4) Entfernen zieht alle offenen Einladungen zurück, auch die für
   andere – die bekommen eine neue. (5) Ein Haushalt nur mit Einwilligung in den Abgleich; ein Widerruf heißt, den Haushalt
   zu verlassen. (6) Der Datenexport nennt die eigene Mitgliedschaft und die Zahl der Mitglieder, nicht die anderen Konten.
-- [ ] **V5.8 Teil 2: Server – Plan, Einkaufsliste und Vorrat über den Haushalt.** `POST /api/sync` legt für Mitglieder die
+- [x] **V5.8 Teil 2: Server – Plan, Einkaufsliste und Vorrat über den Haushalt.** `POST /api/sync` legt für Mitglieder die
   Arten `plan` (mit den Häkchen der Einkaufsliste), `pantry` und `extras` unter `household:<ID>` ab, die übrigen bleiben
   beim Konto (auch der Verlauf vergangener Plan-Tage: jedes Gerät trägt die Tage des gemeinsamen Plans wie bisher selbst
   ein); die Antwort nennt je Art den Besitzer, damit die App merkt, wenn er wechselt. Beim Anlegen kommen die Daten des
   Kontos in den Haushalt, beim Beitreten je nach `mode` dazu (die neuere Fassung gewinnt) oder gar nicht; wer geht bzw.
   entfernt wird, bekommt eine Kopie des Stands ins Konto; das letzte Mitglied löscht die Daten des Haushalts. Austritt und
   Entfernen wirken sofort (die nächste Anfrage landet wieder beim Konto). Grenzen je Haushalt statt je Konto, Datenexport
-  (der gemeinsame Stand als eigener Abschnitt), Tests.
+  (der gemeinsame Stand als eigener Abschnitt), Tests. – erledigt 02.01.2027: `src/sync/household.ts` und `POST
+  /api/sync`: Für Mitglieder liegen `plan`, `pantry` und `extras` unter `household:<ID>`; den Haushalt liest der Server bei
+  jeder Anfrage aus der Mitgliedschaft (`HouseholdStore.idOf`), nie aus der Anfrage. Die Antwort nennt ihn in `owners`;
+  die App schickt ab Teil 4 `households: true` und je Art `owner` mit – weicht `owner` ab (eine Revision ohne gehört zum
+  Konto), übernimmt der Server nichts und schickt den Stand von vorn; ohne `households` bleiben diese Arten bei
+  Mitgliedern auf dem Gerät. Anlegen bringt die Daten des Kontos mit; „mitnehmen“ führt zusammen (der neuere Plan gilt
+  samt Häkchen, die des anderen bekommen Löschmarken; derselbe Vorratsposten zählt zusammen; „Zusätzlich“ je Rezept die
+  größere Menge, abgehakt nur, wenn beide es waren; keine Löschmarken aus dem Konto); „ersetzen“ lässt den Haushalt, wie
+  er ist; beim Konto bleibt nichts liegen (mit Revisionsgrenze). Gehen und Entfernen: Kopie ins Konto; Widerruf und
+  „Konto löschen“: keine, das letzte Mitglied löscht die Daten des Haushalts. Grenzen je Haushalt (`413 sync_full` beim
+  Beitreten), Export unter `household.shared`. 42 neue Server-Tests (871, SQLite und pg-mem), App unverändert (1064);
+  README. Nach dem Review (Unter-Agent `sonnet` mit der Rolle `security-reviewer`): erst sperren, dann lesen; eine
+  Revision ohne Besitzer gehört zum Konto; Widerruf und „Konto löschen“ nehmen das Konto zuerst aus dem Haushalt und
+  löschen danach (sonst konnte ein gleichzeitiges Entfernen eine Kopie hinterlassen); die unveränderte Kopie vom Gehen
+  zählt beim erneuten Mitnehmen nicht doppelt. Vorläufige Entscheidungen (im PR): (1) Derselbe Vorratsposten (gleiche
+  Zutat, gleicher Tag) zählt beim Mitnehmen zusammen, statt dass der neuere gewinnt – es sind zwei Packungen. (2) Was
+  man selbst gelöscht hat, löscht beim Mitnehmen nichts im Haushalt. (3) Nach dem Beitreten liegen Plan, Vorrat und
+  „Zusätzlich“ nicht noch einmal beim Konto. (4) Was jemand beigetragen hat, bleibt beim Gehen, beim Widerruf und beim
+  Löschen des Kontos beim Haushalt – die anderen nutzen es weiter. (5) Ältere Apps gleichen bei Mitgliedern Plan, Vorrat
+  und „Zusätzlich“ gar nicht ab, statt die Revisionen von Konto und Haushalt zu vermischen.
 - [ ] **V5.8 Teil 3: App – Haushalt im Profil.** Karte „🏠 Haushalt“ (nur mit Konto und einem Server, der Haushalte
   kennt): anlegen, Einladung mit Code und Link zum Teilen, beitreten mit Code oder Link samt Frage „mitnehmen oder
   ersetzen“, Mitglieder sehen, entfernen und Verwaltung übergeben mit Rückfrage, verlassen; vorher die Einwilligung in den
   Abgleich. Fünf Sprachen, hell und dunkel, Datenschutzerklärung (wer was sieht, was beim Gehen bleibt), Web-Rauchtest.
+  Aus Teil 2 für die Datenschutzerklärung: Beiträge bleiben beim Haushalt, wer geht oder entfernt wird, bekommt eine Kopie
+  (beim Widerruf und beim Löschen des Kontos nicht), mit „ersetzen“ sind die eigenen Planungsdaten auf dem Server weg, der
+  Export nennt den gemeinsamen Stand; beim Beitreten mit „mitnehmen“ bei `413 sync_full` auf „ersetzen“ hinweisen.
 - [ ] **V5.8 Teil 4: App – Abgleich über den Haushalt.** Die App gleicht Plan, Einkaufsliste und Vorrat mit dem Besitzer ab,
   den der Server nennt; wechselt er (beitreten, gehen, entfernt), gleicht sie diese Arten von vorn ab – bei „ersetzen“
   ohne die eigenen Daten. Eigene und importierte Rezepte, die der gemeinsame Plan nutzt, reisen im Plan mit (wie die
   KI-Rezepte), damit alle sie sehen. Gleichzeitiges Abhaken auf zwei Handys geht nicht verloren; dazu die Idee
-  „„Zusätzlich“: auf zwei Geräten gleichzeitig ergänzt“ lösen.
+  „„Zusätzlich“: auf zwei Geräten gleichzeitig ergänzt“ lösen. Aus Teil 2: `households: true` und je Art `owner` (aus der
+  Marke) schicken; nennt die Antwort (`owners`, sonst `owner`) einen anderen Besitzer als gesendet, hat der Server nichts
+  übernommen und den Stand von vorn geschickt – dann den Stand dieser Art samt offener Änderungen ersetzen. Vor dem
+  Beitreten und Gehen einmal abgleichen, damit nichts auf dem Gerät hängen bleibt. Arten, die eine ältere App als
+  „unbekannt“ zurückgestellt hat (ein Mitglied mit älterer App), wieder versuchen.
 - [ ] **V5.8 Teil 5: Zwei Konten Ende zu Ende und Feinschliff.** `web:e2e` mit zwei Konten (einladen, beitreten,
   gleichzeitig abhaken, entfernen, gehen); Personen im Plan aus der Zahl der Mitglieder vorschlagen (`settings.people`,
   V4.3); README, Screenshots.
@@ -3576,6 +3604,11 @@ behobene Lücke bekommt einen Test, der vorher rot war. Review mit dem ECC-Agent
 
 ## Ideen und Erkenntnisse
 
+- **Haushalt: geänderte Kopie zählt beim erneuten Mitnehmen doppelt:** Wer geht, bekommt eine Kopie des Vorrats. Tritt
+  er später mit „mitnehmen“ wieder bei, zählt ein seitdem geänderter Posten (gleiche Zutat, gleicher Tag) zu dem des
+  Haushalts dazu – nur die unveränderte Kopie erkennt der Server. Abhilfe: Herkunft je Posten merken (z. B. die ID des
+  Haushalts beim Kopieren) oder in Teil 3 beim Wiederbeitreten „ersetzen“ vorschlagen. Selten; gesehen beim Review von
+  V5.8 Teil 2. (02.01.2027)
 - **Rückfrage vor dem Verwerfen ungespeicherter Eingaben:** Rezept-Editor, Import und Fragebogen verlieren Eingaben ohne
   Rückfrage, wenn man sie wegwischt oder mit „Zurück“ schließt (nirgends `usePreventRemove`); beim Import bricht damit
   auch ein laufendes Hochladen ab. Ein Tipp auf eine Erinnerung lässt diese Bildschirme deshalb offen (`keepOpenOnTap`).
@@ -4527,7 +4560,8 @@ behobene Lücke bekommt einen Test, der vorher rot war. Review mit dem ECC-Agent
   favorisieren, ein Foto hochladen und bewerten, Konto löschen (Fremdschlüssel von Favoriten und Sternen; `COUNT` und
   `SUM` kommen bei Postgres als Text und werden mit `Number()` gelesen). Seit V5.8 Teil 1 dazu: zwei Konten gleichzeitig
   mit dem letzten Platz bzw. demselben Code beitreten lassen – nur eines darf hinein (Sperre der Zeile in `households`).
-  (27.11.2026)
+  Seit V5.8 Teil 2 dazu: mit „mitnehmen“ beitreten, während ein anderes Mitglied den Vorrat abgleicht – beide Änderungen
+  bleiben (erst sperren, dann lesen: Konto, dann Haushalt). (27.11.2026)
 - **Fotogrenze bei Postgres nicht ganz streng:** Höchstens 40 Fotos pro Rezept und 5 pro Gerät bzw. Konto und Rezept –
   bei SQLite genau, bei Postgres können zwei gleichzeitige Uploads die Grenze um eins überschreiten (Zählen und Eintragen
   in einer Transaktion, aber ohne Sperre). Harmlos; bei Bedarf mit einer Sperre je Rezept lösen. (27.11.2026)
