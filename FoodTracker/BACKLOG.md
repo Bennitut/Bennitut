@@ -271,7 +271,8 @@ im Profil: je Erinnerung ein Schalter mit Uhrzeit, die Erlaubnis erst beim erste
 Änderung; im Browser „nur in der App auf dem Handy“).
 **Jetzt** weiter mit **Vorrang 5** (V5.7 Teil 3 – Tippen auf die Benachrichtigung, Datenschutz und Feinschliff –, dann
 V5.8 Haushalt teilen), dann Vorrang 6, danach Aufgabe 15
-(„Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+(„Daten auf diesem Gerät löschen“, unter „Aufgaben“) und die übrigen nummerierten Aufgaben, **ganz zum Schluss
+Vorrang 7** (Sicherheit, Benjamins Wunsch vom 01.01.2027, direkt unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
@@ -3431,6 +3432,58 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   install --fix`, `npx expo-doctor`, alle Checks samt Bundles für iOS und Android, „In 5 Minuten testen“ im PR anpassen.
   Ausnahme von der Zwei-Wochen-Regel: Ohne Update kann Benjamin auf dem iPhone nicht testen. Während der Beta nichts
   tun.
+
+## Vorrang 7: Sicherheit von Web-Version, App und Server – zum Schluss (Benjamins Wunsch vom 01.01.2027, 22:31 Uhr, im Chat)
+
+Benjamins Wortlaut: „Cyber Security Aufgaben zur Liste hinzufügen damit die Webseite und die App sicherer ist soll aber als
+letztes erledigt werden“. **Reihenfolge:** trotz der Nummer erst, wenn Vorrang 5 und 6 und alle nummerierten Aufgaben
+darüber (15, 16, 17, 20, 23, 24) fertig sind; wartet eine davon nur auf einen Termin oder auf Expo, hält sie Vorrang 7
+nicht auf. Neue Punkte aus „Ideen und Erkenntnisse“ kommen danach, sonst käme die Sicherheit nie dran. Pro Lauf ein
+abgeschlossener, grüner Teilschritt in dieser Reihenfolge.
+
+Regeln für alle Punkte: Erst nachsehen, was es schon gibt (9.1, 9.3 Teil 4, V0.2, V0.3), und nichts doppelt bauen. Nur
+gegen einen lokalen Server mit erfundenen Daten testen, nie gegen Render, Neon, GitHub Pages oder fremde Dienste. **Das
+Repo ist öffentlich:** Eine noch offene Lücke nicht mit Einzelheiten in BACKLOG.md, PR, Commit oder Bericht beschreiben,
+sondern gleich beheben und bis zum Merge nur allgemein nennen („Zugriffsschutz verbessert, bitte bald mergen“). Jede
+behobene Lücke bekommt einen Test, der vorher rot war. Review mit dem ECC-Agenten `security-reviewer`, dazu der Skill
+`security-review`. Keine kostenpflichtigen Dienste.
+
+- [ ] **V7.1 Bestandsaufnahme.** Neu `docs/SICHERHEIT.md`: welche Daten wo liegen (Gerät, Browser, Render, Neon, Brevo),
+  wer sie angreifen könnte und was schon schützt. Web und Server gegen OWASP ASVS (Stufe 1) prüfen, die App gegen OWASP
+  MASVS; je Punkt „erfüllt“, „nicht zutreffend“ oder „in Arbeit“. Ergebnis nach Risiko ordnen und V7.2 bis V7.8 danach
+  ergänzen oder umstellen.
+- [ ] **V7.2 Zugriffsrechte für jede Schnittstelle.** Ein Test geht alle Endpunkte des Servers durch: ohne Anmeldung, mit
+  fremdem Konto, mit gesperrtem Konto und ohne Admin-Rechte. Niemand liest, ändert oder löscht fremde Tagebücher, Gewichte,
+  Pläne, Fotos oder Rezepte, auch nicht mit erratener ID. Ein neuer Endpunkt ohne Eintrag macht den Test rot. Das Teilen
+  im Haushalt (V5.8) besonders prüfen: Austritt und Entfernen wirken sofort.
+- [ ] **V7.3 Anmeldung und Sitzungen.** Häufige Passwörter ablehnen (Liste im Projekt, keine Anfrage nach draußen), im Profil
+  angemeldete Geräte zeigen und „Überall abmelden“, E-Mail bei geändertem Passwort, Anmeldung mit Google und Codes zum
+  Zurücksetzen nachprüfen (Ablauf, nur einmal gültig, begrenzte Versuche). Zwei-Faktor-Anmeldung nur als Vorschlag mit
+  Aufwand unter „Offene Fragen“.
+- [ ] **V7.4 Web-Version härten.** Content-Security-Policy als `<meta>` im Export, weil GitHub Pages keine eigenen Header
+  erlaubt (Google-Anmeldung, Videos und Server-Adresse müssen weiter gehen; Schutz gegen Einbetten geht so nicht, das
+  ehrlich dokumentieren). Importierte und geteilte Rezepte, Namen und Links dürfen kein Skript ausführen: nur `https:`-Links,
+  Test mit bösartigen Eingaben. Das Sitzungstoken liegt im Browser in localStorage: Alternativen abwägen und begründen.
+- [ ] **V7.5 App auf iPhone und Android härten.** Keine Geheimnisse im fertigen Bundle (Test), Token nur in
+  `expo-secure-store`, im Store-Build nur https, nichts Persönliches in Protokollen, Links in die App und Benachrichtigungen
+  (V5.7) lösen keine Aktion ohne Bestätigung aus. Nach „Abmelden“ und „Konto löschen“ bleiben keine fremden Daten sichtbar.
+- [ ] **V7.6 Uploads, Link-Import und KI.** Dateityp am Inhalt statt am Namen prüfen, Standort und andere EXIF-Daten aus Fotos
+  entfernen, feste Grenzen für Zeit und Speicher bei ffmpeg, Link-Import nur zu erlaubten Adressen (auch nach Umleitungen,
+  nie ins interne Netz). Texte aus Reels und Fotos sind für die KI nur Daten, keine Anweisungen; ihre Antwort geht immer
+  durch das Zod-Schema.
+- [ ] **V7.7 Abhängigkeiten und GitHub.** Aufbauend auf Aufgabe 17: `npm audit` und CodeQL in GitHub Actions, Dependabot mit
+  zwei Wochen Wartezeit (Ausnahme: kritische Lücken), fremde Actions auf feste Commit-Nummern statt Versionen, kleinste
+  Rechte je Workflow, Basis-Image des Servers aktuell. Was nur Benjamin in den GitHub-Einstellungen einschalten kann
+  (Secret Scanning, Push Protection, Branch-Schutz, Zwei-Faktor), als kurze Anleitung und Frage.
+- [ ] **V7.8 Datenbank, Sicherung und Notfallplan.** Eigener Datenbank-Nutzer nur mit den nötigen Rechten, verschlüsselte
+  Sicherung (Neon gratis reicht nur 6 Stunden zurück) und ein Test, der sie wirklich wiederherstellt. Auffälliges
+  protokollieren, ohne persönliche Daten: viele Fehlversuche, Admin-Aktionen. In `docs/SICHERHEIT.md`: Schlüssel
+  austauschen, alle Sitzungen beenden, Vorgehen bei einer Datenpanne samt Meldefrist (Art. 33 DSGVO, 72 Stunden), dazu eine
+  `SECURITY.md`, wie man Lücken vertraulich meldet. Zugangsdaten bei Render, Neon und Brevo ändert nur Benjamin.
+- [ ] **V7.9 Abschlussprüfung.** Automatischer Scan mit OWASP ZAP gegen den lokalen Server und die lokal gebaute Web-Version,
+  die Tests aus V7.2 bis V7.6 noch einmal, V7.1 mit dem Ergebnis abgleichen, Datenschutzerklärung nachziehen. Für Benjamin
+  eine Seite in einfacher Sprache: was geprüft ist, was besser wurde, was offen bleibt. Kein Versprechen, die App sei
+  „sicher“, und kein Ersatz für eine Prüfung durch Fachleute.
 
 ## Ideen und Erkenntnisse
 
