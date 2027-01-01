@@ -281,9 +281,10 @@ dem Gericht aus dem Plan, Einkaufen, Vorrat, der nur noch bis morgen hält, und 
 diesem Gerät; in der App noch nicht sichtbar). Seit 01.01.2027, 21 Uhr ist **V5.7 Teil 2 fertig** (Karte „🔔 Erinnerungen“
 im Profil: je Erinnerung ein Schalter mit Uhrzeit, die Erlaubnis erst beim ersten Einschalten, abgelehnt „Einstellungen
 öffnen“; die App plant über `expo-notifications` nur Geändertes – beim Start, bei der Rückkehr in die App und nach jeder
-Änderung; im Browser „nur in der App auf dem Handy“).
-**Jetzt** weiter mit **Vorrang 5** (V5.7 Teil 3 – Tippen auf die Benachrichtigung, Datenschutz und Feinschliff –, dann
-V5.8 Haushalt teilen), dann Vorrang 6, danach Aufgabe 15
+Änderung; im Browser „nur in der App auf dem Handy“). Seit 02.01.2027, 1 Uhr ist **V5.7 fertig** (Teil 3: ein Tipp auf
+die Erinnerung öffnet „Heute“, die Einkaufsliste bzw. den Vorrat, auch wenn die App dafür erst startet; Rezept-Editor,
+Import und Fragebogen bleiben dabei offen; Abschnitt 2 der Datenschutzerklärung nennt die Erinnerungen).
+**Jetzt** weiter mit **Vorrang 5** (V5.8 Haushalt teilen), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“) und die übrigen nummerierten Aufgaben, **ganz zum Schluss
 Vorrang 7** (Sicherheit, Benjamins Wunsch vom 01.01.2027, direkt unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
@@ -1990,7 +1991,7 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Werts, damit eine einzelne Schwankung nichts auslöst; 2 kg und 3 % als Schwelle. (3) Der Knopf schreibt ganze kg in den
   Fragebogen wie dessen Eingabe. (4) „Nein, danke“ nur auf dem Gerät (Datenschutz, siehe oben); auf einem zweiten Gerät
   kann der Vorschlag deshalb noch einmal kommen. (5) Der Hinweis auf „Neu planen“ nur, wenn es einen Plan gibt.
-- [ ] **V5.7 Erinnerungen.** Lokale Benachrichtigungen (`expo-notifications`; vorher in der Expo-Doku prüfen, was in
+- [x] **V5.7 Erinnerungen.** Lokale Benachrichtigungen (`expo-notifications`; vorher in der Expo-Doku prüfen, was in
   Expo Go auf iPhone und Android geht – lokale Benachrichtigungen ja, Push von außen nicht –, und im Browser ehrlich
   „nur in der App“): Mahlzeiten abhaken (Uhrzeiten je Mahlzeit), Einkaufen (Wochentag und Uhrzeit), Vorrat läuft
   morgen ab, Wasser (optional). Alles standardmäßig aus, im Profil einzeln einschaltbar, Erlaubnis erst beim Einschalten
@@ -2001,7 +2002,10 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   iPhone und Android; Push von außen geht in Expo Go auf Android seit SDK 53 nicht (brauchen wir nicht). Nur Android und
   iOS, nicht im Browser. Android 13 fragt erst nach der Erlaubnis, wenn es einen Kanal gibt (`setNotificationChannelAsync`
   vorher); auf die Minute genau bräuchte Android `SCHEDULE_EXACT_ALARM` – ohne kommt eine Erinnerung vielleicht ein paar
-  Minuten später, das reicht. iOS behält nur die nächsten 64 geplanten Benachrichtigungen einer App.
+  Minuten später, das reicht. iOS behält nur die nächsten 64 geplanten Benachrichtigungen einer App. – erledigt
+  02.01.2027: Alle drei Teile fertig – Erinnerungen an Mahlzeiten (mit dem Gericht aus dem Plan), Einkaufen, Vorrat und
+  Wasser, einzeln im Profil einschaltbar und nur lokal auf dem Handy geplant; ein Tipp darauf öffnet „Heute“, die
+  Einkaufsliste bzw. den Vorrat; Abschnitt 2 der Datenschutzerklärung nennt sie.
 - [x] **V5.7 Teil 1: Logik in `lib/reminders.ts`.** Einstellungen (alles aus), was die App für die nächsten Tage plant,
   Texte der Benachrichtigungen in fünf Sprachen; in der App noch nicht sichtbar. – erledigt 01.01.2027: `ReminderSettings`
   mit dem Standard „alles aus“ und Uhrzeiten, die beim Einschalten schon passen (Frühstück 8:00, Mittagessen 12:30,
@@ -2060,10 +2064,32 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   (`SCHEDULE_EXACT_ALARM`) kann eine Erinnerung ein paar Minuten später kommen. (4) Bei offener App erscheinen die
   Benachrichtigungen wie sonst auch (Standard von expo-notifications). (5) Das Plugin steht in `app.json` statt in
   `app.config.js`, wie alle anderen.
-- [ ] **V5.7 Teil 3: Tippen, Datenschutz und Feinschliff.** Ein Tipp auf die Benachrichtigung öffnet „Heute“, die
+- [x] **V5.7 Teil 3: Tippen, Datenschutz und Feinschliff.** Ein Tipp auf die Benachrichtigung öffnet „Heute“, die
   Einkaufsliste bzw. den Vorrat (auch wenn die App geschlossen war); Datenschutzerklärung Abschnitt 2 (Erinnerungen plant
   das Gerät, nichts geht an einen Server oder Push-Dienst); README; Screenshots; dann prüfen, ob der Kochmodus zum
-  Timer-Ende eine Benachrichtigung planen kann (Idee „Kochmodus: Timer bei gesperrtem Handy“).
+  Timer-Ende eine Benachrichtigung planen kann (Idee „Kochmodus: Timer bei gesperrtem Handy“). – erledigt 02.01.2027:
+  `useReminderTaps` (im Wurzel-Layout neben dem Planen) nimmt den Tipp, mit dem die App gestartet wurde
+  (`getLastNotificationResponse`, laut Expo-Doku zu SDK 58 synchron), und danach jeden weiteren
+  (`addNotificationResponseReceivedListener`); ein erledigter Tipp wird vergessen (`clearLastNotificationResponse`).
+  `reminderTapTarget` (`lib/reminderSchedule.ts`) nimmt nur den Tipp selbst (`DEFAULT_ACTION_IDENTIFIER`), nur Kennungen
+  `ft-reminder-…` und nur „/“, „/shopping“ oder „/pantry“ aus den Daten der Benachrichtigung; `reminderTapHandler` öffnet
+  denselben Tipp (Kennung und Zeitpunkt) nur einmal. Hin geht es mit `router.dismissTo`: Rezept, Kochmodus und Profil
+  schließen sich, der Tab wechselt – im Browser-Build aus Tab, Bildschirm darüber und Fenster geprüft (eine Tab-Leiste,
+  keine Fehler). Den letzten Tipp öffnet die App nur beim Start und nur, wenn Erinnerungen geplant sein konnten
+  (`foodtracker/reminders/v1`), sonst beobachtet sie ab dem ersten Einschalten; danach bis zum Beenden der App.
+  Datenschutzerklärung Abschnitt 2 mit den Erinnerungen (Stand 2. Jänner 2027, Entwurf gleich, Test), README, Screenshots
+  in `reports/screens/2027-01-02/` (die Karte im Browser und die neue Zeile hell und dunkel; die Karte am Handy und der
+  Tipp selbst lassen sich aus der Cloud nicht aufnehmen). 8 neue App-Tests (1064), Server unverändert (784), Bundles für
+  iOS und Android grün, Web-Export und Web-Rauchtest grün. Nach dem Review (Unter-Agent `sonnet` mit der Rolle
+  `react-reviewer`): ein alter Tipp öffnet nach späterem Einschalten nichts mehr, und Bildschirme mit Eingaben bleiben
+  offen. Der Timer im Kochmodus kann zum Ende eine Benachrichtigung planen – das Ergebnis steht bei der Idee
+  „Kochmodus: Timer bei gesperrtem Handy“; umgesetzt wird es nicht jetzt, weil Ideen nach Benjamins Reihenfolge erst
+  nach Vorrang 7 kommen. Vorläufige Entscheidungen (im PR): (1) `dismissTo` statt `push` – der Tipp führt zum Tab wie
+  „Auf die Liste“ bei den Resten, statt eine zweite Tab-Leiste über den offenen Bildschirm zu legen. (2) Rezept-Editor,
+  Import, Fragebogen, Anmeldung und Kontakt bleiben offen (`keepOpenOnTap`), weil dort ungespeicherte Eingaben ohne
+  Rückfrage verloren gingen; die App kommt dann nur nach vorn. (3) Der Kochmodus schließt sich wie ein Rezept – die Timer
+  laufen weiter. (4) Nach dem Ausschalten aller Erinnerungen öffnet ein Tipp auf eine alte, schon gezeigte Benachrichtigung
+  nur die App.
 - [ ] **V5.8 Haushalt teilen.** Mehrere Konten teilen Plan, Einkaufsliste und Vorrat (Tagebuch, Gewicht und
   Essgewohnheiten bleiben persönlich). Einladen per Link oder Code (Ablauf nach z. B. 7 Tagen, einmal verwendbar),
   Mitglieder sehen und entfernen, Haushalt verlassen; beim Beitreten fragen, ob die eigenen Planungsdaten übernommen oder
@@ -3499,6 +3525,16 @@ behobene Lücke bekommt einen Test, der vorher rot war. Review mit dem ECC-Agent
 
 ## Ideen und Erkenntnisse
 
+- **Rückfrage vor dem Verwerfen ungespeicherter Eingaben:** Rezept-Editor, Import und Fragebogen verlieren Eingaben ohne
+  Rückfrage, wenn man sie wegwischt oder mit „Zurück“ schließt (nirgends `usePreventRemove`); beim Import bricht damit
+  auch ein laufendes Hochladen ab. Ein Tipp auf eine Erinnerung lässt diese Bildschirme deshalb offen (`keepOpenOnTap`).
+  Besser: bei ungespeicherten Änderungen `usePreventRemove` mit „Verwerfen?“ – dann dürfte auch der Tipp sie schließen.
+  Gesehen beim Review von V5.7 Teil 3. (02.01.2027)
+- **Erinnerungen: schon gezeigte nach dem Ausschalten wegräumen:** Schaltet man alle Erinnerungen aus, sagt die App die
+  geplanten ab; schon gezeigte bleiben in der Mitteilungszentrale, und ein Tipp darauf öffnet nur die App. Beim Ausschalten
+  könnte die App auch die gezeigten ihrer Kennungen entfernen (`getPresentedNotificationsAsync`,
+  `dismissNotificationAsync`) – vorher in der Doku zu SDK 58 prüfen, ob das in Expo Go geht. Gesehen bei V5.7 Teil 3.
+  (02.01.2027)
 - **Ansage neuer Werte für VoiceOver auch bei den anderen Schrittknöpfen:** Das iPhone liest `aria-live` nicht vor. Die
   Uhrzeiten der Erinnerungen sagt die App seit V5.7 Teil 2 deshalb selbst an (`AccessibilityInfo.announceForAccessibility`);
   beim Tagesziel fürs Wasser, bei Personen und Gästen, beim Gewicht und bei den Portionen hört man nach „－“/„＋“ den neuen
@@ -3753,7 +3789,14 @@ behobene Lücke bekommt einen Test, der vorher rot war. Review mit dem ECC-Agent
 - **Kochmodus: Timer bei gesperrtem Handy:** In Expo Go und im Browser klingelt ein Timer nur, solange die App offen
   ist; die Restzeit stimmt zwar nach dem Entsperren (die Timer laufen über ihre Endzeit), aber der Ton kommt dann zu
   spät. Mit V5.7 (lokale Benachrichtigungen über `expo-notifications`) könnte der Kochmodus zum Timer-Ende eine
-  Benachrichtigung planen und sie beim Beenden des Timers wieder löschen. Gesehen bei V5.1 Teil 1. (25.12.2026)
+  Benachrichtigung planen und sie beim Beenden des Timers wieder löschen. Geprüft bei V5.7 Teil 3 (02.01.2027, Expo-Doku zu
+  SDK 58): Es geht, auch in Expo Go – je laufendem Timer eine Benachrichtigung mit dem Auslöser `DATE` zur Endzeit, beim
+  Anhalten, „+1 Min.“ und Beenden absagen bzw. neu planen wie bei den Erinnerungen (`reminderChanges`); unter iOS sind
+  neben höchstens 60 Erinnerungen 4 der 64 Plätze frei. Dazu gehört: die Erlaubnis (bisher nur beim Einschalten einer
+  Erinnerung gefragt – im Kochmodus beim ersten Timer fragen oder ein Hinweis), bei offener App nicht doppelt klingeln
+  (`setNotificationHandler`: Timer im Vordergrund ohne Banner und Ton, das Klingeln der App reicht), ein eigener
+  Android-Kanal „Timer“ und ein Tipp, der den Kochmodus öffnet (`reminderTapTarget` dafür um geprüfte Rezept-Kennungen
+  erweitern). Etwa ein Lauf. Gesehen bei V5.1 Teil 1. (25.12.2026)
 - **Englische Rezepttexte: „pepper“ für Paprika und Pfeffer:** In den englischen Schritten heißt die Gemüsepaprika
   meist „pepper“ wie das Gewürz („sweat the diced pepper“ neben „salt and pepper“). Der Kochmodus unterscheidet das an
   Wendungen wie „salt and pepper“, „black pepper“ und „season with pepper“; eindeutiger wäre „bell pepper“ in den
