@@ -252,7 +252,10 @@ kg oder lb in den Einstellungen, CSV und JSON; der Server nimmt es nur mit Konto
 sonst wartet es auf dem Gerät; in der App noch nicht sichtbar). Seit 01.01.2027, 5 Uhr ist **V5.6 Teil 2 fertig** (Karte
 „⚖️ Gewicht“ im Profil: heute oder einen Tag davor eintragen, ändern und mit Rückfrage löschen, kg oder lb; in der
 Ernährungshistorie zuletzt, die Änderung im Zeitraum, eine Kurve und je Tag das Gewicht; vorerst nur auf dem Gerät).
-**Jetzt** weiter mit **Vorrang 5** (V5.6 Teil 3: Vorschlag, Einwilligung und Datenschutz), dann Vorrang 6, danach Aufgabe 15
+Seit 01.01.2027, 9 Uhr ist **V5.6 Teil 3a fertig** (Einwilligung in die Sicherung in Fassung 2 mit Wasser und Gewicht –
+wer Fassung 1 zugestimmt hatte, wird einmal neu gefragt, bis dahin pausiert die Sicherung; mit Konto und Ja geht das
+Gewicht ins Konto, die Karte „⚖️ Gewicht“ sagt, wo es liegt; Datenschutzerklärung B5).
+**Jetzt** weiter mit **Vorrang 5** (V5.6 Teil 3b: Vorschlag fürs Kalorienziel), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1892,15 +1895,45 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Kalorien, das Wasser darunter. (4) Keine Ziellinie und keine Farben für Zu- oder Abnahme – keine Wertung, keine
   Diät-Versprechen. (5) Die Achse reicht mindestens 2 kg bzw. 4 lb, damit Schwankungen von Tag zu Tag nicht dramatisch
   wirken. (6) Bis Teil 3 sagt die Karte offen, dass das Gewicht auf dem Gerät bleibt.
-- [ ] **V5.6 Teil 3: Vorschlag, Einwilligung und Datenschutz.** Sind Körperdaten eingetragen (`settings.body`), bei
-  deutlicher Änderung gegenüber dem Gewicht im Fragebogen vorschlagen, das Kalorienziel neu zu berechnen (`dailyKcal`) –
-  nur als Vorschlag mit Knopf, nie automatisch, keine Diät-Versprechen, Mindestkalorien wie bisher. Einwilligung in die
-  Sicherung in Fassung 2 (`DIARY_CONSENT_VERSION`, Text `diaryConsent.what` nennt Wasser und Gewicht; die App fragt einmal
-  neu) und gleich danach abgleichen, damit wartendes Gewicht hochgeht (nur offene, sendbare Einträge stoßen einen Abgleich
-  an); Hinweis im Profil, solange das Gewicht ohne Konto bzw. bis zum Ja auf dem Gerät bleibt (`heldBackByServer(…,
-  "gewicht")`); Datenschutzerklärung (Abschnitt 2 und B5: Gewicht als Gesundheitsdatum, auf dem Server nur mit Konto),
-  README, `web:account` (Gewicht im Konto und im frischen Browser, ohne Konto bleibt es auf dem Gerät). Danach ist V5.6
-  fertig.
+- [ ] **V5.6 Teil 3: Vorschlag, Einwilligung und Datenschutz.** Aufgeteilt am 01.01.2027 in 3a (Einwilligung in
+  Fassung 2, Hinweise, Datenschutz) und 3b (Vorschlag fürs Kalorienziel), unten. Danach ist V5.6 fertig.
+- [x] **V5.6 Teil 3a: Einwilligung in Fassung 2, Hinweise und Datenschutz.** Einwilligung in die Sicherung in Fassung 2
+  (`DIARY_CONSENT_VERSION`, Text `diaryConsent.what` nennt Wasser und Gewicht; die App fragt einmal neu) und gleich danach
+  abgleichen, damit wartendes Gewicht hochgeht; Hinweis im Profil, solange das Gewicht ohne Konto bzw. bis zum Ja auf dem
+  Gerät bleibt (`heldBackByServer(…, "gewicht")`); Datenschutzerklärung (Abschnitt 2 und B5: Gewicht als Gesundheitsdatum,
+  auf dem Server nur mit Konto), README, `web:account`. – erledigt 01.01.2027: `DIARY_CONSENT_VERSION` 2 – der Text nennt
+  getrunkenes Wasser und, nur mit Konto, das Gewicht („Was du isst und wiegst …“), fünf Sprachen. Wer Fassung 1 zugestimmt
+  hatte, gilt als „noch nicht gefragt“ und wird einmal neu gefragt (`diaryBackupRenewal`): Die Frage auf „Heute“ und im
+  Profil sagt zuerst „🆕 Der Text hat sich geändert …“ und dass „Nein, nur auf diesem Gerät“ die Sicherung ausschaltet und
+  der Server sie löscht – im Profil steht „Nein“ dann neben „Abbrechen“, weil es „Sicherung ausschalten“ bis zur Antwort
+  nicht gibt; unter 💾 Sicherung „⏸️ Die Sicherung pausiert …“, bis dahin kein Abgleich. Fassung 2 aus dem Konto (anderes
+  Gerät) gilt auch hier; Fassung 1 nur im Konto (neues Gerät, nach dem Anmelden) macht die Frage ebenfalls zur
+  Erneuerung (`fromServerConsent`), weil es dort schon eine Sicherung gibt. Das Ja gleicht gleich ab (wie bisher), und der
+  Server nennt „gewicht“ in `sources` – das wartende Gewicht geht im selben Abgleich hoch. Die Karte „⚖️ Gewicht“ sagt, wo
+  es liegt (`weightBackup` in `lib/weight.ts`: ohne Server, ohne Konto, bis zum Ja, wartend bei einem älteren Server,
+  gesichert mit dem Konto), dazu „In den Dateien … unter 💾 Sicherung ist es dabei“; unter 💾 Sicherung bei
+  eingeschalteter Sicherung eine Zeile, solange Gewicht wartet (`diarySync.weightWaiting`). Datenschutzerklärung B5:
+  der Wert in kg (nur mit Konto), Herkunft „Gewicht“, ein eigener Absatz (Gesundheitsdatum, nur mit Konto und der Fassung,
+  die es nennt, ohne Konto auf dem Gerät; bei einem geänderten Text fragt FoodTracker neu, „Nein“ schaltet aus und
+  löscht), Rechtsgrundlage „was du isst und wiegst“; im Entwurf `docs/recht/datenschutz.md` auch Abschnitt 2 mit dem
+  Gewicht (fehlte seit Teil 2, jetzt mit Test). 14 neue App-Tests (989), Server unverändert (784); Web-Rauchtest (ohne
+  Server „📱 Dein Gewicht bleibt auf diesem Gerät.“), `web:account` (Gewicht ohne Konto bleibt auf dem Gerät ohne
+  Anfragen in Schleife, Konto mit Fassung 1: neue Frage samt „Nein“ im Profil, kein Abgleich bis dahin, danach Mahlzeit
+  und Gewicht im Konto; Gewicht mit Konto im Konto und im frischen Browser) und Bundles für iOS und Android grün; README.
+  Nach dem Review (Unter-Agent `sonnet`): „Nein“ im Profil bei der Erneuerung, Fassung 1 nur im Konto als Erneuerung,
+  der Hinweis zu wartendem Gewicht behauptet nicht mehr fest einen älteren Server (gleich nach dem Ja wartet es kurz),
+  „pueden“/„possono“ und „également“ in den Texten. Vorläufige Entscheidungen (im PR): (1) Alle mit Fassung 1 werden
+  einmal neu gefragt, auch ohne Konto, wo das Gewicht gar nicht auf den Server geht – ein Text und eine Fassung für alle;
+  bis zur Antwort pausiert die Sicherung, statt Mahlzeiten unter der alten Fassung weiterzuschicken. (2) „Nein“ bei der
+  neuen Frage schaltet wie bisher die ganze Sicherung aus und löscht sie – die Frage sagt das vorher; eine Sicherung ohne
+  Gewicht gibt es nicht (Idee unten). (3) Der Hinweis steht immer in der Karte „⚖️ Gewicht“ und zusätzlich unter
+  💾 Sicherung, solange Gewicht wartet. (4) Kein eigener „Anmelden“-Knopf in der Karte – der Hinweis nennt den Knopf oben im
+  Profil.
+- [ ] **V5.6 Teil 3b: Vorschlag fürs Kalorienziel.** Sind Körperdaten eingetragen (`settings.body`), bei deutlicher
+  Änderung gegenüber dem Gewicht im Fragebogen vorschlagen, das Kalorienziel neu zu berechnen (`dailyKcal`) – nur als
+  Vorschlag mit Knopf, nie automatisch, keine Diät-Versprechen, Mindestkalorien wie bisher (der Plan rechnet damit erst
+  beim nächsten „Neu planen“ – das sagen). Logik in `lib/` mit Tests, fünf Sprachen, hell und dunkel, Web-Rauchtest,
+  README. Danach ist V5.6 fertig.
 - [ ] **V5.7 Erinnerungen.** Lokale Benachrichtigungen (`expo-notifications`; vorher in der Expo-Doku prüfen, was in
   Expo Go auf iPhone und Android geht – lokale Benachrichtigungen ja, Push von außen nicht –, und im Browser ehrlich
   „nur in der App“): Mahlzeiten abhaken (Uhrzeiten je Mahlzeit), Einkaufen (Wochentag und Uhrzeit), Vorrat läuft
@@ -3290,6 +3323,10 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Sicherung ohne Gewicht:** Seit V5.6 Teil 3a gibt es eine Einwilligung für das ganze Tagebuch (Fassung 2 mit Wasser
+  und Gewicht). Wer das Gewicht nicht auf dem Server haben will, kann nur „Nein“ sagen – dann ist die ganze Sicherung aus.
+  Falls Tester:innen das wollen: ein Schalter „Gewicht mitsichern“ (eigene Art oder Fassung der Einwilligung), an den sich
+  auch der Server hält (`diarySourcesFor`). (01.01.2027)
 - **Gewicht im Fragebogen in lb:** Seit V5.6 Teil 1 gibt es die Einheit `weightUnit` (kg oder lb), der Fragebogen
   fragt das Körpergewicht (`settings.body.weightKg`) aber weiter nur in kg ab und das Profil zeigt es in kg. Mit lb sollte
   beides in lb erscheinen (gespeichert bleibt kg) – am besten zusammen mit V5.6 Teil 2, wo die Einheit wählbar wird.
