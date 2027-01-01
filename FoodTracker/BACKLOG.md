@@ -254,8 +254,10 @@ sonst wartet es auf dem Gerät; in der App noch nicht sichtbar). Seit 01.01.2027
 Ernährungshistorie zuletzt, die Änderung im Zeitraum, eine Kurve und je Tag das Gewicht; vorerst nur auf dem Gerät).
 Seit 01.01.2027, 9 Uhr ist **V5.6 Teil 3a fertig** (Einwilligung in die Sicherung in Fassung 2 mit Wasser und Gewicht –
 wer Fassung 1 zugestimmt hatte, wird einmal neu gefragt, bis dahin pausiert die Sicherung; mit Konto und Ja geht das
-Gewicht ins Konto, die Karte „⚖️ Gewicht“ sagt, wo es liegt; Datenschutzerklärung B5).
-**Jetzt** weiter mit **Vorrang 5** (V5.6 Teil 3b: Vorschlag fürs Kalorienziel), dann Vorrang 6, danach Aufgabe 15
+Gewicht ins Konto, die Karte „⚖️ Gewicht“ sagt, wo es liegt; Datenschutzerklärung B5). Seit 01.01.2027, 13 Uhr ist
+**V5.6 fertig** (Teil 3b: weicht das Gewicht deutlich vom Fragebogen ab, schlägt die Karte „⚖️ Gewicht“ das neu berechnete
+Kalorienziel vor – nur mit Knopf, danach „Rückgängig“; „Nein, danke“ merkt sich nur das Gerät).
+**Jetzt** weiter mit **Vorrang 5** (V5.7 Erinnerungen, dann V5.8 Haushalt teilen), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -1829,7 +1831,7 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   flachere Balken unter den Kalorien statt einer zweiten Farbe im selben Diagramm – andere Einheit, anderes Ziel.
   (4) Der Einwilligungstext zur Sicherung bleibt in Fassung 1: Wasser gehört zum Tagebuch, B5 nennt es jetzt
   ausdrücklich; Fassung 2 kommt mit dem Gewicht (V5.6) und nennt beides, damit niemand zweimal neu gefragt wird.
-- [ ] **V5.6 Gewicht und Fortschritt.** Gewicht eintragen (Datum, kg; lb je nach Region), Verlauf als Kurve in der
+- [x] **V5.6 Gewicht und Fortschritt.** Gewicht eintragen (Datum, kg; lb je nach Region), Verlauf als Kurve in der
   Ernährungshistorie neben den Kalorien, mit Export in CSV/JSON. Sind Körperdaten eingetragen (`settings.body`),
   schlägt die App bei deutlicher Änderung vor, das Kalorienziel neu zu berechnen – nur als Vorschlag, nie automatisch.
   Gesundheitsdaten: Datenschutzerklärung (Teil B5 bzw. Abschnitt zur Historie) ergänzen, nur mit Konto auf dem Server.
@@ -1837,7 +1839,10 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   `diaryConsent.what`): Gewicht und Wasser nennen – die App fragt dann einmal neu (vorgemerkt bei V5.5 Teil 3).
   Keine Diät-Versprechen, keine extremen Ziele (Mindestkalorien wie bisher).
   In drei Teilen (aufgeteilt am 01.01.2027, unten): erst Daten, Speicher und Sicherung, dann Eintragen und Kurve,
-  zuletzt der Vorschlag fürs Kalorienziel, die Einwilligung in Fassung 2 und die Datenschutzerklärung.
+  zuletzt der Vorschlag fürs Kalorienziel, die Einwilligung in Fassung 2 und die Datenschutzerklärung. – erledigt
+  01.01.2027: Alle drei Teile fertig – jedes Wiegen ein Eintrag im Tagebuch (kg oder lb, je Tag ein Wert, CSV und JSON),
+  die Karte „⚖️ Gewicht“ im Profil mit Kurve in der Ernährungshistorie, die Einwilligung in Fassung 2 (Gewicht auf dem
+  Server nur mit Konto) und der Vorschlag fürs Kalorienziel.
 - [x] **V5.6 Teil 1: Gewicht im Tagebuch – Daten, Speicher und Sicherung.** Jedes Wiegen ein Eintrag im Tagebuch
   (`lib/weight.ts`), je Tag ein Wert, kg oder lb in den Einstellungen, Export in CSV und JSON, auf dem Server nur mit Konto
   und der Einwilligung in Fassung 2. In der App noch nicht sichtbar. – erledigt 01.01.2027: Jedes Wiegen ist ein Eintrag
@@ -1895,8 +1900,9 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Kalorien, das Wasser darunter. (4) Keine Ziellinie und keine Farben für Zu- oder Abnahme – keine Wertung, keine
   Diät-Versprechen. (5) Die Achse reicht mindestens 2 kg bzw. 4 lb, damit Schwankungen von Tag zu Tag nicht dramatisch
   wirken. (6) Bis Teil 3 sagt die Karte offen, dass das Gewicht auf dem Gerät bleibt.
-- [ ] **V5.6 Teil 3: Vorschlag, Einwilligung und Datenschutz.** Aufgeteilt am 01.01.2027 in 3a (Einwilligung in
-  Fassung 2, Hinweise, Datenschutz) und 3b (Vorschlag fürs Kalorienziel), unten. Danach ist V5.6 fertig.
+- [x] **V5.6 Teil 3: Vorschlag, Einwilligung und Datenschutz.** Aufgeteilt am 01.01.2027 in 3a (Einwilligung in
+  Fassung 2, Hinweise, Datenschutz) und 3b (Vorschlag fürs Kalorienziel), unten. Danach ist V5.6 fertig. – erledigt
+  01.01.2027: 3a und 3b fertig.
 - [x] **V5.6 Teil 3a: Einwilligung in Fassung 2, Hinweise und Datenschutz.** Einwilligung in die Sicherung in Fassung 2
   (`DIARY_CONSENT_VERSION`, Text `diaryConsent.what` nennt Wasser und Gewicht; die App fragt einmal neu) und gleich danach
   abgleichen, damit wartendes Gewicht hochgeht; Hinweis im Profil, solange das Gewicht ohne Konto bzw. bis zum Ja auf dem
@@ -1929,11 +1935,34 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Gewicht gibt es nicht (Idee unten). (3) Der Hinweis steht immer in der Karte „⚖️ Gewicht“ und zusätzlich unter
   💾 Sicherung, solange Gewicht wartet. (4) Kein eigener „Anmelden“-Knopf in der Karte – der Hinweis nennt den Knopf oben im
   Profil.
-- [ ] **V5.6 Teil 3b: Vorschlag fürs Kalorienziel.** Sind Körperdaten eingetragen (`settings.body`), bei deutlicher
+- [x] **V5.6 Teil 3b: Vorschlag fürs Kalorienziel.** Sind Körperdaten eingetragen (`settings.body`), bei deutlicher
   Änderung gegenüber dem Gewicht im Fragebogen vorschlagen, das Kalorienziel neu zu berechnen (`dailyKcal`) – nur als
   Vorschlag mit Knopf, nie automatisch, keine Diät-Versprechen, Mindestkalorien wie bisher (der Plan rechnet damit erst
   beim nächsten „Neu planen“ – das sagen). Logik in `lib/` mit Tests, fünf Sprachen, hell und dunkel, Web-Rauchtest,
-  README. Danach ist V5.6 fertig.
+  README. Danach ist V5.6 fertig. – erledigt 01.01.2027: In der Karte „⚖️ Gewicht“ unter dem Feld „💡 Kalorienziel neu
+  berechnen?“ (`KcalSuggestionBox` in `components/WeightCard.tsx`, Logik in `lib/profile.ts`). Gewicht zurzeit ist der Ø
+  der Tage mit Gewicht in der Woche bis zum letzten Wiegen (`recentWeight`; letztes Wiegen höchstens 14 Tage alt, Werte nach
+  heute zählen nicht). „Deutlich“: mindestens 2 kg und 3 % des Gewichts im Fragebogen, und das mit dem Gewicht in ganzen kg
+  neu berechnete Ziel (`dailyKcal`, nie unter 1200 kcal) ist ein anderes als das geltende (`kcalSuggestion`). Der Text nennt
+  das Gewicht zurzeit, das im Fragebogen und das neue in kg oder lb wie die Karte (`kcalSuggestionTexts`) und beide Ziele,
+  mit Plan dazu „Für deinen Plan gilt das erst ab dem nächsten „Neu planen““. „Auf … kcal anpassen“ schreibt das Gewicht in
+  ganzen kg in den Fragebogen und das Ziel in die Einstellungen (`acceptKcalSuggestion`, mit Konto abgeglichen); „Heute“
+  rechnet sofort damit, der Plan bleibt. Danach eine Zeile mit „↩️ Rückgängig“, nur solange Fragebogen und Ziel so sind
+  (`kcalBox`, `sameBody`). „Nein, danke“ merkt sich beide Gewichte nur auf dem Gerät (`kcalDismissal` im Store,
+  `readKcalDismissal`) – nicht in den Einstellungen, weil die mit dem Konto abgeglichen werden und das Gewicht aus dem
+  Tagebuch nur mit Konto und Einwilligung in Fassung 2 auf den Server geht; ein neuer Vorschlag kommt, sobald sich das
+  Gewicht im Fragebogen ändert oder das Gewicht zurzeit noch einmal deutlich vom Wert beim Ablehnen abweicht, auch ohne
+  das Profil zu verlassen. Datenschutzerklärung Abschnitt 2 (und der Entwurf in `docs/recht`) nennt das „Nein, danke“ als
+  Angabe auf dem Gerät. Fünf Sprachen, 27 neue App-Tests (1016), Server unverändert (784); der Web-Rauchtest spielt kleine
+  Änderung, Vorschlag, „Nein, danke“ mit „Rückgängig“, weitere kleine und deutliche Änderung, Neuladen, Plan, lb, Annehmen,
+  „Rückgängig“ und „Heute“ durch, mit Kontrast hell und dunkel; Bundles für iOS und Android grün; README. Nach dem Review
+  (Unter-Agent `sonnet` mit der Rolle `react-reviewer`): Ein neuer Vorschlag verdrängt die Zeile zu „Nein, danke“ (vorher
+  blieb sie bis zum Verlassen des Profils stehen), die Zeile verschwindet auch bei geändertem Fragebogen, und der Text sagt
+  „Auf diesem Gerät fragt FoodTracker erst wieder …“. Vorläufige Entscheidungen (im PR): (1) Der Vorschlag steht in der
+  Karte „⚖️ Gewicht“ unter dem Feld, wo man gerade gewogen hat, nicht auf „Heute“. (2) Ø der Woche statt des letzten
+  Werts, damit eine einzelne Schwankung nichts auslöst; 2 kg und 3 % als Schwelle. (3) Der Knopf schreibt ganze kg in den
+  Fragebogen wie dessen Eingabe. (4) „Nein, danke“ nur auf dem Gerät (Datenschutz, siehe oben); auf einem zweiten Gerät
+  kann der Vorschlag deshalb noch einmal kommen. (5) Der Hinweis auf „Neu planen“ nur, wenn es einen Plan gibt.
 - [ ] **V5.7 Erinnerungen.** Lokale Benachrichtigungen (`expo-notifications`; vorher in der Expo-Doku prüfen, was in
   Expo Go auf iPhone und Android geht – lokale Benachrichtigungen ja, Push von außen nicht –, und im Browser ehrlich
   „nur in der App“): Mahlzeiten abhaken (Uhrzeiten je Mahlzeit), Einkaufen (Wochentag und Uhrzeit), Vorrat läuft
@@ -3327,11 +3356,20 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   und Gewicht). Wer das Gewicht nicht auf dem Server haben will, kann nur „Nein“ sagen – dann ist die ganze Sicherung aus.
   Falls Tester:innen das wollen: ein Schalter „Gewicht mitsichern“ (eigene Art oder Fassung der Einwilligung), an den sich
   auch der Server hält (`diarySourcesFor`). (01.01.2027)
+- **Promo-Clips auf den neuen Stand:** Die Clips sind vom 19.12.2026; seitdem kamen Kochmodus mit Timern (V5.1),
+  „Was kann ich damit kochen?“ (V5.2), Reste (V5.3), Läden (V5.4), Wasser (V5.5) und Gewicht samt Vorschlag fürs
+  Kalorienziel (V5.6) dazu. Vorschlag: Clip 3 mit dem Kochmodus neu schneiden und ein vierter Clip zu „Heute“ mit Wasser
+  und der Karte „⚖️ Gewicht“ (unter 30 s, unter 5 MB wie die übrigen). (01.01.2027)
+- **Gewicht im Fragebogen ohne Datum:** Der Vorschlag fürs Kalorienziel (V5.6 Teil 3b) weiß nicht, wann das Gewicht im
+  Fragebogen eingetragen wurde. Wer den Fragebogen nach dem letzten Wiegen mit einem neueren Gewicht ausfüllt, kann bis zu
+  zwei Wochen lang einen Vorschlag aus dem älteren Wiegen sehen (mit „Nein, danke“ weg). Abhilfe: beim Speichern des
+  Fragebogens den Tag zum Gewicht merken (etwa `body.weighedOn`) und nur Wiegen ab dann zählen. (01.01.2027)
 - **Gewicht im Fragebogen in lb:** Seit V5.6 Teil 1 gibt es die Einheit `weightUnit` (kg oder lb), der Fragebogen
   fragt das Körpergewicht (`settings.body.weightKg`) aber weiter nur in kg ab und das Profil zeigt es in kg. Mit lb sollte
   beides in lb erscheinen (gespeichert bleibt kg) – am besten zusammen mit V5.6 Teil 2, wo die Einheit wählbar wird.
   (01.01.2027) Nicht in Teil 2 gemacht (dort ist die Einheit in der Karte „Gewicht“ wählbar, Fragebogen und „Über dich“
-  zeigen weiter kg); passt zu Teil 3, dessen Vorschlag mit diesem Gewicht vergleicht. (01.01.2027)
+  zeigen weiter kg); passt zu Teil 3, dessen Vorschlag mit diesem Gewicht vergleicht. (01.01.2027) Auch in Teil 3b nicht
+  gemacht: Der Vorschlag nennt die Gewichte in kg oder lb wie die Karte, Fragebogen und „Über dich“ zeigen weiter kg.
 - **„1 Einträge“ in der Ernährungshistorie:** Die Liste der Tage zeigt „700 kcal · 1 Einträge“ – `profile.entries` hat
   in allen fünf Sprachen keine Einzahl. Besser „1 Eintrag“, etwa mit `Intl.PluralRules` oder zwei Schlüsseln. Gesehen auf
   dem Screenshot der Historie mit Gewicht. (01.01.2027)
