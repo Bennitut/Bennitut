@@ -75,8 +75,8 @@ des Browsers („Local Storage“) für die Adresse der Web-Version:
 - deine Antworten aus dem Fragebogen: Ernährungsweise, Speiseregeln (z. B. halal oder koscher), Unverträglichkeiten
   und Abneigungen, Ziel, Angaben zur Berechnung des Kalorienbedarfs (Geschlecht, Alter, Größe, Gewicht,
   Aktivität), Personen, Mahlzeiten, Kochzeit, Lieblingsküchen, Budget und Abwechslung,
-- Monatsplan, Einkaufsliste mit Abgehaktem, Vorrat und Tagebuch (gegessene Mahlzeiten mit Nährwerten und getrunkenes
-  Wasser),
+- Monatsplan, Einkaufsliste mit Abgehaktem, Vorrat und Tagebuch (gegessene Mahlzeiten mit Nährwerten, getrunkenes
+  Wasser und dein Gewicht),
 - eigene Rezepte und Fotos, Favoriten, Sprache, Region und einen selbst gewählten Anzeigenamen,
 - eine zufällig erzeugte Geräte-Kennung (ohne Server wird sie nirgendwohin geschickt), eine unter Profil → Server
   eingetragene Server-Adresse mit einer eigenen Geräte-Kennung je Adresse und
@@ -463,8 +463,9 @@ Meldungen höchstens 12 Monate – dann löscht der Server sie von selbst, ein A
 ### B5. Sicherung der Ernährungshistorie
 
 Wenn du zustimmst, sichert FoodTracker dein Tagebuch automatisch auf dem Server: Tag und Uhrzeit, Name des Gerichts,
-Kalorien, Eiweiß, Kohlenhydrate und Fett, bei Gläsern Wasser, die du auf „Heute“ einträgst, die Menge, woher der Eintrag
-stammt (Foto, Plan, von Hand, Wasser) und wann er zuletzt geändert wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“; im Profil unter 💾 Sicherung kannst du sie
+Kalorien, Eiweiß, Kohlenhydrate und Fett, bei Gläsern Wasser, die du auf „Heute“ einträgst, die Menge, beim Gewicht,
+das du im Profil einträgst, den Wert in kg (nur mit Konto, siehe unten), woher der Eintrag stammt (Foto, Plan, von Hand,
+Wasser, Gewicht) und wann er zuletzt geändert wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“; im Profil unter 💾 Sicherung kannst du sie
 auch selbst einschalten. Erst nach „Ja, sichern“ geht dein Tagebuch auf den Server. Ohne deine Zustimmung bleibt dein
 Tagebuch auf deinem Gerät. Bist du angemeldet, gehört die Sicherung zu deinem Konto – so kommt deine Historie auf einem
 neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur zufälligen Geräte-Kennung aus Abschnitt 2.
@@ -472,6 +473,12 @@ Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto, wen
 zählt deine letzte Antwort, auf dem Gerät oder im Konto); sonst löscht der Server sie; auf deinem Gerät bleibt dein
 Tagebuch (B2). Löschst du einen Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des Eintrags und Zeitpunkt, ohne Inhalt),
 damit er von deinen anderen Geräten nicht zurückkommt.
+
+Dein Gewicht ist ein Gesundheitsdatum: Der Server nimmt es nur an, wenn du angemeldet bist und der Fassung dieses Texts
+zugestimmt hast, die es nennt (seit 1. Jänner 2027). Ohne Konto bleibt es auf deinem Gerät, auch wenn dein übriges
+Tagebuch gesichert wird. Ändert sich wesentlich, was gesichert wird, fragt FoodTracker dich neu; bis zu deiner Antwort
+pausiert die Sicherung, und „Nein, nur auf diesem Gerät“ schaltet sie dann aus – der Server löscht sie wie beim
+Ausschalten.
 
 Im Profil unter 💾 Sicherung schaltest du die Sicherung mit „Sicherung ausschalten“ jederzeit aus und widerrufst damit
 deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte, auch was ein anderes Gerät gerade
@@ -489,9 +496,12 @@ dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie w
 > eine ältere Sicherung des Geräts, wenn im Konto danach keine Einwilligung gilt. Seit V0.2 Teil 3a (12.12.2026) behält
 > er beim Ausschalten mit Konto den Zählerstand (eine Zahl je Art, ohne Inhalt) als Grenze: Ein anderes Gerät des
 > Kontos, das vorher abgeglichen hat, gleicht nach erneutem Einschalten von vorn ab, statt nur einen Teil zu bekommen.
+> Seit 01.01.2027 (Backlog V5.6) gehört auch das Gewicht zum Tagebuch: als Gesundheitsdatum auf dem Server nur mit Konto
+> und der Einwilligung in Fassung 2 (sie nennt Wasser und Gewicht; der Server prüft beides selbst). Wer Fassung 1
+> zugestimmt hatte, fragt die App einmal neu; bis zur Antwort pausiert die Sicherung.
 
 Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn was du
-isst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin geschah, bleibt
+isst und wiegst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin geschah, bleibt
 rechtmäßig (Art. 7 Abs. 3 DSGVO). Damit ich deine Einwilligung nachweisen kann (Art. 7 Abs. 1 DSGVO), speichert der
 Server zu jeder Zustimmung und jedem Widerruf die Art (hier: Sicherung des Tagebuchs), die Fassung des Texts, dem du
 zugestimmt hast, und den Zeitpunkt – zu deinem Konto bzw. zur Geräte-Kennung, ohne Inhalte und ohne IP-Adresse, je Art

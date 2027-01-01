@@ -480,14 +480,36 @@ describe("Sicherung des Tagebuchs (B5, Backlog V0.1 Teil 2b und V0.2 Teil 2)", (
   it("nennt Wasser als Teil des Tagebuchs – in B5 mit der Menge, in Abschnitt 2 auf dem Gerät (V5.5 Teil 3)", () => {
     const text = b5().join("\n");
     assert.ok(text.includes("bei Gläsern Wasser, die du auf „Heute“ einträgst, die Menge"), text.slice(0, 400));
-    assert.ok(text.includes("(Foto, Plan, von Hand, Wasser)"), text.slice(0, 400));
+    assert.ok(text.includes("(Foto, Plan, von Hand, Wasser, Gewicht)"), text.slice(0, 400));
     const device = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "2. Daten auf deinem Gerät")?.blocks.join("\n") ?? "";
     assert.ok(device.includes("Tagebuch (gegessene Mahlzeiten mit Nährwerten, getrunkenes Wasser"), device.slice(0, 600));
   });
 
-  it("nennt das Gewicht als Teil des Tagebuchs auf dem Gerät (V5.6 Teil 2)", () => {
+  it("nennt das Gewicht als Teil des Tagebuchs auf dem Gerät (V5.6 Teil 2) – auch im Entwurf docs/recht/datenschutz.md", () => {
     const device = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "2. Daten auf deinem Gerät")?.blocks.join("\n") ?? "";
-    assert.ok(device.includes("Tagebuch (gegessene Mahlzeiten mit Nährwerten, getrunkenes Wasser und dein Gewicht)"), device.slice(0, 600));
+    const expected = "Tagebuch (gegessene Mahlzeiten mit Nährwerten, getrunkenes Wasser und dein Gewicht)";
+    assert.ok(device.includes(expected), device.slice(0, 600));
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    assert.ok(flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8")).includes(expected), "Abschnitt 2 im Entwurf ohne Gewicht");
+  });
+
+  it("nennt das Gewicht in B5 als Gesundheitsdatum – auf dem Server nur mit Konto und der Fassung, die es nennt (V5.6 Teil 3)", () => {
+    const text = b5().join("\n");
+    for (const expected of [
+      "beim Gewicht, das du im Profil einträgst, den Wert in kg",
+      "Dein Gewicht ist ein Gesundheitsdatum",
+      "nur an, wenn du angemeldet bist und der Fassung dieses Texts zugestimmt hast, die es nennt",
+      "Ohne Konto bleibt es auf deinem Gerät, auch wenn dein übriges Tagebuch gesichert wird",
+      "was du isst und wiegst, kann etwas über deine Gesundheit verraten",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt, dass FoodTracker bei einem geänderten Text neu fragt und was „Nein“ dann bewirkt (V5.6 Teil 3)", () => {
+    const text = b5().join("\n");
+    assert.ok(text.includes("fragt FoodTracker dich neu; bis zu deiner Antwort pausiert die Sicherung"), text);
+    assert.ok(text.includes(`„${de.diaryConsent.decline}“ schaltet sie dann aus`), text);
   });
 
   it("sagt in „Kurz gesagt“, dass das Tagebuch nur mit Einwilligung auf den Server geht", () => {

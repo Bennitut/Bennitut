@@ -671,7 +671,8 @@ function partB(b: Betrieb): LegalSection[] {
       blocks: [
         "Wenn du zustimmst, sichert FoodTracker dein Tagebuch automatisch auf dem Server: Tag und Uhrzeit, Name des " +
           "Gerichts, Kalorien, Eiweiß, Kohlenhydrate und Fett, bei Gläsern Wasser, die du auf „Heute“ einträgst, die Menge, " +
-          "woher der Eintrag stammt (Foto, Plan, von Hand, Wasser) und wann er zuletzt geändert wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“; im Profil unter " +
+          "beim Gewicht, das du im Profil einträgst, den Wert in kg (nur mit Konto, siehe unten), " +
+          "woher der Eintrag stammt (Foto, Plan, von Hand, Wasser, Gewicht) und wann er zuletzt geändert wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“; im Profil unter " +
           "💾 Sicherung kannst du sie auch selbst einschalten. Erst nach „Ja, sichern“ geht dein Tagebuch auf den Server. " +
           "Ohne deine Zustimmung bleibt dein Tagebuch auf deinem Gerät. Bist du angemeldet, gehört die Sicherung zu deinem " +
           "Konto – so kommt deine Historie auf einem neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur " +
@@ -680,13 +681,18 @@ function partB(b: Betrieb): LegalSection[] {
           "sonst löscht der Server sie; auf deinem Gerät bleibt dein Tagebuch (B2). Löschst du einen Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine " +
           "Löschmarke (Kennung des Eintrags und Zeitpunkt, ohne Inhalt), damit er von deinen anderen Geräten nicht " +
           "zurückkommt.",
+        "Dein Gewicht ist ein Gesundheitsdatum: Der Server nimmt es nur an, wenn du angemeldet bist und der Fassung dieses " +
+          "Texts zugestimmt hast, die es nennt (seit 1. Jänner 2027). Ohne Konto bleibt es auf deinem Gerät, auch wenn dein " +
+          "übriges Tagebuch gesichert wird. Ändert sich wesentlich, was gesichert wird, fragt FoodTracker dich neu; bis zu " +
+          "deiner Antwort pausiert die Sicherung, und „Nein, nur auf diesem Gerät“ schaltet sie dann aus – der Server löscht " +
+          "sie wie beim Ausschalten.",
         "Im Profil unter 💾 Sicherung schaltest du die Sicherung mit „Sicherung ausschalten“ jederzeit aus und widerrufst " +
           "damit deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte, auch was ein anderes " +
           "Gerät gerade noch hochlädt. Mit Konto behält er nur eine Zahl ohne Inhalt – den Zählerstand des Abgleichs –, " +
           "damit deine anderen Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2). Auf dem Gerät bleibt dein " +
           "Tagebuch dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie wieder einschaltest.",
         "Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn " +
-          "was du isst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin " +
+          "was du isst und wiegst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin " +
           "geschah, bleibt rechtmäßig (Art. 7 Abs. 3 DSGVO). Damit ich deine Einwilligung nachweisen kann (Art. 7 Abs. 1 " +
           "DSGVO), speichert der Server zu jeder Zustimmung und jedem Widerruf die Art (hier: Sicherung des Tagebuchs), " +
           "die Fassung des Texts, dem du zugestimmt hast, und den Zeitpunkt – zu deinem Konto bzw. zur Geräte-Kennung, " +
