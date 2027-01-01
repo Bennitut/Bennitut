@@ -27,7 +27,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Einkaufsliste** | Je Woche des Plans, nach Bereichen (Gemüse, Obst, Milchprodukte & Eier …) in der Reihenfolge des eigenen Ladens: „🏪 Reihenfolge im Laden“ verschiebt die Bereiche mit Pfeilen nach oben und unten, die Liste folgt gleich – gespeichert und mit Konto auf allen Geräten gleich; „Standardreihenfolge“ (frisch zuerst, Vorratsschrank zuletzt) fragt vorher nach. Mehrere Läden mit eigener Reihenfolge: je Laden ein Chip über der Liste, „＋ Laden“ mit Namen, Umbenennen und Löschen mit Rückfrage (der letzte bleibt); der gewählte Laden gilt mit Konto auf allen Geräten. Abgehaktes rutscht in seinem Bereich nach unten, ein ganz abgehakter Bereich ans Ende – oben steht immer, was noch fehlt. |
 | **Lieferdienst** | Vorbereitet, aber noch ohne echten Anbieter (dafür braucht es einen Partnervertrag): „Liefern lassen“ unter der Einkaufsliste erscheint nur, wenn der Server einen Anbieter nennt. Zum Testen gibt es den Demo-Lieferdienst mit `DELIVERY_DEMO=1` in `server/.env` – er bestellt die Einkaufsliste mit einem Tipp nur zum Schein, die „gelieferte“ Ware landet im Vorrat. |
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
-| **Gewicht** | Karte „⚖️ Gewicht“ unter 👤 Profil: für heute oder mit „‹“ einen Tag davor eintragen, ändern und mit Rückfrage löschen – ein Wert je Tag, kg oder lb (gilt mit Konto auf allen Geräten). In der Ernährungshistorie zuletzt, die Änderung im Zeitraum und eine Kurve (ein Punkt je Tag, Woche oder Monat), in der Liste das Gewicht je Tag. Vorerst bleibt das Gewicht auf dem Gerät; in den Dateien der Sicherung ist es dabei. |
+| **Gewicht** | Karte „⚖️ Gewicht“ unter 👤 Profil: für heute oder mit „‹“ einen Tag davor eintragen, ändern und mit Rückfrage löschen – ein Wert je Tag, kg oder lb (gilt mit Konto auf allen Geräten). In der Ernährungshistorie zuletzt, die Änderung im Zeitraum und eine Kurve (ein Punkt je Tag, Woche oder Monat), in der Liste das Gewicht je Tag. Auf den Server geht es nur mit Konto und dem Ja zur Sicherung (Einwilligung in Fassung 2); die Karte sagt, wo es liegt. In den Dateien der Sicherung ist es immer dabei. |
 | **Wasser** | Karte „💧 Wasser“ auf „Heute“: Ein Tipp gibt ein Glas dazu, „↩️ Rückgängig“ nimmt das zuletzt eingetragene von heute zurück, der Balken zeigt den Weg zum Tagesziel („1,25 von 2 l“). Die Glasgröße (200 ml bis 1 l, Standard 250 ml) klappt in der Karte auf, das Tagesziel (0,5 bis 6 l in Schritten zu 250 ml, Standard 2 l) steht unter 👤 Profil → 💧 Wasser mit dem Richtwert der DGE; beides gilt mit Konto auf allen Geräten. Jedes Glas ist ein Eintrag im Tagebuch – für immer gespeichert und mit der Sicherung des Tagebuchs gesichert. In der Ernährungshistorie stehen das Wasser je Tag, der Durchschnitt an Tagen mit Wasser und eigene Balken mit dem Tagesziel; kennt ein älterer Server Wasser noch nicht, bleiben die Gläser auf dem Gerät, und das Profil sagt es. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
 | **Darstellung** | Hell, dunkel oder wie das Gerät (Standard), unter 👤 Profil → 🌓 Darstellung. „Automatisch“ folgt dem iPhone, Android-Handy oder Browser und wechselt mit, sobald es sich umstellt; „Hell“ und „Dunkel“ gelten unabhängig davon – am Handy auch für Tastatur und Systemdialoge, im Browser auch für die Farbe der Browserleiste. Mit Konto gilt die Wahl auf allen eigenen Geräten. Schrift erreicht in beiden Farbschemata mindestens 4,5 : 1 Kontrast (WCAG AA). |
@@ -617,7 +617,9 @@ im App-Ordner: `npm install --no-save playwright && npx playwright install chrom
 `npm run web:account` baut die Web-Version für einen Server auf Port 3917, startet ihn mit leeren Daten und spielt im
 Browser durch: Umzug einer Tagebuch-Sicherung aus `data/diary/` beim Start, die Sicherung des Tagebuchs ohne Konto erst
 nach „Ja, sichern“ (Frage auf „Heute“, „Nein“ löscht eine ältere Sicherung, „Sicherung ausschalten“ widerruft und löscht,
-nach dem Neuladen kein Abgleich, älterer Server ohne Einwilligungen), Umzug von Community-Rezepten, Fotos mit
+nach dem Neuladen kein Abgleich, älterer Server ohne Einwilligungen; ein Gewicht ohne Konto bleibt auf dem Gerät), eine
+Einwilligung in Fassung 1 (die App fragt einmal neu, bis dahin pausiert die Sicherung; danach geht das wartende Gewicht ins
+Konto), Umzug von Community-Rezepten, Fotos mit
 Sternen und Admin-Änderungen aus den JSON-Dateien (die App zeigt die Fotos danach vom Server: Galerie, Foto eines
 geteilten Rezepts, geändertes Katalogrezept), Umzug der Anmeldung aus einer älteren Version, Fehler vor dem Absenden, Hinweis zur Zustimmung eines Elternteils, Registrieren (Sterne, die das
 Gerät vorher ohne Konto vergeben hat, und sein Tagebuch gehören danach dem Konto), der Abgleich mit dem Konto erst nach
@@ -1044,8 +1046,26 @@ die Kurve – je Balken der Historie ein Punkt mit dem Ø der Tage mit Gewicht (
 links die Achse in ganzen kg bzw. lb mit mindestens 2 kg bzw. 4 lb (`weightAxis`), damit kleine Schwankungen nicht wie
 große aussehen; ohne Ziellinie und ohne Wertung. Gezeichnet wird ohne SVG aus Punkten und gedrehten Strichen
 (`lineChart`), Screenreader hören den Verlauf als Satz. In der Liste der Tage steht je Tag „⚖️ 72,1 kg“, auch an Tagen nur
-mit Gewicht (`weight` in `HistoryDay`). Bis zur Einwilligung in Fassung 2 (V5.6 Teil 3) bleibt das Gewicht auf dem Gerät;
-die Karte sagt das. Der Web-Rauchtest spielt Eintragen, Ändern, gestern, lb, Löschen und die Historie samt Kurve durch.
+mit Gewicht (`weight` in `HistoryDay`). Der Web-Rauchtest spielt Eintragen, Ändern, gestern, lb, Löschen und die
+Historie samt Kurve durch.
+
+**Gewicht sichern** (V5.6 Teil 3a, `app/src/lib/diaryBackup.ts`, `lib/weight.ts`, `components/DiaryConsent.tsx` und
+`WeightCard.tsx`): Die Einwilligung in die Sicherung des Tagebuchs hat Fassung 2 (`DIARY_CONSENT_VERSION`): Ihr Text nennt
+getrunkenes Wasser und – nur mit Konto – das Gewicht; „Was du isst und wiegst …“. Wer Fassung 1 zugestimmt hatte, wird
+einmal neu gefragt (`diaryBackupRenewal`): Die Frage auf „Heute“ und im Profil sagt zuerst, was sich geändert hat und
+dass „Nein, nur auf diesem Gerät“ die Sicherung ausschaltet und auf dem Server löscht; bis zur Antwort pausiert sie
+(„⏸️ Die Sicherung pausiert …“ unter 💾 Sicherung); im Profil bietet die Frage dann neben „Abbrechen“ auch „Nein“ an,
+denn „Sicherung ausschalten“ gibt es bis zur Antwort nicht. Eine Zustimmung zu Fassung 2 auf einem anderen Gerät des
+Kontos gilt auch hier; eine zu Fassung 1 im Konto (neues Gerät, nach dem Anmelden) macht die Frage ebenfalls zur
+Erneuerung (`fromServerConsent`), weil es dort schon eine Sicherung gibt. Nach dem Ja gleicht die App gleich ab, und der Server nennt „gewicht“ in `sources` –
+so geht das Gewicht, das auf dem Gerät gewartet hat, im selben Abgleich hoch. Die Karte „⚖️ Gewicht“ sagt, wo es liegt
+(`weightBackup`): ohne Server auf dem Gerät, ohne Konto auf dem Gerät („nur mit Konto“), mit Konto bis zum Ja auf dem
+Gerät, mit Konto und Ja gesichert – oder wartend, wenn ein älterer Server es nicht annimmt (`heldBackByServer(…,
+"gewicht")`, im Store `diarySync.weightWaiting`); bei eingeschalteter Sicherung steht unter 💾 Sicherung dazu eine Zeile.
+Datenschutzerklärung B5: das Gewicht als Gesundheitsdatum, auf dem Server nur mit Konto und der Fassung, die es nennt,
+und dass FoodTracker bei einem geänderten Text neu fragt. `web:account` prüft das Gewicht ohne Konto (bleibt auf dem
+Gerät, keine Anfragen in Schleife), mit Konto (im Konto und im frischen Browser) und ein Konto mit Fassung 1 (neue Frage,
+bis dahin kein Abgleich, danach Mahlzeit und Gewicht im Konto).
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
