@@ -423,6 +423,10 @@ export function datenschutz({ withServer }: LegalOptions, a: Angaben = ANGABEN, 
         "- ob du den Vorschlag, dein Kalorienziel neu zu berechnen, mit „Nein, danke“ abgelehnt hast – mit dem Gewicht " +
           "aus dem Fragebogen und deinem Gewicht zu diesem Zeitpunkt, damit FoodTracker erst bei einer weiteren deutlichen " +
           "Änderung wieder fragt (das bleibt auf dem Gerät, auch mit Konto),",
+        "- in der App deine Einstellungen für Erinnerungen (welche an sind und zu welchen Uhrzeiten) – auch mit Konto nur " +
+          "auf diesem Gerät. Daraus plant FoodTracker die Benachrichtigungen der nächsten Tage beim Betriebssystem deines " +
+          "Handys. Sie nennen etwa das geplante Gericht oder Zutaten aus dem Vorrat und gehen an keinen Server und über " +
+          "keinen Push-Dienst; je nach Einstellung deines Handys sind sie aber auf dem Sperrbildschirm zu sehen,",
         "- eine zufällig erzeugte Geräte-Kennung (ohne Server wird sie nirgendwohin geschickt), eine unter Profil → " +
           "Server eingetragene Server-Adresse mit einer eigenen Geräte-Kennung je Adresse und",
         "- in der Web-Version, ob du den Hinweis „Als App nutzen“ mit „Später“ ausgeblendet hast.",

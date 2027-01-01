@@ -502,6 +502,22 @@ describe("Sicherung des Tagebuchs (B5, Backlog V0.1 Teil 2b und V0.2 Teil 2)", (
     assert.ok(flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8")).includes(expected), "Abschnitt 2 im Entwurf ohne „Nein, danke“");
   });
 
+  it("nennt die Erinnerungen als Angabe auf dem Gerät – geplant beim Betriebssystem, ohne Server und Push-Dienst (V5.7 Teil 3) – auch im Entwurf", () => {
+    // lib/reminders.ts: Einstellungen nur auf diesem Gerät (kein Abgleich); lib/notifications.ts plant nur lokal.
+    const device = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "2. Daten auf deinem Gerät")?.blocks.join("\n") ?? "";
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    for (const expected of [
+      "in der App deine Einstellungen für Erinnerungen (welche an sind und zu welchen Uhrzeiten) – auch mit Konto nur auf diesem Gerät",
+      "plant FoodTracker die Benachrichtigungen der nächsten Tage beim Betriebssystem deines Handys",
+      "an keinen Server und über keinen Push-Dienst",
+      "auf dem Sperrbildschirm zu sehen",
+    ]) {
+      assert.ok(device.includes(expected), `fehlt in der App: ${expected}`);
+      assert.ok(md.includes(expected), `fehlt im Entwurf: ${expected}`);
+    }
+  });
+
   it("nennt das Gewicht in B5 als Gesundheitsdatum – auf dem Server nur mit Konto und der Fassung, die es nennt (V5.6 Teil 3)", () => {
     const text = b5().join("\n");
     for (const expected of [

@@ -49,7 +49,7 @@ export const ANGABEN: Angaben = {
   ort: "Wien",
   email: "tut.benjamin@gmail.com",
   zweiterKontakt: "Kontaktformular",
-  stand: "1. Jänner 2027",
+  stand: "2. Jänner 2027",
   webAdresse: "bennitut.github.io",
 };
 
