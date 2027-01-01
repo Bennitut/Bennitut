@@ -265,9 +265,12 @@ Gewicht ins Konto, die Karte „⚖️ Gewicht“ sagt, wo es liegt; Datenschutz
 Kalorienziel vor – nur mit Knopf, danach „Rückgängig“; „Nein, danke“ merkt sich nur das Gerät). Seit 01.01.2027, 17 Uhr
 ist **V5.7 Teil 1 fertig** (Logik für Erinnerungen: was die App für heute und die sechs Tage danach plant – Mahlzeiten mit
 dem Gericht aus dem Plan, Einkaufen, Vorrat, der nur noch bis morgen hält, und Wasser –, alles standardmäßig aus, nur auf
-diesem Gerät; in der App noch nicht sichtbar).
-**Jetzt** weiter mit **Vorrang 5** (V5.7 Teil 2 – Einschalten im Profil und Planen –, dann Teil 3, dann V5.8 Haushalt
-teilen), dann Vorrang 6, danach Aufgabe 15
+diesem Gerät; in der App noch nicht sichtbar). Seit 01.01.2027, 21 Uhr ist **V5.7 Teil 2 fertig** (Karte „🔔 Erinnerungen“
+im Profil: je Erinnerung ein Schalter mit Uhrzeit, die Erlaubnis erst beim ersten Einschalten, abgelehnt „Einstellungen
+öffnen“; die App plant über `expo-notifications` nur Geändertes – beim Start, bei der Rückkehr in die App und nach jeder
+Änderung; im Browser „nur in der App auf dem Handy“).
+**Jetzt** weiter mit **Vorrang 5** (V5.7 Teil 3 – Tippen auf die Benachrichtigung, Datenschutz und Feinschliff –, dann
+V5.8 Haushalt teilen), dann Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
@@ -2005,7 +2008,7 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   man die App eine Woche nicht öffnet (das sagt die Karte in Teil 2). (2) Die Einstellungen gelten nur für dieses Gerät.
   (3) Wasser höchstens alle 2 Stunden. (4) Einkaufen ohne Zahl der offenen Einträge – welche Woche der Liste gemeint ist,
   hängt vom Einkaufstag ab; der Text stimmt immer. (5) Ohne geplantes Gericht bittet die Erinnerung ums Eintragen.
-- [ ] **V5.7 Teil 2: Einschalten im Profil und Planen beim Betriebssystem.** `npx expo install expo-notifications` (in
+- [x] **V5.7 Teil 2: Einschalten im Profil und Planen beim Betriebssystem.** `npx expo install expo-notifications` (in
   `app.config.js` das Plugin mit `enableRemoteNotifications: false`, nur lokale), Karte „🔔 Erinnerungen“ im Profil: je
   Erinnerung ein Schalter und ihre Uhrzeiten (je Mahlzeit, Einkaufen mit Wochentag, Vorrat am Vortag, Wasser von–bis mit
   Abstand), Erlaubnis erst beim ersten Einschalten (Android: vorher den Kanal anlegen); abgelehnt → Hinweis mit
@@ -2013,7 +2016,35 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Planen: `plannedReminders` mit dem Geplanten vergleichen (Kennung, Zeitpunkt, Text) und nur Geändertes absagen bzw.
   neu planen (`DATE`-Auslöser), beim Start, wenn die App wieder nach vorn kommt und wenn sich Plan, Gegessenes, Vorrat,
   Tagebuch, Sprache oder Einstellungen ändern (entprellt). Ein Satz in der Karte: Die App plant jeweils für die nächsten
-  Tage, eine Woche nicht geöffnet, pausieren die Erinnerungen. Fünf Sprachen, hell und dunkel, Web-Rauchtest.
+  Tage, eine Woche nicht geöffnet, pausieren die Erinnerungen. Fünf Sprachen, hell und dunkel, Web-Rauchtest. – erledigt
+  01.01.2027: `expo-notifications` ~58.1.12 mit `npx expo install` (Fassung vom 16.12.2026, also über zwei Wochen alt), das
+  Plugin mit `enableRemoteNotifications: false` in `app.json` bei den anderen Plugins (ohne Push-Berechtigung für iOS).
+  Karte „🔔 Erinnerungen“ unter der Karte „⚖️ Gewicht“ (`components/ReminderCard.tsx`): je Mahlzeit ein Schalter mit
+  Uhrzeit in Viertelstunden, Einkaufen mit Wochentag (Mo–So in der Sprache der App) und Uhrzeit, Vorrat mit Uhrzeit,
+  Wasser mit von–bis in ganzen Stunden (mindestens eine Stunde dazwischen) und „alle 2/3/4 Std.“; Uhrzeiten im Format der
+  Sprache (Englisch mit AM/PM), „－“/„＋“ am Rand des Tages gesperrt, auf dem iPhone sagt VoiceOver die neue Uhrzeit an.
+  Die Erlaubnis erst beim ersten Einschalten (Android legt vorher den Kanal „Erinnerungen“ an); abgelehnt bleibt der
+  Schalter aus, der Hinweis mit „Einstellungen öffnen“ steht beim getippten Schalter und wird angesagt; sind Erinnerungen
+  an, die Erlaubnis aber weg, steht oben „Einstellungen öffnen“ bzw. „Benachrichtigungen erlauben“; nach der Rückkehr aus
+  den Einstellungen prüft die Karte neu. Darunter „Als Nächstes: morgen um 08:00 – 🍽️ Frühstück“ und der Satz zur Woche;
+  im Browser nur „Erinnerungen gibt es nur in der App auf dem Handy.“. Planen (`lib/useReminders.ts`, im Wurzel-Layout):
+  beim Start, bei der Rückkehr in die App und 1,5 s nach jeder Änderung, auf dem Weg in den Hintergrund sofort;
+  `reminderChanges` (`lib/reminderSchedule.ts`) vergleicht Kennung und Fingerabdruck (Tag, Uhrzeit, Zeitpunkt, Bildschirm,
+  Titel und Text stehen in den Daten der Benachrichtigung) und sagt nur Geändertes ab bzw. plant es mit `DATE` neu;
+  Fälliges, das Android noch nicht gezeigt hat, bleibt bis zu einer Stunde stehen, nach einem Wechsel der Zeitzone wird
+  neu geplant, andere Benachrichtigungen bleiben unberührt. expo-notifications lädt erst, wenn etwas eingeschaltet ist
+  oder noch etwas geplant sein könnte (`foodtracker/reminders/v1`, damit Ausschalten auch nach einem Neustart absagt).
+  Fünf Sprachen, 20 neue App-Tests (1056), Server unverändert (784); Web-Rauchtest „Erinnerungen im Browser“ mit Kontrast
+  hell und dunkel; Bundles für iOS und Android grün; README. Nach dem Review (Unter-Agent `sonnet` mit der Rolle
+  `react-reviewer`): Hinweis beim getippten Schalter statt oben in der Karte, neue Prüfung auch nach dem Ablehnen, Ansage
+  für VoiceOver, Android meldet eine nie gestellte Frage nicht mehr als „abgelehnt“, Ausschalten sagt auch nach schnellem
+  Beenden der App ab, gerade Fälliges bleibt stehen; der Tipp auf die Benachrichtigung bleibt Teil 3. Vorläufige
+  Entscheidungen (im PR): (1) Schalter als Chips wie im übrigen Profil, kein neuer Baustein. (2) Uhrzeiten mit „－“/„＋“ in
+  Viertelstunden (Wasser in Stunden) statt eines Uhrzeit-Wählers – ohne neues Paket und gut mit dem Screenreader. (3)
+  Android-Kanal mit Wichtigkeit „Standard“ (mit Ton in der Leiste, ohne Einblenden über anderen Apps); ohne genaue Wecker
+  (`SCHEDULE_EXACT_ALARM`) kann eine Erinnerung ein paar Minuten später kommen. (4) Bei offener App erscheinen die
+  Benachrichtigungen wie sonst auch (Standard von expo-notifications). (5) Das Plugin steht in `app.json` statt in
+  `app.config.js`, wie alle anderen.
 - [ ] **V5.7 Teil 3: Tippen, Datenschutz und Feinschliff.** Ein Tipp auf die Benachrichtigung öffnet „Heute“, die
   Einkaufsliste bzw. den Vorrat (auch wenn die App geschlossen war); Datenschutzerklärung Abschnitt 2 (Erinnerungen plant
   das Gerät, nichts geht an einen Server oder Push-Dienst); README; Screenshots; dann prüfen, ob der Kochmodus zum
@@ -3402,6 +3433,14 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 
 ## Ideen und Erkenntnisse
 
+- **Ansage neuer Werte für VoiceOver auch bei den anderen Schrittknöpfen:** Das iPhone liest `aria-live` nicht vor. Die
+  Uhrzeiten der Erinnerungen sagt die App seit V5.7 Teil 2 deshalb selbst an (`AccessibilityInfo.announceForAccessibility`);
+  beim Tagesziel fürs Wasser, bei Personen und Gästen, beim Gewicht und bei den Portionen hört man nach „－“/„＋“ den neuen
+  Wert noch nicht. Gesehen beim Review von V5.7 Teil 2. (01.01.2027)
+- **Erinnerungen in Expo Go auf Android: Warnung in der Konsole:** Beim ersten Einschalten einer Erinnerung meldet
+  expo-notifications in Expo Go, dass Push dort nicht geht (lokale Benachrichtigungen gehen). Harmlos; die App lädt das
+  Modul deshalb erst beim ersten Einschalten. Falls Benjamin auf Android trotzdem einen roten Fehler sieht: genaue
+  Meldung in den PR. Gesehen bei V5.7 Teil 2. (01.01.2027)
 - **Vorrat: „noch ca. 1 Tage“:** Hält eine Zutat nur noch einen Tag, zeigt der Vorrat „noch ca. 1 Tage“ (ebenso „about 1
   days left“, „encore env. 1 jours“ …): `pantry.daysLeft` hat keine Einzahl. Ein eigener Text für einen Tag in fünf
   Sprachen wie bei `leftovers.soonDay`. Gesehen bei V5.7 Teil 1. (01.01.2027)
