@@ -18,4 +18,9 @@ export async function syncReminders(_planned: readonly PlannedReminder[], _chann
   return { cancel: [], schedule: [] };
 }
 
+/** Im Browser gibt es keine Erinnerungen und damit auch keine Tipps darauf. */
+export function watchReminderTaps(_open: (url: PlannedReminder["url"]) => void, _options: { replay: boolean }): () => void {
+  return () => {};
+}
+
 export async function openNotificationSettings(): Promise<void> {}

@@ -1,14 +1,17 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { router, usePathname } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { useI18n } from "./i18n";
-import { NOTIFICATIONS_SUPPORTED, getNotificationPermission, syncReminders } from "./notifications";
-import { anyReminderOn, plannedReminders, type ReminderInput } from "./reminders";
+import { NOTIFICATIONS_SUPPORTED, getNotificationPermission, syncReminders, watchReminderTaps } from "./notifications";
+import { keepOpenOnTap } from "./reminderSchedule";
+import { anyReminderOn, plannedReminders, type PlannedReminder, type ReminderInput } from "./reminders";
 import { useStore } from "./store";
 
 // Erinnerungen planen (Backlog V5.7 Teil 2): was lib/reminders.ts für die nächsten sieben Tage vorsieht, kommt über
 // lib/notifications.ts zum Betriebssystem – beim Start, wenn die App wieder nach vorn kommt und kurz nach jeder Änderung
-// an Plan, Gegessenem, Vorrat, Tagebuch, Sprache oder Einstellungen. Nur am Handy; im Browser gibt es keine Erinnerungen.
+// an Plan, Gegessenem, Vorrat, Tagebuch, Sprache oder Einstellungen. Dazu der Tipp auf eine Erinnerung (Teil 3). Nur am
+// Handy; im Browser gibt es keine Erinnerungen.
 
 /** So lange nach der letzten Änderung wird geplant – Tippen im Profil oder ein Abgleich lösen so nur einmal aus. */
 const SYNC_DELAY_MS = 1500;
@@ -147,4 +150,51 @@ export function useReminderSync(): void {
       syncRequests.delete(request);
     };
   }, [ready, run]);
+}
+
+/**
+ * Ein Tipp auf eine Erinnerung öffnet „Heute“, die Einkaufsliste bzw. den Vorrat (Backlog V5.7 Teil 3) – auch, wenn die
+ * App dafür erst startet. `dismissTo` schließt, was darüber offen ist (Rezept, Kochmodus, Profil), und wechselt den Tab
+ * wie „Auf die Liste“ bei den Resten; ändern tut der Tipp nichts, und Bildschirme mit Eingaben bleiben offen
+ * (`keepOpenOnTap`). Beobachtet wird ab dem Start, wenn beim Betriebssystem Erinnerungen liegen konnten (`SCHEDULED_KEY`
+ * – nur dann kann ein Tipp die App gestartet haben), sonst ab dem ersten Einschalten; danach, bis die App endet. Vorher
+ * lädt expo-notifications gar nicht erst.
+ */
+export function useReminderTaps(): void {
+  const { ready, reminders } = useStore();
+  const on = anyReminderOn(reminders);
+  const pathname = usePathname();
+  const currentPath = useRef(pathname);
+  useEffect(() => {
+    currentPath.current = pathname;
+  });
+  /** Ob beim Start Erinnerungen beim Betriebssystem liegen konnten; null, bis es gelesen ist. */
+  const [scheduledAtStart, setScheduledAtStart] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!NOTIFICATIONS_SUPPORTED || !ready) return;
+    let cancelled = false;
+    void readScheduledMark().then((maybe) => {
+      if (!cancelled) setScheduledAtStart(maybe);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (stop.current || scheduledAtStart === null || !(scheduledAtStart || on)) return;
+    // Den letzten Tipp nur beim Start öffnen: Schaltet man Erinnerungen erst später ein, stammt er von vorher, als die App
+    // nicht hinsah – ihn jetzt zu öffnen, risse einen aus dem Profil.
+    const open = (url: PlannedReminder["url"]) => {
+      if (!keepOpenOnTap(currentPath.current)) router.dismissTo(url);
+    };
+    stop.current = watchReminderTaps(open, { replay: scheduledAtStart });
+  }, [scheduledAtStart, on]);
+  useEffect(
+    () => () => {
+      stop.current?.();
+      stop.current = null;
+    },
+    [],
+  );
 }

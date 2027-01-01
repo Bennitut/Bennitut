@@ -7,7 +7,7 @@ import { AppThemeProvider, useAppTheme } from "../components/ui";
 import { useI18n } from "../lib/i18n";
 import { NOTIFICATIONS_SUPPORTED } from "../lib/notifications";
 import { StoreProvider, useStore } from "../lib/store";
-import { useReminderSync } from "../lib/useReminders";
+import { useReminderSync, useReminderTaps } from "../lib/useReminders";
 
 /** Web-Version: „Impressum“ oben rechts auf jeder Seite (die Tabs zeigen ihn neben dem Profil-Knopf). */
 const webLegalLink = Platform.OS === "web" ? () => <LegalHeaderLink edge /> : undefined;
@@ -75,9 +75,13 @@ function StoredTheme({ children }: { children: ReactNode }) {
   return <AppThemeProvider preference={settings.theme}>{children}</AppThemeProvider>;
 }
 
-/** Plant die Erinnerungen beim Betriebssystem (Backlog V5.7 Teil 2) – nur am Handy, im Browser gibt es keine. */
+/**
+ * Plant die Erinnerungen beim Betriebssystem (Backlog V5.7 Teil 2) und öffnet nach einem Tipp darauf den passenden
+ * Bildschirm (Teil 3) – nur am Handy, im Browser gibt es keine.
+ */
 function ReminderScheduler() {
   useReminderSync();
+  useReminderTaps();
   return null;
 }
 

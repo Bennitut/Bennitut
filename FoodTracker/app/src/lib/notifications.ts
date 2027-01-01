@@ -1,11 +1,20 @@
 import type * as ExpoNotifications from "expo-notifications";
 import { Linking, Platform } from "react-native";
 import type { PlannedReminder } from "./reminders";
-import { reminderChanges, reminderContent, reminderDate, scheduledReminders, type NotificationPermission, type ReminderChanges } from "./reminderSchedule";
+import {
+  reminderChanges,
+  reminderContent,
+  reminderDate,
+  reminderTapHandler,
+  scheduledReminders,
+  type NotificationPermission,
+  type ReminderChanges,
+} from "./reminderSchedule";
 
-// Lokale Benachrichtigungen für die Erinnerungen (Backlog V5.7 Teil 2) – am Handy über expo-notifications (laut Expo-Doku
-// zu SDK 58 auch in Expo Go auf iPhone und Android, nur lokal: kein Push, nichts geht an einen Server). Im Browser nimmt
-// Metro notifications.web.ts. Was geplant wird, entscheidet lib/reminders.ts, den Vergleich lib/reminderSchedule.ts.
+// Lokale Benachrichtigungen für die Erinnerungen (Backlog V5.7 Teil 2 und 3) – am Handy über expo-notifications (laut
+// Expo-Doku zu SDK 58 auch in Expo Go auf iPhone und Android, nur lokal: kein Push, nichts geht an einen Server). Im
+// Browser nimmt Metro notifications.web.ts. Was geplant wird, entscheidet lib/reminders.ts, den Vergleich und wohin ein
+// Tipp führt lib/reminderSchedule.ts.
 
 /** Am Handy gibt es Erinnerungen, im Browser nicht. */
 export const NOTIFICATIONS_SUPPORTED = true;
@@ -87,6 +96,24 @@ export async function syncReminders(planned: readonly PlannedReminder[], channel
     });
   }
   return changes;
+}
+
+/**
+ * Tipps auf Erinnerungen beobachten (Backlog V5.7 Teil 3): `open` bekommt den Bildschirm – „/“, „/shopping“ oder
+ * „/pantry“. Mit `replay` auch den letzten Tipp, etwa den, mit dem die App gerade gestartet wurde
+ * (`getLastNotificationResponse`, so die Expo-Doku zu SDK 58) – nur beim Start, sonst wäre er womöglich alt. Ein
+ * erledigter Tipp wird vergessen, damit ihn nichts ein zweites Mal öffnet. Gibt das Ende des Beobachtens zurück.
+ */
+export function watchReminderTaps(open: (url: PlannedReminder["url"]) => void, { replay }: { replay: boolean }): () => void {
+  const n = notifications();
+  const handle = reminderTapHandler(open, n.DEFAULT_ACTION_IDENTIFIER);
+  const respond = (response: ExpoNotifications.NotificationResponse) => {
+    if (handle(response)) n.clearLastNotificationResponse();
+  };
+  const last = replay ? n.getLastNotificationResponse() : null;
+  if (last) respond(last);
+  const subscription = n.addNotificationResponseReceivedListener(respond);
+  return () => subscription.remove();
 }
 
 /** Einstellungen der App im Betriebssystem öffnen – dort erlaubt man die Mitteilungen (in Expo Go die von Expo Go). */

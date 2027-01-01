@@ -96,6 +96,62 @@ export function reminderChanges(planned: readonly PlannedReminder[], scheduled: 
   return { cancel, schedule };
 }
 
+/** Ein Tipp auf eine Benachrichtigung, wie ihn expo-notifications meldet (`NotificationResponse`, nur was wir lesen). */
+export interface NotificationTap {
+  actionIdentifier: string;
+  notification: {
+    /** Wann das Betriebssystem die Benachrichtigung gezeigt hat (ms seit 1970). */
+    date: number;
+    request: { identifier: string; content: { data?: Record<string, unknown> | null } };
+  };
+}
+
+/** Die Bildschirme, die ein Tipp auf eine Erinnerung öffnen darf: „Heute“, die Einkaufsliste und der Vorrat. */
+const TAP_TARGETS: readonly PlannedReminder["url"][] = ["/", "/shopping", "/pantry"];
+
+/**
+ * Welchen Bildschirm ein Tipp öffnet (Backlog V5.7 Teil 3): den aus den Daten der Erinnerung (`reminderContent`), aber
+ * nur einen der drei aus `TAP_TARGETS` – die Daten kommen vom Betriebssystem zurück und werden deshalb geprüft. Andere
+ * Aktionen als der Tipp selbst (`defaultAction`, bei expo-notifications `DEFAULT_ACTION_IDENTIFIER`) und
+ * Benachrichtigungen ohne unsere Kennung öffnen nichts.
+ */
+export function reminderTapTarget(tap: NotificationTap | null | undefined, defaultAction: string): PlannedReminder["url"] | null {
+  if (!tap || tap.actionIdentifier !== defaultAction) return null;
+  const { identifier, content } = tap.notification.request;
+  if (!identifier.startsWith(REMINDER_ID_PREFIX)) return null;
+  const url = content.data?.url;
+  return TAP_TARGETS.find((target) => target === url) ?? null;
+}
+
+/**
+ * Für lib/notifications.ts: öffnet den Bildschirm zu einem Tipp und gibt zurück, ob es einer unserer war. Denselben Tipp
+ * (Kennung und Zeitpunkt des Zeigens) öffnet es nur einmal – nach einem Start aus der Benachrichtigung kann er sowohl
+ * als letzter Tipp (`getLastNotificationResponse`) als auch über den Listener ankommen.
+ */
+export function reminderTapHandler(open: (url: PlannedReminder["url"]) => void, defaultAction: string): (tap: NotificationTap | null | undefined) => boolean {
+  let last: string | null = null;
+  return (tap) => {
+    const url = reminderTapTarget(tap, defaultAction);
+    if (url === null || !tap) return false;
+    const key = `${tap.notification.request.identifier}@${tap.notification.date}`;
+    if (key === last) return false;
+    last = key;
+    open(url);
+    return true;
+  };
+}
+
+/**
+ * Bildschirme mit Eingaben, die ein Tipp auf eine Erinnerung nicht schließt: Ein halb eingetipptes Rezept, ein laufender
+ * Import, der Fragebogen, die Anmeldung und eine Nachricht an den Betreiber gingen sonst ohne Rückfrage verloren. Die App
+ * kommt dann nur nach vorn, mit dem offenen Bildschirm.
+ */
+const KEEP_OPEN_ON_TAP: readonly string[] = ["/recipe/edit", "/recipe/import", "/onboarding", "/login", "/contact"];
+
+export function keepOpenOnTap(pathname: string): boolean {
+  return KEEP_OPEN_ON_TAP.includes(pathname);
+}
+
 /** Schalter im Profil: je Mahlzeit, Einkaufen, Vorrat und Wasser. */
 export type ReminderSwitch = MealType | "shopping" | "pantry" | "water";
 /** Erinnerungen mit einer Uhrzeit. */

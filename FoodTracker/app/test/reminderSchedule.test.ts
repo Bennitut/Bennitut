@@ -5,17 +5,21 @@ import {
   TIME_STEP_MINUTES,
   formatClock,
   isReminderOn,
+  keepOpenOnTap,
   nextReminderDay,
   reminderChanges,
   reminderContent,
   reminderDate,
   reminderFingerprint,
+  reminderTapHandler,
+  reminderTapTarget,
   scheduledReminders,
   setReminderTime,
   shiftTime,
   shiftWaterWindow,
   switchReminder,
   weekdayName,
+  type NotificationTap,
   type ScheduledRequest,
 } from "../src/lib/reminderSchedule";
 
@@ -212,5 +216,75 @@ describe("Erinnerungen einstellen", () => {
     assert.equal(nextReminderDay("2027-01-01", "2027-01-01"), "today");
     assert.equal(nextReminderDay("2027-01-02", "2027-01-01"), "tomorrow");
     assert.equal(nextReminderDay("2027-01-05", "2027-01-01"), "later");
+  });
+});
+
+describe("Tipp auf die Benachrichtigung (Backlog V5.7 Teil 3)", () => {
+  /** So heißt bei expo-notifications der Tipp auf die Benachrichtigung selbst (`DEFAULT_ACTION_IDENTIFIER`). */
+  const TAP = "expo.modules.notifications.actions.DEFAULT";
+
+  /** Ein Tipp, wie ihn expo-notifications meldet – für eine geplante Erinnerung mit den Daten aus `reminderContent`. */
+  function tap(r: PlannedReminder, patch: { action?: string; date?: number; data?: Record<string, unknown> | null } = {}): NotificationTap {
+    return {
+      actionIdentifier: patch.action ?? TAP,
+      notification: {
+        date: patch.date ?? reminderDate(r).getTime(),
+        request: { identifier: r.id, content: { data: patch.data === undefined ? reminderContent(r).data : patch.data } },
+      },
+    };
+  }
+
+  it("öffnet für Mahlzeiten und Wasser „Heute“, fürs Einkaufen die Einkaufsliste und für den Vorrat den Vorrat", () => {
+    assert.equal(reminderTapTarget(tap(reminder()), TAP), "/");
+    assert.equal(reminderTapTarget(tap(reminder({ id: `${REMINDER_ID_PREFIX}water-2027-01-02-1100`, kind: "water", time: "11:00" })), TAP), "/");
+    assert.equal(reminderTapTarget(tap(reminder({ id: `${REMINDER_ID_PREFIX}shopping-2027-01-02`, kind: "shopping", url: "/shopping" })), TAP), "/shopping");
+    assert.equal(reminderTapTarget(tap(reminder({ id: `${REMINDER_ID_PREFIX}pantry-2027-01-02`, kind: "pantry", url: "/pantry" })), TAP), "/pantry");
+  });
+
+  it("öffnet nichts für andere Aktionen als den Tipp selbst", () => {
+    assert.equal(reminderTapTarget(tap(reminder(), { action: "com.apple.UNNotificationDismissActionIdentifier" }), TAP), null);
+    assert.equal(reminderTapTarget(tap(reminder(), { action: "add-glass" }), TAP), null);
+  });
+
+  it("öffnet nichts für Benachrichtigungen, die keine Erinnerung sind (etwa künftige Timer)", () => {
+    const other = tap(reminder(), { data: { url: "/shopping" } });
+    other.notification.request.identifier = "ft-timer-1";
+    assert.equal(reminderTapTarget(other, TAP), null);
+  });
+
+  it("geht nur zu den drei Bildschirmen der Erinnerungen – fremde oder kaputte Ziele öffnen nichts", () => {
+    for (const url of ["/admin", "/recipe/edit", "https://example.com", "//example.com", "/shopping?x=1", "/pantry/", "", 42, null]) {
+      assert.equal(reminderTapTarget(tap(reminder(), { data: { url } }), TAP), null, String(url));
+    }
+    assert.equal(reminderTapTarget(tap(reminder(), { data: null }), TAP), null);
+    assert.equal(reminderTapTarget(tap(reminder(), { data: {} }), TAP), null);
+    assert.equal(reminderTapTarget(null, TAP), null);
+  });
+
+  it("öffnet denselben Tipp nur einmal – auch wenn er beim Start und über den Listener ankommt", () => {
+    const opened: string[] = [];
+    const handle = reminderTapHandler((url) => opened.push(url), TAP);
+    const shopping = tap(reminder({ id: `${REMINDER_ID_PREFIX}shopping-2027-01-02`, kind: "shopping", url: "/shopping" }));
+    assert.equal(handle(shopping), true);
+    assert.equal(handle(shopping), false);
+    assert.deepEqual(opened, ["/shopping"]);
+  });
+
+  it("lässt Bildschirme mit Eingaben offen – Rezept-Editor, Import, Fragebogen, Anmeldung und Kontakt", () => {
+    for (const path of ["/recipe/edit", "/recipe/import", "/onboarding", "/login", "/contact"]) assert.equal(keepOpenOnTap(path), true, path);
+    for (const path of ["/", "/plan", "/shopping", "/profile", "/settings", "/recipe/linsen_bolognese", "/recipe/cook", "/leftovers", "/legal"]) {
+      assert.equal(keepOpenOnTap(path), false, path);
+    }
+  });
+
+  it("öffnet einen neuen Tipp wieder – auch auf dieselbe Erinnerung, wenn sie neu zugestellt wurde", () => {
+    const opened: string[] = [];
+    const handle = reminderTapHandler((url) => opened.push(url), TAP);
+    const lunch = reminder();
+    assert.equal(handle(tap(lunch)), true);
+    assert.equal(handle(tap(reminder({ id: `${REMINDER_ID_PREFIX}pantry-2027-01-02`, kind: "pantry", url: "/pantry" }))), true);
+    assert.equal(handle(tap(lunch, { date: reminderDate(lunch).getTime() + 86_400_000 })), true);
+    assert.equal(handle(tap(lunch, { action: "add-glass" })), false);
+    assert.deepEqual(opened, ["/", "/pantry", "/"]);
   });
 });
