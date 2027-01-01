@@ -72,6 +72,7 @@ import { DEFAULT_HISTORY_RANGE, importDiaryJson, readHistoryRange, type HistoryR
 import { addToPantry, consumeMeal, migrateStock, newId, nowTime, setPantryAmount, today, type StockItem } from "./pantry";
 import { nextPhotoQuotaNotice, type PhotoQuotaNotice } from "./photoSpace";
 import { keepPastDays, loadPlanHistory, savePlanHistory, type PlanHistory } from "./planHistory";
+import { readKcalDismissal, type KcalDismissal } from "./profile";
 import { withStoredTexts } from "./recipeText";
 import { carryEaten, mealKey } from "./replan";
 import { loadSession, sessionFor, sessionWriter, type Session } from "./session";
@@ -194,6 +195,12 @@ interface PersistedState {
   /** Zeitraum der Ernährungshistorie im Profil (lib/history.ts) – merkt sich nur dieses Gerät, kein Abgleich. */
   historyRange: HistoryRange;
   /**
+   * „Nein, danke“ beim Vorschlag fürs Kalorienziel (Backlog V5.6 Teil 3b, lib/profile.ts): beide Gewichte beim
+   * Ablehnen – merkt sich nur dieses Gerät, kein Abgleich (das Gewicht aus dem Tagebuch geht nur mit Konto und der
+   * Einwilligung in die Sicherung auf den Server). null = nicht abgelehnt.
+   */
+  kcalDismissal: KcalDismissal | null;
+  /**
    * Antwort auf die Frage nach der Sicherung des Tagebuchs auf dem Server (lib/diaryBackup.ts): noch nicht gefragt,
    * „Ja, sichern“ mit der Fassung der Einwilligung oder aus – je Besitzer (Konto bzw. Geräte-Kennung), kein Abgleich;
    * mit Konto gilt die Einwilligung des Kontos (GET /api/consents).
@@ -278,6 +285,7 @@ function initialState(): PersistedState {
     claimedFor: null,
     aiConsent: DEFAULT_AI_CONSENT,
     historyRange: DEFAULT_HISTORY_RANGE,
+    kcalDismissal: null,
     diaryBackup: DEFAULT_DIARY_BACKUP,
     syncConsent: DEFAULT_SYNC_CONSENT,
     settings: defaultSettings(),
@@ -322,6 +330,7 @@ async function loadState(): Promise<{ state: PersistedState; legacyDiary: unknow
       pantry: migrateStock(saved.pantry ?? []),
       aiConsent: readAiConsent(saved.aiConsent),
       historyRange: readHistoryRange(saved.historyRange),
+      kcalDismissal: readKcalDismissal(saved.kcalDismissal),
       diaryBackup: readDiaryBackup(saved.diaryBackup),
       syncConsent: readSyncConsent(saved.syncConsent),
       settings: { ...base.settings, ...saved.settings },
@@ -412,6 +421,9 @@ interface Store extends PersistedState {
   importDiary: (text: string) => Omit<Extract<ImportResult, { ok: true }>, "state"> | Extract<ImportResult, { ok: false }>;
   /** Zeitraum der Ernährungshistorie wählen; das Gerät merkt ihn sich. */
   setHistoryRange: (range: HistoryRange) => void;
+  /** „Nein, danke“ beim Vorschlag fürs Kalorienziel (lib/profile.ts); null = nicht abgelehnt. Nur auf diesem Gerät. */
+  kcalDismissal: KcalDismissal | null;
+  setKcalDismissal: (value: KcalDismissal | null) => void;
   diarySync: DiarySyncStatus;
   /** Was für den angemeldeten Besitzer (Konto bzw. Gerät) bei der Sicherung gilt (lib/diaryBackup.ts). */
   backupStatus: DiaryBackupStatus;
@@ -1223,6 +1235,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       // Ohne update: Die Wahl gilt nur auf diesem Gerät und geht nicht in den Abgleich (lib/dataSync.ts).
       setHistoryRange: (historyRange) => setState((s) => (s.historyRange === historyRange ? s : { ...s, historyRange })),
+      // Ebenso ohne update: Das „Nein, danke“ enthält das Gewicht zurzeit aus dem Tagebuch und bleibt auf dem Gerät.
+      kcalDismissal: state.kcalDismissal,
+      setKcalDismissal: (kcalDismissal) => setState((s) => (s.kcalDismissal === kcalDismissal ? s : { ...s, kcalDismissal })),
       // Ohne update: Die Antwort gilt nur für diesen Besitzer auf diesem Gerät und geht nicht in den Abgleich
       // (lib/dataSync.ts); mit Konto kommt die des Kontos über GET /api/consents.
       backupStatus,

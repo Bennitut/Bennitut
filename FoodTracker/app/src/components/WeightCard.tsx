@@ -2,7 +2,8 @@
 // heute oder einen Tag davor, in kg oder lb – und die Kurve in der Ernährungshistorie. Jedes Wiegen ist ein Eintrag im
 // Tagebuch (lib/weight.ts): für immer gespeichert und in den Dateien der Sicherung dabei; auf den Server geht es nur mit
 // Konto und der Einwilligung in Fassung 2 (Teil 3, lib/diaryBackup.ts) – die Karte sagt, wo es liegt (weightBackup).
-import { useState } from "react";
+// Weicht das Gewicht deutlich vom Fragebogen ab, schlägt die Karte vor, das Kalorienziel neu zu berechnen (Teil 3b).
+import { useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { hasServer } from "../lib/api";
 import { confirmAction } from "../lib/confirmDialog";
@@ -11,6 +12,7 @@ import type { HistoryBar } from "../lib/history";
 import { useI18n } from "../lib/i18n";
 import { lineChart } from "../lib/lineChart";
 import { today as todayOf } from "../lib/pantry";
+import { acceptKcalSuggestion, dismissKcalSuggestion, kcalBox, kcalSuggestion, kcalSuggestionTexts, type KcalDone } from "../lib/profile";
 import { useStore } from "../lib/store";
 import {
   WEIGHT_EARLIEST_DAY,
@@ -165,6 +167,7 @@ export function WeightCard() {
           onPress={remove}
         />
       ) : null}
+      <KcalSuggestionBox />
       <Field label={t("weight.unitLabel")}>
         <ChipRow>
           {WEIGHT_UNITS.map((option) => (
@@ -186,6 +189,84 @@ export function WeightCard() {
       <Muted>{t("weight.files")}</Muted>
     </Card>
   );
+}
+
+/**
+ * Vorschlag fürs Kalorienziel (V5.6 Teil 3b, lib/profile.ts): Weicht das Gewicht zurzeit deutlich vom Gewicht im
+ * Fragebogen ab, nennt die Karte das neu berechnete Ziel – nur als Vorschlag mit Knopf, nie automatisch. Der Knopf
+ * schreibt das Gewicht in ganzen kg in den Fragebogen und das neue Ziel in die Einstellungen (mit Konto auf allen
+ * Geräten); „Nein, danke“ merkt sich dieses Gerät. Danach bleibt eine Zeile mit „Rückgängig“, solange das Profil offen
+ * ist und nichts anderes die Werte geändert hat (`kcalBox`). Ein bestehender Plan rechnet erst ab dem nächsten
+ * „Neu planen“ damit.
+ */
+function KcalSuggestionBox() {
+  const { colors, styles } = useAppTheme();
+  const { settings, diaryState, plan, updateSettings, kcalDismissal, setKcalDismissal } = useStore();
+  const { t, language } = useI18n();
+  const [done, setDone] = useState<KcalDone | null>(null);
+  const unit = settings.weightUnit;
+  const body = settings.body;
+  const suggestion = body ? kcalSuggestion(settings, diaryState.entries, todayOf(), kcalDismissal) : null;
+  const shown = kcalBox(suggestion, done, settings, kcalDismissal);
+  const box = { backgroundColor: colors.violetTint, borderRadius: 12, padding: 12, gap: 8 } as const;
+  const replan = plan ? <Text style={styles.text}>{t("weight.kcalReplan")}</Text> : null;
+  const undo = (action: () => void) => (
+    <ChipRow>
+      <Chip
+        label={t("weight.kcalUndo")}
+        onPress={() => {
+          action();
+          setDone(null);
+        }}
+      />
+    </ChipRow>
+  );
+
+  let content: ReactNode = null;
+  if (shown?.kind === "suggestion" && body) {
+    const accept = () => {
+      const patch = acceptKcalSuggestion(body, shown.suggestion);
+      setDone({ kind: "accepted", body: patch.body, kcal: patch.kcalPerPersonPerDay, before: { body, kcal: settings.kcalPerPersonPerDay, dismissal: kcalDismissal } });
+      updateSettings(patch);
+      setKcalDismissal(null);
+    };
+    const dismiss = () => {
+      const dismissal = dismissKcalSuggestion(shown.suggestion);
+      setDone({ kind: "dismissed", body, kcal: settings.kcalPerPersonPerDay, dismissal, before: kcalDismissal });
+      setKcalDismissal(dismissal);
+    };
+    content = (
+      <View style={box}>
+        <Text style={[styles.text, { fontWeight: "700" }]}>{t("weight.kcalTitle")}</Text>
+        <Text style={styles.text}>{t("weight.kcalText", kcalSuggestionTexts(shown.suggestion, unit, language))}</Text>
+        {replan}
+        <Button label={t("weight.kcalAccept", { kcal: shown.suggestion.newKcal })} onPress={accept} />
+        <Button label={t("weight.kcalDismiss")} variant="secondary" onPress={dismiss} />
+      </View>
+    );
+  } else if (shown?.kind === "accepted" && shown.done.kind === "accepted") {
+    const { before, body: accepted, kcal } = shown.done;
+    content = (
+      <View style={box}>
+        <Text style={[styles.text, { fontWeight: "700" }]}>{t("weight.kcalAccepted", { kcal, weight: formatWeight(accepted.weightKg, unit, language), unit })}</Text>
+        {replan}
+        {undo(() => {
+          updateSettings({ body: before.body, kcalPerPersonPerDay: before.kcal });
+          setKcalDismissal(before.dismissal);
+        })}
+      </View>
+    );
+  } else if (shown?.kind === "dismissed" && shown.done.kind === "dismissed") {
+    const { before } = shown.done;
+    content = (
+      <View style={box}>
+        <Text style={styles.text}>{t("weight.kcalDismissed")}</Text>
+        {undo(() => setKcalDismissal(before))}
+      </View>
+    );
+  }
+  // Der Live-Bereich steht immer da: Erscheint der Vorschlag nach dem Speichern, sagt der Screenreader ihn an.
+  return <View aria-live="polite">{content}</View>;
 }
 
 /** Radius der Punkte und Abstand der Kurve vom oberen und unteren Rand. */

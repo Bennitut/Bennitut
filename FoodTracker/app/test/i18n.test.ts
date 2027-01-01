@@ -169,6 +169,16 @@ describe("Übersetzungen", () => {
     }
   });
 
+  it("nennt beim Vorschlag fürs Kalorienziel den Knopf „Neu planen“ so, wie er heißt (V5.6 Teil 3b)", () => {
+    // Das neue Ziel gilt sofort auf „Heute“; ein bestehender Plan rechnet erst ab dem nächsten „Neu planen“ damit.
+    for (const language of UI_LANGUAGES) {
+      const text = translate(language, "weight.kcalReplan");
+      assert.notEqual(text, "weight.kcalReplan", `${language}: Text fehlt`);
+      const label = translate(language, "plan.recreate");
+      assert.ok(text.includes(label), `${language}: „${label}“ fehlt in „${text}“`);
+    }
+  });
+
   it("richtet Fehlermeldungen an alle, die die App nutzen – nicht an den Betrieb des Servers", () => {
     // Über einen Server im Internet (Weg a mit Tunnel) sehen auch Tester:innen diese Meldungen; was auf dem Server
     // fehlt (Ollama, Modell, ffmpeg), steht im Serverfenster und im Profil unter „Server“.

@@ -34,7 +34,8 @@
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
 //                                     # Wasser in der Ernährungshistorie (Ø an Tagen mit Wasser, Balken, je Tag),
 //                                     # Gewicht im Profil (Eintragen, Ändern, gestern, lb, Löschen mit Rückfrage) und
-//                                     # in der Ernährungshistorie (zuletzt, Änderung, Kurve, je Tag),
+//                                     # in der Ernährungshistorie (zuletzt, Änderung, Kurve, je Tag), der Vorschlag
+//                                     # fürs Kalorienziel (Ø der Woche, „Nein, danke“, Annehmen, „Rückgängig“, Plan),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
 //                                     # gespeichert“, merkt sich die Wahl, Umzug aus dem alten Speicherort,
 //                                     # Export (JSON, CSV), Import nach gelöschten Browserdaten ohne Duplikate und
@@ -3354,6 +3355,167 @@ async function main() {
     );
   } catch (e) {
     failures.push(`Gewicht: ${e.message.split("\n")[0]}`);
+  }
+
+  // Vorschlag fürs Kalorienziel (V5.6 Teil 3b): Körperdaten im Fragebogen (70 kg, 2300 kcal), vor drei Tagen 69,4 kg –
+  // kein Vorschlag. Heute 63 kg: Ø 66,2 kg, der Vorschlag nennt 2250 statt 2300 kcal (mit 66 kg). „Nein, danke“ mit
+  // „Rückgängig“; danach 60 kg (Ø 64,7, nur 1,5 kg unter dem Wert beim Ablehnen) still, 58 kg (Ø 63,7) gleich ein neuer
+  // Vorschlag statt der Zeile zu „Nein, danke“; nach dem Neuladen still. Mit Plan und heute 53 kg (Ø 61,2) wieder, jetzt
+  // mit dem Hinweis auf „Neu planen“, in lb umgerechnet; „Auf 2200 kcal anpassen“ schreibt 61 kg und 2200 kcal in den
+  // Fragebogen, der Plan bleibt, „Rückgängig“ stellt alles wieder her; „Heute“ zeigt das neue Ziel. Kontrast hell und
+  // dunkel; mit WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("smoke/kcalSeeded")) return;
+      localStorage.setItem("smoke/kcalSeeded", "1");
+      const d = new Date();
+      d.setDate(d.getDate() - 3);
+      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const body = { sex: "w", age: 30, heightCm: 170, weightKg: 70, activity: "mittel" };
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({
+          deviceId: "smoke-device-kcal",
+          settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1, goal: "halten", body, kcalPerPersonPerDay: 2300 },
+        }),
+      );
+      const row = ["g3", date, "07:00", "⚖️ 69.4 kg", 0, 0, 0, 0, "gewicht", `${date}T06:00:00.000Z`, 69.4];
+      localStorage.setItem(`foodtracker/diary/v1/${date.slice(0, 4)}`, JSON.stringify([row]));
+      localStorage.setItem("foodtracker/diary/v1", JSON.stringify({ version: 1, years: [date.slice(0, 4)], deleted: [], pending: [], sync: null }));
+    });
+    const p = await ctx.newPage();
+    watch(p, "Kalorienziel");
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    const title = p.getByText("💡 Kalorienziel neu berechnen?", { exact: true });
+    const kept = p.getByText("Dein Kalorienziel bleibt. Auf diesem Gerät fragt FoodTracker erst wieder, wenn sich dein Gewicht noch einmal deutlich ändert.", { exact: true });
+    const replan = p.getByText("Für deinen Plan gilt das erst ab dem nächsten „Neu planen“.", { exact: true });
+    /** Fragebogen, Ziel, „Nein, danke“ und Plan im Speicher. */
+    const stored = () =>
+      p.evaluate(() => {
+        const state = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}");
+        return { kg: state.settings?.body?.weightKg, kcal: state.settings?.kcalPerPersonPerDay, dismissal: state.kcalDismissal ?? null, plan: JSON.stringify(state.plan ?? null) };
+      });
+    const weigh = async (text) => {
+      await p.getByRole("textbox", { name: "Gewicht in kg", exact: true }).fill(text);
+      await button("Speichern").click();
+      await p.getByText(`Eingetragen: ${text} kg`, { exact: true }).waitFor({ timeout: 5_000 });
+    };
+    const scan = async (what) => {
+      for (const scheme of ["dark", "light"]) {
+        await p.emulateMedia({ colorScheme: scheme });
+        await p.waitForTimeout(400);
+        for (const low of (await p.evaluate(contrastScan)).low) failures.push(`${what} ${scheme}: Kontrast ${low}`);
+      }
+    };
+
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText(/^Heute, /).waitFor({ timeout: 10_000 });
+    await p.getByText("Für diesen Tag ist noch nichts eingetragen.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (await title.count()) throw new Error("Vorschlag schon bei 69,4 kg (nur 0,6 kg unter dem Fragebogen)");
+
+    // Heute 63 kg: Ø 66,2 kg – der Vorschlag erscheint, ohne Plan ohne Hinweis auf „Neu planen“.
+    await weigh("63");
+    await title.waitFor({ timeout: 5_000 });
+    await p.getByText("Du wiegst zurzeit etwa 66,2 kg, im Fragebogen stehen 70 kg. Mit 66 kg wären es 2250 statt 2300 kcal am Tag.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (await replan.count()) throw new Error("Hinweis auf „Neu planen“ ohne Plan");
+    if ((await stored()).kcal !== 2300) throw new Error("Das Ziel hat sich ohne Knopf geändert");
+    const tooWide = await button("Auf 2250 kcal anpassen").evaluate((el) => {
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (node.scrollWidth > node.clientWidth + 1) return `${node.tagName} ${node.scrollWidth} > ${node.clientWidth}`;
+      }
+      return null;
+    });
+    if (tooWide) throw new Error(`Vorschlag zu breit für 390 px: ${tooWide}`);
+    await scan("Kalorienziel (Vorschlag)");
+    if (screens) {
+      await p.emulateMedia({ colorScheme: "light" });
+      await title.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await p.waitForTimeout(400);
+      await p.screenshot({ path: path.join(screens, "56-kalorienziel-vorschlag-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+
+    // „Nein, danke“: merkt sich beide Gewichte, „Rückgängig“ holt den Vorschlag zurück.
+    await button("Nein, danke").click();
+    await kept.waitFor({ timeout: 5_000 });
+    if (await title.count()) throw new Error("Vorschlag bleibt nach „Nein, danke“");
+    const dismissed = await stored();
+    if (JSON.stringify(dismissed.dismissal) !== JSON.stringify({ bodyKg: 70, kg: 66.2 }) || dismissed.kcal !== 2300) throw new Error(`Nach „Nein, danke“: ${JSON.stringify(dismissed)}`);
+    await button("↩️ Rückgängig").click();
+    await title.waitFor({ timeout: 5_000 });
+    if ((await stored()).dismissal !== null) throw new Error("„Rückgängig“ lässt das „Nein, danke“ stehen");
+    await button("Nein, danke").click();
+    await kept.waitFor({ timeout: 5_000 });
+    // 60 kg: Ø 64,7 – 1,5 kg unter dem Wert beim Ablehnen, noch nicht deutlich; die Zeile bleibt.
+    await weigh("60");
+    await p.waitForTimeout(300);
+    if ((await title.count()) || !(await kept.count())) throw new Error("Nach 60 kg: Vorschlag trotz „Nein, danke“ bzw. die Zeile dazu ist weg");
+    // 58 kg: Ø 63,7 – 2,5 kg unter dem Wert beim Ablehnen: gleich ein neuer Vorschlag statt der Zeile zu „Nein, danke“.
+    await weigh("58");
+    await p.getByText("Du wiegst zurzeit etwa 63,7 kg, im Fragebogen stehen 70 kg. Mit 64 kg wären es 2250 statt 2300 kcal am Tag.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (await kept.count()) throw new Error("Nach 58 kg steht neben dem neuen Vorschlag noch die Zeile zu „Nein, danke“");
+    await button("Nein, danke").click();
+    await kept.waitFor({ timeout: 5_000 });
+    if (JSON.stringify((await stored()).dismissal) !== JSON.stringify({ bodyKg: 70, kg: 63.7 })) throw new Error(`Zweites „Nein, danke“: ${JSON.stringify(await stored())}`);
+    await p.reload({ waitUntil: "networkidle" });
+    await p.getByText("Eingetragen: 58 kg", { exact: true }).waitFor({ timeout: 10_000 });
+    if ((await title.count()) || (await kept.count())) throw new Error("Nach dem Neuladen steht der Vorschlag bzw. die Zeile zu „Nein, danke“ noch da");
+
+    // Mit Plan: heute 53 kg (Ø 61,2 kg) – wieder ein Vorschlag, jetzt mit dem Hinweis auf „Neu planen“; in lb umgerechnet.
+    await p.goto(site + "/plan", { waitUntil: "networkidle" });
+    await p.getByText("Monatsplan erstellen", { exact: true }).last().click();
+    await p.getByText(/^Woche 1/).first().waitFor({ timeout: 60_000 });
+    const planned = await stored();
+    if (planned.plan === "null") throw new Error("Kein Plan gespeichert");
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText("Eingetragen: 58 kg", { exact: true }).waitFor({ timeout: 10_000 });
+    if (await title.count()) throw new Error("Vorschlag mit Plan schon vor dem neuen Wiegen");
+    await weigh("53");
+    await title.waitFor({ timeout: 5_000 });
+    await p.getByText("Du wiegst zurzeit etwa 61,2 kg, im Fragebogen stehen 70 kg. Mit 61 kg wären es 2200 statt 2300 kcal am Tag.", { exact: true }).waitFor({ timeout: 5_000 });
+    await replan.waitFor({ timeout: 5_000 });
+    await button("Pfund (lb)").click();
+    await p.getByText("Du wiegst zurzeit etwa 134,9 lb, im Fragebogen stehen 154,3 lb. Mit 134,5 lb wären es 2200 statt 2300 kcal am Tag.", { exact: true }).waitFor({ timeout: 5_000 });
+    await button("Kilogramm (kg)").click();
+
+    // Annehmen: 61 kg und 2200 kcal im Fragebogen, der Plan bleibt, wie er ist; „Rückgängig“ stellt alles wieder her.
+    await button("Auf 2200 kcal anpassen").click();
+    await p.getByText("✓ Dein Kalorienziel ist jetzt 2200 kcal am Tag, im Fragebogen stehen 61 kg.", { exact: true }).waitFor({ timeout: 5_000 });
+    await replan.waitFor({ timeout: 5_000 });
+    await p.getByText("Gewicht halten · 2200 kcal pro Tag", { exact: true }).waitFor({ timeout: 5_000 });
+    await p.getByText(/ · 61 kg · /).waitFor({ timeout: 5_000 });
+    const accepted = await stored();
+    if (accepted.kg !== 61 || accepted.kcal !== 2200 || accepted.dismissal !== null) throw new Error(`Nach dem Annehmen: ${JSON.stringify({ ...accepted, plan: undefined })}`);
+    if (accepted.plan !== planned.plan) throw new Error("Das Annehmen hat den Plan geändert");
+    await scan("Kalorienziel (angenommen)");
+    if (screens) {
+      await p.emulateMedia({ colorScheme: "dark" });
+      await p.getByText(/^✓ Dein Kalorienziel ist jetzt/).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await p.waitForTimeout(400);
+      await p.screenshot({ path: path.join(screens, "57-kalorienziel-angepasst-dunkel.jpg"), type: "jpeg", quality: 75 });
+      await p.emulateMedia({ colorScheme: "light" });
+    }
+    await button("↩️ Rückgängig").click();
+    await title.waitFor({ timeout: 5_000 });
+    const undone = await stored();
+    if (undone.kg !== 70 || undone.kcal !== 2300 || JSON.stringify(undone.dismissal) !== JSON.stringify({ bodyKg: 70, kg: 63.7 })) throw new Error(`Nach „Rückgängig“: ${JSON.stringify({ ...undone, plan: undefined })}`);
+    await button("Auf 2200 kcal anpassen").click();
+    await p.getByText(/^✓ Dein Kalorienziel ist jetzt 2200 kcal/).waitFor({ timeout: 5_000 });
+
+    // „Heute“ rechnet gleich mit dem neuen Ziel; nach dem Neuladen kein Vorschlag mehr.
+    await p.goto(site + "/", { waitUntil: "networkidle" });
+    await p.getByText("/ 2200 kcal", { exact: true }).first().waitFor({ timeout: 10_000 });
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText("Eingetragen: 53 kg", { exact: true }).waitFor({ timeout: 10_000 });
+    if ((await title.count()) || (await p.getByText(/^✓ Dein Kalorienziel ist jetzt/).count())) throw new Error("Nach dem Annehmen und Neuladen steht noch ein Vorschlag da");
+    await ctx.close();
+    console.log(
+      "Kalorienziel: kein Vorschlag bei kleiner Änderung, nach dem Speichern mit Ø der Woche und neuem Ziel (ganze kg), ohne Plan ohne Hinweis; „Nein, danke“ gemerkt samt „Rückgängig“, bei kleiner weiterer Änderung still, bei deutlicher gleich ein neuer Vorschlag, nach dem Neuladen still; mit Plan der Hinweis auf „Neu planen“, in lb umgerechnet; Annehmen schreibt Gewicht und Ziel, lässt den Plan, „Rückgängig“ stellt alles wieder her; „Heute“ mit dem neuen Ziel; Kontrast hell und dunkel.",
+    );
+  } catch (e) {
+    failures.push(`Kalorienziel: ${e.message.split("\n")[0]}`);
   }
 
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“
