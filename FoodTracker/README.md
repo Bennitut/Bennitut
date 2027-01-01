@@ -29,6 +29,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
 | **Gewicht** | Karte „⚖️ Gewicht“ unter 👤 Profil: für heute oder mit „‹“ einen Tag davor eintragen, ändern und mit Rückfrage löschen – ein Wert je Tag, kg oder lb (gilt mit Konto auf allen Geräten). In der Ernährungshistorie zuletzt, die Änderung im Zeitraum und eine Kurve (ein Punkt je Tag, Woche oder Monat), in der Liste das Gewicht je Tag. Auf den Server geht es nur mit Konto und dem Ja zur Sicherung (Einwilligung in Fassung 2); die Karte sagt, wo es liegt. In den Dateien der Sicherung ist es immer dabei. Weicht das Gewicht deutlich vom Fragebogen ab, schlägt die Karte vor, das Kalorienziel neu zu berechnen – nur mit Knopf, nie automatisch. |
 | **Wasser** | Karte „💧 Wasser“ auf „Heute“: Ein Tipp gibt ein Glas dazu, „↩️ Rückgängig“ nimmt das zuletzt eingetragene von heute zurück, der Balken zeigt den Weg zum Tagesziel („1,25 von 2 l“). Die Glasgröße (200 ml bis 1 l, Standard 250 ml) klappt in der Karte auf, das Tagesziel (0,5 bis 6 l in Schritten zu 250 ml, Standard 2 l) steht unter 👤 Profil → 💧 Wasser mit dem Richtwert der DGE; beides gilt mit Konto auf allen Geräten. Jedes Glas ist ein Eintrag im Tagebuch – für immer gespeichert und mit der Sicherung des Tagebuchs gesichert. In der Ernährungshistorie stehen das Wasser je Tag, der Durchschnitt an Tagen mit Wasser und eigene Balken mit dem Tagesziel; kennt ein älterer Server Wasser noch nicht, bleiben die Gläser auf dem Gerät, und das Profil sagt es. |
+| **Erinnerungen** | Karte „🔔 Erinnerungen“ unter 👤 Profil, nur in der App auf dem Handy (auch in Expo Go): ans Abhaken jeder Mahlzeit mit dem Gericht aus dem Plan, ans Einkaufen am Einkaufstag, an Vorrat, der nur noch bis morgen hält, und ans Wassertrinken bis zum Tagesziel – jede einzeln mit Uhrzeit, alles standardmäßig aus. Die Erlaubnis fragt das Betriebssystem erst beim ersten Einschalten. Gilt nur für dieses Gerät; nichts geht an einen Server oder Push-Dienst. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
 | **Darstellung** | Hell, dunkel oder wie das Gerät (Standard), unter 👤 Profil → 🌓 Darstellung. „Automatisch“ folgt dem iPhone, Android-Handy oder Browser und wechselt mit, sobald es sich umstellt; „Hell“ und „Dunkel“ gelten unabhängig davon – am Handy auch für Tastatur und Systemdialoge, im Browser auch für die Farbe der Browserleiste. Mit Konto gilt die Wahl auf allen eigenen Geräten. Schrift erreicht in beiden Farbschemata mindestens 4,5 : 1 Kontrast (WCAG AA). |
 | **Kontakt** | Unter 👤 Profil → ✉️ Kontakt (auch unter „Impressum & Datenschutz“): Thema, Nachricht, freiwillig Name und Antwortadresse. Mit Server per E-Mail an den Betreiber bzw. in den Admin-Bereich („Nachrichten“), ohne Server über die eigene E-Mail-App. Einzelheiten unter „Kontaktformular“. |
@@ -516,7 +517,10 @@ Wochen altem Wiegen, gleichem Ziel und Mindestkalorien, Annehmen in ganzen kg un
 Unlesbares je Angabe auf den Standard, nur Kommendes in den nächsten sieben Tagen, das Gericht aus dem Plan und Reste,
 nichts für Gegessenes und Entferntes, Eintragen ohne Gericht außer nach einer Mahlzeit im Tagebuch, Wasser bis zum
 Tagesziel und nicht gleich nach einem Glas, Vorrat am Vortag mit bis zu drei Namen, Einkaufstag, Reihenfolge, Obergrenze
-und fünf Sprachen), Impressum/Datenschutz (Platzhalter erkennen, vollständige
+und fünf Sprachen; das Planen beim Betriebssystem – `lib/reminderSchedule.ts`: nur Geändertes über Kennung und
+Fingerabdruck, neu nach einem Wechsel der Zeitzone, gerade Fälliges bleibt bis zu einer Stunde stehen, andere
+Benachrichtigungen unberührt, Schalter und Uhrzeiten in Viertelstunden, Wasser von–bis in Stunden, Wochentage und
+Uhrzeiten in der Sprache), Impressum/Datenschutz (Platzhalter erkennen, vollständige
 Texte ohne Server, Teil B nur mit Server, lückenlose Nummerierung) und die Anmeldung (Sitzung im eigenen Speicher, Umzug
 vom alten Speicherort, gesperrter Schlüsselbund; Passwortlänge genau wie im Server, E-Mail-Adresse, Wartezeit nach zu
 vielen Versuchen) sowie die Einwilligung vor der KI (gilt nur für die aktuelle Fassung, Unlesbares heißt „nicht erlaubt“,
@@ -1088,7 +1092,8 @@ das Gewicht im Fragebogen geändert hat oder das Gewicht zurzeit noch einmal deu
 Die Gewichte stehen in kg oder lb wie in der Karte. Datenschutzerklärung Abschnitt 2 nennt das „Nein, danke“ als Angabe
 auf dem Gerät. Der Web-Rauchtest spielt Vorschlag, „Nein, danke“, Neuladen, Plan, lb, Annehmen und „Rückgängig“ durch.
 
-**Erinnerungen** (V5.7 Teil 1, `app/src/lib/reminders.ts`; in der App noch nicht sichtbar): Lokale Benachrichtigungen ans
+**Erinnerungen** (V5.7 Teil 1 und 2, `app/src/lib/reminders.ts`, `reminderSchedule.ts`, `notifications.ts`,
+`useReminders.ts`, Karte `components/ReminderCard.tsx`): Lokale Benachrichtigungen ans
 Abhaken der Mahlzeiten, ans Einkaufen, an Vorrat, der nur noch bis morgen hält, und ans Wassertrinken – alles
 standardmäßig aus (`DEFAULT_REMINDERS`), die Einstellungen nur auf diesem Gerät (`reminders` im Store, `readReminders`,
 kein Abgleich). `plannedReminders` rechnet aus, was das Gerät für heute und die sechs Tage danach planen soll: nur
@@ -1098,8 +1103,20 @@ Gericht an dem Platz bitten sie ums Eintragen, außer in den zwei Stunden davor 
 Wasser kommt zu den Uhrzeiten von–bis (alle 2, 3 oder 4 Stunden), nicht mehr nach dem Tagesziel und nicht, wenn in der
 Stunde davor ein Glas dazukam. Der Vorrat meldet sich am Vortag des Tages, an dem er „heute verbrauchen“ zeigt, mit bis
 zu drei Namen; Einkaufen am gewählten Wochentag. Jede Erinnerung hat eine feste Kennung (`ft-reminder-…`), damit die App
-nur Geändertes neu planen muss, und den Bildschirm, den ein Tipp öffnet. Einschalten im Profil und Planen beim
-Betriebssystem (`expo-notifications`, lokale Benachrichtigungen gehen auch in Expo Go) folgen mit Teil 2.
+nur Geändertes neu planen muss, und den Bildschirm, den ein Tipp öffnet. Eingeschaltet wird unter 👤 Profil → 🔔
+Erinnerungen: je Mahlzeit, Einkaufen (mit Wochentag), Vorrat und Wasser (von–bis, alle 2, 3 oder 4 Stunden) ein Schalter
+mit Uhrzeit in Viertelstunden; erst beim ersten Einschalten fragt das Betriebssystem nach der Erlaubnis (Android legt
+vorher den Kanal „Erinnerungen“ an). Abgelehnt bleibt der Schalter aus, und an der Stelle steht „Einstellungen öffnen“;
+im Browser sagt die Karte „nur in der App auf dem Handy“. `useReminderSync` (im Wurzel-Layout) plant über
+`expo-notifications` (~58.1.12, nur lokal, in `app.json` ohne Push-Berechtigung für iOS) beim Start, wenn die App wieder
+nach vorn kommt und 1,5 Sekunden nach jeder Änderung an Plan, Gegessenem, Vorrat, Tagebuch, Sprache oder Einstellungen –
+auf dem Weg in den Hintergrund sofort: `reminderChanges` vergleicht mit dem, was beim Betriebssystem liegt (Kennung und
+Fingerabdruck aus Zeitpunkt, Bildschirm, Titel und Text in den Daten der Benachrichtigung), und nur Geändertes wird
+abgesagt bzw. mit dem Auslöser `DATE` neu geplant. Wer nie etwas einschaltet, lädt das Modul nie (Expo Go warnt sonst bei
+jedem Start, dass Push dort nicht geht); ob noch etwas geplant sein könnte, merkt sich das Gerät unter
+`foodtracker/reminders/v1`, damit Ausschalten auch nach einem Neustart absagt. Die Karte zeigt, was als Nächstes kommt,
+und sagt: Die App plant jeweils für sieben Tage; eine Woche nicht geöffnet, pausieren die Erinnerungen. Ein Tipp auf die
+Benachrichtigung und die Datenschutzerklärung folgen mit Teil 3.
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
