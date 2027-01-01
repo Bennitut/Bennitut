@@ -493,6 +493,15 @@ describe("Sicherung des Tagebuchs (B5, Backlog V0.1 Teil 2b und V0.2 Teil 2)", (
     assert.ok(flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8")).includes(expected), "Abschnitt 2 im Entwurf ohne Gewicht");
   });
 
+  it("nennt das „Nein, danke“ zum Vorschlag fürs Kalorienziel als Angabe auf dem Gerät (V5.6 Teil 3b) – auch im Entwurf", () => {
+    // Es enthält das Gewicht zurzeit aus dem Tagebuch und geht nicht in den Abgleich (lib/store.tsx, kcalDismissal).
+    const device = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "2. Daten auf deinem Gerät")?.blocks.join("\n") ?? "";
+    const expected = `ob du den Vorschlag, dein Kalorienziel neu zu berechnen, mit „${de.weight.kcalDismiss}“ abgelehnt hast`;
+    assert.ok(device.includes(expected), device.slice(0, 900));
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    assert.ok(flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8")).includes(expected), "Abschnitt 2 im Entwurf ohne „Nein, danke“");
+  });
+
   it("nennt das Gewicht in B5 als Gesundheitsdatum – auf dem Server nur mit Konto und der Fassung, die es nennt (V5.6 Teil 3)", () => {
     const text = b5().join("\n");
     for (const expected of [

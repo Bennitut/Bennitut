@@ -78,6 +78,9 @@ des Browsers („Local Storage“) für die Adresse der Web-Version:
 - Monatsplan, Einkaufsliste mit Abgehaktem, Vorrat und Tagebuch (gegessene Mahlzeiten mit Nährwerten, getrunkenes
   Wasser und dein Gewicht),
 - eigene Rezepte und Fotos, Favoriten, Sprache, Region und einen selbst gewählten Anzeigenamen,
+- ob du den Vorschlag, dein Kalorienziel neu zu berechnen, mit „Nein, danke“ abgelehnt hast – mit dem Gewicht aus
+  dem Fragebogen und deinem Gewicht zu diesem Zeitpunkt, damit FoodTracker erst bei einer weiteren deutlichen Änderung
+  wieder fragt (das bleibt auf dem Gerät, auch mit Konto),
 - eine zufällig erzeugte Geräte-Kennung (ohne Server wird sie nirgendwohin geschickt), eine unter Profil → Server
   eingetragene Server-Adresse mit einer eigenen Geräte-Kennung je Adresse und
 - in der Web-Version, ob du den Hinweis „Als App nutzen“ mit „Später“ ausgeblendet hast.
