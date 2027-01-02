@@ -5,6 +5,7 @@ import { AccountManage } from "../components/AccountManage";
 import { ComingSoonNote } from "../components/ComingSoon";
 import { DiaryConsentQuestion } from "../components/DiaryConsent";
 import { DirectoryListing } from "../components/DirectoryListing";
+import { HouseholdCard } from "../components/HouseholdCard";
 import { legalDraftState } from "../components/Legal";
 import { PhotoQuotaHint } from "../components/PhotoSpace";
 import { ReminderCard } from "../components/ReminderCard";
@@ -403,6 +404,8 @@ export default function ProfileScreen() {
       {/* Nach der Anmeldung: vor dem Abgleich mit dem Konto fragen (lib/syncConsent.ts). */}
       <SyncConsentCard />
       {auth ? <AccountManage auth={auth} onDeleted={() => setAccountNotice(t("account.deleted"))} /> : null}
+      {/* Haushalt teilen (V5.8 Teil 3): nur mit Konto und einem Server, der Haushalte kennt; je Konto neu. */}
+      <HouseholdCard key={auth?.user.id ?? "none"} health={health} />
 
       <Card title={t("profile.you")} icon="🙋">
         {/* Den Namen sehen andere nur beim Teilen und bei öffentlichen Fotos – beides geht nur mit Server. */}

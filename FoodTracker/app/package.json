@@ -52,6 +52,7 @@
     "web:account": "node scripts/web-account.cjs",
     "web:e2e": "node scripts/web-e2e.cjs",
     "web:google": "node scripts/web-google.cjs",
+    "web:household": "node scripts/web-household.cjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test",
     "lint": "expo lint --max-warnings 0 src scripts app.config.js",
     "test": "tsx --test \"test/**/*.test.ts\"",

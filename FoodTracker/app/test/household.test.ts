@@ -1,0 +1,205 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  householdAccess,
+  householdLimits,
+  householdErrorKey,
+  leaveOutcome,
+  memberActions,
+  normalizeInviteCode,
+  readHousehold,
+  readInvite,
+  type Household,
+} from "../src/lib/household";
+
+// Haushalt im Profil (V5.8 Teil 3): was die Karte „🏠 Haushalt“ vom Server liest und anbietet.
+
+const member = (id: string, role: "owner" | "member", joinedAt: string, you = false) => ({ id, name: `Konto ${id}`, role, joinedAt, ...(you ? { you: true } : {}) });
+
+const serverHousehold = {
+  id: "h-1",
+  createdAt: "2027-01-02T08:00:00.000Z",
+  role: "owner",
+  members: [member("a", "owner", "2027-01-02T08:00:00.000Z", true), member("b", "member", "2027-01-03T09:30:00.000Z")],
+  invites: [{ id: "i-1", createdAt: "2027-01-02T10:00:00.000Z", expiresAt: "2027-01-09T10:00:00.000Z" }],
+};
+
+const household = (): Household => readHousehold({ household: serverHousehold }) as Household;
+
+describe("Haushalt: Grenzen aus /api/health", () => {
+  it("liest die Grenzen eines Servers, der Haushalte kennt", () => {
+    assert.deepEqual(householdLimits({ ok: true, household: { maxMembers: 10, inviteDays: 7 } }), { maxMembers: 10, inviteDays: 7 });
+  });
+
+  it("kennt ein älterer Server keine Haushalte oder antwortet er nicht, gibt es keine", () => {
+    assert.equal(householdLimits({ ok: true }), null);
+    assert.equal(householdLimits(null), null);
+    assert.equal(householdLimits(undefined), null);
+  });
+
+  it("nimmt unlesbare Grenzen nicht", () => {
+    for (const household of [null, "ja", {}, { maxMembers: "10", inviteDays: 7 }, { maxMembers: 0, inviteDays: 7 }, { maxMembers: 10, inviteDays: -1 }, { maxMembers: 2.5, inviteDays: 7 }]) {
+      assert.equal(householdLimits({ ok: true, household } as never), null, JSON.stringify(household));
+    }
+  });
+});
+
+describe("Haushalt: wann die Karte was zeigt", () => {
+  const limits = { maxMembers: 10, inviteDays: 7 };
+
+  it("nur mit Server, Konto und einem Server, der Haushalte kennt", () => {
+    assert.equal(householdAccess({ server: false, signedIn: true, limits, syncStatus: "on" }), "hidden");
+    assert.equal(householdAccess({ server: true, signedIn: false, limits, syncStatus: "on" }), "hidden");
+    assert.equal(householdAccess({ server: true, signedIn: true, limits: null, syncStatus: "on" }), "hidden");
+  });
+
+  it("fragt vorher nach der Einwilligung in den Abgleich – auch nach einem Nein", () => {
+    assert.equal(householdAccess({ server: true, signedIn: true, limits, syncStatus: "unasked" }), "consent");
+    assert.equal(householdAccess({ server: true, signedIn: true, limits, syncStatus: "off" }), "consent");
+  });
+
+  it("mit Einwilligung geht alles", () => {
+    assert.equal(householdAccess({ server: true, signedIn: true, limits, syncStatus: "on" }), "ready");
+  });
+});
+
+describe("Haushalt: Antwort von GET und POST /api/household", () => {
+  it("ohne Haushalt null", () => {
+    assert.equal(readHousehold({ household: null }), null);
+  });
+
+  it("liest Mitglieder und offene Einladungen; nur das eigene Mitglied ist „du“", () => {
+    const h = household();
+    assert.equal(h.id, "h-1");
+    assert.equal(h.role, "owner");
+    assert.deepEqual(
+      h.members.map((m) => [m.id, m.role, m.you]),
+      [
+        ["a", "owner", true],
+        ["b", "member", false],
+      ],
+    );
+    assert.equal(h.members[1].name, "Konto b");
+    assert.deepEqual(h.invites, serverHousehold.invites);
+  });
+
+  it("Mitglieder sehen keine Einladungen", () => {
+    const { invites: _invites, ...forMember } = serverHousehold;
+    const h = readHousehold({ household: { ...forMember, role: "member", members: [member("a", "owner", "2027-01-02T08:00:00.000Z"), member("b", "member", "2027-01-03T09:30:00.000Z", true)] } });
+    assert.deepEqual(h?.invites, []);
+    assert.equal(h?.role, "member");
+  });
+
+  it("unlesbare Antworten sind undefined statt „kein Haushalt“ – sonst böte die Karte das Anlegen an", () => {
+    const broken = [
+      null,
+      "h-1",
+      {},
+      { household: "h-1" },
+      { household: { ...serverHousehold, id: 7 } },
+      { household: { ...serverHousehold, role: "admin" } },
+      { household: { ...serverHousehold, members: "alle" } },
+      { household: { ...serverHousehold, members: [] } },
+      { household: { ...serverHousehold, members: [{ ...serverHousehold.members[0], name: 3 }] } },
+      { household: { ...serverHousehold, members: [{ ...serverHousehold.members[0], role: "chef" }] } },
+      // Ohne eigenes Mitglied kann die Karte nicht sagen, wer „du“ ist.
+      { household: { ...serverHousehold, members: [member("b", "member", "2027-01-03T09:30:00.000Z")] } },
+      { household: { ...serverHousehold, invites: [{ id: "i-1", createdAt: "gestern", expiresAt: "2027-01-09T10:00:00.000Z" }] } },
+    ];
+    for (const raw of broken) assert.equal(readHousehold(raw), undefined, JSON.stringify(raw));
+  });
+});
+
+describe("Haushalt: neue Einladung (POST /api/household/invites)", () => {
+  it("liest Code und Einladung", () => {
+    const invite = { id: "i-2", createdAt: "2027-01-02T10:00:00.000Z", expiresAt: "2027-01-09T10:00:00.000Z" };
+    assert.deepEqual(readInvite({ code: "ABCDE-FGHJK", invite }), { code: "ABCDE-FGHJK", invite });
+  });
+
+  it("ohne lesbaren Code keine Einladung", () => {
+    const invite = { id: "i-2", createdAt: "2027-01-02T10:00:00.000Z", expiresAt: "2027-01-09T10:00:00.000Z" };
+    for (const raw of [null, {}, { code: "ABCDE-FGHJK" }, { code: 12, invite }, { code: "ABC", invite }, { code: "ABCDE-FGHJK", invite: { id: "i-2" } }]) {
+      assert.equal(readInvite(raw), null, JSON.stringify(raw));
+    }
+  });
+});
+
+describe("Haushalt: Einladungscode eintippen oder einfügen", () => {
+  it("nimmt den Code mit und ohne Bindestrich, klein und mit Leerzeichen", () => {
+    for (const input of ["ABCDE-FGHJK", "abcde-fghjk", " ABCDE FGHJK ", "ABCDEFGHJK", "abcde – fghjk"]) {
+      assert.equal(normalizeInviteCode(input), "ABCDE-FGHJK", input);
+    }
+  });
+
+  it("findet den Code in einem eingefügten Link oder in der geteilten Nachricht", () => {
+    assert.equal(normalizeInviteCode("https://bennitut.github.io/Bennitut/household?code=XYZ23-45678"), "XYZ23-45678");
+    assert.equal(normalizeInviteCode("foodtracker://household?code=xyz2345678&x=1"), "XYZ23-45678");
+    assert.equal(normalizeInviteCode("Komm in meinen Haushalt bei FoodTracker: Code QRSTU-VWXYZ, 7 Tage gültig."), "QRSTU-VWXYZ");
+  });
+
+  it("nimmt keine Zeichen, die in Codes nicht vorkommen (I, O, 0, 1), und keine falsche Länge", () => {
+    for (const input of ["", "ABCDE-FGHJ", "ABCDE-FGHJKL", "ABCDE-FGHJ1", "OBCDE-FGHJK", "IBCDE-FGHJK", "0BCDE-FGHJK", "Hallo", "ABCDE-FGH!K"]) {
+      assert.equal(normalizeInviteCode(input), null, input);
+    }
+  });
+});
+
+describe("Haushalt: was man bei einem Mitglied tun kann", () => {
+  it("die Verwaltung entfernt andere und übergibt an sie", () => {
+    const h = household();
+    assert.deepEqual(memberActions(h, h.members[1]), { remove: true, handOver: true });
+  });
+
+  it("sich selbst entfernt man nicht – dafür gibt es „Haushalt verlassen“", () => {
+    const h = household();
+    assert.deepEqual(memberActions(h, h.members[0]), { remove: false, handOver: false });
+  });
+
+  it("Mitglieder können nichts bei anderen tun", () => {
+    const h = readHousehold({
+      household: { ...serverHousehold, role: "member", members: [member("a", "owner", "2027-01-02T08:00:00.000Z"), member("b", "member", "2027-01-03T09:30:00.000Z", true), member("c", "member", "2027-01-04T09:30:00.000Z")] },
+    }) as Household;
+    for (const m of h.members) assert.deepEqual(memberActions(h, m), { remove: false, handOver: false }, m.id);
+  });
+});
+
+describe("Haushalt: was beim Verlassen geschieht", () => {
+  it("das letzte Mitglied löscht den Haushalt", () => {
+    const alone = readHousehold({ household: { ...serverHousehold, members: [serverHousehold.members[0]] } }) as Household;
+    assert.deepEqual(leaveOutcome(alone), { kind: "last" });
+  });
+
+  it("geht die Verwaltung, übernimmt, wer am längsten dabei ist", () => {
+    const h = readHousehold({
+      household: {
+        ...serverHousehold,
+        members: [member("a", "owner", "2027-01-02T08:00:00.000Z", true), member("c", "member", "2027-01-05T09:30:00.000Z"), member("b", "member", "2027-01-03T09:30:00.000Z")],
+      },
+    }) as Household;
+    assert.deepEqual(leaveOutcome(h), { kind: "handOver", to: "Konto b" });
+  });
+
+  it("ein Mitglied geht einfach", () => {
+    const h = readHousehold({ household: { ...serverHousehold, role: "member", members: [member("a", "owner", "2027-01-02T08:00:00.000Z"), member("b", "member", "2027-01-03T09:30:00.000Z", true)] } }) as Household;
+    assert.deepEqual(leaveOutcome(h), { kind: "member" });
+  });
+});
+
+describe("Haushalt: eigene Meldungen beim Anlegen und Beitreten", () => {
+  it("passt „mitnehmen“ nicht mehr in den Haushalt, weist die Meldung auf „ersetzen“ hin", () => {
+    assert.equal(householdErrorKey("sync_full", "bring"), "household.joinTooMuch");
+  });
+
+  it("fehlt die Einwilligung in den Abgleich (Widerruf auf einem anderen Gerät), sagt sie es", () => {
+    assert.equal(householdErrorKey("consent_required", "bring"), "household.consentMissing");
+    assert.equal(householdErrorKey("consent_required", "replace"), "household.consentMissing");
+    assert.equal(householdErrorKey("consent_required"), "household.consentMissing");
+  });
+
+  it("sonst die allgemeine Meldung zum Fehler", () => {
+    assert.equal(householdErrorKey("sync_full", "replace"), null);
+    assert.equal(householdErrorKey("household_invalid_code", "bring"), null);
+    assert.equal(householdErrorKey("network", "replace"), null);
+    assert.equal(householdErrorKey("sync_full"), null);
+  });
+});
