@@ -2187,8 +2187,9 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   hell und dunkel mit Kontrast; `contrastScan` dafür aus `web-smoke.cjs` in `scripts/contrast-scan.cjs`); README. Nach dem
   Review (Unter-Agent `sonnet` mit der Rolle `react-reviewer`): eine Aktion nach der anderen auch über Rückfragen hinweg,
   ältere Antworten beim Laden überschreiben nichts Neueres, der Code einer Einladung verschwindet, sobald sie nicht mehr
-  offen ist, nach „voll“ neu laden, Meldungen auf dem iPhone für VoiceOver ansagen. Vorläufige Entscheidungen (im PR): (1)
-  „Mitnehmen“ ist vorgewählt – dabei geht nichts verloren. (2) Keine neue Fassung der Einwilligung in den Abgleich: Geteilt
+  offen ist, nach „voll“ neu laden, Meldungen auf dem iPhone für VoiceOver ansagen. Prüfung der Texte (unslop): Deutsch
+  unverändert, auf Englisch „Choose “Replace” instead“. Bundles für iOS und Android gebaut. Vorläufige Entscheidungen (im
+  PR): (1) „Mitnehmen“ ist vorgewählt – dabei geht nichts verloren. (2) Keine neue Fassung der Einwilligung in den Abgleich: Geteilt
   wird erst, wenn man selbst einen Haushalt anlegt oder beitritt, und die Karte sagt vorher, was die anderen sehen. (3)
   Bis Teil 4 gleicht die App bei Mitgliedern Plan, Einkaufsliste und Vorrat nicht ab (der Server stellt sie für ältere
   Apps zurück) – auf dem Gerät bleibt alles.
