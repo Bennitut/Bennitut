@@ -297,8 +297,11 @@ Web-Version die eigene Adresse, in der App `foodtracker://…`, in Expo Go `exp:
 eingetragenem Code öffnet, ohne Konto erst „Anmelden oder registrieren“; beitreten tippt man selbst; Abschnitt B8
 „Haushalt“ in der Datenschutzerklärung). Seit 02.01.2027, 21 Uhr ist **V5.8 Teil 4a fertig** (die App gleicht als
 Mitglied Plan mit Einkaufsliste, Vorrat und „Zusätzlich“ über den Haushalt ab: wechselt der Besitzer – anlegen, beitreten,
-gehen, entfernt –, gilt der Stand des Servers; vor dem Anlegen, Beitreten und Gehen gleicht die Karte einmal ab).
-**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 4b: eigene Rezepte im gemeinsamen Plan, dann Teil 4c und 5), dann
+gehen, entfernt –, gilt der Stand des Servers; vor dem Anlegen, Beitreten und Gehen gleicht die Karte einmal ab). Seit
+03.01.2027, 1 Uhr ist **V5.8 Teil 4b fertig** (eigene und importierte Rezepte, die der gemeinsame Plan nutzt, fahren ohne
+Foto im Plan mit – die anderen sehen sie im Plan, im Rezept, beim Kochen und für die Einkaufsliste, mit der Quelle „Aus
+dem gemeinsamen Plan“; Änderungen und Löschen gelten bei allen; die Karte „🏠 Haushalt“ und B8 sagen es).
+**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 4c: gleichzeitig abhaken und „Zusätzlich“ auf zwei Geräten, dann Teil 5), dann
 Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“) und die übrigen nummerierten Aufgaben, **ganz zum Schluss
 Vorrang 7** (Sicherheit, Benjamins Wunsch vom 01.01.2027, direkt unter „Aufgaben“);
@@ -2269,9 +2272,35 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   dieses Geräts kommt in den Haushalt, beim Plan gilt der neuere (Idee unten). Bekannte Grenze: Wer mit dem Stand von
   Teil 3 schon einem Haushalt beigetreten ist, verliert Änderungen an Plan und Vorrat seitdem an den Stand des Haushalts –
   die App von Teil 3 gleicht sie als Mitglied nicht ab (nur Testgeräte vom 02.01.2027).
-- [ ] **V5.8 Teil 4b: App – eigene Rezepte im gemeinsamen Plan.** Eigene und importierte Rezepte, die der gemeinsame Plan
+- [x] **V5.8 Teil 4b: App – eigene Rezepte im gemeinsamen Plan.** Eigene und importierte Rezepte, die der gemeinsame Plan
   nutzt, reisen im Plan mit (wie die KI-Rezepte, ohne Fotos vom Gerät), damit alle Mitglieder sie im Plan, im Rezept, im
-  Kochmodus und auf der Einkaufsliste sehen. Mit Tests gegen den echten Server.
+  Kochmodus und auf der Einkaufsliste sehen. Mit Tests gegen den echten Server. – erledigt 03.01.2027: `lib/dataSync.ts`:
+  Der Eintrag „plan“ nennt in `recipes` neben den Rezepten des Plans die eigenen und importierten, die er nutzt – in der
+  Reihenfolge im Plan, ganz ohne Foto (auch ohne Pfad im Bildspeicher, den bekommt nur das eigene Konto), nur was der
+  Server auch als eigenes Rezept annähme, und nur, solange der Eintrag unter 1 MB und 300 Rezepten bleibt
+  (`MAX_PLAN_RECIPES`, aus dem Server exportiert; ein Test vergleicht beide); Größen merkt sich die App je Plan bzw. Rezept.
+  Ändert sich ein eigenes Rezept, das der Plan nutzt, geht der Plan neu hoch (ein neues Foto nicht). Beim Übernehmen
+  bleiben eigene Rezepte – auch gelöschte – aus den Rezepten des Plans heraus, ein ankommendes eigenes Rezept ersetzt
+  seine Kopie, Rezepte des Plans liest die App jetzt wie eigene (`readRecipe`: ohne Quelle oder Zutaten nicht, fehlende
+  Listen leer, fremder Pfad weg); eigene Rezepte übernimmt die App vor dem Plan. Fehlt einem Plan vom Server ein eigenes
+  Rezept, das er nutzt (etwa von einer App vor Teil 4b hochgeladen), geht er einmal neu hoch. Store: `userRecipeList` –
+  jedes Rezept einmal, das eigene vor der gespeicherten Kopie vor der im Plan. `recipeSourceKey` in `lib/household.ts`:
+  Rezepte anderer heißen „Aus dem gemeinsamen Plan“ statt „Eigenes Rezept“ (Rezeptzeilen und Rezept, fünf Sprachen). Die
+  Karte „🏠 Haushalt“ sagt: „Deine eigenen Rezepte sehen die anderen nur, wenn sie im gemeinsamen Plan stehen – ohne
+  Foto.“ (fünf Sprachen), B8 der Datenschutzerklärung ebenso (App und `docs/recht/datenschutz.md`). 16 neue Tests (1134 in
+  der App, davon 13 zum Abgleich, die meisten gegen den echten Server samt Haushalten: Ben sieht Annas Rezept samt
+  Änderungen und ohne Foto, Annas zweites Gerät führt es nur als eigenes, gelöscht ist es bei allen weg, ein Plan einer
+  älteren App bekommt das Rezept nachgereicht), Server 871 unverändert grün; `web:smoke` und `web:household` grün; README.
+  Nach dem Review (Unter-Agent `sonnet` mit der Rolle `typescript-reviewer`): Eigene Rezepte kommen vor dem Plan an (das
+  zweite Gerät lud sonst nach jeder Änderung am Rezept den Plan unnötig hoch), und nachgereicht wird nur ein fehlendes
+  Rezept, keine andere Fassung – dieselbe Rezept-ID in zwei Konten (ein Gerät nahm seine Daten beim Anmelden in ein
+  anderes Konto mit) ließ beide Konten sonst immer wieder hochladen; dafür je ein Test. Vorläufige Entscheidungen (im PR):
+  (1) Eigene Rezepte fahren immer im Plan mit, auch ohne Haushalt – so fehlt nach dem Anlegen oder Beitreten nichts, und
+  die Kopie beim Gehen ist vollständig. (2) Ohne Foto, auch ohne Pfad im Bildspeicher (Idee unten). (3) Gespeicherte
+  Community-Rezepte fahren noch nicht mit (Idee unten). (4) Eine ältere Kopie nach gleichzeitigem Ändern bleibt, bis sich
+  Rezept oder Plan wieder ändern (Idee unten). (5) Löscht jemand ein eigenes Rezept, das der gemeinsame Plan nutzt, fehlt es
+  danach bei allen – wie bisher auf dem eigenen Gerät. (6) Importierte Rezepte anderer heißen weiter „Importiert“, mit dem
+  Link zum Beitrag.
 - [ ] **V5.8 Teil 4c: App – gleichzeitig abhaken und „Zusätzlich“ auf zwei Geräten.** Gleichzeitiges Abhaken auf zwei
   Handys geht nicht verloren (Test mit zwei Konten im selben Haushalt, auch dieselbe Zeile); dazu die Idee
   „„Zusätzlich“: auf zwei Geräten gleichzeitig ergänzt“ lösen.
@@ -3713,6 +3742,23 @@ behobene Lücke bekommt einen Test, der vorher rot war. Review mit dem ECC-Agent
 
 ## Ideen und Erkenntnisse
 
+- **Haushalt: gespeicherte Community-Rezepte im gemeinsamen Plan:** Plant jemand ein favorisiertes Community-Rezept ein,
+  sehen die anderen im Haushalt es nicht (es liegt nur in `savedRecipes` dieses Kontos); seit V5.8 Teil 4b fahren nur
+  eigene und importierte Rezepte im Plan mit. Einfach mitschicken wie die eigenen – aber dann muss „Favorit entfernen“ eine
+  Kopie bei den Rezepten des Plans lassen, solange der Plan das Rezept nutzt, sonst verschwände es beim Entfernen für alle.
+  Gesehen bei V5.8 Teil 4b. (03.01.2027)
+- **Haushalt: ältere Kopie eines eigenen Rezepts nach gleichzeitigem Ändern:** Ändert Anna ihr Rezept, während Bens Gerät
+  den Plan mit der alten Kopie hochlädt, bleibt im Haushalt die alte Fassung, bis Anna das Rezept oder den Plan wieder
+  ändert. Nachgereicht wird bewusst nur ein fehlendes Rezept (sonst lüden zwei Konten mit derselben Rezept-ID immer wieder
+  hoch). Abhilfe: je Gerät merken, welche Fassung es schon einmal ersetzt hat, und jede nur einmal ersetzen. Selten,
+  solange Benjamin allein testet. Gesehen beim Review von V5.8 Teil 4b. (03.01.2027)
+- **Haushalt: Fotos eigener Rezepte im gemeinsamen Plan:** Die anderen sehen eigene Rezepte ohne Foto – den Pfad im
+  Bildspeicher bekommt bisher nur das eigene Konto. Den Pfad mitzuschicken wäre wenig Arbeit, braucht aber einen Satz in B8
+  und vielleicht eine Wahl „Foto mit dem Haushalt teilen“. Gesehen bei V5.8 Teil 4b. (03.01.2027)
+- **Haushalt: Rezeptnamen in „Zusätzlich“ bei Rezepten anderer:** Ergänzt Ben über „Was kann ich kochen?“ Fehlendes für
+  ein eigenes Rezept, das nicht im Plan steht, zeigt die Zeile bei Anna keinen Rezeptnamen (das Rezept kennt ihr Gerät
+  nicht). Abhilfe: den Namen in der Zeile mitschicken oder solche Rezepte wie im Plan mitnehmen; passt zu V5.8 Teil 4c.
+  Gesehen bei V5.8 Teil 4b. (03.01.2027)
 - **`web:account` läuft gegen Ende in die Grenze für Anfragen des Test-Servers:** Der Test ist so lang geworden, dass er
   beim Schritt „Profil → Server“ (gegen Ende) die Grenze für alle Anfragen je Adresse aufbraucht (`requests` in
   `server/src/http/rateLimit.ts`: 600 auf einmal, danach 2 pro Sekunde; Browser und Test kommen alle von 127.0.0.1). Dann
