@@ -1240,7 +1240,7 @@ export const en: Dictionary = {
     modeReplaceHint: "You take over the household's plan, shopping list and pantry. Your current ones don't come with you and will also be gone from your account.",
     join: "Join",
     joined: "Welcome to the household!",
-    joinTooMuch: "Together that would be too much for one household. With “Replace” it works – you then take over the household's data.",
+    joinTooMuch: "Together that would be too much for one household. Choose “Replace” instead – you then take over the household's data.",
     members: "Members ({n} of {max})",
     you: "{name} (you)",
     unnamed: "No name",
