@@ -65,7 +65,7 @@ const path = require("node:path");
 
 // npm-Skripte laufen im App-Ordner; dort legt `expo export` den Ordner dist/ an.
 const DIST = path.resolve(process.argv[2] ?? "dist");
-const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/recipe/cook", "/leftovers", "/admin", "/users", "/legal", "/contact"];
+const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/recipe/cook", "/leftovers", "/admin", "/users", "/legal", "/contact", "/household"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
 
 /** Hintergrund neben der schmalen Spalte (`frame`) je Schema aus src/components/colors.ts, als „rgb(r, g, b)“. */
@@ -3526,7 +3526,8 @@ async function main() {
     await absent(page, "Anmelden", "Profil zeigt ohne Server den Knopf „Anmelden“");
     // Den Anzeigenamen sehen andere nur beim Teilen und bei öffentlichen Fotos – beides geht nur mit Server.
     await absent(page, "Anzeigename", "Profil zeigt ohne Server das Feld „Anzeigename“");
-    for (const route of ["/login", "/users"]) {
+    // Auch der Link zum Beitreten in einen Haushalt (V5.8 Teil 3b): ohne Server gibt es keine Haushalte.
+    for (const route of ["/login", "/users", "/household?code=ABCDE-FGHJK"]) {
       await page.goto(site + route, { waitUntil: "networkidle" });
       await page.getByText(/^Diese Funktion braucht den FoodTracker-Server und kommt bald\./).waitFor({ timeout: 10_000 });
       await absent(page, /keine Anmeldung möglich|Bitte melde dich an/, `${route} meldet ohne Server, dass man sich nicht anmelden kann`);

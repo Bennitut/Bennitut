@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { DICTIONARIES, UI_LANGUAGES } from "../src/i18n";
 import {
   householdAccess,
   householdLimits,
   householdErrorKey,
+  inviteFromLink,
+  joinLinkView,
   leaveOutcome,
   memberActions,
   normalizeInviteCode,
   readHousehold,
   readInvite,
+  webInviteLink,
   type Household,
 } from "../src/lib/household";
 
@@ -141,6 +145,83 @@ describe("Haushalt: Einladungscode eintippen oder einfügen", () => {
     for (const input of ["", "ABCDE-FGHJ", "ABCDE-FGHJKL", "ABCDE-FGHJ1", "OBCDE-FGHJK", "IBCDE-FGHJK", "0BCDE-FGHJK", "Hallo", "ABCDE-FGH!K"]) {
       assert.equal(normalizeInviteCode(input), null, input);
     }
+  });
+});
+
+describe("Haushalt: Link zum Beitreten (V5.8 Teil 3b)", () => {
+  it("führt in der Web-Version auf die eigene Adresse samt Unterpfad", () => {
+    assert.equal(webInviteLink("https://bennitut.github.io", "/Bennitut", "ABCDE-FGHJK"), "https://bennitut.github.io/Bennitut/household?code=ABCDE-FGHJK");
+    assert.equal(webInviteLink("http://127.0.0.1:8081", "", "ABCDE-FGHJK"), "http://127.0.0.1:8081/household?code=ABCDE-FGHJK");
+    assert.equal(webInviteLink("http://localhost:8081", undefined, "ABCDE-FGHJK"), "http://localhost:8081/household?code=ABCDE-FGHJK");
+  });
+
+  it("verträgt Schrägstriche am Ende und einen Unterpfad ohne führenden", () => {
+    assert.equal(webInviteLink("https://bennitut.github.io/", "/Bennitut/", "ABCDE-FGHJK"), "https://bennitut.github.io/Bennitut/household?code=ABCDE-FGHJK");
+    assert.equal(webInviteLink("https://bennitut.github.io", "Bennitut", "ABCDE-FGHJK"), "https://bennitut.github.io/Bennitut/household?code=ABCDE-FGHJK");
+    assert.equal(webInviteLink("https://example.org", "/", "ABCDE-FGHJK"), "https://example.org/household?code=ABCDE-FGHJK");
+  });
+
+  it("führt wieder zum Code – eingefügt ins Feld wie geöffnet", () => {
+    const web = webInviteLink("https://bennitut.github.io", "/Bennitut", "ABCDE-FGHJK");
+    for (const link of [web, "exp://192.168.1.23:8081/--/household?code=ABCDE-FGHJK", "foodtracker://household?code=ABCDE-FGHJK"]) {
+      assert.equal(normalizeInviteCode(link), "ABCDE-FGHJK", link);
+    }
+    assert.deepEqual(inviteFromLink(new URL(web).searchParams.get("code") ?? undefined), { code: "ABCDE-FGHJK", invalid: false });
+  });
+
+  it("die geteilte Einladung nennt Link und Code – in allen fünf Sprachen", () => {
+    for (const language of UI_LANGUAGES) {
+      const text = DICTIONARIES[language].household.shareText;
+      for (const placeholder of ["{link}", "{code}", "{date}"]) assert.ok(text.includes(placeholder), `${language}: ${placeholder} fehlt`);
+    }
+  });
+});
+
+describe("Haushalt: Code aus dem geöffneten Link", () => {
+  it("nimmt den Code aus dem Link, auch klein oder mit Leerzeichen", () => {
+    for (const param of ["ABCDE-FGHJK", " abcde fghjk ", "ABCDEFGHJK"]) {
+      assert.deepEqual(inviteFromLink(param), { code: "ABCDE-FGHJK", invalid: false }, param);
+    }
+  });
+
+  it("ohne Code im Link ist nichts falsch", () => {
+    assert.deepEqual(inviteFromLink(undefined), { code: null, invalid: false });
+    assert.deepEqual(inviteFromLink([]), { code: null, invalid: false });
+  });
+
+  it("nimmt bei doppelter Angabe die erste", () => {
+    assert.deepEqual(inviteFromLink(["ABCDE-FGHJK", "QRSTU-VWXYZ"]), { code: "ABCDE-FGHJK", invalid: false });
+  });
+
+  it("trägt nur einen echten Code ein – alles andere meldet die Seite", () => {
+    for (const param of ["", "ABC", "ABCDE-FGHJ1", "<script>alert(1)</script>", "Komm ABCDE-FGHJK", "https://x.example/household?code=ABCDE-FGHJK", "A".repeat(500)]) {
+      assert.deepEqual(inviteFromLink(param), { code: null, invalid: true }, param.slice(0, 40));
+    }
+  });
+});
+
+describe("Haushalt: was die Seite zum Link zeigt", () => {
+  const health = { ok: true, household: { maxMembers: 10, inviteDays: 7 } };
+
+  it("wartet, bis Server-Adresse und Anmeldung geladen sind", () => {
+    assert.equal(joinLinkView({ ready: false, server: true, signedIn: true, health }), "loading");
+  });
+
+  it("ohne Server „Bald verfügbar“", () => {
+    assert.equal(joinLinkView({ ready: true, server: false, signedIn: false, health: undefined }), "noServer");
+  });
+
+  it("prüft erst, ob der Server Haushalte kennt – vorher keine Anmeldung ins Leere", () => {
+    assert.equal(joinLinkView({ ready: true, server: true, signedIn: false, health: undefined }), "checking");
+    assert.equal(joinLinkView({ ready: true, server: true, signedIn: false, health: null }), "offline");
+    assert.equal(joinLinkView({ ready: true, server: true, signedIn: true, health: null }), "offline");
+    assert.equal(joinLinkView({ ready: true, server: true, signedIn: false, health: { ok: true } }), "unsupported");
+    assert.equal(joinLinkView({ ready: true, server: true, signedIn: true, health: { ok: true } }), "unsupported");
+  });
+
+  it("ohne Konto erst anmelden oder registrieren, mit Konto die Karte", () => {
+    assert.equal(joinLinkView({ ready: true, server: true, signedIn: false, health }), "signIn");
+    assert.equal(joinLinkView({ ready: true, server: true, signedIn: true, health }), "card");
   });
 });
 

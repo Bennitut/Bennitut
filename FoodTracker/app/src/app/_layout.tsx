@@ -42,6 +42,7 @@ function RootStack() {
       <Stack.Screen name="onboarding" options={{ title: t("onboarding.title"), presentation: "modal" }} />
       <Stack.Screen name="legal" options={{ title: t("legal.title"), headerRight: () => null }} />
       <Stack.Screen name="contact" options={{ title: t("contact.title") }} />
+      <Stack.Screen name="household" options={{ title: t("household.title") }} />
     </Stack>
   );
 }

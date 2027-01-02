@@ -1,4 +1,5 @@
 import * as Clipboard from "expo-clipboard";
+import * as Linking from "expo-linking";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { AccessibilityInfo, Platform, Share, Text, View } from "react-native";
@@ -8,12 +9,14 @@ import { confirmAction } from "../lib/confirmDialog";
 import { formatDate } from "../lib/dates";
 import {
   JOIN_MODES,
+  JOIN_PATH,
   householdAccess,
   householdErrorKey,
   householdLimits,
   leaveOutcome,
   memberActions,
   normalizeInviteCode,
+  webInviteLink,
   type Household,
   type HouseholdInvite,
   type HouseholdMember,
@@ -49,12 +52,24 @@ const STALE = new Set([
 ]);
 
 /**
- * Karte „🏠 Haushalt“ im Profil (lib/household.ts, Backlog V5.8 Teil 3): anlegen, mit Code beitreten samt der Frage
- * „mitnehmen oder ersetzen“, Mitglieder sehen, einladen (Code zum Teilen, offene Einladungen zurückziehen), Mitglieder
- * entfernen und die Verwaltung übergeben (mit Rückfrage), verlassen. Nur mit Konto und einem Server, der Haushalte
- * kennt; vorher die Einwilligung in den Abgleich. Der Schlüssel im Profil ist das Konto – ein anderes beginnt leer.
+ * Link zum Beitreten (V5.8 Teil 3b): in der Web-Version die eigene Adresse samt Unterpfad (GitHub Pages), in der App
+ * `Linking.createURL` – `foodtracker://household?code=…`, in Expo Go `exp://<Laptop>:8081/--/household?code=…` (öffnet nur
+ * im selben WLAN, solange Expo läuft; deshalb nennt die Einladung auch den Code).
  */
-export function HouseholdCard({ health }: { health: ServerHealth | null | undefined }) {
+function inviteLink(code: string): string {
+  if (Platform.OS !== "web") return Linking.createURL(JOIN_PATH, { queryParams: { code } });
+  return typeof window === "undefined" ? "" : webInviteLink(window.location.origin, process.env.EXPO_BASE_URL, code);
+}
+
+/**
+ * Karte „🏠 Haushalt“ im Profil (lib/household.ts, Backlog V5.8 Teil 3): anlegen, mit Code beitreten samt der Frage
+ * „mitnehmen oder ersetzen“, Mitglieder sehen, einladen (Code und Link zum Teilen, offene Einladungen zurückziehen),
+ * Mitglieder entfernen und die Verwaltung übergeben (mit Rückfrage), verlassen. Nur mit Konto und einem Server, der
+ * Haushalte kennt; vorher die Einwilligung in den Abgleich. Der Schlüssel im Profil ist das Konto – ein anderes beginnt
+ * leer. `linkCode`: gültiger Code aus einem Link (app/household.tsx) – das Feld zum Beitreten ist dann offen und
+ * ausgefüllt; beitreten muss man selbst.
+ */
+export function HouseholdCard({ health, linkCode }: { health: ServerHealth | null | undefined; linkCode?: string }) {
   const { colors, styles } = useAppTheme();
   const { auth, syncStatus, askSyncConsent, refreshConsents } = useStore();
   const i18n = useI18n();
@@ -70,8 +85,10 @@ export function HouseholdCard({ health }: { health: ServerHealth | null | undefi
   const seq = useRef(0);
   const [message, setMessage] = useState<Message>(null);
   const [askingSync, setAskingSync] = useState(false);
-  const [joining, setJoining] = useState(false);
-  const [code, setCode] = useState("");
+  const [joining, setJoining] = useState(!!linkCode);
+  const [code, setCode] = useState(linkCode ?? "");
+  /** Geöffnet über einen Link und noch nicht angelegt oder beigetreten: Im Haushalt sagt die Karte, warum der Code nicht greift. */
+  const [fromLink, setFromLink] = useState(!!linkCode);
   const [mode, setMode] = useState<JoinMode>("bring");
   /** Die neue Einladung mit Code – den gibt es nur in der Antwort des Servers, also nur bis die Karte sich schließt. */
   const [fresh, setFresh] = useState<{ code: string; invite: HouseholdInvite } | null>(null);
@@ -139,6 +156,7 @@ export function HouseholdCard({ health }: { health: ServerHealth | null | undefi
   const create = () =>
     run("create", async () => {
       show(await api.createHousehold());
+      setFromLink(false);
       done(t("household.created"));
     });
 
@@ -154,6 +172,7 @@ export function HouseholdCard({ health }: { health: ServerHealth | null | undefi
         show(await api.joinHousehold(normalized, mode));
         setJoining(false);
         setCode("");
+        setFromLink(false);
         done(t("household.joined"));
       },
       mode,
@@ -184,12 +203,12 @@ export function HouseholdCard({ health }: { health: ServerHealth | null | undefi
   };
 
   /**
-   * Teilen über das Menü des Handys bzw. des Browsers; wo der Browser keins hat, kommt die Einladung in die
-   * Zwischenablage. Abbrechen im Menü ändert nichts.
+   * Teilen über das Menü des Handys bzw. des Browsers – Link zum Beitreten und Code; wo der Browser kein Menü hat, kommt
+   * die Einladung in die Zwischenablage. Abbrechen im Menü ändert nichts.
    */
   const share = async (item: { code: string; invite: HouseholdInvite }) => {
     setMessage(null);
-    const text = t("household.shareText", { code: item.code, date: day(item.invite.expiresAt) });
+    const text = t("household.shareText", { link: inviteLink(item.code), code: item.code, date: day(item.invite.expiresAt) });
     const canShare = Platform.OS !== "web" || (typeof navigator !== "undefined" && typeof navigator.share === "function");
     if (canShare) {
       try {
@@ -346,6 +365,8 @@ export function HouseholdCard({ health }: { health: ServerHealth | null | undefi
   const max = limits?.maxMembers ?? household.members.length;
   return (
     <Card title={t("household.title")} icon="🏠">
+      {/* Über einen Link gekommen, aber schon in einem Haushalt: Der Server nähme den Code nicht an. */}
+      {fromLink ? <Text style={styles.text}>{t("household.linkMember")}</Text> : null}
       <Muted>{t("household.personal")}</Muted>
       <Text style={styles.label}>{t("household.members", { n: household.members.length, max })}</Text>
       {household.members.map((member, index) => {

@@ -141,6 +141,51 @@ export function normalizeInviteCode(input: string): string | null {
   return found ? found : null;
 }
 
+/** Pfad der Seite zum Beitreten (app/household.tsx) – in Links ohne führenden Schrägstrich. */
+export const JOIN_PATH = "household";
+
+/**
+ * Link zum Beitreten in der Web-Version (V5.8 Teil 3b): die eigene Adresse samt Unterpfad (auf GitHub Pages „/Bennitut“,
+ * `process.env.EXPO_BASE_URL`), dahinter /household?code=ABCDE-FGHJK. In der App baut ihn `Linking.createURL`
+ * (components/HouseholdCard.tsx) – dort `foodtracker://…`, in Expo Go `exp://<Laptop>:8081/--/…`, das nur im selben WLAN
+ * und bei laufendem Expo öffnet; deshalb nennt die Einladung auch den Code.
+ */
+export function webInviteLink(origin: string, baseUrl: string | undefined, code: string): string {
+  const base = (baseUrl ?? "").trim().replace(/^\/+|\/+$/g, "");
+  return `${origin.replace(/\/+$/, "")}${base ? `/${base}` : ""}/${JOIN_PATH}?code=${encodeURIComponent(code)}`;
+}
+
+/**
+ * Code aus einem geöffneten Link (…/household?code=…, `useLocalSearchParams`): Anders als im Eingabefeld nur ein Code
+ * allein – klein und mit Leerzeichen ja, aber kein Text drumherum und kein Link im Link. `invalid`: Der Link nennt etwas,
+ * das kein Code ist; dann sagt die Seite es, statt etwas einzutragen. Beitreten muss man danach immer selbst.
+ */
+export function inviteFromLink(param: string | string[] | undefined): { code: string | null; invalid: boolean } {
+  const value = Array.isArray(param) ? param[0] : param;
+  if (value === undefined) return { code: null, invalid: false };
+  const code = value.length <= 40 ? compact(value) : "";
+  return CODE.test(code) ? { code: `${code.slice(0, 5)}-${code.slice(5)}`, invalid: false } : { code: null, invalid: true };
+}
+
+/**
+ * Was die Seite zum Link zeigt: erst, wenn Server-Adresse und Anmeldung geladen sind (`ready` im Store); ohne Server
+ * „Bald verfügbar“; dann, ob der Server antwortet und Haushalte kennt – vorher keine Anmeldung, die ins Leere führt;
+ * ohne Konto „Anmelden oder registrieren“, sonst die Karte mit dem Code.
+ */
+export function joinLinkView(p: {
+  ready: boolean;
+  server: boolean;
+  signedIn: boolean;
+  health: ServerHealth | null | undefined;
+}): "loading" | "noServer" | "checking" | "offline" | "unsupported" | "signIn" | "card" {
+  if (!p.ready) return "loading";
+  if (!p.server) return "noServer";
+  if (p.health === undefined) return "checking";
+  if (p.health === null) return "offline";
+  if (!householdLimits(p.health)) return "unsupported";
+  return p.signedIn ? "card" : "signIn";
+}
+
 /** Was man bei einem Mitglied tun kann: Nur die Verwaltung entfernt andere und übergibt an sie; sich selbst nie. */
 export function memberActions(household: Household, member: HouseholdMember): { remove: boolean; handOver: boolean } {
   const allowed = household.role === "owner" && !member.you;

@@ -5,11 +5,16 @@
 //      oben, kein zweiter Knopf); nach „Ja, abgleichen“ legt sie den Haushalt an und lädt ein – Code, „Code kopieren“
 //      und „Einladung teilen“ (ohne Teilen-Menü im Browser in die Zwischenablage), offene Einladung in der Liste,
 //      zurückziehen (Code und Einladung weg) und neu einladen.
-//   2. Ben sagt oben erst Nein, schaltet den Abgleich über die Karte ein, tippt einen falschen Code, dann den richtigen
-//      klein und mit Leerzeichen, wählt „Mitnehmen“ und tritt bei: Er sieht Anna als Verwaltung, selbst nichts zum
-//      Einladen oder Entfernen.
+//   2. Ben öffnet erst einen Link ohne gültigen Code (die Seite sagt es), dann den Link aus Annas Einladung (V5.8 Teil
+//      3b): ohne Konto „Anmelden oder registrieren“, nach der Registrierung zurück auf der Seite. Er sagt oben erst Nein,
+//      schaltet den Abgleich über die Karte ein – der Code aus dem Link steht schon im Feld –, tippt einen falschen Code,
+//      dann den richtigen klein und mit Leerzeichen, wählt „Mitnehmen“ und tritt bei: Er sieht Anna als Verwaltung, selbst
+//      nichts zum Einladen oder Entfernen. Öffnet er den Link danach noch einmal, sagt die Seite, dass er schon in einem
+//      Haushalt ist; „Weiter zu FoodTracker“ führt zur Startseite. Öffnet Anna als Verwaltung den eigenen Link, rät die
+//      Seite nicht zum Verlassen.
 //   3. Anna sieht Ben, bricht „Entfernen“ in der Rückfrage ab, übergibt die Verwaltung; Ben entfernt Anna; Annas alter
 //      Code gilt nicht mehr; Ben verlässt den Haushalt als letztes Mitglied (Rückfrage sagt, dass er gelöscht wird).
+//   4. Die Datenschutzerklärung nennt mit Server den Haushalt (B8) – mit --screens je ein Bild hell und dunkel.
 //   Dazu Kontrast nach WCAG AA in beiden Schemata und keine JavaScript-Fehler.
 //
 //   npm run web:household                  # baut die Web-Version für diesen Server (dist-household/) und spielt alles durch
@@ -175,8 +180,9 @@ async function main() {
       await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
       await page.getByText("Haushalt", { exact: true }).first().waitFor({ timeout: 10_000 });
     };
-    const register = async () => {
-      await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
+    /** Registrieren über „Anmelden oder registrieren“ – im Profil oder (`link`) auf der Seite zum Beitreten. */
+    const register = async (link) => {
+      if (!link) await page.goto(`${site}/profile`, { waitUntil: "networkidle" });
       await button("Anmelden oder registrieren").click();
       await page.waitForURL(/\/login$/);
       await button("Registrieren").click();
@@ -184,7 +190,9 @@ async function main() {
       await page.getByLabel("E-Mail", { exact: true }).fill(`${name.toLowerCase()}@example.org`);
       await page.getByLabel("Passwort", { exact: true }).fill(`${name} kocht gern Linsen`);
       await button("Konto anlegen").click();
-      await see(`Angemeldet als ${name}`, "nach der Registrierung");
+      if (!link) return see(`Angemeldet als ${name}`, "nach der Registrierung");
+      // Die Anmeldung kehrt auf die Seite des Links zurück, samt Code in der Adresse.
+      await page.waitForURL((url) => url.href === link, { timeout: 10_000 });
     };
     /** Kontrast der Seite im eigenen Schema und – mit --screens – ein Bild der Karte. */
     const look = async (what) => {
@@ -238,7 +246,14 @@ async function main() {
     await anna.button("📤 Einladung teilen").click();
     await anna.see("Einladung kopiert – füge sie in eine Nachricht ein.", "Einladung teilen ohne Teilen-Menü");
     const invitation = await anna.clipboard();
-    if (!invitation.includes(first) || !invitation.includes("„Mit Code beitreten“")) throw new Error(`Anna: geteilte Einladung „${invitation}“`);
+    // V5.8 Teil 3b: Die Einladung nennt den Link zum Beitreten (eigene Adresse der Web-Version) und den Code.
+    if (
+      !invitation.includes(`Öffne diesen Link: ${site}/household?code=${first} – `) ||
+      !invitation.includes(`gib diesen Code ein: ${first} `) ||
+      !invitation.includes("„Mit Code beitreten“")
+    ) {
+      throw new Error(`Anna: geteilte Einladung „${invitation}“`);
+    }
     // Zurückziehen: Der Code verschwindet samt Einladung; eine neue bekommt einen neuen Code.
     await anna.page.getByRole("button", { name: /^Einladung vom .+ zurückziehen$/ }).click();
     await anna.see("Die Einladung gilt nicht mehr.", "Einladung zurückgezogen");
@@ -248,20 +263,32 @@ async function main() {
     await anna.see("Diesen Code siehst du nur jetzt.", "zweite Einladung");
     const code = (await anna.page.getByText(CODE).first().textContent())?.trim() ?? "";
     if (!CODE.test(code) || code === first) throw new Error(`Anna: zweiter Einladungscode „${code}“`);
+    await anna.button("📤 Einladung teilen").click();
+    const link = /(\S+\/household\?code=\S+)/.exec(await anna.clipboard())?.[1];
+    if (link !== `${site}/household?code=${code}`) throw new Error(`Anna: Link in der Einladung „${link}“`);
     await anna.look("einladen");
-    step(`Anna: Haushalt angelegt, eingeladen: Code kopiert, Einladung geteilt (Zwischenablage), zurückgezogen, neu eingeladen`);
+    step(`Anna: Haushalt angelegt, eingeladen: Code kopiert, Einladung mit Link geteilt (Zwischenablage), zurückgezogen, neu eingeladen`);
 
-    // 2. Ben tritt bei.
+    // 2. Ben tritt über den Link bei (V5.8 Teil 3b).
     const ben = await person("Ben", "dark");
-    await ben.register();
-    await ben.see("Mit deinem Konto abgleichen?", "Frage oben im Profil");
+    await ben.page.goto(`${site}/household?code=XYZ`, { waitUntil: "networkidle" });
+    await ben.see("In diesem Link steckt kein gültiger Einladungscode.", "Link ohne gültigen Code");
+    await ben.page.goto(link, { waitUntil: "networkidle" });
+    await ben.see("Jemand lädt dich in einen Haushalt bei FoodTracker ein.", "Link ohne Konto");
+    await ben.see("Melde dich dafür an oder registriere dich.", "Link ohne Konto");
+    if (await ben.page.getByText("In diesem Link steckt kein gültiger Einladungscode.").count()) throw new Error("Ben: gültiger Link als ungültig gemeldet");
+    await ben.look("link");
+    await ben.register(link);
+    step("Ben: Link ohne gültigen Code gemeldet; Annas Link ohne Konto geöffnet, dort registriert und zurück auf der Seite");
+    await ben.see("Mit deinem Konto abgleichen?", "Frage auf der Seite des Links");
     await ben.button("Nein, nicht abgleichen").click();
     await ben.button("Abgleich einschalten").waitFor({ timeout: 15_000 });
     await ben.button("Abgleich einschalten").click();
     await ben.button("🔄 Ja, abgleichen").click();
-    await ben.button("🔑 Mit Code beitreten").waitFor({ timeout: 15_000 });
-    await ben.button("🔑 Mit Code beitreten").click();
     const field = ben.page.getByLabel("Einladungscode", { exact: true });
+    await field.waitFor({ timeout: 15_000 });
+    if ((await field.inputValue()) !== code) throw new Error(`Ben: im Feld „${await field.inputValue()}“ statt des Codes aus dem Link`);
+    await ben.look("link-code");
     await field.fill("ABC");
     await ben.button("Beitreten").click();
     await ben.see("Das ist kein Einladungscode.", "falscher Code");
@@ -278,8 +305,21 @@ async function main() {
     await ben.see("Einladen und Mitglieder entfernen kann die Verwaltung: Anna.", "als Mitglied");
     await ben.none("＋ Jemanden einladen", "als Mitglied");
     await ben.none("Anna aus dem Haushalt entfernen", "als Mitglied");
+    if (await ben.page.getByText("Du bist schon in einem Haushalt – vielleicht genau in dem aus dem Link.").count()) throw new Error("Ben: nach dem Beitreten „schon in einem Haushalt“");
     await ben.look("mitglied");
-    step("Ben: Nein zum Abgleich, über die Karte eingeschaltet, falscher Code gemeldet, mit „Mitnehmen“ beigetreten – Anna verwaltet");
+    step("Ben: Nein zum Abgleich, über die Karte eingeschaltet, Code aus dem Link im Feld, falscher Code gemeldet, mit „Mitnehmen“ beigetreten – Anna verwaltet");
+    await ben.page.goto(link, { waitUntil: "networkidle" });
+    await ben.see("Du bist schon in einem Haushalt – vielleicht genau in dem aus dem Link.", "Link als Mitglied");
+    await ben.see("Mitglieder (2 von 10)", "Link als Mitglied");
+    await ben.button("Weiter zu FoodTracker").click();
+    await ben.page.waitForURL(`${site}/`, { timeout: 10_000 });
+    step("Ben: Link noch einmal geöffnet – „schon in einem Haushalt“; „Weiter zu FoodTracker“ führt zur Startseite");
+    // Die Verwaltung öffnet den eigenen Link: Der Hinweis rät nicht, den eigenen Haushalt zu verlassen.
+    await anna.page.goto(link, { waitUntil: "networkidle" });
+    await anna.see("Du bist schon in einem Haushalt – vielleicht genau in dem aus dem Link.", "eigener Link");
+    await anna.see("Mitglieder (2 von 10)", "eigener Link");
+    await anna.look("link-verwaltung");
+    step("Anna: eigenen Link geöffnet – „vielleicht genau in dem aus dem Link“, der Haushalt bleibt");
 
     // 3. Verwaltung übergeben, entfernen, alter Code, verlassen.
     await anna.profile();
@@ -317,6 +357,24 @@ async function main() {
     await ben.button("🏠 Haushalt anlegen").waitFor({ timeout: 10_000 });
     if (!ben.dialogs.at(-1)?.includes("Du bist das letzte Mitglied")) throw new Error(`Ben: Rückfrage beim Verlassen „${ben.dialogs.at(-1)}“`);
     step("Ben: als letztes Mitglied gegangen, der Haushalt ist weg");
+
+    // 4. Datenschutzerklärung mit Server: B8 (Haushalt, V5.8 Teil 3b).
+    for (const who of [anna, ben]) {
+      await who.page.goto(`${site}/legal`, { waitUntil: "networkidle" });
+      const heading = who.page.getByText("B8. Haushalt (mit Konto)", { exact: true }).first();
+      await heading.waitFor({ timeout: 10_000 });
+      await who.see("Der Link enthält nur den Code.", "Datenschutzerklärung B8");
+      if (screens) {
+        await heading.evaluate((el) => {
+          el.scrollIntoView({ block: "start" });
+          window.scrollBy(0, -24);
+        });
+        const file = path.join(screens, `${shotNumber++}-datenschutz-haushalt-${who === anna ? "hell" : "dunkel"}.jpg`);
+        await who.page.screenshot({ path: file, type: "jpeg", quality: 75 });
+        console.log(`  Bild: ${path.relative(process.cwd(), file)}`);
+      }
+    }
+    step("Datenschutzerklärung: B8 (Haushalt) mit Server");
 
     await anna.close();
     await ben.close();
