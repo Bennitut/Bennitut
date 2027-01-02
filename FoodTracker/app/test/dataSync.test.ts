@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { UserStore } from "../../server/src/auth/users";
+import { HouseholdStore } from "../../server/src/household/store";
 import { openSqlite } from "../../server/src/storage/db";
 import { MemoryImageStore, imageKeyOf } from "../../server/src/storage/images";
 import { migrate } from "../../server/src/storage/migrations";
 import { PhotoQuota } from "../../server/src/storage/photoQuota";
 import { SyncStore } from "../../server/src/storage/sync";
-import { USER_DATA, UserDataSyncBody, syncUserData } from "../../server/src/sync/userData";
+import { sharedPlanning } from "../../server/src/sync/household";
+import { SHARED_KINDS as SERVER_SHARED_KINDS, USER_DATA, UserDataSyncBody, householdOwner, syncUserData } from "../../server/src/sync/userData";
 import {
   DATA_KINDS,
+  SHARED_KINDS,
   SYNC_IDS,
   UPLOAD_CHARS,
   applyRemote,
@@ -1586,5 +1590,221 @@ describe("Abgleich der Zeilen „Zusätzlich“ der Einkaufsliste (V5.2 Teil 4b)
     d.state = (await syncData(d.state, "user:1", call("user:1"))).apply(d.state);
     assert.equal(await store.count(USER_DATA.extras, "user:1"), 1);
     assert.equal(syncedWith(d.state.dataSync, "user:1"), true);
+  });
+});
+
+// Haushalt teilen, Teil 4a (Backlog V5.8): Für Mitglieder eines Haushalts liegen Plan mit Einkaufsliste, Vorrat und die
+// Zeilen „Zusätzlich“ beim Haushalt („household:<ID>“), alles andere beim Konto – wem was gehört, bestimmt der Server
+// (server/src/sync/userData.ts). Die App schickt mit, dass sie Haushalte kennt, und je Art den Besitzer aus ihrer Marke;
+// wechselt er (angelegt, beigetreten, gegangen, entfernt), ersetzt sie ihren Stand dieser Art durch den, den der Server
+// von vorn schickt – samt offener Änderungen.
+
+/**
+ * Server mit Konten und Haushalten: Den Haushalt sucht der Server bei jedem Abgleich selbst aus der Mitgliedschaft
+ * heraus (wie POST /api/sync in server/src/app.ts); Anlegen, Beitreten und Gehen über den echten HouseholdStore samt
+ * dem, was dabei mit Plan, Vorrat und „Zusätzlich“ geschieht (server/src/sync/household.ts).
+ */
+async function householdServer() {
+  const db = openSqlite(":memory:");
+  await migrate(db);
+  const users = new UserStore(db);
+  const store = new SyncStore(db);
+  const households = new HouseholdStore(db, Date.now, sharedPlanning);
+  const images = new MemoryImageStore();
+  const requests: DataSyncRequest[] = [];
+  const account = async (name: string) => (await users.login({ provider: "dev", sub: name.toLowerCase(), email: null, name })).user.id;
+  const call =
+    (userId: string) =>
+    async (request: DataSyncRequest): Promise<DataSyncResponse> => {
+      requests.push(request);
+      const body = UserDataSyncBody.parse(JSON.parse(JSON.stringify(request)));
+      const home = await households.idOf(userId);
+      const answer = await syncUserData(store, `user:${userId}`, body, images, undefined, undefined, home ? householdOwner(home) : null);
+      return JSON.parse(JSON.stringify(answer)) as DataSyncResponse;
+    };
+  const run = async (device: Device, userId: string) => {
+    device.state = (await syncData(device.state, `user:${userId}`, call(userId))).apply(device.state);
+  };
+  const invite = async (ownerId: string) => (await households.invite(ownerId)).code;
+  return { store, households, account, call, run, requests, invite };
+}
+
+/** Bei wem die Arten des Geräts laut seinen Marken liegen (undefined: beim Konto selbst). */
+const holders = (d: Device) => Object.fromEntries(DATA_KINDS.map((kind) => [kind, d.state.dataSync[kind].mark?.holder]));
+
+describe("Abgleich über den Haushalt (V5.8 Teil 4a)", () => {
+  it("teilt Plan, Vorrat und „Zusätzlich“ mit dem Server – dieselben Arten, die er beim Haushalt ablegt", () => {
+    assert.deepEqual([...SHARED_KINDS], [...SERVER_SHARED_KINDS]);
+  });
+
+  it("schickt mit, dass die App Haushalte kennt, und je Art den Besitzer aus der letzten Antwort – von vorn ohne", async () => {
+    const { run, account, requests } = await householdServer();
+    const anna = await account("Anna");
+    const phone = new Device({ settings: settings(), pantry: [post("reis", 500)] }, true);
+    await run(phone, anna);
+    assert.equal(requests[0]?.households, true);
+    assert.equal(requests[0]?.kinds.pantry?.owner, undefined, "von vorn: ohne Besitzer");
+    phone.change({ pantry: [post("reis", 300)] });
+    await run(phone, anna);
+    assert.equal(requests.at(-1)?.households, true);
+    assert.equal(requests.at(-1)?.kinds.pantry?.owner, `user:${anna}`);
+    assert.equal(requests.at(-1)?.kinds.settings?.owner, `user:${anna}`);
+    assert.deepEqual(holders(phone), Object.fromEntries(DATA_KINDS.map((kind) => [kind, undefined])));
+  });
+
+  it("holt nach dem Anlegen und Beitreten („Mitnehmen“) Plan, Vorrat und „Zusätzlich“ vom Haushalt – auf alle Geräte", async () => {
+    const { run, account, households, invite, store } = await householdServer();
+    const anna = await account("Anna");
+    const ben = await account("Ben");
+    const annasPhone = new Device({ settings: settings({ people: 2 }), plan: monthPlan("2027-01-04"), pantry: [post("reis", 500, "2027-01-02")] }, true);
+    const bensPhone = new Device({ settings: settings({ people: 4 }), pantry: [post("milch", 1000, "2027-01-01")] }, true);
+    await run(annasPhone, anna);
+    await run(bensPhone, ben);
+    const bensLaptop = new Device();
+    await run(bensLaptop, ben);
+
+    const home = await households.create(anna);
+    const shared = householdOwner(home.id);
+    await households.join(ben, await invite(anna), "bring");
+    await run(annasPhone, anna);
+    await run(bensPhone, ben);
+    await run(bensLaptop, ben);
+    await run(annasPhone, anna);
+
+    for (const d of [annasPhone, bensPhone, bensLaptop]) {
+      assert.equal(d.state.plan?.startDate, "2027-01-04", "Annas Plan für alle");
+      assert.deepEqual(data(d).pantry, [post("milch", 1000, "2027-01-01"), post("reis", 500, "2027-01-02")], "Vorrat von beiden");
+      assert.deepEqual(holders(d), { ...Object.fromEntries(DATA_KINDS.map((kind) => [kind, undefined])), plan: shared, pantry: shared, extras: shared });
+      assert.deepEqual(d.pending(), []);
+    }
+    // Die Einstellungen bleiben persönlich.
+    assert.equal(annasPhone.state.settings.people, 2);
+    assert.equal(bensPhone.state.settings.people, 4);
+    assert.equal(bensLaptop.state.settings.people, 4);
+
+    // Ben hakt am Laptop Reis ab und kocht Milch weg – Anna sieht beides, auch der Server hat es beim Haushalt.
+    bensLaptop.change((s) => ({ shoppingChecked: ["0:reis"], pantry: s.pantry.filter((p) => p.ingredientId !== "milch") }));
+    await run(bensLaptop, ben);
+    await run(annasPhone, anna);
+    assert.deepEqual(annasPhone.state.shoppingChecked, ["0:reis"]);
+    assert.deepEqual(data(annasPhone).pantry, [post("reis", 500, "2027-01-02")]);
+    assert.equal(await store.count(USER_DATA.pantry, shared), 1);
+    assert.equal(await store.count(USER_DATA.pantry, `user:${ben}`), 0, "beim Konto liegt nichts mehr");
+  });
+
+  it("ersetzt beim Beitreten mit „Ersetzen“ die Planungsdaten des Geräts – auch was noch nicht abgeglichen war", async () => {
+    const { run, account, households, invite, store } = await householdServer();
+    const anna = await account("Anna");
+    const ben = await account("Ben");
+    const annasPhone = new Device({ settings: settings(), plan: monthPlan("2027-01-04"), pantry: [post("reis", 500, "2027-01-02")] }, true);
+    await run(annasPhone, anna);
+    await households.create(anna);
+    // Ben hat einen eigenen Plan seit dem 28.12. (zwei Tage gegessen) und Vorrat; Nudeln und eine Änderung der
+    // Einstellungen kommen erst nach dem letzten Abgleich dazu.
+    const bensPhone = new Device(
+      { settings: settings({ people: 4 }), plan: monthPlan("2026-12-28", "kaiserschmarrn"), eatenMeals: ["0:lunch", "1:dinner"], pantry: [post("hafer", 300, "2027-01-01")] },
+      true,
+    );
+    await run(bensPhone, ben);
+    bensPhone.change((s) => ({ pantry: [...s.pantry, post("nudeln", 500, "2027-01-02")], settings: { ...s.settings, people: 3 } }));
+
+    await households.join(ben, await invite(anna), "replace");
+    const before = bensPhone.state;
+    await run(bensPhone, ben);
+
+    assert.equal(bensPhone.state.plan?.startDate, "2027-01-04", "Annas Plan");
+    assert.deepEqual(bensPhone.state.eatenMeals, [], "Bens Häkchen gehörten zu seinem Plan");
+    assert.deepEqual(data(bensPhone).pantry, [post("reis", 500, "2027-01-02")], "kein Hafer, keine Nudeln");
+    assert.deepEqual(bensPhone.pending(), []);
+    assert.equal(bensPhone.state.settings.people, 3, "die eigene Änderung der Einstellungen geht ins Konto");
+    assert.equal(await store.count(USER_DATA.pantry, `user:${ben}`), 0);
+    // Die vergangenen Tage von Bens Plan bleiben in seinem Verlauf (store.tsx ruft dafür withPastDaysKept).
+    const kept = withPastDaysKept(before, bensPhone.state, "2027-01-02");
+    assert.ok(kept.planHistory["2026-12-28"]?.some((m) => m.recipeId === "kaiserschmarrn" && m.eaten));
+    assert.ok(kept.planHistory["2026-12-29"]?.some((m) => m.recipeId === "linsen_dal" && m.eaten));
+  });
+
+  it("holt nach dem Gehen die Kopie aus dem Konto – danach gleicht das Gerät wieder nur mit dem Konto ab", async () => {
+    const { run, account, households, invite } = await householdServer();
+    const anna = await account("Anna");
+    const ben = await account("Ben");
+    const annasPhone = new Device({ settings: settings(), plan: monthPlan("2027-01-04"), pantry: [post("reis", 500, "2027-01-02")] }, true);
+    await run(annasPhone, anna);
+    await households.create(anna);
+    const bensPhone = new Device({ settings: settings(), pantry: [post("milch", 1000, "2027-01-01")] }, true);
+    await run(bensPhone, ben);
+    await households.join(ben, await invite(anna), "bring");
+    await run(bensPhone, ben);
+    await run(annasPhone, anna);
+
+    await households.leave(ben, { copy: true });
+    await run(bensPhone, ben);
+    assert.deepEqual(holders(bensPhone), Object.fromEntries(DATA_KINDS.map((kind) => [kind, undefined])));
+    assert.equal(bensPhone.state.plan?.startDate, "2027-01-04", "die Kopie bringt den gemeinsamen Plan mit");
+    assert.deepEqual(data(bensPhone).pantry, [post("milch", 1000, "2027-01-01"), post("reis", 500, "2027-01-02")]);
+
+    // Ab jetzt getrennt: Annas Hafer kommt nicht mehr zu Ben, Bens leer gekochter Reis nicht zu Anna.
+    annasPhone.change((s) => ({ pantry: [...s.pantry, post("hafer", 300, "2027-01-02")] }));
+    bensPhone.change((s) => ({ pantry: s.pantry.filter((p) => p.ingredientId !== "reis") }));
+    await run(annasPhone, anna);
+    await run(bensPhone, ben);
+    await run(annasPhone, anna);
+    assert.deepEqual(data(bensPhone).pantry, [post("milch", 1000, "2027-01-01")]);
+    assert.deepEqual(data(annasPhone).pantry, [post("hafer", 300, "2027-01-02"), post("milch", 1000, "2027-01-01"), post("reis", 500, "2027-01-02")]);
+  });
+
+  it("holt nach dem Entfernen ebenso die Kopie aus dem Konto", async () => {
+    const { run, account, households, invite } = await householdServer();
+    const anna = await account("Anna");
+    const ben = await account("Ben");
+    const annasPhone = new Device({ settings: settings(), plan: monthPlan("2027-01-04") }, true);
+    await run(annasPhone, anna);
+    await households.create(anna);
+    const bensPhone = new Device({ settings: settings() }, true);
+    await run(bensPhone, ben);
+    await households.join(ben, await invite(anna), "replace");
+    await run(bensPhone, ben);
+    bensPhone.change({ shoppingChecked: ["0:milch"] });
+    await run(bensPhone, ben);
+
+    await households.remove(anna, ben);
+    await run(bensPhone, ben);
+    assert.equal(bensPhone.state.dataSync.plan.mark?.holder, undefined);
+    assert.equal(bensPhone.state.plan?.startDate, "2027-01-04");
+    assert.deepEqual(bensPhone.state.shoppingChecked, ["0:milch"]);
+    assert.deepEqual(bensPhone.pending(), []);
+  });
+
+  it("gleicht eine andere Art von vorn ab, wenn der Server für sie einen anderen Besitzer nennt – ohne etwas zu verlieren", async () => {
+    const { run, account, store } = await householdServer();
+    const anna = await account("Anna");
+    const phone = new Device({ settings: settings({ people: 2 }), favoriteIds: ["shakshuka"] }, true);
+    await run(phone, anna);
+    // Eine Marke, die es so nicht geben dürfte: Einstellungen „beim Haushalt“. Dazu eine Änderung, die noch wartet.
+    phone.state = { ...phone.state, dataSync: { ...phone.state.dataSync, settings: { ...phone.state.dataSync.settings, mark: { ...phone.state.dataSync.settings.mark!, holder: "household:fremd" } } } };
+    phone.change((s) => ({ settings: { ...s.settings, people: 5 } }));
+    await run(phone, anna);
+    assert.equal(phone.state.settings.people, 5);
+    assert.equal(phone.state.dataSync.settings.mark?.holder, undefined);
+    assert.deepEqual(phone.pending(), []);
+    const saved = await store.records(USER_DATA.settings, `user:${anna}`);
+    assert.equal((saved[0]?.data as { people?: number } | undefined)?.people, 5, "die Änderung ist im Konto");
+  });
+
+  it("merkt sich, bei wem eine Art liegt, und liest nur brauchbare Angaben", () => {
+    const d = new Device({ settings: settings() }, true);
+    const mark = { owner: "user:1", rev: 3, at: "2027-01-02T10:00:00.000Z", db: "db-1" };
+    const saved = {
+      plan: { at: {}, pending: [], mark: { ...mark, holder: "household:h1" } },
+      pantry: { at: {}, pending: [], mark: { ...mark, holder: 42 } },
+      extras: { at: {}, pending: [], mark: { ...mark, holder: "" } },
+      settings: { at: {}, pending: [], mark },
+    };
+    const sync = readDataSync(saved, d.state);
+    assert.equal(sync.plan.mark?.holder, "household:h1");
+    assert.equal(sync.pantry.mark?.holder, undefined);
+    assert.equal(sync.extras.mark?.holder, undefined);
+    assert.equal(sync.settings.mark?.holder, undefined);
+    assert.equal(sync.pantry.mark?.rev, 3, "die Marke selbst bleibt");
   });
 });

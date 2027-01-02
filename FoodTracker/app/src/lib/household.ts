@@ -215,3 +215,14 @@ export function householdErrorKey(code: string, mode?: JoinMode): TKey | null {
   if (code === "consent_required") return "household.consentMissing";
   return null;
 }
+
+/**
+ * Vor dem Anlegen, Beitreten und Gehen gleicht die App einmal ab (V5.8 Teil 4a, lib/dataSync.ts) – hält ein Fehler dabei
+ * die Aktion auf? `code`: Code des ApiError, null bei einem anderen Fehler (etwa einer unerwarteten Antwort). Ja ohne
+ * Verbindung, bei zu vielen Anfragen und ohne Einwilligung bzw. Sitzung – dann ginge auch die Aktion nicht, oder gleich
+ * danach ginge beides. Lehnt der Server den Abgleich selbst ab (etwa weil zu viel gespeichert ist), nein: Was auf dem
+ * Gerät wartet, käme ohnehin nicht an, und man käme sonst nie mehr aus einem vollen Haushalt heraus.
+ */
+export function stopsHouseholdAction(code: string | null): boolean {
+  return code === null || code === "network" || code === "consent_required" || code.startsWith("auth_") || code.endsWith("rate_limited");
+}

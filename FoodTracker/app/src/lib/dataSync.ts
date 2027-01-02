@@ -41,6 +41,14 @@ import { isWeightUnit } from "./weight";
 export const DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history", "extras"] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
 
+/**
+ * Was Mitglieder eines Haushalts teilen (Backlog V5.8): Plan mit Einkaufsliste, Vorrat und die Zeilen „Zusätzlich“. Der
+ * Server legt sie bei Mitgliedern beim Haushalt ab (server/src/sync/userData.ts, SHARED_KINDS – ein Test vergleicht beide),
+ * alles andere bleibt beim Konto.
+ */
+export const SHARED_KINDS = ["plan", "pantry", "extras"] as const satisfies readonly DataKind[];
+const isShared = (kind: DataKind) => (SHARED_KINDS as readonly DataKind[]).includes(kind);
+
 /** Was abgeglichen wird – ein Ausschnitt des Zustands der App (store.tsx). */
 export interface SyncedData {
   settings: Settings;
@@ -80,6 +88,12 @@ export interface SyncMark {
    * keine. Fehlt sie (Marke aus der Zeit davor), gleicht die Art einmal von vorn ab.
    */
   db?: string | null;
+  /**
+   * Bei wem die Art auf dem Server liegt, wenn nicht beim Konto (`owner`): „household:<ID>“ – Plan, Vorrat und
+   * „Zusätzlich“ eines Mitglieds (V5.8 Teil 4). Die App schickt ihn beim nächsten Abgleich mit; nennt der Server dann
+   * einen anderen Besitzer, hat er von dieser Art nichts übernommen (siehe syncData).
+   */
+  holder?: string;
 }
 
 export interface KindSync {
@@ -104,12 +118,26 @@ export interface RemoteRecord {
 export interface DataSyncRequest {
   /** Kennung der Datenbank, zu der die Revisionen gehören – bei einer anderen übernimmt der Server nichts (`reset`). */
   database?: string;
-  kinds: Partial<Record<DataKind, { since: number; changes: RemoteRecord[] }>>;
+  /**
+   * Die App kennt Haushalte (V5.8 Teil 4). Ohne gleicht der Server bei Mitgliedern Plan, Vorrat und „Zusätzlich“ gar
+   * nicht ab; ältere Server übergehen die Angabe.
+   */
+  households?: boolean;
+  /**
+   * Je Art, ab welcher Revision die App alles kennt, was sie geändert hat und zu welchem Besitzer beides gehört (`owner`,
+   * wie ihn die letzte Antwort nannte – fehlt, wenn die Art von vorn abgleicht).
+   */
+  kinds: Partial<Record<DataKind, { since: number; changes: RemoteRecord[]; owner?: string }>>;
 }
 
 export interface DataSyncResponse {
   /** „user:<Konto-ID>“ */
   owner: string;
+  /**
+   * Nur für Mitglieder eines Haushalts: die Arten, die beim Haushalt liegen, mit ihrem Besitzer („household:<ID>“); alle
+   * übrigen gehören `owner`.
+   */
+  owners?: Partial<Record<DataKind, string>>;
   /** Kennung der Datenbank (ältere Server nennen keine). */
   database?: string;
   /** true: andere Datenbank als die geschickte – nichts übernommen, alle Arten von vorn abgleichen. */
@@ -395,6 +423,9 @@ export function readDataSync(raw: unknown, data: SyncedData): DataSync {
       m && typeof m.owner === "string" && Number.isInteger(m.rev) && m.rev >= 0 && typeof m.at === "string" ? { owner: m.owner, rev: m.rev, at: m.at } : null;
     // Kennung der Datenbank nur als Text oder null; sonst (ältere Marke) einmal von vorn.
     if (mark && (typeof m?.db === "string" || m?.db === null)) mark.db = m.db;
+    // Besitzer beim Server, wenn nicht das Konto (V5.8 Teil 4) – nur als Text wie im Server (1 bis 120 Zeichen).
+    const holder: unknown = m?.holder;
+    if (mark && typeof holder === "string" && holder.length > 0 && holder.length <= 120) mark.holder = holder;
     result[kind] = { at, pending: [...new Set(pending)], mark };
   }
   return result;
@@ -1030,12 +1061,31 @@ function carriesImage(kind: DataKind, record: RemoteRecord): boolean {
 }
 
 /**
+ * Eine geteilte Art ohne Einträge und ohne offene Änderungen (V5.8 Teil 4): Ihr Besitzer beim Server hat gewechselt, der
+ * Stand, den der Server von vorn schickt, ersetzt den des Geräts. Die Marke bleibt bis zum Ende des Abgleichs.
+ */
+function withoutKind<S extends SyncedState>(state: S, kind: DataKind): S {
+  const dataSync = { ...state.dataSync, [kind]: { at: {}, pending: [], mark: state.dataSync[kind].mark } };
+  if (kind === "plan") return { ...state, plan: null, planRecipes: [], eatenMeals: [], shoppingChecked: [], shoppingBooked: [], dataSync };
+  if (kind === "pantry") return { ...state, pantry: [], dataSync };
+  if (kind === "extras") return { ...state, shoppingExtras: [], dataSync };
+  return state;
+}
+
+/**
  * Gleicht alle Arten mit dem Konto auf dem Server ab: lädt Geändertes und Gelöschtes hoch und holt,
  * was das Gerät noch nicht kennt. Ist das Konto neu für dieses Gerät (erste Anmeldung, anderes Konto), geht alles hoch
  * und alles kommt zurück – ebenso, wenn der Server eine andere Datenbank hat als beim letzten Abgleich (umgezogen,
  * andere Adresse; er sagt dann `reset`, ohne etwas zu übernehmen) oder eine Marke noch keine Kennung der Datenbank hat.
  * Kennt der Server eine Art nicht (älter als die App), bleibt sie, wie sie ist, und die übrigen gleichen sich trotzdem
  * ab; `skip`: Arten, von denen das schon bekannt ist (gehen gar nicht erst mit).
+ *
+ * Haushalte (V5.8 Teil 4): Je Art geht der Besitzer aus der Marke mit (`owner`). Nennt der Server einen anderen – das
+ * Konto ist einem Haushalt beigetreten, hat einen angelegt, ist gegangen oder wurde entfernt –, hat er von dieser Art
+ * nichts übernommen und schickt den Stand des neuen Besitzers von vorn. Bei Plan, Vorrat und „Zusätzlich“ ersetzt der
+ * den Stand des Geräts samt offener Änderungen (vor dem Beitreten und Gehen gleicht die App deshalb einmal ab). Eine
+ * andere Art zieht nie um; nennt der Server trotzdem einen anderen Besitzer, gleicht sie von vorn ab wie bei einem
+ * anderen Konto – dabei geht nichts verloren.
  */
 export async function syncData<S extends SyncedState>(
   state: S,
@@ -1048,7 +1098,20 @@ export async function syncData<S extends SyncedState>(
   const begin = (kind: DataKind, fresh: boolean) => {
     const k = state.dataSync[kind];
     const { records, skipped } = fresh ? uploadRecords(kind, state) : uploadRecords(kind, state, k.pending);
-    return { kind, fresh, since: fresh ? 0 : k.mark!.rev, queue: records, skipped, sent: [] as RemoteRecord[], received: [] as RemoteRecord[], more: true };
+    return {
+      kind,
+      fresh,
+      since: fresh ? 0 : k.mark!.rev,
+      /** Besitzer beim Server, zu dem `since` und die Änderungen gehören; von vorn noch keiner. */
+      holder: fresh ? undefined : (k.mark!.holder ?? k.mark!.owner),
+      /** Der Besitzer hat gewechselt: Der Stand des Servers ersetzt den des Geräts (nur geteilte Arten). */
+      replace: false,
+      queue: records,
+      skipped,
+      sent: [] as RemoteRecord[],
+      received: [] as RemoteRecord[],
+      more: true,
+    };
   };
   const known = (mark: SyncMark | null): mark is SyncMark & { db: string | null } => mark?.owner === owner && mark.db !== undefined;
   // Alle Arten gehen in einer Anfrage, also gehören ihre Revisionen zu derselben Datenbank. Eine Art, die zuletzt mit
@@ -1075,12 +1138,12 @@ export async function syncData<S extends SyncedState>(
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const active = runs.filter((r) => r.queue.length > 0 || r.more);
     if (active.length === 0) break;
-    const request: DataSyncRequest = { ...(database ? { database } : {}), kinds: {} };
+    const request: DataSyncRequest = { ...(database ? { database } : {}), households: true, kinds: {} };
     const chunks = new Map<DataKind, RemoteRecord[]>();
     for (const run of active) {
       const chunk = takeChunk(run.queue);
       chunks.set(run.kind, chunk);
-      request.kinds[run.kind] = { since: run.since, changes: chunk };
+      request.kinds[run.kind] = { since: run.since, changes: chunk, ...(run.holder ? { owner: run.holder } : {}) };
     }
     let response: DataSyncResponse;
     try {
@@ -1116,11 +1179,28 @@ export async function syncData<S extends SyncedState>(
       lastQuota = quota;
       refused += quota.refused;
     }
+    const owners = isObject(response.owners) ? response.owners : {};
     for (const run of active) {
       const result = results[run.kind];
       if (!isObject(result)) continue;
-      imagesSent += chunks.get(run.kind)!.filter((record) => carriesImage(run.kind, record)).length;
-      run.sent.push(...chunks.get(run.kind)!);
+      const named = owners[run.kind];
+      const holder = typeof named === "string" && named ? named : serverOwner;
+      const chunk = chunks.get(run.kind)!;
+      // Anderer Besitzer als geschickt: Der Server hat nichts davon übernommen und schickt dessen Stand von vorn.
+      const moved = run.holder !== undefined && holder !== run.holder;
+      if (moved && !isShared(run.kind)) {
+        // Zieht nie um – von vorn wie bei einem anderen Konto: alles noch einmal hoch, nichts geht verloren.
+        Object.assign(run, begin(run.kind, true));
+        continue;
+      }
+      if (moved) {
+        // Plan, Vorrat bzw. „Zusätzlich“ des neuen Besitzers ersetzen den Stand des Geräts samt offener Änderungen.
+        Object.assign(run, { replace: true, queue: [], skipped: [], sent: [], received: [] });
+      } else {
+        imagesSent += chunk.filter((record) => carriesImage(run.kind, record)).length;
+        run.sent.push(...chunk);
+      }
+      run.holder = holder;
       if (Array.isArray(result.changes)) run.received.push(...result.changes);
       if (Number.isInteger(result.rev) && result.rev >= 0) run.since = result.rev;
       run.more = result.more === true;
@@ -1130,17 +1210,20 @@ export async function syncData<S extends SyncedState>(
   const apply = (current: S) => {
     let next = current;
     for (const run of runs) {
+      // Neuer Besitzer: auch was während des Abgleichs dazukam, weicht seinem Stand.
+      if (run.replace) next = withoutKind(next, run.kind);
       next = applyRemote(next, run.kind, run.received);
       const k = next.dataSync[run.kind];
       // Hochgeladenes ist erledigt, sofern es seitdem nicht noch einmal geändert wurde; Unannehmbares bleibt nur hier.
       const done = new Set(run.skipped);
       for (const sent of run.sent) if (k.at[sent.id] !== undefined && new Date(k.at[sent.id]!).toISOString() === sent.updatedAt) done.add(sent.id);
       const complete = run.queue.length === 0 && !run.more;
+      const holder = run.holder !== undefined && run.holder !== serverOwner ? { holder: run.holder } : {};
       const updated: KindSync = {
         ...k,
         pending: k.pending.filter((id) => !done.has(id)),
         // Nicht alles geschafft (sehr viele Einträge): beim nächsten Mal mit dem Rest weitermachen.
-        mark: complete || !run.fresh ? { owner: serverOwner, rev: run.since, at, db: database } : k.mark,
+        mark: complete || !run.fresh ? { owner: serverOwner, rev: run.since, at, db: database, ...holder } : k.mark,
       };
       next = { ...next, dataSync: { ...next.dataSync, [run.kind]: compact(run.kind, next, updated) } };
     }

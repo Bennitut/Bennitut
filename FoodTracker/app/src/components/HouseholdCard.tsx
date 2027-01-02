@@ -16,6 +16,7 @@ import {
   leaveOutcome,
   memberActions,
   normalizeInviteCode,
+  stopsHouseholdAction,
   webInviteLink,
   type Household,
   type HouseholdInvite,
@@ -71,7 +72,7 @@ function inviteLink(code: string): string {
  */
 export function HouseholdCard({ health, linkCode }: { health: ServerHealth | null | undefined; linkCode?: string }) {
   const { colors, styles } = useAppTheme();
-  const { auth, syncStatus, askSyncConsent, refreshConsents } = useStore();
+  const { auth, syncStatus, askSyncConsent, refreshConsents, syncNow, refreshSync } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
   const limits = householdLimits(health);
@@ -153,9 +154,24 @@ export function HouseholdCard({ health, linkCode }: { health: ServerHealth | nul
     }
   };
 
+  /**
+   * Vor dem Anlegen, Beitreten und Gehen einmal abgleichen, danach Plan, Vorrat und „Zusätzlich“ vom neuen Besitzer holen
+   * (lib/dataSync.ts, V5.8 Teil 4a): Was jetzt noch auf dem Gerät wartet, ersetzte sonst der Stand des Servers. Lehnt der
+   * Server den Abgleich selbst ab, geht es trotzdem weiter (stopsHouseholdAction).
+   */
+  const syncFirst = async () => {
+    try {
+      await syncNow();
+    } catch (e) {
+      if (stopsHouseholdAction(e instanceof ApiError ? e.code : null)) throw e;
+    }
+  };
+
   const create = () =>
     run("create", async () => {
+      await syncFirst();
       show(await api.createHousehold());
+      refreshSync();
       setFromLink(false);
       done(t("household.created"));
     });
@@ -169,7 +185,9 @@ export function HouseholdCard({ health, linkCode }: { health: ServerHealth | nul
     return run(
       "join",
       async () => {
+        await syncFirst();
         show(await api.joinHousehold(normalized, mode));
+        refreshSync();
         setJoining(false);
         setCode("");
         setFromLink(false);
@@ -273,8 +291,10 @@ export function HouseholdCard({ health, linkCode }: { health: ServerHealth | nul
     });
     if (!sure) return;
     await run("leave", async () => {
+      await syncFirst();
       await api.leaveHousehold();
       show(null);
+      refreshSync();
       done(t("household.left"));
     });
   };

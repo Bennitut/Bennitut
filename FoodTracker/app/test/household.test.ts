@@ -12,6 +12,7 @@ import {
   normalizeInviteCode,
   readHousehold,
   readInvite,
+  stopsHouseholdAction,
   webInviteLink,
   type Household,
 } from "../src/lib/household";
@@ -282,5 +283,22 @@ describe("Haushalt: eigene Meldungen beim Anlegen und Beitreten", () => {
     assert.equal(householdErrorKey("household_invalid_code", "bring"), null);
     assert.equal(householdErrorKey("network", "replace"), null);
     assert.equal(householdErrorKey("sync_full"), null);
+  });
+});
+
+describe("Haushalt: Abgleich vor dem Anlegen, Beitreten und Gehen (V5.8 Teil 4a)", () => {
+  it("hält die Aktion auf, wenn der Abgleich ohne Verbindung, ohne Einwilligung oder ohne Sitzung scheitert", () => {
+    assert.equal(stopsHouseholdAction("network"), true);
+    assert.equal(stopsHouseholdAction(null), true, "unerwartete Antwort, etwa die Seite eines Proxys");
+    assert.equal(stopsHouseholdAction("consent_required"), true);
+    assert.equal(stopsHouseholdAction("auth_required"), true);
+    assert.equal(stopsHouseholdAction("auth_expired"), true);
+    assert.equal(stopsHouseholdAction("rate_limited"), true, "gleich noch einmal versuchen");
+  });
+
+  it("lässt sie zu, wenn der Server den Abgleich selbst ablehnt – sonst käme man aus einem vollen Haushalt nie heraus", () => {
+    assert.equal(stopsHouseholdAction("sync_full"), false);
+    assert.equal(stopsHouseholdAction("invalid_request"), false);
+    assert.equal(stopsHouseholdAction("internal"), false);
   });
 });

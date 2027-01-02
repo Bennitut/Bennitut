@@ -10,8 +10,9 @@
 //      schaltet den Abgleich über die Karte ein – der Code aus dem Link steht schon im Feld –, tippt einen falschen Code,
 //      dann den richtigen klein und mit Leerzeichen, wählt „Mitnehmen“ und tritt bei: Er sieht Anna als Verwaltung, selbst
 //      nichts zum Einladen oder Entfernen. Öffnet er den Link danach noch einmal, sagt die Seite, dass er schon in einem
-//      Haushalt ist; „Weiter zu FoodTracker“ führt zur Startseite. Öffnet Anna als Verwaltung den eigenen Link, rät die
-//      Seite nicht zum Verlassen.
+//      Haushalt ist; „Weiter zu FoodTracker“ führt zur Startseite. Im Profil ist danach alles abgeglichen – Plan, Vorrat
+//      und „Zusätzlich“ gleicht die App als Mitglied über den Haushalt ab (V5.8 Teil 4a). Öffnet Anna als Verwaltung den
+//      eigenen Link, rät die Seite nicht zum Verlassen.
 //   3. Anna sieht Ben, bricht „Entfernen“ in der Rückfrage ab, übergibt die Verwaltung; Ben entfernt Anna; Annas alter
 //      Code gilt nicht mehr; Ben verlässt den Haushalt als letztes Mitglied (Rückfrage sagt, dass er gelöscht wird).
 //   4. Die Datenschutzerklärung nennt mit Server den Haushalt (B8) – mit --screens je ein Bild hell und dunkel.
@@ -314,6 +315,12 @@ async function main() {
     await ben.button("Weiter zu FoodTracker").click();
     await ben.page.waitForURL(`${site}/`, { timeout: 10_000 });
     step("Ben: Link noch einmal geöffnet – „schon in einem Haushalt“; „Weiter zu FoodTracker“ führt zur Startseite");
+    // V5.8 Teil 4a: Als Mitglied gleicht die App Plan, Vorrat und „Zusätzlich“ über den Haushalt ab – nichts davon wartet
+    // wie bei einem älteren Server auf dem Gerät.
+    await ben.profile();
+    await ben.see("sind auf allen deinen Geräten gleich", "Abgleich als Mitglied");
+    if (await ben.page.getByText("Das kennt dieser Server noch nicht", { exact: false }).count()) throw new Error("Ben: Als Mitglied „kennt dieser Server noch nicht“");
+    step("Ben: Im Profil ist als Mitglied alles abgeglichen – Plan, Vorrat und „Zusätzlich“ warten nicht");
     // Die Verwaltung öffnet den eigenen Link: Der Hinweis rät nicht, den eigenen Haushalt zu verlassen.
     await anna.page.goto(link, { waitUntil: "networkidle" });
     await anna.see("Du bist schon in einem Haushalt – vielleicht genau in dem aus dem Link.", "eigener Link");

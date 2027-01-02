@@ -481,6 +481,13 @@ interface Store extends PersistedState {
   photoQuota: PhotoQuotaNotice | null;
   /** Jetzt mit dem Server abgleichen – Tagebuch und alle Daten des Kontos (z. B. beim Öffnen des Profils). */
   refreshSync: () => void;
+  /**
+   * Die Daten des Kontos jetzt abgleichen und warten, bis es fertig ist (V5.8 Teil 4: vor dem Anlegen eines Haushalts,
+   * dem Beitreten und dem Gehen, damit keine Änderung an Plan, Vorrat oder „Zusätzlich“ auf dem Gerät hängen bleibt).
+   * Läuft schon ein Abgleich, erst auf ihn warten. Ohne Server bzw. ohne Abgleich für dieses Konto nichts zu tun.
+   * Scheitert er, kommt sein Fehler zurück (etwa ohne Verbindung).
+   */
+  syncNow: () => Promise<void>;
   storageIssues: StorageIssues;
   catalog: typeof baseCatalog;
   /**
@@ -666,8 +673,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // die Sicherung auf dem Server gelöscht wird, `idle` wird fertig, wenn der laufende Abgleich fertig ist.
   const sync = useRef({ running: false, pulled: false, latest: emptyDiary(), paused: false, idle: Promise.resolve() });
   // Abgleich von Einstellungen, Plan und Vorrat: läuft gerade, schon einmal geholt (für dieses Konto), neuester Zustand;
-  // `paused` und `idle` wie beim Tagebuch – für „Abgleich ausschalten“ (lib/syncConsent.ts).
-  const dataRef = useRef({ running: false, pulled: false, owner: "", latest: state, paused: false, idle: Promise.resolve() });
+  // `paused` und `idle` wie beim Tagebuch – für „Abgleich ausschalten“ (lib/syncConsent.ts). `asks` zählt, wie oft neu
+  // gefragt werden sollte (`pulled` auf false): Ein Abgleich, der vorher begann, gilt danach nicht als „geholt“ – etwa
+  // einer, der vor dem Beitreten in einen Haushalt begann (V5.8 Teil 4a).
+  const dataRef = useRef({ running: false, pulled: false, asks: 0, owner: "", latest: state, paused: false, idle: Promise.resolve() });
   // Gerade abgehakte Mahlzeiten (Plan-Start und Mahlzeit), damit ein schneller Doppeltipp nicht zweimal einträgt.
   const marked = useRef(new Set<string>());
 
@@ -806,6 +815,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
    */
   const refreshSync = useCallback(() => {
     sync.current.pulled = false;
+    dataRef.current.asks++;
     dataRef.current.pulled = false;
     // Vielleicht ist der Server inzwischen aktualisiert: auch die Arten wieder anbieten, die er nicht kannte.
     setServerLacks((lacks) => (lacks.length > 0 ? [] : lacks));
@@ -911,62 +921,81 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     dataRef.current.latest = state;
   }, [state]);
+  /**
+   * Ein Abgleich mit dem Stand von jetzt. Läuft schon einer oder wird der Abgleich gerade ausgeschaltet, beginnt keiner
+   * („skipped“). „offline“: ohne Verbindung bzw. Fehler des Servers – später noch einmal; „stopped“: keine Einwilligung
+   * (mehr) bzw. Sitzung abgelaufen – kein neuer Versuch. Bei beiden der Fehler dazu.
+   */
+  const runDataSync = useCallback(async (): Promise<{ result: "done" | "skipped" } | { result: "offline" | "stopped"; error: unknown }> => {
+    const d = dataRef.current;
+    // Gerade wird der Abgleich ausgeschaltet und auf dem Server gelöscht: keinen beginnen, der wieder etwas anlegt.
+    if (d.paused || d.running) return { result: "skipped" };
+    d.running = true;
+    const asks = d.asks;
+    let finished = () => {};
+    d.idle = new Promise<void>((resolve) => (finished = resolve));
+    setDataSyncState("syncing");
+    try {
+      const { apply, unknown, photoQuota, imagesSent } = await syncData(d.latest, owner, api.dataSync, { skip: serverLacks });
+      // Wurde währenddessen neu gefragt (etwa nach dem Beitreten in einen Haushalt), gleich noch einmal.
+      if (d.asks === asks) d.pulled = true;
+      // Ohne update: Was vom Server kommt, muss nicht wieder hoch. Ersetzt es den Plan, bleiben dessen vergangene
+      // Tage im Verlauf (lib/planHistory.ts) – die gehen dann auch ins Konto.
+      const now = Date.now();
+      const settle = (current: PersistedState) => withPastDaysKept(current, apply(current), today(), now);
+      // Schon jetzt für einen gleich folgenden Abgleich (syncNow) – er begänne sonst mit dem Stand von vorher; nach dem
+      // Zeichnen gilt wieder der Zustand der App.
+      d.latest = settle(d.latest);
+      setState(settle);
+      setServerLacks((lacks) => (sameKinds(lacks, unknown) ? lacks : unknown));
+      // Fotos ohne Platz im Konto bleiben auf dem Gerät – dazu der Hinweis auf „Heute“ und im Profil.
+      setPhotoQuotaNotice((notice) => nextPhotoQuotaNotice(notice, owner, { photoQuota, imagesSent }));
+      setDataSyncState("idle");
+      // Während des Abgleichs Geändertes gleich hinterherschicken.
+      setDataSyncRequest((n) => n + 1);
+      return { result: "done" };
+    } catch (e) {
+      const refused = consentRequired(e);
+      if (refused) {
+        // Der Server kennt für dieses Konto keine Einwilligung (mehr) – V0.2 Teil 3c: Nach einem Widerruf, etwa auf
+        // einem anderen Gerät, bleibt der Abgleich auch hier aus, und die Marken gelten nicht mehr (der Server hat
+        // alles gelöscht); sonst (z. B. weil ein älterer Server das Ja nicht speichern konnte) fragt die App neu
+        // (lib/syncConsent.ts). Kein neuer Versuch – ohne Ja beginnt kein Abgleich.
+        setState((st) => {
+          const syncConsent = afterSyncConsentRequired(st.syncConsent, owner, refused.consent);
+          const dataSync = refused.consent?.action === "withdrawn" ? forgetSyncMarks(st.dataSync, owner) : st.dataSync;
+          return syncConsent === st.syncConsent && dataSync === st.dataSync ? st : { ...st, syncConsent, dataSync };
+        });
+        setDataSyncState("idle");
+        return { result: "stopped", error: e };
+      }
+      setDataSyncState("offline");
+      if (e instanceof ApiError && e.code.startsWith("auth_")) {
+        // Sitzung abgelaufen: abmelden; Plan, Vorrat und Einstellungen bleiben auf dem Gerät.
+        setAuthToken(null);
+        setSession(null);
+        return { result: "stopped", error: e };
+      }
+      return { result: "offline", error: e };
+    } finally {
+      d.running = false;
+      finished();
+    }
+  }, [owner, serverLacks]);
   useEffect(() => {
     if (!ready || !server.url || !syncOn) return;
     const d = dataRef.current;
     if (d.owner !== owner) {
       d.owner = owner;
+      d.asks++;
       d.pulled = false;
     }
     if (d.running || (d.pulled && dataPending === 0 && dataSyncedFor)) return;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(
       async () => {
-        // Gerade wird der Abgleich ausgeschaltet und auf dem Server gelöscht: keinen beginnen, der wieder etwas anlegt.
-        if (d.paused) return;
-        d.running = true;
-        let finished = () => {};
-        d.idle = new Promise<void>((resolve) => (finished = resolve));
-        setDataSyncState("syncing");
-        try {
-          const { apply, unknown, photoQuota, imagesSent } = await syncData(d.latest, owner, api.dataSync, { skip: serverLacks });
-          d.pulled = true;
-          // Ohne update: Was vom Server kommt, muss nicht wieder hoch. Ersetzt es den Plan, bleiben dessen vergangene
-          // Tage im Verlauf (lib/planHistory.ts) – die gehen dann auch ins Konto.
-          setState((current) => withPastDaysKept(current, apply(current), today()));
-          setServerLacks((lacks) => (sameKinds(lacks, unknown) ? lacks : unknown));
-          // Fotos ohne Platz im Konto bleiben auf dem Gerät – dazu der Hinweis auf „Heute“ und im Profil.
-          setPhotoQuotaNotice((notice) => nextPhotoQuotaNotice(notice, owner, { photoQuota, imagesSent }));
-          setDataSyncState("idle");
-          // Während des Abgleichs Geändertes gleich hinterherschicken.
-          setDataSyncRequest((n) => n + 1);
-        } catch (e) {
-          const refused = consentRequired(e);
-          if (refused) {
-            // Der Server kennt für dieses Konto keine Einwilligung (mehr) – V0.2 Teil 3c: Nach einem Widerruf, etwa auf
-            // einem anderen Gerät, bleibt der Abgleich auch hier aus, und die Marken gelten nicht mehr (der Server hat
-            // alles gelöscht); sonst (z. B. weil ein älterer Server das Ja nicht speichern konnte) fragt die App neu
-            // (lib/syncConsent.ts). Kein neuer Versuch – ohne Ja beginnt kein Abgleich.
-            setState((st) => {
-              const syncConsent = afterSyncConsentRequired(st.syncConsent, owner, refused.consent);
-              const dataSync = refused.consent?.action === "withdrawn" ? forgetSyncMarks(st.dataSync, owner) : st.dataSync;
-              return syncConsent === st.syncConsent && dataSync === st.dataSync ? st : { ...st, syncConsent, dataSync };
-            });
-            setDataSyncState("idle");
-            return;
-          }
-          if (e instanceof ApiError && e.code.startsWith("auth_")) {
-            // Sitzung abgelaufen: abmelden; Plan, Vorrat und Einstellungen bleiben auf dem Gerät.
-            setAuthToken(null);
-            setSession(null);
-          } else {
-            retry = setTimeout(() => setDataSyncRequest((n) => n + 1), 60_000);
-          }
-          setDataSyncState("offline");
-        } finally {
-          d.running = false;
-          finished();
-        }
+        // Ohne Verbindung in einer Minute noch einmal.
+        if ((await runDataSync()).result === "offline") retry = setTimeout(() => setDataSyncRequest((n) => n + 1), 60_000);
       },
       dataPending > 0 ? 1500 : 0,
     );
@@ -974,7 +1003,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       if (retry) clearTimeout(retry);
     };
-  }, [ready, owner, syncOn, dataPending, dataSyncedFor, dataSyncRequest, server.url, serverLacks]);
+  }, [ready, owner, syncOn, dataPending, dataSyncedFor, dataSyncRequest, server.url, serverLacks, runDataSync]);
 
   /**
    * Einwilligungen beim Server nachfragen (lib/diaryBackup.ts): Mit Konto gilt die des Kontos – auch eine Zustimmung
@@ -1300,6 +1329,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             return e instanceof ApiError && e.code === "network" ? "offline" : "failed";
           }
           setState((st) => ({ ...st, syncConsent: answerSyncConsent(true, who) }));
+          dataRef.current.asks++;
           dataRef.current.pulled = false;
           setDataSyncRequest((n) => n + 1);
           return "done";
@@ -1352,6 +1382,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       photoQuota: syncOn && photoQuotaNotice?.owner === owner ? photoQuotaNotice : null,
       refreshSync,
+      syncNow: async () => {
+        if (!hasServer() || !syncOn) return;
+        const d = dataRef.current;
+        // Ein laufender Abgleich kannte die letzten Änderungen vielleicht noch nicht: erst auf ihn warten.
+        while (d.running) await d.idle;
+        const outcome = await runDataSync();
+        if (outcome.result === "offline" || outcome.result === "stopped") {
+          // Ohne Verbindung versucht es der gewohnte Abgleich gleich wieder.
+          if (outcome.result === "offline") setDataSyncRequest((n) => n + 1);
+          throw outcome.error;
+        }
+      },
       storageIssues,
       addPantryItems: (items) => update((s) => ({ ...s, pantry: addToPantry(s.pantry, items) })),
       setPantryAmount: (ingredientId, amount) =>
@@ -1622,6 +1664,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         AsyncStorage.setItem(SERVER_KEY, JSON.stringify(next.setting)).catch(() => {});
         // Mit dem neuen Server gleich abgleichen (Tagebuch auch ohne Konto) und dessen Bewertungen holen.
         sync.current.pulled = false;
+        dataRef.current.asks++;
         dataRef.current.pulled = false;
         setServerLacks([]);
         setPhotoQuotaNotice(null);
@@ -1629,7 +1672,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setDataSyncRequest((n) => n + 1);
       },
     };
-  }, [state, session, diary, meals, pendingCount, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, photoQuotaNotice, syncOn, owner, deviceId, backupStatus, syncStatus, aiStatus, directory, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
+  }, [state, session, diary, meals, pendingCount, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, photoQuotaNotice, syncOn, owner, deviceId, backupStatus, syncStatus, aiStatus, directory, signedIn, claimed, consentsFor, refreshSync, runDataSync, refreshConsents, update, deviceClaim, serverSetting, server]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
