@@ -3,6 +3,36 @@ import { SyncStore, type SyncKind, type SyncRecord } from "../storage/sync.js";
 
 export { SyncFullError as DiaryFullError } from "../storage/sync.js";
 
+/**
+ * Woher ein Eintrag kommt – „wasser“ ist ein Glas Wasser (Backlog V5.5, app/src/lib/water.ts), „gewicht“ ein Wiegen
+ * (Backlog V5.6, app/src/lib/weight.ts). Der Server nennt in jeder Antwort auf den Abgleich die Quellen, die er für den
+ * Besitzer annimmt (`sources`, diarySourcesFor); ältere Server kennen nur die ersten drei und nennen keine – die App
+ * schickt ihnen dann nur Mahlzeiten, der Rest wartet auf dem Gerät.
+ */
+export const DIARY_SOURCES = ["foto", "plan", "manuell", "wasser", "gewicht"] as const;
+export type DiarySource = (typeof DIARY_SOURCES)[number];
+/** Menge eines Glases in ml (wie app/src/lib/water.ts, readWaterAmount). */
+export const WATER_MIN_ML = 50;
+export const WATER_MAX_ML = 2000;
+/** Gewicht eines Eintrags in kg, höchstens zwei Nachkommastellen (wie app/src/lib/weight.ts, readWeightKg). */
+export const WEIGHT_MIN_KG = 20;
+export const WEIGHT_MAX_KG = 400;
+/**
+ * Ab dieser Fassung nennt die Einwilligung in die Sicherung des Tagebuchs das Gewicht (app/src/lib/diaryBackup.ts,
+ * DIARY_CONSENT_VERSION; Datenschutzerklärung B5).
+ */
+export const WEIGHT_CONSENT_VERSION = 2;
+
+/**
+ * Quellen, die der Server für einen Besitzer annimmt. Das Gewicht ist ein Gesundheitsdatum (Art. 9 DSGVO): nur mit Konto
+ * (Backlog V5.6 – mit Export, Löschen und Anmeldung in der eigenen Hand, nicht unter einer Geräte-Kennung) und mit der
+ * Einwilligung in eine Fassung, die es nennt (`consentVersion`: Fassung der geltenden Einwilligung „diary“).
+ */
+export function diarySourcesFor(owner: string, consentVersion: number): DiarySource[] {
+  const weight = owner.startsWith("user:") && consentVersion >= WEIGHT_CONSENT_VERSION;
+  return DIARY_SOURCES.filter((source) => source !== "gewicht" || weight);
+}
+
 /** Tagebucheintrag, wie ihn die App schickt (app/src/lib/types.ts, DiaryEntry). */
 export interface DiaryEntryData {
   id: string;
@@ -10,7 +40,11 @@ export interface DiaryEntryData {
   time: string;
   title: string;
   nutrients: { kcal: number; protein: number; carbs: number; fat: number };
-  source: "foto" | "plan" | "manuell";
+  source: DiarySource;
+  /** Nur bei `source: "wasser"`: getrunkene Menge in ml. */
+  water?: number;
+  /** Nur bei `source: "gewicht"`: Körpergewicht in kg. */
+  weight?: number;
   updatedAt?: string;
 }
 

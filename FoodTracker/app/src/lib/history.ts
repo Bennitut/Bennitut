@@ -3,7 +3,9 @@
 import { addDays, daysBetween, nextMonth, startOfWeek } from "./dates";
 import { isoTime, mergeRecords, normalizeEntry, type DiaryRecord, type DiaryState } from "./diary";
 import { sumNutrients } from "./pantry";
-import type { DiaryEntry, Nutrients } from "./types";
+import type { DiaryEntry, DiarySource, MealEntry, Nutrients } from "./types";
+import { isMeal, isWater } from "./water";
+import { formatWeight, weightSeries, type WeightUnit } from "./weight";
 
 export const HISTORY_RANGES = [7, 30, 365, "all"] as const;
 export type HistoryRange = (typeof HISTORY_RANGES)[number];
@@ -20,8 +22,13 @@ export type BarUnit = "day" | "week" | "month";
 
 export interface HistoryDay {
   date: string;
-  entries: DiaryEntry[];
+  /** Mahlzeiten des Tages – leer an einem Tag, an dem nur Wasser eingetragen ist. */
+  entries: MealEntry[];
   total: Nutrients;
+  /** Getrunkenes Wasser in ml (0 ohne Glas, V5.5). */
+  water: number;
+  /** Gewicht des Tages in kg – der zuletzt eingetragene Wert (V5.6, lib/weight.ts); null ohne Wiegen. */
+  weight: number | null;
 }
 
 export interface HistoryBar {
@@ -31,6 +38,14 @@ export interface HistoryBar {
   logged: number;
   /** Ø kcal pro erfasstem Tag (0 ohne erfasste Tage). */
   kcal: number;
+  /** Tage mit Wasser im Balken. */
+  waterDays: number;
+  /** Ø ml Wasser pro Tag mit Wasser (0 ohne). */
+  water: number;
+  /** Tage mit Gewicht im Balken (V5.6 Teil 2). */
+  weightDays: number;
+  /** Ø kg der Tage mit Gewicht (0 ohne) – ein Punkt der Kurve. */
+  weight: number;
 }
 
 export interface HistorySummary {
@@ -41,10 +56,16 @@ export interface HistorySummary {
   unit: BarUnit;
   /** Älteste zuerst. */
   bars: HistoryBar[];
-  /** Erfasste Tage, neueste zuerst. */
+  /** Erfasste Tage (mit Mahlzeiten), neueste zuerst. */
   days: HistoryDay[];
+  /** Alle Tage mit Mahlzeiten, Wasser oder Gewicht, neueste zuerst – die Liste zum Blättern im Profil. */
+  list: HistoryDay[];
   /** Durchschnitt pro erfasstem Tag. */
   avg: Nutrients;
+  /** Wasser (V5.5): Tage mit mindestens einem Glas und Ø ml pro solchem Tag (0 ohne). */
+  water: { days: number; avg: number };
+  /** Gewicht (V5.6 Teil 2): Tage mit Gewicht, erster und letzter Wert im Zeitraum (null ohne). */
+  weight: { days: number; first: { date: string; kg: number } | null; last: { date: string; kg: number } | null };
   /** Häufigste Gerichte: Name und Anzahl. */
   top: [string, number][];
 }
@@ -52,10 +73,20 @@ export interface HistorySummary {
 /** Ältere Einträge (falsche Uhr o. Ä.) ziehen „Alles“ nicht über Jahrzehnte. */
 const EARLIEST = "2000-01-01";
 
-export function historySummary(entries: DiaryEntry[], range: HistoryRange, today: string): HistorySummary {
+/**
+ * Auswertung für den Zeitraum. Gläser Wasser (lib/water.ts) sind keine Mahlzeiten: Sie zählen weder bei Kalorien und
+ * erfassten Tagen noch bei den häufigsten Gerichten – ein Tag nur mit Wasser zöge den Durchschnitt sonst nach unten.
+ * Wasser hat eigene Werte (V5.5 Teil 3): je Tag, im Durchschnitt und je Balken jeweils pro Tag mit Wasser; die Liste
+ * zeigt auch Tage, an denen nur Wasser eingetragen ist, und „Alles“ beginnt mit dem ersten Eintrag, auch einem Glas.
+ * Das Gewicht (V5.6 Teil 2) ebenso: je Tag der zuletzt eingetragene Wert, je Balken der Ø der Tage mit Gewicht (ein
+ * Punkt der Kurve), dazu erster und letzter Wert im Zeitraum; Tage nur mit Gewicht stehen in der Liste.
+ */
+export function historySummary(all: readonly DiaryEntry[], range: HistoryRange, today: string): HistorySummary {
+  const entries = all.filter(isMeal);
+  const glasses = all.filter(isWater);
   let first: string | null = null;
   let last: string | null = null;
-  for (const e of entries) {
+  for (const e of all) {
     if (e.date < EARLIEST) continue;
     if (first === null || e.date < first) first = e.date;
     if (last === null || e.date > last) last = e.date;
@@ -67,36 +98,61 @@ export function historySummary(entries: DiaryEntry[], range: HistoryRange, today
   const unit: BarUnit =
     range === 7 || range === 30 ? "day" : range === 365 ? "week" : totalDays <= 31 ? "day" : totalDays <= 366 ? "week" : "month";
 
-  const byDate = new Map<string, DiaryEntry[]>();
+  const inRange = (date: string) => date >= from && date <= to;
+  const byDate = new Map<string, MealEntry[]>();
   for (const e of entries) {
-    if (e.date < from || e.date > to) continue;
+    if (!inRange(e.date)) continue;
     const list = byDate.get(e.date);
     if (list) list.push(e);
     else byDate.set(e.date, [e]);
   }
-  const days: HistoryDay[] = [...byDate.entries()]
-    .sort((a, b) => b[0].localeCompare(a[0]))
-    .map(([date, list]) => ({ date, entries: list, total: sumNutrients(list.map((e) => e.nutrients)) }));
+  const waterByDate = new Map<string, number>();
+  for (const glass of glasses) if (inRange(glass.date)) waterByDate.set(glass.date, (waterByDate.get(glass.date) ?? 0) + glass.water);
+  const weights = weightSeries(all, from, to);
+  const weightByDate = new Map(weights.map((w) => [w.date, w.kg]));
+  const list: HistoryDay[] = [...new Set([...byDate.keys(), ...waterByDate.keys(), ...weightByDate.keys()])]
+    .sort((a, b) => b.localeCompare(a))
+    .map((date) => {
+      const meals = byDate.get(date) ?? [];
+      return { date, entries: meals, total: sumNutrients(meals.map((e) => e.nutrients)), water: waterByDate.get(date) ?? 0, weight: weightByDate.get(date) ?? null };
+    });
+  const days = list.filter((day) => day.entries.length > 0);
 
   const keyOf = (date: string) => (unit === "day" ? date : unit === "week" ? startOfWeek(date) : `${date.slice(0, 7)}-01`);
   const step = (date: string) => (unit === "day" ? addDays(date, 1) : unit === "week" ? addDays(date, 7) : nextMonth(date));
   const bars: HistoryBar[] = [];
   const index = new Map<string, HistoryBar>();
   for (let cursor = keyOf(from), end = keyOf(to); cursor <= end; cursor = step(cursor)) {
-    const bar: HistoryBar = { start: cursor, logged: 0, kcal: 0 };
+    const bar: HistoryBar = { start: cursor, logged: 0, kcal: 0, waterDays: 0, water: 0, weightDays: 0, weight: 0 };
     bars.push(bar);
     index.set(cursor, bar);
   }
-  for (const day of days) {
+  for (const day of list) {
     const bar = index.get(keyOf(day.date));
     if (!bar) continue;
-    bar.logged++;
-    bar.kcal += day.total.kcal;
+    if (day.entries.length > 0) {
+      bar.logged++;
+      bar.kcal += day.total.kcal;
+    }
+    if (day.water > 0) {
+      bar.waterDays++;
+      bar.water += day.water;
+    }
+    if (day.weight !== null) {
+      bar.weightDays++;
+      bar.weight += day.weight;
+    }
   }
-  for (const bar of bars) bar.kcal = bar.logged > 0 ? bar.kcal / bar.logged : 0;
+  for (const bar of bars) {
+    bar.kcal = bar.logged > 0 ? bar.kcal / bar.logged : 0;
+    bar.water = bar.waterDays > 0 ? bar.water / bar.waterDays : 0;
+    bar.weight = bar.weightDays > 0 ? bar.weight / bar.weightDays : 0;
+  }
 
   const sum = sumNutrients(days.map((d) => d.total));
   const n = Math.max(1, days.length);
+  const waterDays = waterByDate.size;
+  const waterSum = [...waterByDate.values()].reduce((a, b) => a + b, 0);
   const counts = new Map<string, number>();
   for (const d of days) for (const e of d.entries) counts.set(e.title, (counts.get(e.title) ?? 0) + 1);
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
@@ -107,7 +163,10 @@ export function historySummary(entries: DiaryEntry[], range: HistoryRange, today
     unit,
     bars,
     days,
+    list,
     avg: { kcal: sum.kcal / n, protein: sum.protein / n, carbs: sum.carbs / n, fat: sum.fat / n },
+    water: { days: waterDays, avg: waterDays > 0 ? waterSum / waterDays : 0 },
+    weight: { days: weights.length, first: weights[0] ?? null, last: weights.at(-1) ?? null },
     top,
   };
 }
@@ -128,7 +187,11 @@ export interface CsvLabels {
   carbs: string;
   fat: string;
   source: string;
-  sources: Record<DiaryEntry["source"], string>;
+  sources: Record<DiarySource, string>;
+  /** Spalte mit der Menge eines Glases Wasser (bei Mahlzeiten leer). */
+  water: string;
+  /** Spalte mit dem Gewicht eines Wiegens samt Einheit, z. B. „Gewicht (kg)“ (V5.6; sonst leer). */
+  weight: string;
 }
 
 const byDateTime = (a: DiaryEntry, b: DiaryEntry) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time);
@@ -137,8 +200,9 @@ const byDateTime = (a: DiaryEntry, b: DiaryEntry) => a.date.localeCompare(b.date
  * Tabelle für Excel, Numbers oder LibreOffice. Mit Dezimalkomma (Deutsch, Französisch, Italienisch, Spanisch) trennt
  * „;“ die Spalten, sonst „,“ – so öffnet Excel die Datei in der jeweiligen Sprache direkt richtig. Mit BOM, damit
  * Umlaute stimmen; Texte, die mit = + - @ beginnen, bekommen ein ' davor, damit Excel sie nicht als Formel ausführt.
+ * Das Gewicht (V5.6) steht in der gewählten Einheit (`weightUnit`) mit einer Nachkommastelle – so, wie man es einträgt.
  */
-export function diaryCsv(entries: DiaryEntry[], labels: CsvLabels, decimalComma: boolean): string {
+export function diaryCsv(entries: readonly DiaryEntry[], labels: CsvLabels, decimalComma: boolean, weightUnit: WeightUnit = "kg"): string {
   const separator = decimalComma ? ";" : ",";
   const cell = (value: string) => {
     const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
@@ -148,10 +212,21 @@ export function diaryCsv(entries: DiaryEntry[], labels: CsvLabels, decimalComma:
     const text = String(Math.round(value * 10) / 10);
     return decimalComma ? text.replace(".", ",") : text;
   };
-  const header = [labels.date, labels.time, labels.title, labels.kcal, labels.protein, labels.carbs, labels.fat, labels.source].map(cell);
+  const header = [labels.date, labels.time, labels.title, labels.kcal, labels.protein, labels.carbs, labels.fat, labels.source, labels.water, labels.weight].map(cell);
   const rows = [...entries]
     .sort(byDateTime)
-    .map((e) => [e.date, e.time, cell(e.title), num(e.nutrients.kcal), num(e.nutrients.protein), num(e.nutrients.carbs), num(e.nutrients.fat), cell(labels.sources[e.source])]);
+    .map((e) => [
+      e.date,
+      e.time,
+      cell(e.title),
+      num(e.nutrients.kcal),
+      num(e.nutrients.protein),
+      num(e.nutrients.carbs),
+      num(e.nutrients.fat),
+      cell(labels.sources[e.source]),
+      e.source === "wasser" && e.water !== undefined ? num(e.water) : "",
+      e.source === "gewicht" && e.weight !== undefined ? formatWeight(e.weight, weightUnit, decimalComma ? "de" : "en") : "",
+    ]);
   return `﻿${[header, ...rows].map((r) => r.join(separator)).join("\r\n")}\r\n`;
 }
 

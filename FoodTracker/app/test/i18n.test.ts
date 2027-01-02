@@ -147,6 +147,38 @@ describe("Übersetzungen", () => {
     }
   });
 
+  it("nennt beim Gewicht die Knöpfe der Sicherung so, wie sie heißen (V5.6 Teil 2)", () => {
+    // In den Dateien der Sicherung ist das Gewicht dabei – der Hinweis unter der Karte nennt die Knöpfe.
+    for (const language of UI_LANGUAGES) {
+      const text = translate(language, "weight.files");
+      assert.notEqual(text, "weight.files", `${language}: Text fehlt`);
+      for (const key of ["history.exportCsv", "history.exportJson"] as const) {
+        const label = translate(language, key).replace(/^[^\p{L}]+/u, "");
+        assert.ok(text.includes(label), `${language}: „${label}“ fehlt in „${text}“`);
+      }
+    }
+  });
+
+  it("sagt bei der neuen Frage nach der Sicherung, was „Nein“ bewirkt – mit dem Knopf, wie er heißt (V5.6 Teil 3)", () => {
+    // Wer Fassung 1 zugestimmt hatte, wird einmal neu gefragt; „Nein“ schaltet die Sicherung dann aus und löscht sie.
+    for (const language of UI_LANGUAGES) {
+      const text = translate(language, "diaryConsent.renewed");
+      assert.notEqual(text, "diaryConsent.renewed", `${language}: Text fehlt`);
+      const decline = translate(language, "diaryConsent.decline");
+      assert.ok(text.includes(decline), `${language}: „${decline}“ fehlt in „${text}“`);
+    }
+  });
+
+  it("nennt beim Vorschlag fürs Kalorienziel den Knopf „Neu planen“ so, wie er heißt (V5.6 Teil 3b)", () => {
+    // Das neue Ziel gilt sofort auf „Heute“; ein bestehender Plan rechnet erst ab dem nächsten „Neu planen“ damit.
+    for (const language of UI_LANGUAGES) {
+      const text = translate(language, "weight.kcalReplan");
+      assert.notEqual(text, "weight.kcalReplan", `${language}: Text fehlt`);
+      const label = translate(language, "plan.recreate");
+      assert.ok(text.includes(label), `${language}: „${label}“ fehlt in „${text}“`);
+    }
+  });
+
   it("richtet Fehlermeldungen an alle, die die App nutzen – nicht an den Betrieb des Servers", () => {
     // Über einen Server im Internet (Weg a mit Tunnel) sehen auch Tester:innen diese Meldungen; was auf dem Server
     // fehlt (Ollama, Modell, ffmpeg), steht im Serverfenster und im Profil unter „Server“.

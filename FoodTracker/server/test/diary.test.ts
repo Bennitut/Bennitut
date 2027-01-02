@@ -6,7 +6,7 @@ import { newDb } from "pg-mem";
 import { afterAll, describe, expect, it } from "vitest";
 import { Ai } from "../src/ai/provider.js";
 import { createApp } from "../src/app.js";
-import { DiaryFullError, DiaryStore, type DiaryRecord } from "../src/diary/store.js";
+import { DiaryFullError, DiaryStore, WEIGHT_CONSENT_VERSION, diarySourcesFor, type DiaryRecord } from "../src/diary/store.js";
 import { openSqlite, postgresFromPool, type Db, type PgPoolLike } from "../src/storage/db.js";
 import { importLegacyDiary } from "../src/storage/legacy.js";
 import { migrate } from "../src/storage/migrations.js";
@@ -108,6 +108,132 @@ describe("Sicherung der Ernährungshistorie (/api/diary/sync)", () => {
     // Größer als jede Revision, die Postgres speichern kann.
     expect((await sync({ since: 2 ** 31, changes: [] })).status).toBe(400);
     expect((await app.request("/api/diary/sync", { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } })).status).toBe(400);
+  });
+});
+
+describe("Wasser im Tagebuch (/api/diary/sync, Backlog V5.5)", () => {
+  /** Ein Glas, wie es die App schickt (app/src/lib/water.ts, waterEntry); `ml` undefined: ohne Menge. */
+  const water = (id: string, updatedAt: string, ml: unknown) => ({
+    id,
+    updatedAt,
+    entry: {
+      date: updatedAt.slice(0, 10),
+      time: "08:15",
+      title: "💧 250 ml",
+      nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+      source: "wasser",
+      ...(ml === undefined ? {} : { water: ml }),
+    },
+  });
+
+  it("nimmt Gläser mit ihrer Menge an und nennt in jeder Antwort die Quellen, die er annimmt", async () => {
+    const device = "device-wasser001";
+    await consent(device);
+    const res = await sync({ since: 0, changes: [water("w1", "2026-12-27T08:15:00.000Z", 330), entry("m1", "2026-12-27T12:30:00.000Z")] }, device);
+    expect(res.status).toBe(200);
+    // Ältere Server nennen keine Quellen – die App schickt ihnen dann kein Wasser (app/src/lib/diary.ts).
+    expect(((await res.json()) as { sources?: string[] }).sources).toEqual(["foto", "plan", "manuell", "wasser"]);
+    const back = (await (await sync({ since: 0, changes: [] }, device)).json()) as SyncBody & { sources?: string[] };
+    expect(back.sources).toEqual(["foto", "plan", "manuell", "wasser"]);
+    expect(back.changes.find((r) => r.id === "w1")?.entry).toMatchObject({ id: "w1", source: "wasser", water: 330, title: "💧 250 ml" });
+    expect(back.changes.find((r) => r.id === "m1")?.entry).not.toHaveProperty("water");
+  });
+
+  it("lehnt Gläser ohne ganze Menge von 50 bis 2000 ml ab, ebenso eine Menge bei einer Mahlzeit", async () => {
+    const device = "device-wasser002";
+    await consent(device);
+    for (const ml of [undefined, 0, 49, 2001, 12.5, "250"]) {
+      expect((await sync({ since: 0, changes: [water("w2", "2026-12-27T08:15:00.000Z", ml)] }, device)).status, String(ml)).toBe(400);
+    }
+    const meal = entry("m2", "2026-12-27T12:30:00.000Z");
+    expect((await sync({ since: 0, changes: [{ ...meal, entry: { ...meal.entry, water: 250 } }] }, device)).status).toBe(400);
+    expect((await sync({ since: 0, changes: [{ ...meal, entry: { ...meal.entry, source: "saft" } }] }, device)).status).toBe(400);
+    // Nichts davon ist gespeichert.
+    expect(((await (await sync({ since: 0, changes: [] }, device)).json()) as SyncBody).changes).toEqual([]);
+  });
+
+  it("gibt Gläser bei „Meine Daten exportieren“ mit Menge aus", async () => {
+    const { token } = await devLogin("Wassertrinkerin");
+    await consent(DEVICE_A, token);
+    await sync({ since: 0, changes: [water("w3", "2026-12-27T08:15:00.000Z", 500)] }, DEVICE_A, token);
+    const exported = (await (await app.request("/api/auth/export", { headers: { Authorization: `Bearer ${token}`, "X-Device-Id": DEVICE_A } })).json()) as {
+      diary: { id: string; source: string; water?: number }[];
+    };
+    expect(exported.diary.find((e) => e.id === "w3")).toMatchObject({ source: "wasser", water: 500 });
+  });
+});
+
+describe("Gewicht im Tagebuch (/api/diary/sync, Backlog V5.6)", () => {
+  /** Ein Wiegen, wie es die App schickt (app/src/lib/weight.ts, weightEntry); `kg` undefined: ohne Gewicht. */
+  const weighed = (id: string, updatedAt: string, kg: unknown) => ({
+    id,
+    updatedAt,
+    entry: {
+      date: updatedAt.slice(0, 10),
+      time: "07:10",
+      title: "⚖️ 72.5 kg",
+      nutrients: { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+      source: "gewicht",
+      ...(kg === undefined ? {} : { weight: kg }),
+    },
+  });
+  const consentTo = (version: number, device: string, token?: string) =>
+    app.request("/api/consents/diary", {
+      method: "PUT",
+      body: JSON.stringify({ version }),
+      headers: { "Content-Type": "application/json", "X-Device-Id": device, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+  type Answer = SyncBody & { sources?: string[] };
+
+  it("nimmt das Gewicht nur mit Konto an, das der Sicherung in Fassung 2 zugestimmt hat (Gesundheitsdaten)", () => {
+    expect(WEIGHT_CONSENT_VERSION).toBe(2);
+    expect(diarySourcesFor("device:abcd1234", 2)).toEqual(["foto", "plan", "manuell", "wasser"]);
+    expect(diarySourcesFor("user:1", 1)).toEqual(["foto", "plan", "manuell", "wasser"]);
+    expect(diarySourcesFor("user:1", 2)).toEqual(["foto", "plan", "manuell", "wasser", "gewicht"]);
+    expect(diarySourcesFor("user:1", 3)).toContain("gewicht");
+  });
+
+  it("lehnt ein Gewicht ohne Konto ab – auch mit der neuen Einwilligung – und nennt es nicht in den Quellen", async () => {
+    const device = "device-gewicht01";
+    for (const version of [1, 2]) {
+      await consentTo(version, device);
+      const res = await sync({ since: 0, changes: [weighed("g1", "2026-12-31T06:10:00.000Z", 72.5)] }, device);
+      expect(res.status, `Fassung ${version}`).toBe(400);
+      const answer = (await (await sync({ since: 0, changes: [] }, device)).json()) as Answer;
+      expect(answer.sources).toEqual(["foto", "plan", "manuell", "wasser"]);
+      expect(answer.changes).toEqual([]);
+    }
+  });
+
+  it("nimmt es mit Konto erst nach der Einwilligung in Fassung 2 an und gibt es samt Gewicht zurück", async () => {
+    const { token } = await devLogin("Waage");
+    await consentTo(1, DEVICE_A, token);
+    expect((await sync({ since: 0, changes: [weighed("g2", "2026-12-31T06:10:00.000Z", 72.5)] }, DEVICE_A, token)).status).toBe(400);
+    expect(((await (await sync({ since: 0, changes: [] }, DEVICE_A, token)).json()) as Answer).sources).not.toContain("gewicht");
+    await consentTo(2, DEVICE_A, token);
+    const res = await sync({ since: 0, changes: [weighed("g2", "2026-12-31T06:10:00.000Z", 72.76)] }, DEVICE_A, token);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Answer).sources).toEqual(["foto", "plan", "manuell", "wasser", "gewicht"]);
+    const back = (await (await sync({ since: 0, changes: [] }, DEVICE_B, token)).json()) as Answer;
+    expect(back.changes.find((r) => r.id === "g2")?.entry).toMatchObject({ id: "g2", source: "gewicht", weight: 72.76, title: "⚖️ 72.5 kg" });
+    const exported = (await (await app.request("/api/auth/export", { headers: { Authorization: `Bearer ${token}`, "X-Device-Id": DEVICE_A } })).json()) as {
+      diary: { id: string; source: string; weight?: number }[];
+    };
+    expect(exported.diary.find((e) => e.id === "g2")).toMatchObject({ source: "gewicht", weight: 72.76 });
+  });
+
+  it("prüft das Gewicht: 20 bis 400 kg, höchstens zwei Nachkommastellen, nur und immer bei „gewicht“", async () => {
+    const { token } = await devLogin("Waage 2");
+    await consentTo(2, DEVICE_A, token);
+    for (const kg of [undefined, 19.99, 400.01, 72.555, "72.5", null]) {
+      expect((await sync({ since: 0, changes: [weighed("g3", "2026-12-31T06:10:00.000Z", kg)] }, DEVICE_A, token)).status, String(kg)).toBe(400);
+    }
+    const meal = entry("m3", "2026-12-31T12:30:00.000Z");
+    expect((await sync({ since: 0, changes: [{ ...meal, entry: { ...meal.entry, weight: 72.5 } }] }, DEVICE_A, token)).status).toBe(400);
+    const glass = { ...meal, entry: { ...meal.entry, source: "wasser", water: 250, weight: 72.5 } };
+    expect((await sync({ since: 0, changes: [glass] }, DEVICE_A, token)).status).toBe(400);
+    // Nichts davon ist gespeichert.
+    expect(((await (await sync({ since: 0, changes: [] }, DEVICE_A, token)).json()) as SyncBody).changes).toEqual([]);
   });
 });
 

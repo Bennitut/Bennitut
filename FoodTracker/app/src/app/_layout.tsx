@@ -5,7 +5,9 @@ import { Platform, View } from "react-native";
 import { LegalHeaderLink } from "../components/Legal";
 import { AppThemeProvider, useAppTheme } from "../components/ui";
 import { useI18n } from "../lib/i18n";
+import { NOTIFICATIONS_SUPPORTED } from "../lib/notifications";
 import { StoreProvider, useStore } from "../lib/store";
+import { useReminderSync, useReminderTaps } from "../lib/useReminders";
 
 /** Web-Version: „Impressum“ oben rechts auf jeder Seite (die Tabs zeigen ihn neben dem Profil-Knopf). */
 const webLegalLink = Platform.OS === "web" ? () => <LegalHeaderLink edge /> : undefined;
@@ -40,6 +42,7 @@ function RootStack() {
       <Stack.Screen name="onboarding" options={{ title: t("onboarding.title"), presentation: "modal" }} />
       <Stack.Screen name="legal" options={{ title: t("legal.title"), headerRight: () => null }} />
       <Stack.Screen name="contact" options={{ title: t("contact.title") }} />
+      <Stack.Screen name="household" options={{ title: t("household.title") }} />
     </Stack>
   );
 }
@@ -73,9 +76,20 @@ function StoredTheme({ children }: { children: ReactNode }) {
   return <AppThemeProvider preference={settings.theme}>{children}</AppThemeProvider>;
 }
 
+/**
+ * Plant die Erinnerungen beim Betriebssystem (Backlog V5.7 Teil 2) und öffnet nach einem Tipp darauf den passenden
+ * Bildschirm (Teil 3) – nur am Handy, im Browser gibt es keine.
+ */
+function ReminderScheduler() {
+  useReminderSync();
+  useReminderTaps();
+  return null;
+}
+
 export default function RootLayout() {
   return (
     <StoreProvider>
+      {NOTIFICATIONS_SUPPORTED ? <ReminderScheduler /> : null}
       <StoredTheme>
         <ThemedApp />
       </StoredTheme>

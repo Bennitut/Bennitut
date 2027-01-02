@@ -31,16 +31,31 @@ import {
 import { INGREDIENTS, RECIPES, applyOverrides } from "./catalog";
 import { daysBetween } from "./dates";
 import { applyDayEdit, type DayEdit, type DayEditRefusal, type DayEditResult } from "./dayEdit";
-import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, withPastDaysKept, type DataKind, type DataSync } from "./dataSync";
+import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, userRecipeList, withPastDaysKept, type DataKind, type DataSync } from "./dataSync";
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
-import { addEntry, emptyDiary, loadDiary, removeEntry, saveDiary, syncDiary, type DiaryState } from "./diary";
+import {
+  addEntry,
+  addGlass,
+  emptyDiary,
+  heldBackByServer,
+  loadDiary,
+  pendingUploads,
+  removeEntry,
+  removeWeight,
+  saveDiary,
+  setWeight,
+  syncDiary,
+  undoGlass,
+  type DiaryState,
+} from "./diary";
 import {
   DEFAULT_DIARY_BACKUP,
   DIARY_CONSENT_VERSION,
   afterConsentRequired,
   answerDiaryBackup,
   consentRequired,
+  diaryBackupRenewal,
   diaryBackupStatus,
   forgetServerBackup,
   fromServerConsent,
@@ -57,6 +72,8 @@ import { DEFAULT_HISTORY_RANGE, importDiaryJson, readHistoryRange, type HistoryR
 import { addToPantry, consumeMeal, migrateStock, newId, nowTime, setPantryAmount, today, type StockItem } from "./pantry";
 import { nextPhotoQuotaNotice, type PhotoQuotaNotice } from "./photoSpace";
 import { keepPastDays, loadPlanHistory, savePlanHistory, type PlanHistory } from "./planHistory";
+import { readKcalDismissal, type KcalDismissal } from "./profile";
+import { DEFAULT_REMINDERS, readReminders, type ReminderSettings } from "./reminders";
 import { withStoredTexts } from "./recipeText";
 import { carryEaten, mealKey } from "./replan";
 import { loadSession, sessionFor, sessionWriter, type Session } from "./session";
@@ -97,6 +114,7 @@ import {
 import type {
   DiaryEntry,
   Ingredient,
+  MealEntry,
   MonthPlan,
   MyPhoto,
   Order,
@@ -109,6 +127,8 @@ import type {
   RecipeText,
   Settings,
 } from "./types";
+import { DEFAULT_GLASS_ML, DEFAULT_WATER_GOAL_ML, isMeal } from "./water";
+import { defaultWeightUnit } from "./weight";
 
 /**
  * Zustand der App unter einem Schlüssel. Das Tagebuch gehört nicht dazu: Es liegt unter eigenen Schlüsseln
@@ -176,6 +196,17 @@ interface PersistedState {
   /** Zeitraum der Ernährungshistorie im Profil (lib/history.ts) – merkt sich nur dieses Gerät, kein Abgleich. */
   historyRange: HistoryRange;
   /**
+   * „Nein, danke“ beim Vorschlag fürs Kalorienziel (Backlog V5.6 Teil 3b, lib/profile.ts): beide Gewichte beim
+   * Ablehnen – merkt sich nur dieses Gerät, kein Abgleich (das Gewicht aus dem Tagebuch geht nur mit Konto und der
+   * Einwilligung in die Sicherung auf den Server). null = nicht abgelehnt.
+   */
+  kcalDismissal: KcalDismissal | null;
+  /**
+   * Erinnerungen (Backlog V5.7, lib/reminders.ts): was eingeschaltet ist und zu welcher Uhrzeit – merkt sich nur dieses
+   * Gerät, kein Abgleich (Benachrichtigungen erlaubt man je Gerät). Standard: alles aus.
+   */
+  reminders: ReminderSettings;
+  /**
    * Antwort auf die Frage nach der Sicherung des Tagebuchs auf dem Server (lib/diaryBackup.ts): noch nicht gefragt,
    * „Ja, sichern“ mit der Fassung der Einwilligung oder aus – je Besitzer (Konto bzw. Geräte-Kennung), kein Abgleich;
    * mit Konto gilt die Einwilligung des Kontos (GET /api/consents).
@@ -228,6 +259,10 @@ function defaultSettings(): Settings {
     planLeftovers: false,
     shops: [],
     shopId: "",
+    waterGlassMl: DEFAULT_GLASS_ML,
+    waterGoalMl: DEFAULT_WATER_GOAL_ML,
+    // Pfund nur, wo man das Körpergewicht so angibt (V5.6, lib/weight.ts) – die Regionen der App kennen die USA nicht.
+    weightUnit: defaultWeightUnit(locale?.regionCode),
   };
 }
 
@@ -256,6 +291,8 @@ function initialState(): PersistedState {
     claimedFor: null,
     aiConsent: DEFAULT_AI_CONSENT,
     historyRange: DEFAULT_HISTORY_RANGE,
+    kcalDismissal: null,
+    reminders: DEFAULT_REMINDERS,
     diaryBackup: DEFAULT_DIARY_BACKUP,
     syncConsent: DEFAULT_SYNC_CONSENT,
     settings: defaultSettings(),
@@ -300,6 +337,8 @@ async function loadState(): Promise<{ state: PersistedState; legacyDiary: unknow
       pantry: migrateStock(saved.pantry ?? []),
       aiConsent: readAiConsent(saved.aiConsent),
       historyRange: readHistoryRange(saved.historyRange),
+      kcalDismissal: readKcalDismissal(saved.kcalDismissal),
+      reminders: readReminders(saved.reminders),
       diaryBackup: readDiaryBackup(saved.diaryBackup),
       syncConsent: readSyncConsent(saved.syncConsent),
       settings: { ...base.settings, ...saved.settings },
@@ -346,6 +385,17 @@ export interface StorageIssues {
 export interface DiarySyncStatus {
   state: "off" | "unasked" | "disabled" | "waiting" | "syncing" | "synced" | "offline";
   pending: number;
+  /**
+   * Gläser Wasser, die der Server laut seiner letzten Antwort für diesen Besitzer nicht annimmt (ein älterer Server,
+   * lib/diary.ts): Sie bleiben auf dem Gerät, bis er sie kennt – das Profil sagt es; `state` und `pending` gelten für
+   * die übrigen. Ein wartendes Gewicht (V5.6: ohne Konto bzw. ohne Einwilligung in Fassung 2) zählt hier nicht.
+   */
+  waitingForServer: number;
+  /**
+   * Gewichte, die der Server laut seiner letzten Antwort für diesen Besitzer nicht annimmt (V5.6 Teil 3: ohne Konto
+   * immer, mit Konto bei einem älteren Server) – für die Hinweise in der Karte „⚖️ Gewicht“ und unter 💾 Sicherung.
+   */
+  weightWaiting: number;
   /** Letzter erfolgreicher Abgleich (ISO). */
   at: string | null;
 }
@@ -371,19 +421,29 @@ interface Store extends PersistedState {
   ready: boolean;
   /** Angemeldetes Konto mit Sitzungstoken; null = anonym. Gespeichert über lib/session.ts. */
   auth: Session | null;
-  /** Alle Tagebucheinträge, nach Tag und Uhrzeit sortiert. */
-  diary: DiaryEntry[];
+  /** Alle Mahlzeiten im Tagebuch (ohne Wasser, lib/water.ts), nach Tag und Uhrzeit sortiert. */
+  diary: MealEntry[];
   /** Tagebuch samt Löschmarken (für den Export). */
   diaryState: DiaryState;
   /** Übernimmt eine Sicherung (JSON) ins Tagebuch, ohne Doppeltes. */
   importDiary: (text: string) => Omit<Extract<ImportResult, { ok: true }>, "state"> | Extract<ImportResult, { ok: false }>;
   /** Zeitraum der Ernährungshistorie wählen; das Gerät merkt ihn sich. */
   setHistoryRange: (range: HistoryRange) => void;
+  /** „Nein, danke“ beim Vorschlag fürs Kalorienziel (lib/profile.ts); null = nicht abgelehnt. Nur auf diesem Gerät. */
+  kcalDismissal: KcalDismissal | null;
+  setKcalDismissal: (value: KcalDismissal | null) => void;
+  /** Erinnerungen ein- und ausschalten bzw. Uhrzeiten ändern (lib/reminders.ts). Nur auf diesem Gerät. */
+  setReminders: (reminders: ReminderSettings) => void;
   diarySync: DiarySyncStatus;
   /** Was für den angemeldeten Besitzer (Konto bzw. Gerät) bei der Sicherung gilt (lib/diaryBackup.ts). */
   backupStatus: DiaryBackupStatus;
   /** Die Frage nach der Sicherung auf „Heute“ zeigen (nach dem ersten Eintrag, mit Server, bis zur Antwort). */
   askDiaryBackup: boolean;
+  /**
+   * Die Frage kommt wieder, weil sich der Text geändert hat (lib/diaryBackup.ts, diaryBackupRenewal): Dieser Besitzer
+   * hatte einer älteren Fassung zugestimmt – bis zur Antwort pausiert die Sicherung.
+   */
+  backupRenewal: boolean;
   /**
    * Antwort auf die Frage: „Ja, sichern“ weist die Einwilligung auf dem Server nach (PUT /api/consents/diary), dann
    * beginnt die Sicherung; „Nein“ merkt sich die Antwort und löscht eine Sicherung, die es schon geben kann (bisher
@@ -421,6 +481,13 @@ interface Store extends PersistedState {
   photoQuota: PhotoQuotaNotice | null;
   /** Jetzt mit dem Server abgleichen – Tagebuch und alle Daten des Kontos (z. B. beim Öffnen des Profils). */
   refreshSync: () => void;
+  /**
+   * Die Daten des Kontos jetzt abgleichen und warten, bis es fertig ist (V5.8 Teil 4: vor dem Anlegen eines Haushalts,
+   * dem Beitreten und dem Gehen, damit keine Änderung an Plan, Vorrat oder „Zusätzlich“ auf dem Gerät hängen bleibt).
+   * Läuft schon ein Abgleich, erst auf ihn warten. Ohne Server bzw. ohne Abgleich für dieses Konto nichts zu tun.
+   * Scheitert er, kommt sein Fehler zurück (etwa ohne Verbindung).
+   */
+  syncNow: () => Promise<void>;
   storageIssues: StorageIssues;
   catalog: typeof baseCatalog;
   /**
@@ -438,8 +505,22 @@ interface Store extends PersistedState {
   recipes: Map<string, Recipe>;
   /** Rezepte, die der Server zusätzlich zum Katalog kennen muss. */
   userRecipes: Recipe[];
-  addDiaryEntry: (entry: Omit<DiaryEntry, "id" | "date" | "time">) => void;
+  addDiaryEntry: (entry: Omit<MealEntry, "id" | "date" | "time">) => void;
   removeDiaryEntry: (id: string) => void;
+  /**
+   * Ein Glas Wasser für heute mit so vielen ml (Karte auf „Heute“, V5.5 Teil 2): ein Eintrag im Tagebuch wie jede
+   * Mahlzeit, gesichert und abgeglichen mit dem Tagebuch (lib/water.ts). Eine Menge außerhalb von 50 bis 2000 ml zählt nicht.
+   */
+  drinkWater: (ml: number) => void;
+  /** „Rückgängig“: nimmt das zuletzt eingetragene Glas von heute zurück, auch eines von einem anderen Gerät. */
+  undoWater: () => void;
+  /**
+   * Gewicht eines Tages eintragen oder ändern (Karte „Gewicht“ im Profil, V5.6 Teil 2): je Tag ein Wert, ein neuer ersetzt
+   * ihn (lib/diary.ts, setWeight); gespeichert in kg, außerhalb von 20 bis 400 kg ändert sich nichts.
+   */
+  saveWeight: (date: string, kg: number) => void;
+  /** Gewicht eines Tages löschen – mit Löschmarke, damit es beim Abgleich nicht zurückkommt. */
+  deleteWeight: (date: string) => void;
   addPantryItems: (items: PantryItem[]) => void;
   /** Setzt die Gesamtmenge einer Zutat im Vorrat (0 = entfernen). */
   setPantryAmount: (ingredientId: string, amount: number) => void;
@@ -592,8 +673,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // die Sicherung auf dem Server gelöscht wird, `idle` wird fertig, wenn der laufende Abgleich fertig ist.
   const sync = useRef({ running: false, pulled: false, latest: emptyDiary(), paused: false, idle: Promise.resolve() });
   // Abgleich von Einstellungen, Plan und Vorrat: läuft gerade, schon einmal geholt (für dieses Konto), neuester Zustand;
-  // `paused` und `idle` wie beim Tagebuch – für „Abgleich ausschalten“ (lib/syncConsent.ts).
-  const dataRef = useRef({ running: false, pulled: false, owner: "", latest: state, paused: false, idle: Promise.resolve() });
+  // `paused` und `idle` wie beim Tagebuch – für „Abgleich ausschalten“ (lib/syncConsent.ts). `asks` zählt, wie oft neu
+  // gefragt werden sollte (`pulled` auf false): Ein Abgleich, der vorher begann, gilt danach nicht als „geholt“ – etwa
+  // einer, der vor dem Beitreten in einen Haushalt begann (V5.8 Teil 4a).
+  const dataRef = useRef({ running: false, pulled: false, asks: 0, owner: "", latest: state, paused: false, idle: Promise.resolve() });
   // Gerade abgehakte Mahlzeiten (Plan-Start und Mahlzeit), damit ein schneller Doppeltipp nicht zweimal einträgt.
   const marked = useRef(new Set<string>());
 
@@ -732,6 +815,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
    */
   const refreshSync = useCallback(() => {
     sync.current.pulled = false;
+    dataRef.current.asks++;
     dataRef.current.pulled = false;
     // Vielleicht ist der Server inzwischen aktualisiert: auch die Arten wieder anbieten, die er nicht kannte.
     setServerLacks((lacks) => (lacks.length > 0 ? [] : lacks));
@@ -753,7 +837,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Einwilligung für diesen Besitzer – Konto bzw. Gerät (lib/diaryBackup.ts).
   const deviceId = knownDeviceId(serverSetting, state.deviceId);
   const owner = session ? `user:${session.user.id}` : `device:${deviceId}`;
-  const pendingCount = diary.pending.length;
+  // Nur, was der Server annimmt, stößt einen Abgleich an: Wasser bei einem älteren Server wartet, ohne dass der
+  // Abgleich immer wieder anfängt (lib/diary.ts).
+  const uploads = useMemo(() => pendingUploads(diary), [diary]);
+  const pendingCount = uploads.send.length;
+  const meals = useMemo(() => diary.entries.filter(isMeal), [diary.entries]);
   const syncedOwner = diary.sync?.owner;
   const backupStatus = diaryBackupStatus(state.diaryBackup, owner);
   const backupOn = backupStatus === "on";
@@ -833,62 +921,81 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     dataRef.current.latest = state;
   }, [state]);
+  /**
+   * Ein Abgleich mit dem Stand von jetzt. Läuft schon einer oder wird der Abgleich gerade ausgeschaltet, beginnt keiner
+   * („skipped“). „offline“: ohne Verbindung bzw. Fehler des Servers – später noch einmal; „stopped“: keine Einwilligung
+   * (mehr) bzw. Sitzung abgelaufen – kein neuer Versuch. Bei beiden der Fehler dazu.
+   */
+  const runDataSync = useCallback(async (): Promise<{ result: "done" | "skipped" } | { result: "offline" | "stopped"; error: unknown }> => {
+    const d = dataRef.current;
+    // Gerade wird der Abgleich ausgeschaltet und auf dem Server gelöscht: keinen beginnen, der wieder etwas anlegt.
+    if (d.paused || d.running) return { result: "skipped" };
+    d.running = true;
+    const asks = d.asks;
+    let finished = () => {};
+    d.idle = new Promise<void>((resolve) => (finished = resolve));
+    setDataSyncState("syncing");
+    try {
+      const { apply, unknown, photoQuota, imagesSent } = await syncData(d.latest, owner, api.dataSync, { skip: serverLacks });
+      // Wurde währenddessen neu gefragt (etwa nach dem Beitreten in einen Haushalt), gleich noch einmal.
+      if (d.asks === asks) d.pulled = true;
+      // Ohne update: Was vom Server kommt, muss nicht wieder hoch. Ersetzt es den Plan, bleiben dessen vergangene
+      // Tage im Verlauf (lib/planHistory.ts) – die gehen dann auch ins Konto.
+      const now = Date.now();
+      const settle = (current: PersistedState) => withPastDaysKept(current, apply(current), today(), now);
+      // Schon jetzt für einen gleich folgenden Abgleich (syncNow) – er begänne sonst mit dem Stand von vorher; nach dem
+      // Zeichnen gilt wieder der Zustand der App.
+      d.latest = settle(d.latest);
+      setState(settle);
+      setServerLacks((lacks) => (sameKinds(lacks, unknown) ? lacks : unknown));
+      // Fotos ohne Platz im Konto bleiben auf dem Gerät – dazu der Hinweis auf „Heute“ und im Profil.
+      setPhotoQuotaNotice((notice) => nextPhotoQuotaNotice(notice, owner, { photoQuota, imagesSent }));
+      setDataSyncState("idle");
+      // Während des Abgleichs Geändertes gleich hinterherschicken.
+      setDataSyncRequest((n) => n + 1);
+      return { result: "done" };
+    } catch (e) {
+      const refused = consentRequired(e);
+      if (refused) {
+        // Der Server kennt für dieses Konto keine Einwilligung (mehr) – V0.2 Teil 3c: Nach einem Widerruf, etwa auf
+        // einem anderen Gerät, bleibt der Abgleich auch hier aus, und die Marken gelten nicht mehr (der Server hat
+        // alles gelöscht); sonst (z. B. weil ein älterer Server das Ja nicht speichern konnte) fragt die App neu
+        // (lib/syncConsent.ts). Kein neuer Versuch – ohne Ja beginnt kein Abgleich.
+        setState((st) => {
+          const syncConsent = afterSyncConsentRequired(st.syncConsent, owner, refused.consent);
+          const dataSync = refused.consent?.action === "withdrawn" ? forgetSyncMarks(st.dataSync, owner) : st.dataSync;
+          return syncConsent === st.syncConsent && dataSync === st.dataSync ? st : { ...st, syncConsent, dataSync };
+        });
+        setDataSyncState("idle");
+        return { result: "stopped", error: e };
+      }
+      setDataSyncState("offline");
+      if (e instanceof ApiError && e.code.startsWith("auth_")) {
+        // Sitzung abgelaufen: abmelden; Plan, Vorrat und Einstellungen bleiben auf dem Gerät.
+        setAuthToken(null);
+        setSession(null);
+        return { result: "stopped", error: e };
+      }
+      return { result: "offline", error: e };
+    } finally {
+      d.running = false;
+      finished();
+    }
+  }, [owner, serverLacks]);
   useEffect(() => {
     if (!ready || !server.url || !syncOn) return;
     const d = dataRef.current;
     if (d.owner !== owner) {
       d.owner = owner;
+      d.asks++;
       d.pulled = false;
     }
     if (d.running || (d.pulled && dataPending === 0 && dataSyncedFor)) return;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(
       async () => {
-        // Gerade wird der Abgleich ausgeschaltet und auf dem Server gelöscht: keinen beginnen, der wieder etwas anlegt.
-        if (d.paused) return;
-        d.running = true;
-        let finished = () => {};
-        d.idle = new Promise<void>((resolve) => (finished = resolve));
-        setDataSyncState("syncing");
-        try {
-          const { apply, unknown, photoQuota, imagesSent } = await syncData(d.latest, owner, api.dataSync, { skip: serverLacks });
-          d.pulled = true;
-          // Ohne update: Was vom Server kommt, muss nicht wieder hoch. Ersetzt es den Plan, bleiben dessen vergangene
-          // Tage im Verlauf (lib/planHistory.ts) – die gehen dann auch ins Konto.
-          setState((current) => withPastDaysKept(current, apply(current), today()));
-          setServerLacks((lacks) => (sameKinds(lacks, unknown) ? lacks : unknown));
-          // Fotos ohne Platz im Konto bleiben auf dem Gerät – dazu der Hinweis auf „Heute“ und im Profil.
-          setPhotoQuotaNotice((notice) => nextPhotoQuotaNotice(notice, owner, { photoQuota, imagesSent }));
-          setDataSyncState("idle");
-          // Während des Abgleichs Geändertes gleich hinterherschicken.
-          setDataSyncRequest((n) => n + 1);
-        } catch (e) {
-          const refused = consentRequired(e);
-          if (refused) {
-            // Der Server kennt für dieses Konto keine Einwilligung (mehr) – V0.2 Teil 3c: Nach einem Widerruf, etwa auf
-            // einem anderen Gerät, bleibt der Abgleich auch hier aus, und die Marken gelten nicht mehr (der Server hat
-            // alles gelöscht); sonst (z. B. weil ein älterer Server das Ja nicht speichern konnte) fragt die App neu
-            // (lib/syncConsent.ts). Kein neuer Versuch – ohne Ja beginnt kein Abgleich.
-            setState((st) => {
-              const syncConsent = afterSyncConsentRequired(st.syncConsent, owner, refused.consent);
-              const dataSync = refused.consent?.action === "withdrawn" ? forgetSyncMarks(st.dataSync, owner) : st.dataSync;
-              return syncConsent === st.syncConsent && dataSync === st.dataSync ? st : { ...st, syncConsent, dataSync };
-            });
-            setDataSyncState("idle");
-            return;
-          }
-          if (e instanceof ApiError && e.code.startsWith("auth_")) {
-            // Sitzung abgelaufen: abmelden; Plan, Vorrat und Einstellungen bleiben auf dem Gerät.
-            setAuthToken(null);
-            setSession(null);
-          } else {
-            retry = setTimeout(() => setDataSyncRequest((n) => n + 1), 60_000);
-          }
-          setDataSyncState("offline");
-        } finally {
-          d.running = false;
-          finished();
-        }
+        // Ohne Verbindung in einer Minute noch einmal.
+        if ((await runDataSync()).result === "offline") retry = setTimeout(() => setDataSyncRequest((n) => n + 1), 60_000);
       },
       dataPending > 0 ? 1500 : 0,
     );
@@ -896,7 +1003,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       if (retry) clearTimeout(retry);
     };
-  }, [ready, owner, syncOn, dataPending, dataSyncedFor, dataSyncRequest, server.url, serverLacks]);
+  }, [ready, owner, syncOn, dataPending, dataSyncedFor, dataSyncRequest, server.url, serverLacks, runDataSync]);
 
   /**
    * Einwilligungen beim Server nachfragen (lib/diaryBackup.ts): Mit Konto gilt die des Kontos – auch eine Zustimmung
@@ -1037,7 +1144,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // Katalog mit den Änderungen der Admins; ausgeblendete Rezepte fallen weg.
     const catalog = { ingredients: baseCatalog.ingredients, recipes: applyOverrides(baseCatalog.recipes, state.catalogOverrides) };
     const ingredients = new Map(catalog.ingredients.map((i) => [i.id, i]));
-    const userRecipes = [...state.myRecipes, ...state.savedRecipes, ...state.planRecipes];
+    // Jedes Rezept einmal – das eigene vor einer Kopie im Plan (V5.8 Teil 4b).
+    const userRecipes = userRecipeList(state);
     const recipes = new Map<string, Recipe>();
     for (const recipe of [...catalog.recipes, ...userRecipes]) {
       recipes.set(recipe.id, withStoredTexts(recipe, state.translations[recipe.id], state.textOverrides[recipe.id]));
@@ -1134,13 +1242,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ingredients,
       recipes,
       userRecipes,
-      diary: diary.entries,
+      diary: meals,
       diaryState: diary,
       addDiaryEntry: (entry) => {
         const added = { ...entry, id: newId(), date: today(), time: nowTime() };
         setDiary((d) => addEntry(d, added));
       },
       removeDiaryEntry: (id) => setDiary((d) => removeEntry(d, id)),
+      drinkWater: (ml) => {
+        const id = newId();
+        const date = today();
+        const time = nowTime();
+        setDiary((d) => addGlass(d, id, date, time, ml));
+      },
+      // Am aktuellen Stand rechnen: Bei schnellen Tipps nimmt jeder ein anderes Glas zurück.
+      undoWater: () => setDiary((d) => undoGlass(d, today())),
+      saveWeight: (date, kg) => {
+        const id = newId();
+        const time = nowTime();
+        setDiary((d) => setWeight(d, id, date, time, kg));
+      },
+      deleteWeight: (date) => setDiary((d) => removeWeight(d, date)),
       importDiary: (text) => {
         const result = importDiaryJson(diary, text);
         if (!result.ok) return result;
@@ -1153,6 +1275,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       // Ohne update: Die Wahl gilt nur auf diesem Gerät und geht nicht in den Abgleich (lib/dataSync.ts).
       setHistoryRange: (historyRange) => setState((s) => (s.historyRange === historyRange ? s : { ...s, historyRange })),
+      // Ebenso ohne update: Das „Nein, danke“ enthält das Gewicht zurzeit aus dem Tagebuch und bleibt auf dem Gerät.
+      kcalDismissal: state.kcalDismissal,
+      setKcalDismissal: (kcalDismissal) => setState((s) => (s.kcalDismissal === kcalDismissal ? s : { ...s, kcalDismissal })),
+      // Ebenso ohne update: Erinnerungen gelten je Gerät (lib/reminders.ts).
+      setReminders: (reminders) => setState((s) => (s.reminders === reminders ? s : { ...s, reminders })),
       // Ohne update: Die Antwort gilt nur für diesen Besitzer auf diesem Gerät und geht nicht in den Abgleich
       // (lib/dataSync.ts); mit Konto kommt die des Kontos über GET /api/consents.
       backupStatus,
@@ -1163,6 +1290,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         signedIn: session !== null,
         claimed: session !== null && state.claimedFor === session.user.id,
       }),
+      backupRenewal: diaryBackupRenewal(state.diaryBackup, owner),
       answerDiaryBackup: async (yes) => {
         const who = owner;
         consentEpoch.current++;
@@ -1202,6 +1330,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             return e instanceof ApiError && e.code === "network" ? "offline" : "failed";
           }
           setState((st) => ({ ...st, syncConsent: answerSyncConsent(true, who) }));
+          dataRef.current.asks++;
           dataRef.current.pulled = false;
           setDataSyncRequest((n) => n + 1);
           return "done";
@@ -1222,10 +1351,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 ? "syncing"
                 : syncState === "offline"
                   ? "offline"
-                  : diary.pending.length > 0 || diary.sync?.owner !== owner
+                  : pendingCount > 0 || diary.sync?.owner !== owner
                     ? "waiting"
                     : "synced",
-        pending: diary.pending.length,
+        pending: pendingCount,
+        // Erst nach der Antwort des Servers für diesen Besitzer bekannt (lib/diary.ts) – vorher kein Hinweis im Profil.
+        // Nur Wasser (Hinweis für einen älteren Server); ein wartendes Gewicht (ohne Konto bzw. Fassung 2) zählt hier nicht.
+        waitingForServer: heldBackByServer(diary, owner, "wasser"),
+        weightWaiting: heldBackByServer(diary, owner, "gewicht"),
         at: diary.sync?.at ?? null,
       },
       dataSyncStatus: {
@@ -1250,6 +1383,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       photoQuota: syncOn && photoQuotaNotice?.owner === owner ? photoQuotaNotice : null,
       refreshSync,
+      syncNow: async () => {
+        if (!hasServer() || !syncOn) return;
+        const d = dataRef.current;
+        // Ein laufender Abgleich kannte die letzten Änderungen vielleicht noch nicht: erst auf ihn warten.
+        while (d.running) await d.idle;
+        const outcome = await runDataSync();
+        if (outcome.result === "offline" || outcome.result === "stopped") {
+          // Ohne Verbindung versucht es der gewohnte Abgleich gleich wieder.
+          if (outcome.result === "offline") setDataSyncRequest((n) => n + 1);
+          throw outcome.error;
+        }
+      },
       storageIssues,
       addPantryItems: (items) => update((s) => ({ ...s, pantry: addToPantry(s.pantry, items) })),
       setPantryAmount: (ingredientId, amount) =>
@@ -1520,6 +1665,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         AsyncStorage.setItem(SERVER_KEY, JSON.stringify(next.setting)).catch(() => {});
         // Mit dem neuen Server gleich abgleichen (Tagebuch auch ohne Konto) und dessen Bewertungen holen.
         sync.current.pulled = false;
+        dataRef.current.asks++;
         dataRef.current.pulled = false;
         setServerLacks([]);
         setPhotoQuotaNotice(null);
@@ -1527,7 +1673,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setDataSyncRequest((n) => n + 1);
       },
     };
-  }, [state, session, diary, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, photoQuotaNotice, syncOn, owner, deviceId, backupStatus, syncStatus, aiStatus, directory, signedIn, claimed, consentsFor, refreshSync, refreshConsents, update, deviceClaim, serverSetting, server]);
+  }, [state, session, diary, meals, pendingCount, ready, pendingPlan, topPhotos, storageIssues, syncState, dataSyncState, serverLacks, photoQuotaNotice, syncOn, owner, deviceId, backupStatus, syncStatus, aiStatus, directory, signedIn, claimed, consentsFor, refreshSync, runDataSync, refreshConsents, update, deviceClaim, serverSetting, server]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

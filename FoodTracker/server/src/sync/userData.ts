@@ -12,10 +12,12 @@ import { SyncStore, type SyncKind, type SyncRecord, type SyncResult } from "../s
 //
 // Arten und ihre Einträge – je Eintrag gewinnt die neuere Fassung, bei gleichem Zeitpunkt die des Servers:
 //  - „settings“: ein Eintrag „settings“ mit Profil, Fragebogen, Sprache und Region (Einstellungen der App).
-//  - „plan“: „plan“ mit dem Monatsplan und seinen KI-Rezepten; dazu je Häkchen ein kleiner Eintrag, dessen ID den Plan
-//    (Startdatum) nennt: „e:<Start>:<Tag>:<Mahlzeit>“ gegessen, „c:<Start>:<Woche>:<Zutat>“ abgehakt und
-//    „b:<Start>:<Woche>:<Zutat>“ in den Vorrat gebucht. So geht kein Häkchen verloren, wenn zwei Geräte gleichzeitig
-//    abhaken. Häkchen eines anderen Plans als des aktuellen löscht der Server (sie gehören zu einem abgelösten Plan).
+//  - „plan“: „plan“ mit dem Monatsplan und den Rezepten darin, die nicht im Katalog stehen – KI-Rezepte und (seit V5.8
+//    Teil 4b) eigene bzw. importierte ohne Foto, damit jedes Gerät des Haushalts jedes Gericht öffnen kann; dazu je
+//    Häkchen ein kleiner Eintrag, dessen ID den Plan (Startdatum) nennt: „e:<Start>:<Tag>:<Mahlzeit>“ gegessen,
+//    „c:<Start>:<Woche>:<Zutat>“ abgehakt und „b:<Start>:<Woche>:<Zutat>“ in den Vorrat gebucht. So geht kein Häkchen
+//    verloren, wenn zwei Geräte gleichzeitig abhaken. Häkchen eines anderen Plans als des aktuellen löscht der Server
+//    (sie gehören zu einem abgelösten Plan).
 //  - „pantry“: je Vorratsposten (Zutat und Einkaufstag, „<Zutat>@<JJJJ-MM-TT>“) die Menge.
 //  - „recipes“: je eigenem bzw. importiertem Rezept (ID des Rezepts) `{ recipe, sharedAs? }` – `sharedAs` ist die
 //    Community-ID, wenn es geteilt ist. Das Foto gehört nicht in die Datenbank: Eine data-URI legt der Server beim
@@ -36,7 +38,14 @@ import { SyncStore, type SyncKind, type SyncRecord, type SyncResult } from "../s
 //    addedAt }`: je Rezept die fehlende Menge, ob abgehakt und wann die Zeile dazukam. In den Vorrat gebucht bzw. mit „✕“
 //    von der Liste genommen: Löschmarke.
 // Der Server prüft nur die Form (IDs, Größe, ein paar Pflichtfelder), nicht den ganzen Inhalt: Die Daten sieht nur das
-// Konto selbst, und eine neuere App mit zusätzlichen Feldern soll mit einem älteren Server weiter abgleichen können.
+// Konto selbst (bzw. sein Haushalt), und eine neuere App mit zusätzlichen Feldern soll mit einem älteren Server weiter
+// abgleichen können.
+//
+// Haushalt teilen (Backlog V5.8 Teil 2): Für Mitglieder eines Haushalts liegen „plan“ (mit den Häkchen der
+// Einkaufsliste), „pantry“ und „extras“ beim Haushalt („household:<ID>“, SHARED_KINDS), alle übrigen Arten beim Konto –
+// auch der Verlauf vergangener Plan-Tage, den jedes Gerät wie bisher selbst einträgt. Wem eine Art gehört, bestimmt
+// allein der Server (die Mitgliedschaft in household/store.ts); die Antwort nennt es (`owners`), damit die App einen
+// Wechsel merkt. Was beim Anlegen, Beitreten und Gehen mit den Daten geschieht: sync/household.ts.
 
 /** Zeitpunkt in einheitlicher ISO-Form (mit Millisekunden und „Z“), damit Server und App gleich vergleichen. */
 export const IsoTime = z
@@ -58,6 +67,14 @@ const isPublic = (data: unknown) => (data as { public?: unknown } | null)?.publi
 /** Bild eines privaten eigenen Fotos der Galerie (öffentliche zeigen auf die Galerie). */
 const privatePhotoUri = (data: unknown): unknown => (isPublic(data) ? undefined : (data as { uri?: unknown } | null)?.uri);
 export type UserDataKindName = (typeof USER_DATA_KINDS)[number];
+
+/** Was Mitglieder eines Haushalts teilen: Plan mit Einkaufsliste, Vorrat und die Zeilen „Zusätzlich“ (V5.8 Teil 2). */
+export const SHARED_KINDS = ["plan", "pantry", "extras"] as const satisfies readonly UserDataKindName[];
+export type SharedKindName = (typeof SHARED_KINDS)[number];
+const isShared = (name: UserDataKindName): name is SharedKindName => (SHARED_KINDS as readonly string[]).includes(name);
+
+/** Besitzer der geteilten Arten eines Haushalts in sync_records. */
+export const householdOwner = (householdId: string) => `household:${householdId}`;
 
 interface UserDataKind extends SyncKind {
   /** Ist das eine zulässige Eintrags-ID dieser Art? */
@@ -92,12 +109,15 @@ export const MAX_RECIPE_JSON = 100_000;
  */
 export const MAX_IMAGE_URI = 2_000_000;
 
+/** Höchstens so viele Rezepte im Eintrag „plan“ (in der App lib/dataSync.ts, ein Test vergleicht beide). */
+export const MAX_PLAN_RECIPES = 300;
+
 const Settings = z.record(z.string(), z.unknown());
 const Plan = z
   .object({
     plan: z.object({ startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), weeks: z.array(z.object({}).passthrough()).min(1).max(8) }).passthrough(),
-    /** Rezepte, die nur in diesem Plan vorkommen (KI-Vorschläge). */
-    recipes: z.array(z.object({ id: z.string().min(1).max(100) }).passthrough()).max(300),
+    /** Rezepte des Plans, die nicht im Katalog stehen: KI-Vorschläge, eigene und importierte (V5.8 Teil 4b, ohne Foto). */
+    recipes: z.array(z.object({ id: z.string().min(1).max(100) }).passthrough()).max(MAX_PLAN_RECIPES),
   })
   .passthrough();
 const Mark = z.object({}).passthrough();
@@ -290,7 +310,12 @@ const changeFor = (kind: UserDataKind) =>
     return { id: c.id, updatedAt: c.updatedAt, data: parsed.data };
   });
 
-const kindBody = (kind: UserDataKind) => z.object({ since: Rev, changes: z.array(changeFor(kind)).max(5000).default([]) });
+/**
+ * Je Art: ab welcher Revision die App alles kennt, was sie geändert hat und – ab V5.8 Teil 4 – zu welchem Besitzer beides
+ * gehört (`owner`, wie ihn die letzte Antwort nannte; fehlt, wenn die App die Art von vorn abgleicht).
+ */
+const kindBody = (kind: UserDataKind) =>
+  z.object({ since: Rev, changes: z.array(changeFor(kind)).max(5000).default([]), owner: z.string().min(1).max(120).optional() });
 
 /**
  * Kennung der Datenbank, mit der die App zuletzt abgeglichen hat (storage/identity.ts) – beim Tagebuch und hier. Ältere
@@ -306,6 +331,12 @@ export const DatabaseIdField = z.string().min(1).max(100).optional();
  */
 export const UserDataSyncBody = z.object({
   database: DatabaseIdField,
+  /**
+   * Die App kennt Haushalte (ab V5.8 Teil 4): Sie merkt sich je Art den Besitzer und schickt ihn mit. Ohne gleicht der
+   * Server bei Mitgliedern „plan“, „pantry“ und „extras“ nicht ab (sie fehlen in der Antwort und warten auf dem Gerät) –
+   * eine ältere App brächte sonst die Revisionen von Konto und Haushalt durcheinander.
+   */
+  households: z.boolean().optional(),
   // Ohne `.strict()`: Unbekannte Schlüssel fallen beim Prüfen weg.
   kinds: z.object({
     settings: kindBody(USER_DATA.settings).optional(),
@@ -324,6 +355,13 @@ export type UserDataSyncRequest = z.infer<typeof UserDataSyncBody>;
 export interface UserDataSyncResponse {
   /** „user:<Konto-ID>“ */
   owner: string;
+  /**
+   * Nur für Mitglieder eines Haushalts: die Arten in `kinds`, die beim Haushalt liegen, mit ihrem Besitzer
+   * („household:<ID>“); alle übrigen gehören `owner`. Nannte die App für eine Art einen anderen Besitzer, hat der Server
+   * davon nichts übernommen und schickt den Stand des jetzigen Besitzers von vorn (ab Revision 0) – die App ersetzt dann
+   * ihren Stand dieser Art (V5.8 Teil 4).
+   */
+  owners?: Partial<Record<UserDataKindName, string>>;
   /** Kennung der Datenbank – die App merkt sie sich mit den Revisionen. */
   database: string;
   /**
@@ -518,13 +556,15 @@ function bringsImages(request: UserDataSyncRequest): boolean {
 }
 
 /**
- * Gleicht jede genannte Art ab (je Art eine Transaktion, siehe SyncStore.sync). Wirft SyncFullError, wenn das Konto bei
- * einer Art zu viele Einträge hätte – die Arten davor sind dann schon gespeichert; die App schickt beim nächsten Mal
+ * Gleicht jede genannte Art ab (je Art eine Transaktion, siehe SyncStore.sync). Wirft SyncFullError, wenn der Besitzer
+ * bei einer Art zu viele Einträge hätte – die Arten davor sind dann schon gespeichert; die App schickt beim nächsten Mal
  * alles noch einmal, das schadet nicht. `images`: Bildspeicher für die Fotos eigener Rezepte und eigene Fotos der
  * Galerie; `gallery`: findet öffentliche Fotos in der Galerie (FeedbackStore.galleryPhotos); `quota`: Speicherplatz für
  * Fotos je Konto – was nicht mehr passt, steht ohne Foto im Konto (`photoQuota` in der Antwort). Nennt die App eine
  * andere Kennung der Datenbank (`request.database`), übernimmt der Server nichts und antwortet mit `reset` – sonst
  * landeten etwa Pfade zu Fotos, die diese Datenbank nicht kennt, ohne Foto im Konto, bevor die App von vorn abgleicht.
+ * `household`: der Haushalt des Kontos („household:<ID>“, householdOwner) – dort liegen dann die SHARED_KINDS. Ihn
+ * bestimmt der Aufrufer aus der Mitgliedschaft, nie aus der Anfrage.
  */
 export async function syncUserData(
   store: SyncStore,
@@ -533,31 +573,50 @@ export async function syncUserData(
   images: ImageStore,
   gallery?: GalleryLookup,
   quota?: PhotoQuota,
+  household: string | null = null,
 ): Promise<UserDataSyncResponse> {
   const database = await store.databaseId();
   const reset: UserDataSyncResponse = { owner, database, reset: true, kinds: {} };
   if (request.database !== undefined && request.database !== database) return reset;
-  // Kennt die App bei einer Art eine Revision von vor dem Löschen (Widerruf, removeSyncedData) oder eine, die der Server
-  // nicht hat: ebenfalls nichts übernehmen, alle Arten von vorn (storage/sync.ts, stale). Ältere Apps ohne Kennung der
-  // Datenbank kennen reset nicht – für sie wie bisher.
+  // Je Art, bei wem sie liegt (`target`) und ob die App vom selben Besitzer ausgeht.
+  const plans = USER_DATA_KINDS.flatMap((name) => {
+    const body = request.kinds[name];
+    if (!body) return [];
+    const shared = household !== null && isShared(name);
+    // Eine ältere App kennt keine Haushalte: diese Arten nicht abgleichen, sie warten auf dem Gerät.
+    if (shared && request.households !== true) return [];
+    const target = shared ? household : owner;
+    // Gehören `since` und Änderungen zu einem anderen Besitzer (gerade beigetreten, gegangen, entfernt, ein anderes
+    // Konto auf dem Gerät): nichts davon übernehmen und den Stand von `target` von vorn schicken. Eine Revision ohne
+    // Besitzer stammt von vor den Haushalten und gehört zum Konto.
+    const declared = body.owner ?? (body.since > 0 ? owner : undefined);
+    const moved = declared !== undefined && declared !== target;
+    return [{ name, target, moved, since: moved ? 0 : body.since, changes: moved ? [] : body.changes }];
+  });
+  // Kennt die App bei einer Art eine Revision von vor dem Löschen (Widerruf, removeSyncedData, Kopie beim Gehen) oder eine,
+  // die der Server nicht hat: ebenfalls nichts übernehmen, alle Arten von vorn (storage/sync.ts, stale) – je Besitzer
+  // geprüft. Ältere Apps ohne Kennung der Datenbank kennen reset nicht – für sie wie bisher.
   if (request.database !== undefined) {
-    const since = Object.fromEntries(USER_DATA_KINDS.flatMap((name) => (request.kinds[name] ? [[name, request.kinds[name].since]] : [])));
-    if (await store.stale(owner, since)) return reset;
+    for (const target of new Set(plans.map((p) => p.target))) {
+      const since = Object.fromEntries(plans.filter((p) => p.target === target && !p.moved).map((p) => [p.name, p.since]));
+      if (await store.stale(target, since)) return reset;
+    }
   }
   // Platz für Fotos vor den Transaktionen rechnen (darin fragt der Server die Datenbank nur über deren `tx`).
   const space = quota && bringsImages(request) ? await quota.space(owner) : undefined;
   const kinds: UserDataSyncResponse["kinds"] = {};
-  for (const name of USER_DATA_KINDS) {
-    const body = request.kinds[name];
-    if (!body) continue;
-    if (name === "recipes") kinds[name] = await syncRecipes(store, images, owner, body.since, body.changes, space);
-    else if (name === "photos") kinds[name] = await syncPhotos(store, images, gallery, owner, body.since, body.changes, space);
-    else kinds[name] = await store.sync(USER_DATA[name], owner, body.since, body.changes);
+  const owners: NonNullable<UserDataSyncResponse["owners"]> = {};
+  for (const { name, target, since, changes } of plans) {
+    if (name === "recipes") kinds[name] = await syncRecipes(store, images, target, since, changes, space);
+    else if (name === "photos") kinds[name] = await syncPhotos(store, images, gallery, target, since, changes, space);
+    else kinds[name] = await store.sync(USER_DATA[name], target, since, changes);
+    if (target !== owner) owners[name] = target;
   }
+  const response: UserDataSyncResponse = { owner, ...(Object.keys(owners).length > 0 ? { owners } : {}), database, kinds };
   if (space && space.refused > 0) {
-    return { owner, database, kinds, photoQuota: { refused: space.refused, usedBytes: space.usedBytes, limitBytes: space.limitBytes } };
+    return { ...response, photoQuota: { refused: space.refused, usedBytes: space.usedBytes, limitBytes: space.limitBytes } };
   }
-  return { owner, database, kinds };
+  return response;
 }
 
 /** Beim Löschen des Kontos: alle abgeglichenen Daten (auch das Tagebuch) samt den eigenen Dateien im Bildspeicher. */
@@ -586,18 +645,35 @@ async function syncedImageKeys(store: SyncStore, owner: string): Promise<string[
   ].filter((k): k is string => k !== null);
 }
 
+/** Plan mit Häkchen für den Datenexport – die Häkchen so, wie die App sie speichert; null ohne Plan. */
+function exportPlan(records: readonly SyncRecord[]) {
+  const current = records.find((r) => r.id === "plan")?.data as Record<string, unknown> | undefined;
+  // „c:2026-11-27:0:reis“ → „0:reis“ (Woche und Zutat).
+  const marks = (type: string) => records.filter((r) => r.id.startsWith(`${type}:`)).map((r) => r.id.slice(13));
+  return current ? { ...current, eaten: marks("e"), checked: marks("c"), booked: marks("b") } : null;
+}
+
+const exportPantry = (records: readonly SyncRecord[]) =>
+  records.map((r) => {
+    const [ingredientId, addedAt] = r.id.split("@");
+    return { ingredientId, addedAt, amount: (r.data as { amount: number }).amount };
+  });
+
+/** Zeilen „Zusätzlich“ in der Reihenfolge, in der sie dazukamen. */
+const exportExtras = (records: readonly SyncRecord[]) =>
+  records
+    .map((r) => ({ ingredientId: r.id, ...(r.data as ExtraData) }))
+    .sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.ingredientId.localeCompare(b.ingredientId));
+
 /**
  * Für „Meine Daten exportieren“: Einstellungen, Plan mit Häkchen, Vorrat, eigene Rezepte (Fotos als data-URI, damit
  * die Datei auch ohne Server vollständig ist), Favoriten, Rezepttexte, eigene Fotos der Galerie (private als
  * data-URI; öffentliche stehen mit dem Foto unter „photos“, `remoteId` ist dort die ID), den Verlauf vergangener
  * Plan-Tage (nach Datum) und die Zeilen „Zusätzlich“ der Einkaufsliste (in der Reihenfolge, in der sie dazukamen), wie
- * der Server sie zum Konto hat.
+ * der Server sie zum Konto hat. Was ein Haushalt teilt, steht in exportSharedData.
  */
 export async function exportUserData(store: SyncStore, owner: string, images: ImageStore) {
   const [settings, plan, pantry, recipes, favorites, texts, photos, history, extras] = await Promise.all(USER_DATA_KINDS.map((name) => store.records(USER_DATA[name], owner)));
-  const current = plan!.find((r) => r.id === "plan")?.data as Record<string, unknown> | undefined;
-  // „c:2026-11-27:0:reis“ → „0:reis“ (Woche und Zutat), wie die App die Häkchen speichert.
-  const marks = (type: string) => plan!.filter((r) => r.id.startsWith(`${type}:`)).map((r) => r.id.slice(13));
   const ownRecipes = [];
   for (const record of recipes!) {
     const data = record.data as OwnRecipeData;
@@ -624,11 +700,8 @@ export async function exportUserData(store: SyncStore, owner: string, images: Im
   };
   return {
     settings: settings!.find((r) => r.id === "settings")?.data ?? null,
-    plan: current ? { ...current, eaten: marks("e"), checked: marks("c"), booked: marks("b") } : null,
-    pantry: pantry!.map((r) => {
-      const [ingredientId, addedAt] = r.id.split("@");
-      return { ingredientId, addedAt, amount: (r.data as { amount: number }).amount };
-    }),
+    plan: exportPlan(plan!),
+    pantry: exportPantry(pantry!),
     recipes: ownRecipes,
     favorites: favorites!.map((r) => {
       const saved = (r.data as { recipe?: unknown }).recipe;
@@ -639,8 +712,15 @@ export async function exportUserData(store: SyncStore, owner: string, images: Im
     planHistory: history!
       .map((r) => ({ date: r.id, ...(r.data as Record<string, unknown>) }))
       .sort((a, b) => a.date.localeCompare(b.date)),
-    shoppingExtras: extras!
-      .map((r) => ({ ingredientId: r.id, ...(r.data as ExtraData) }))
-      .sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.ingredientId.localeCompare(b.ingredientId)),
+    shoppingExtras: exportExtras(extras!),
   };
+}
+
+/**
+ * Für „Meine Daten exportieren“ eines Mitglieds (V5.8 Teil 2): was der Haushalt teilt – Plan mit Häkchen, Vorrat und
+ * die Zeilen „Zusätzlich“ –, im selben Format wie exportUserData.
+ */
+export async function exportSharedData(store: SyncStore, owner: string) {
+  const [plan, pantry, extras] = await Promise.all(SHARED_KINDS.map((name) => store.records(USER_DATA[name], owner)));
+  return { plan: exportPlan(plan!), pantry: exportPantry(pantry!), shoppingExtras: exportExtras(extras!) };
 }

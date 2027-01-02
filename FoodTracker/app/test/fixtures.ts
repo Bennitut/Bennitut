@@ -73,6 +73,9 @@ export function settings(patch: Partial<Settings> = {}): Settings {
     planLeftovers: false,
     shops: [],
     shopId: "",
+    waterGlassMl: 250,
+    waterGoalMl: 2000,
+    weightUnit: "kg",
     ...patch,
   };
 }

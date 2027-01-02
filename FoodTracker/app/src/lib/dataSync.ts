@@ -24,6 +24,9 @@
 // - Die Zeilen „Zusätzlich“ der Einkaufsliste (lib/shoppingExtras.ts, V5.2 Teil 4b) gehen je Zutat hoch: was die Rezepte
 //   brauchen, ob abgehakt, wann dazugekommen. In den Vorrat gebucht oder mit „✕“ entfernt, wird die Zeile eine
 //   Löschmarke – so bucht ein anderes Gerät sie nicht noch einmal.
+// - Der Plan nimmt die Rezepte mit, die nicht im Katalog stehen (V5.8 Teil 4b): KI-Rezepte und eigene bzw. importierte,
+//   die er nutzt – ohne Foto –, damit jedes Gerät eines Haushalts jedes Gericht öffnen, kochen und einkaufen kann. Was
+//   davon ein eigenes Rezept dieses Kontos ist, gilt auf seinen Geräten immer aus den eigenen Rezepten, nie als Kopie.
 import { REGIONS, isUILanguage } from "../i18n";
 import { SyncResetError } from "./diary";
 import { leftoverFits } from "./leftovers";
@@ -35,9 +38,19 @@ import { readShoppingExtra, type ShoppingExtra } from "./shoppingExtras";
 import { readShops } from "./shopOrder";
 import { isThemePreference } from "./theme";
 import { MAX_MEAL_PEOPLE, MEAL_TYPES, type MealType, type MonthPlan, type MyPhoto, type Recipe, type RecipeText, type Settings } from "./types";
+import { readWaterAmount, readWaterGoal } from "./water";
+import { isWeightUnit } from "./weight";
 
 export const DATA_KINDS = ["settings", "plan", "pantry", "recipes", "favorites", "texts", "photos", "history", "extras"] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
+
+/**
+ * Was Mitglieder eines Haushalts teilen (Backlog V5.8): Plan mit Einkaufsliste, Vorrat und die Zeilen „Zusätzlich“. Der
+ * Server legt sie bei Mitgliedern beim Haushalt ab (server/src/sync/userData.ts, SHARED_KINDS – ein Test vergleicht beide),
+ * alles andere bleibt beim Konto.
+ */
+export const SHARED_KINDS = ["plan", "pantry", "extras"] as const satisfies readonly DataKind[];
+const isShared = (kind: DataKind) => (SHARED_KINDS as readonly DataKind[]).includes(kind);
 
 /** Was abgeglichen wird – ein Ausschnitt des Zustands der App (store.tsx). */
 export interface SyncedData {
@@ -78,6 +91,12 @@ export interface SyncMark {
    * keine. Fehlt sie (Marke aus der Zeit davor), gleicht die Art einmal von vorn ab.
    */
   db?: string | null;
+  /**
+   * Bei wem die Art auf dem Server liegt, wenn nicht beim Konto (`owner`): „household:<ID>“ – Plan, Vorrat und
+   * „Zusätzlich“ eines Mitglieds (V5.8 Teil 4). Die App schickt ihn beim nächsten Abgleich mit; nennt der Server dann
+   * einen anderen Besitzer, hat er von dieser Art nichts übernommen (siehe syncData).
+   */
+  holder?: string;
 }
 
 export interface KindSync {
@@ -102,12 +121,26 @@ export interface RemoteRecord {
 export interface DataSyncRequest {
   /** Kennung der Datenbank, zu der die Revisionen gehören – bei einer anderen übernimmt der Server nichts (`reset`). */
   database?: string;
-  kinds: Partial<Record<DataKind, { since: number; changes: RemoteRecord[] }>>;
+  /**
+   * Die App kennt Haushalte (V5.8 Teil 4). Ohne gleicht der Server bei Mitgliedern Plan, Vorrat und „Zusätzlich“ gar
+   * nicht ab; ältere Server übergehen die Angabe.
+   */
+  households?: boolean;
+  /**
+   * Je Art, ab welcher Revision die App alles kennt, was sie geändert hat und zu welchem Besitzer beides gehört (`owner`,
+   * wie ihn die letzte Antwort nannte – fehlt, wenn die Art von vorn abgleicht).
+   */
+  kinds: Partial<Record<DataKind, { since: number; changes: RemoteRecord[]; owner?: string }>>;
 }
 
 export interface DataSyncResponse {
   /** „user:<Konto-ID>“ */
   owner: string;
+  /**
+   * Nur für Mitglieder eines Haushalts: die Arten, die beim Haushalt liegen, mit ihrem Besitzer („household:<ID>“); alle
+   * übrigen gehören `owner`.
+   */
+  owners?: Partial<Record<DataKind, string>>;
   /** Kennung der Datenbank (ältere Server nennen keine). */
   database?: string;
   /** true: andere Datenbank als die geschickte – nichts übernommen, alle Arten von vorn abgleichen. */
@@ -157,6 +190,8 @@ export const MAX_JSON: Record<DataKind, number> = {
 };
 /** Höchstens so viele Rezepte je Zeile „Zusätzlich“ (wie im Server); eine Zeile mit mehr bleibt auf dem Gerät. */
 export const MAX_EXTRA_RECIPES = 200;
+/** Höchstens so viele Rezepte im Eintrag „plan“ (wie im Server). */
+export const MAX_PLAN_RECIPES = 300;
 /**
  * Foto eines eigenen Rezepts bzw. eigenes Foto der Galerie als data-URI höchstens so lang (wie im Server, rund 1,5 MB);
  * größere bleiben auf dem Gerät.
@@ -261,8 +296,72 @@ export function parseTextId(id: string): { field: (typeof TEXTS)[number][1]; lan
   return { field: match[1] === "t" ? "translations" : "textOverrides", language: match[2]!, recipeId: match[3]! };
 }
 
-/** Der Eintrag „plan“: Monatsplan und KI-Rezepte. */
-const planRecord = (data: SyncedData) => ({ plan: data.plan, recipes: data.planRecipes.map(shareableRecipe) });
+/**
+ * Eigene und importierte Rezepte, die der Plan nutzt (V5.8 Teil 4b), in der Reihenfolge ihres ersten Gerichts – dieselben
+ * Objekte wie im Zustand, damit trackChanges Unverändertes ohne JSON erkennt.
+ */
+function plannedOwnRecipes(data: SyncedData): Recipe[] {
+  if (!data.plan || data.myRecipes.length === 0) return [];
+  const mine = new Map(data.myRecipes.map((r) => [r.id, r]));
+  const ids = new Set(data.plan.weeks.flatMap((w) => w.meals.map((m) => m.recipeId)));
+  return [...ids].flatMap((id) => {
+    const recipe = mine.get(id);
+    return recipe ? [recipe] : [];
+  });
+}
+
+/** Länge des Eintrags „plan“ ohne eigene Rezepte als JSON – je Plan und Rezepten des Plans gemerkt (rund 50 KB). */
+const baseSizes = new WeakMap<MonthPlan, { recipes: readonly Recipe[]; size: number }>();
+/** Länge eines eigenen Rezepts ohne Foto als JSON (meist 1–5 KB), je Rezept gemerkt. */
+const ownSizes = new WeakMap<Recipe, number>();
+
+/** Eigenes Rezept, wie es im Plan mitfährt: ohne Foto – den Pfad im Bildspeicher bekommt nur das eigene Konto. */
+const withoutPhoto = (recipe: Recipe) => (recipe.media?.image ? withImage(recipe, undefined) : recipe);
+
+/**
+ * Der Eintrag „plan“: Monatsplan und die Rezepte darin, die nicht im Katalog stehen – die des Plans (KI-Vorschläge,
+ * Rezepte anderer im Haushalt) ohne Fotos vom Gerät, dazu die eigenen und importierten, die er nutzt, ganz ohne Foto
+ * (V5.8 Teil 4b). Ein eigenes Rezept ersetzt eine Kopie desselben Rezepts. Eigene fahren nur mit, wenn der Server sie
+ * auch als eigenes Rezept annähme und andere Geräte sie lesen können, und nur, solange der Eintrag unter den Grenzen des
+ * Servers bleibt (MAX_JSON.plan, MAX_PLAN_RECIPES) – sonst bliebe der ganze Plan auf dem Gerät.
+ */
+function planRecord(data: SyncedData) {
+  const recipes = data.planRecipes.map(shareableRecipe);
+  const own = plannedOwnRecipes(data);
+  if (own.length === 0) return { plan: data.plan, recipes };
+  const plan = data.plan!;
+  let base = baseSizes.get(plan);
+  if (base?.recipes !== data.planRecipes) {
+    base = { recipes: data.planRecipes, size: JSON.stringify({ plan, recipes }).length };
+    baseSizes.set(plan, base);
+  }
+  let room = MAX_JSON.plan - base.size;
+  let count = recipes.length;
+  const carried = new Map<string, Recipe>();
+  for (const recipe of own) {
+    const sent = withoutPhoto(recipe);
+    let size = ownSizes.get(recipe);
+    if (size === undefined) {
+      size = recipeAcceptable(sent, recipe.id) && readRecipe(sent) ? JSON.stringify(sent).length + 1 : Infinity;
+      ownSizes.set(recipe, size);
+    }
+    if (size > room || count >= MAX_PLAN_RECIPES) continue;
+    room -= size;
+    count++;
+    carried.set(recipe.id, sent);
+  }
+  return { plan, recipes: [...recipes.filter((r) => !carried.has(r.id)), ...carried.values()] };
+}
+
+/**
+ * Eigene, gespeicherte und Rezepte des Plans für die Ansichten und den Planer (store.tsx) – jedes Rezept einmal: die
+ * eigene Fassung vor der gespeicherten Kopie eines Community-Rezepts vor einer Kopie im Plan (V5.8 Teil 4b).
+ */
+export function userRecipeList(data: Pick<SyncedData, "myRecipes" | "savedRecipes" | "planRecipes">): Recipe[] {
+  const byId = new Map<string, Recipe>();
+  for (const recipe of [...data.myRecipes, ...data.savedRecipes, ...data.planRecipes]) if (!byId.has(recipe.id)) byId.set(recipe.id, recipe);
+  return [...byId.values()];
+}
 
 /**
  * Alle Einträge einer Art, wie sie sich aus dem Zustand ergeben (ID → Inhalt). `fresh`: für den ersten Abgleich mit
@@ -323,7 +422,14 @@ function touches(kind: DataKind, a: SyncedData, b: SyncedData): boolean {
   if (kind === "photos") return a.myPhotos !== b.myPhotos;
   if (kind === "history") return a.planHistory !== b.planHistory;
   if (kind === "extras") return a.shoppingExtras !== b.shoppingExtras;
-  return a.plan !== b.plan || a.planRecipes !== b.planRecipes || a.eatenMeals !== b.eatenMeals || a.shoppingChecked !== b.shoppingChecked || a.shoppingBooked !== b.shoppingBooked;
+  return (
+    a.plan !== b.plan ||
+    a.planRecipes !== b.planRecipes ||
+    a.myRecipes !== b.myRecipes ||
+    a.eatenMeals !== b.eatenMeals ||
+    a.shoppingChecked !== b.shoppingChecked ||
+    a.shoppingBooked !== b.shoppingBooked
+  );
 }
 
 /**
@@ -350,8 +456,10 @@ export function trackChanges(sync: DataSync, before: SyncedData, after: SyncedDa
     if (!touches(kind, before, after)) continue;
     const old = recordsOf(kind, before);
     const fresh = recordsOf(kind, after);
-    // Der Plan selbst ist groß (rund 50 KB): nur vergleichen, wenn er bzw. seine Rezepte ersetzt wurden.
-    const planUnchanged = kind === "plan" && before.plan === after.plan && before.planRecipes === after.planRecipes;
+    // Der Plan selbst ist groß (rund 50 KB): nur vergleichen, wenn er bzw. seine Rezepte ersetzt wurden – auch eigene,
+    // die er nutzt (V5.8 Teil 4b).
+    const planUnchanged =
+      kind === "plan" && before.plan === after.plan && before.planRecipes === after.planRecipes && sameObjects(plannedOwnRecipes(before), plannedOwnRecipes(after));
     const changed: string[] = [];
     for (const [id, data] of fresh) {
       if (!old.has(id)) changed.push(id);
@@ -369,6 +477,8 @@ export function trackChanges(sync: DataSync, before: SyncedData, after: SyncedDa
   }
   return next;
 }
+
+const sameObjects = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Abgleich-Stand ohne Einträge (neues Gerät). */
 export const emptyDataSync = (): DataSync => Object.fromEntries(DATA_KINDS.map((kind) => [kind, { at: {}, pending: [], mark: null }])) as unknown as DataSync;
@@ -393,6 +503,9 @@ export function readDataSync(raw: unknown, data: SyncedData): DataSync {
       m && typeof m.owner === "string" && Number.isInteger(m.rev) && m.rev >= 0 && typeof m.at === "string" ? { owner: m.owner, rev: m.rev, at: m.at } : null;
     // Kennung der Datenbank nur als Text oder null; sonst (ältere Marke) einmal von vorn.
     if (mark && (typeof m?.db === "string" || m?.db === null)) mark.db = m.db;
+    // Besitzer beim Server, wenn nicht das Konto (V5.8 Teil 4) – nur als Text wie im Server (1 bis 120 Zeichen).
+    const holder: unknown = m?.holder;
+    if (mark && typeof holder === "string" && holder.length > 0 && holder.length <= 120) mark.holder = holder;
     result[kind] = { at, pending: [...new Set(pending)], mark };
   }
   return result;
@@ -412,6 +525,11 @@ const SETTINGS_CHECKS: Partial<Record<keyof Settings, (value: unknown) => boolea
     (isObject(value) && isNumber(value.age) && isNumber(value.heightCm) && isNumber(value.weightKg) && typeof value.sex === "string" && typeof value.activity === "string"),
   // Kennung eines Ladens wie in lib/shopOrder.ts; leer = der erste (V5.4).
   shopId: (value) => typeof value === "string" && /^[a-z0-9]{0,20}$/.test(value),
+  // Wasser trinken (V5.5, lib/water.ts): ganze ml je Glas bzw. als Tagesziel.
+  waterGlassMl: (value) => readWaterAmount(value) !== null,
+  waterGoalMl: (value) => readWaterGoal(value) !== null,
+  // Einheit fürs Gewicht (V5.6, lib/weight.ts): nur kg oder lb.
+  weightUnit: isWeightUnit,
 };
 
 /** Einstellungen, die geprüft und dabei ergänzt werden (undefined: unbrauchbar). */
@@ -532,9 +650,11 @@ function readPlanRecord(raw: unknown): { plan: MonthPlan; recipes: Recipe[] } | 
       ),
   );
   if (!weeksOk) return null;
-  const recipes = (Array.isArray(raw.recipes) ? raw.recipes : []).filter(
-    (r): r is Recipe => isObject(r) && typeof r.id === "string" && typeof r.name === "string" && Array.isArray(r.ingredients) && Array.isArray(r.mealTypes),
-  );
+  // Rezepte des Plans – seit V5.8 Teil 4b auch die anderer im Haushalt: nur mit allem, was die Ansichten brauchen.
+  const recipes = (Array.isArray(raw.recipes) ? raw.recipes : []).flatMap((r) => {
+    const recipe = readRecipe(r);
+    return recipe ? [recipe] : [];
+  });
   // Entfernte Mahlzeiten (lib/dayEdit.ts): nur Plätze („Tag:Mahlzeit“) innerhalb des Plans.
   const { skipped, mealTypes, slotPeople, ...rest } = plan;
   const days = (plan.weeks as { days: number }[]).reduce((sum, w) => sum + w.days, 0);
@@ -589,6 +709,8 @@ function forgetMarks(k: { at: Record<string, number>; pending: Set<string> }, st
 export function applyRemote<S extends SyncedState>(state: S, kind: DataKind, records: readonly RemoteRecord[]): S {
   if (records.length === 0) return state;
   const k = { at: { ...state.dataSync[kind].at }, pending: new Set(state.dataSync[kind].pending) };
+  // Eigene Rezepte dieses Kontos, auch gelöschte: Im Plan gelten sie nie als Kopie (V5.8 Teil 4b).
+  const ownIds: ReadonlySet<string> = kind === "plan" ? new Set([...state.myRecipes.map((r) => r.id), ...Object.keys(state.dataSync.recipes.at)]) : new Set();
   let data: SyncedData = state;
   // Zuerst der Plan, damit die Häkchen danach zum richtigen Plan passen.
   const sorted = [...records].sort((a, b) => Number(b.id === "plan") - Number(a.id === "plan"));
@@ -600,7 +722,7 @@ export function applyRemote<S extends SyncedState>(state: S, kind: DataKind, rec
     const local = k.at[record.id];
     if (local !== undefined && time < local) continue;
     // Gleicher Zeitpunkt: dieselbe Fassung wie auf dem Gerät, z. B. die vom Server beim Speichern angepasste.
-    const next = applyRecord(kind, data, record, k, local === time);
+    const next = applyRecord(kind, data, record, k, local === time, ownIds);
     if (!next) continue;
     data = next;
     k.at[record.id] = time;
@@ -610,6 +732,11 @@ export function applyRemote<S extends SyncedState>(state: S, kind: DataKind, rec
     if (kind === "history" && (next.planHistory[record.id]?.length ?? 0) > (readPastDay(record.data, record.id)?.length ?? 0)) {
       k.at[record.id] = time + 1;
       k.pending.add(record.id);
+    }
+    // Plan: Fehlt ihm ein eigenes Rezept, das er nutzt, geht er ebenso wieder hoch.
+    if (kind === "plan" && record.id === "plan" && ownRecipeMissing(next, record.data, ownIds)) {
+      k.at.plan = time + 1;
+      k.pending.add("plan");
     }
     changed = true;
   }
@@ -682,8 +809,13 @@ function mergeImage(received: Recipe, local: Recipe | undefined, sameVersion: bo
 function applyOwnRecipe(data: SyncedData, record: RemoteRecord, sameVersion: boolean): SyncedData | null {
   const local = data.myRecipes.find((r) => r.id === record.id);
   const { [record.id]: wasShared, ...unshared } = data.shared;
+  // Ein eigenes Rezept gilt nie als Kopie unter denen des Plans (V5.8 Teil 4b) – ein neues Gerät bekommt den Plan vor
+  // den eigenen Rezepten.
+  const planRecipes = data.planRecipes.some((r) => r.id === record.id) ? data.planRecipes.filter((r) => r.id !== record.id) : data.planRecipes;
   if (record.data === null) {
-    return local || wasShared !== undefined ? { ...data, myRecipes: data.myRecipes.filter((r) => r.id !== record.id), shared: unshared } : data;
+    return local || wasShared !== undefined || planRecipes !== data.planRecipes
+      ? { ...data, myRecipes: data.myRecipes.filter((r) => r.id !== record.id), shared: unshared, planRecipes }
+      : data;
   }
   if (!isObject(record.data)) return null;
   const received = readRecipe(record.data.recipe);
@@ -692,7 +824,7 @@ function applyOwnRecipe(data: SyncedData, record: RemoteRecord, sameVersion: boo
   const sharedAs = record.data.sharedAs;
   const shared = typeof sharedAs === "string" && sharedAs ? { ...unshared, [record.id]: sharedAs } : unshared;
   const myRecipes = local ? data.myRecipes.map((r) => (r.id === record.id ? recipe : r)) : [recipe, ...data.myRecipes];
-  return { ...data, myRecipes, shared };
+  return { ...data, myRecipes, shared, planRecipes };
 }
 
 /** Favorit vom Server, bei Community-Rezepten mit der gespeicherten Kopie; Löschmarke: kein Favorit mehr. */
@@ -806,11 +938,34 @@ function applyExtra(data: SyncedData, record: RemoteRecord): SyncedData | null {
 }
 
 /**
+ * Nach dem Übernehmen eines Plans vom Server (V5.8 Teil 4b): Fehlt ihm ein eigenes Rezept, das dieses Gerät mitschicken
+ * würde – etwa weil eine App von vor Teil 4b ihn hochgeladen hat –, muss der Plan noch einmal hoch, sonst sähen die
+ * anderen im Haushalt das Rezept nicht. Nur Fehlendes, nicht eine andere Fassung: Das kann auch dasselbe Rezept in einem
+ * zweiten Konto sein (ein Gerät hat seine Daten beim Anmelden in ein anderes Konto mitgenommen) – dann lüden beide Konten
+ * immer wieder ihre Fassung hoch. Eine ältere Kopie bleibt deshalb, bis sich Rezept oder Plan wieder ändern.
+ */
+function ownRecipeMissing(data: SyncedData, raw: unknown, ownIds: ReadonlySet<string>): boolean {
+  if (ownIds.size === 0 || !data.plan) return false;
+  const mine = planRecord(data).recipes.filter((r) => ownIds.has(r.id));
+  if (mine.length === 0) return false;
+  const list = isObject(raw) && Array.isArray(raw.recipes) ? raw.recipes : [];
+  const theirs = new Set(list.flatMap((r) => (isObject(r) && typeof r.id === "string" ? [r.id] : [])));
+  return mine.some((r) => !theirs.has(r.id));
+}
+
+/**
  * Ein Eintrag vom Server im Zustand; null, wenn er nicht passt (dann bleibt alles, wie es ist). `sameVersion`: Das
  * Gerät kennt diese Fassung schon (gleicher Zeitpunkt), z. B. weil der Server beim Speichern ein Foto in den
  * Bildspeicher gelegt hat.
  */
-function applyRecord(kind: DataKind, data: SyncedData, record: RemoteRecord, k: { at: Record<string, number>; pending: Set<string> }, sameVersion: boolean): SyncedData | null {
+function applyRecord(
+  kind: DataKind,
+  data: SyncedData,
+  record: RemoteRecord,
+  k: { at: Record<string, number>; pending: Set<string> },
+  sameVersion: boolean,
+  ownIds: ReadonlySet<string>,
+): SyncedData | null {
   if (kind === "recipes") return applyOwnRecipe(data, record, sameVersion);
   if (kind === "favorites") return applyFavorite(data, record, sameVersion);
   if (kind === "texts") return applyText(data, record);
@@ -838,10 +993,12 @@ function applyRecord(kind: DataKind, data: SyncedData, record: RemoteRecord, k: 
     }
     const received = readPlanRecord(record.data);
     if (!received) return null;
-    if (received.plan.startDate === data.plan?.startDate) return { ...data, plan: received.plan, planRecipes: received.recipes };
+    // Eigene Rezepte gelten aus den eigenen, nicht als Kopie im Plan (V5.8 Teil 4b).
+    const planRecipes = received.recipes.filter((r) => !ownIds.has(r.id));
+    if (received.plan.startDate === data.plan?.startDate) return { ...data, plan: received.plan, planRecipes };
     // Ein anderer Monat: Die Häkchen des bisherigen Plans gelten nicht mehr (der Server hat sie schon entfernt).
     forgetMarks(k, received.plan.startDate);
-    return { ...data, plan: received.plan, planRecipes: received.recipes, eatenMeals: [], shoppingChecked: [], shoppingBooked: [] };
+    return { ...data, plan: received.plan, planRecipes, eatenMeals: [], shoppingChecked: [], shoppingBooked: [] };
   }
   const mark = parseMarkId(record.id);
   // Häkchen eines anderen Plans: übergehen (es gehört zu einem abgelösten Plan).
@@ -1023,12 +1180,31 @@ function carriesImage(kind: DataKind, record: RemoteRecord): boolean {
 }
 
 /**
+ * Eine geteilte Art ohne Einträge und ohne offene Änderungen (V5.8 Teil 4): Ihr Besitzer beim Server hat gewechselt, der
+ * Stand, den der Server von vorn schickt, ersetzt den des Geräts. Die Marke bleibt bis zum Ende des Abgleichs.
+ */
+function withoutKind<S extends SyncedState>(state: S, kind: DataKind): S {
+  const dataSync = { ...state.dataSync, [kind]: { at: {}, pending: [], mark: state.dataSync[kind].mark } };
+  if (kind === "plan") return { ...state, plan: null, planRecipes: [], eatenMeals: [], shoppingChecked: [], shoppingBooked: [], dataSync };
+  if (kind === "pantry") return { ...state, pantry: [], dataSync };
+  if (kind === "extras") return { ...state, shoppingExtras: [], dataSync };
+  return state;
+}
+
+/**
  * Gleicht alle Arten mit dem Konto auf dem Server ab: lädt Geändertes und Gelöschtes hoch und holt,
  * was das Gerät noch nicht kennt. Ist das Konto neu für dieses Gerät (erste Anmeldung, anderes Konto), geht alles hoch
  * und alles kommt zurück – ebenso, wenn der Server eine andere Datenbank hat als beim letzten Abgleich (umgezogen,
  * andere Adresse; er sagt dann `reset`, ohne etwas zu übernehmen) oder eine Marke noch keine Kennung der Datenbank hat.
  * Kennt der Server eine Art nicht (älter als die App), bleibt sie, wie sie ist, und die übrigen gleichen sich trotzdem
  * ab; `skip`: Arten, von denen das schon bekannt ist (gehen gar nicht erst mit).
+ *
+ * Haushalte (V5.8 Teil 4): Je Art geht der Besitzer aus der Marke mit (`owner`). Nennt der Server einen anderen – das
+ * Konto ist einem Haushalt beigetreten, hat einen angelegt, ist gegangen oder wurde entfernt –, hat er von dieser Art
+ * nichts übernommen und schickt den Stand des neuen Besitzers von vorn. Bei Plan, Vorrat und „Zusätzlich“ ersetzt der
+ * den Stand des Geräts samt offener Änderungen (vor dem Beitreten und Gehen gleicht die App deshalb einmal ab). Eine
+ * andere Art zieht nie um; nennt der Server trotzdem einen anderen Besitzer, gleicht sie von vorn ab wie bei einem
+ * anderen Konto – dabei geht nichts verloren.
  */
 export async function syncData<S extends SyncedState>(
   state: S,
@@ -1041,7 +1217,20 @@ export async function syncData<S extends SyncedState>(
   const begin = (kind: DataKind, fresh: boolean) => {
     const k = state.dataSync[kind];
     const { records, skipped } = fresh ? uploadRecords(kind, state) : uploadRecords(kind, state, k.pending);
-    return { kind, fresh, since: fresh ? 0 : k.mark!.rev, queue: records, skipped, sent: [] as RemoteRecord[], received: [] as RemoteRecord[], more: true };
+    return {
+      kind,
+      fresh,
+      since: fresh ? 0 : k.mark!.rev,
+      /** Besitzer beim Server, zu dem `since` und die Änderungen gehören; von vorn noch keiner. */
+      holder: fresh ? undefined : (k.mark!.holder ?? k.mark!.owner),
+      /** Der Besitzer hat gewechselt: Der Stand des Servers ersetzt den des Geräts (nur geteilte Arten). */
+      replace: false,
+      queue: records,
+      skipped,
+      sent: [] as RemoteRecord[],
+      received: [] as RemoteRecord[],
+      more: true,
+    };
   };
   const known = (mark: SyncMark | null): mark is SyncMark & { db: string | null } => mark?.owner === owner && mark.db !== undefined;
   // Alle Arten gehen in einer Anfrage, also gehören ihre Revisionen zu derselben Datenbank. Eine Art, die zuletzt mit
@@ -1068,12 +1257,12 @@ export async function syncData<S extends SyncedState>(
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const active = runs.filter((r) => r.queue.length > 0 || r.more);
     if (active.length === 0) break;
-    const request: DataSyncRequest = { ...(database ? { database } : {}), kinds: {} };
+    const request: DataSyncRequest = { ...(database ? { database } : {}), households: true, kinds: {} };
     const chunks = new Map<DataKind, RemoteRecord[]>();
     for (const run of active) {
       const chunk = takeChunk(run.queue);
       chunks.set(run.kind, chunk);
-      request.kinds[run.kind] = { since: run.since, changes: chunk };
+      request.kinds[run.kind] = { since: run.since, changes: chunk, ...(run.holder ? { owner: run.holder } : {}) };
     }
     let response: DataSyncResponse;
     try {
@@ -1109,11 +1298,28 @@ export async function syncData<S extends SyncedState>(
       lastQuota = quota;
       refused += quota.refused;
     }
+    const owners = isObject(response.owners) ? response.owners : {};
     for (const run of active) {
       const result = results[run.kind];
       if (!isObject(result)) continue;
-      imagesSent += chunks.get(run.kind)!.filter((record) => carriesImage(run.kind, record)).length;
-      run.sent.push(...chunks.get(run.kind)!);
+      const named = owners[run.kind];
+      const holder = typeof named === "string" && named ? named : serverOwner;
+      const chunk = chunks.get(run.kind)!;
+      // Anderer Besitzer als geschickt: Der Server hat nichts davon übernommen und schickt dessen Stand von vorn.
+      const moved = run.holder !== undefined && holder !== run.holder;
+      if (moved && !isShared(run.kind)) {
+        // Zieht nie um – von vorn wie bei einem anderen Konto: alles noch einmal hoch, nichts geht verloren.
+        Object.assign(run, begin(run.kind, true));
+        continue;
+      }
+      if (moved) {
+        // Plan, Vorrat bzw. „Zusätzlich“ des neuen Besitzers ersetzen den Stand des Geräts samt offener Änderungen.
+        Object.assign(run, { replace: true, queue: [], skipped: [], sent: [], received: [] });
+      } else {
+        imagesSent += chunk.filter((record) => carriesImage(run.kind, record)).length;
+        run.sent.push(...chunk);
+      }
+      run.holder = holder;
       if (Array.isArray(result.changes)) run.received.push(...result.changes);
       if (Number.isInteger(result.rev) && result.rev >= 0) run.since = result.rev;
       run.more = result.more === true;
@@ -1122,18 +1328,22 @@ export async function syncData<S extends SyncedState>(
   const at = (options.now?.() ?? new Date()).toISOString();
   const apply = (current: S) => {
     let next = current;
-    for (const run of runs) {
+    // Eigene Rezepte vor dem Plan: So prüft der Plan gegen die neuesten eigenen, ob ihm eines fehlt (V5.8 Teil 4b).
+    for (const run of [...runs].sort((a, b) => Number(b.kind === "recipes") - Number(a.kind === "recipes"))) {
+      // Neuer Besitzer: auch was während des Abgleichs dazukam, weicht seinem Stand.
+      if (run.replace) next = withoutKind(next, run.kind);
       next = applyRemote(next, run.kind, run.received);
       const k = next.dataSync[run.kind];
       // Hochgeladenes ist erledigt, sofern es seitdem nicht noch einmal geändert wurde; Unannehmbares bleibt nur hier.
       const done = new Set(run.skipped);
       for (const sent of run.sent) if (k.at[sent.id] !== undefined && new Date(k.at[sent.id]!).toISOString() === sent.updatedAt) done.add(sent.id);
       const complete = run.queue.length === 0 && !run.more;
+      const holder = run.holder !== undefined && run.holder !== serverOwner ? { holder: run.holder } : {};
       const updated: KindSync = {
         ...k,
         pending: k.pending.filter((id) => !done.has(id)),
         // Nicht alles geschafft (sehr viele Einträge): beim nächsten Mal mit dem Rest weitermachen.
-        mark: complete || !run.fresh ? { owner: serverOwner, rev: run.since, at, db: database } : k.mark,
+        mark: complete || !run.fresh ? { owner: serverOwner, rev: run.since, at, db: database, ...holder } : k.mark,
       };
       next = { ...next, dataSync: { ...next.dataSync, [run.kind]: compact(run.kind, next, updated) } };
     }

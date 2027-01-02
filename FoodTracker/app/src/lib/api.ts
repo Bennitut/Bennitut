@@ -33,6 +33,7 @@ import type { DeviceClaim } from "./deviceClaim";
 import type { DiarySyncRequest, DiarySyncResponse } from "./diary";
 import type { ConsentEvent } from "./diaryBackup";
 import { registrationBody } from "./directoryConsent";
+import { readHousehold, readInvite, type Household, type JoinMode } from "./household";
 import { readPhotoUsage } from "./photoSpace";
 import { defaultServer, type ServerAddress } from "./serverAddress";
 import { resolveImageUri } from "./serverImages";
@@ -210,6 +211,13 @@ const send = <T>(method: "PATCH" | "PUT" | "DELETE", path: string, body?: unknow
 
 type Login = { token: string; user: Account };
 
+/** Haushalt aus der Antwort des Servers (lib/household.ts); null ohne. Passt die Antwort nicht: ApiError „internal“. */
+function readHouseholdOrFail(raw: unknown): Household | null {
+  const household = readHousehold(raw);
+  if (household === undefined) throw new ApiError("internal");
+  return household;
+}
+
 /** Welche Anmeldearten der Server anbietet; ältere Server kennen die Felder zum Passwort noch nicht. */
 export interface AuthConfig {
   apple: boolean;
@@ -379,6 +387,22 @@ export const api = {
   renameMe: (name: string) => send<Account>("PATCH", "/api/auth/me", { name }),
   logout: () => post<void>("/api/auth/logout", {}),
   users: (query: string) => request<DirectoryUser[]>(`/api/users?q=${encodeURIComponent(query)}`),
+
+  // Haushalt teilen (lib/household.ts, Backlog V5.8): nur mit Konto; Anlegen und Beitreten nur mit Einwilligung in den
+  // Abgleich (sonst 403 consent_required). Unlesbare Antworten werden zu ApiError „internal“.
+  household: async () => readHouseholdOrFail(await request<unknown>("/api/household")),
+  createHousehold: async () => readHouseholdOrFail(await post<unknown>("/api/household", {})),
+  /** Neue Einladung (nur die Verwaltung): Den Code gibt es nur in dieser Antwort. */
+  inviteToHousehold: async () => {
+    const invite = readInvite(await post<unknown>("/api/household/invites", {}));
+    if (!invite) throw new ApiError("internal");
+    return invite;
+  },
+  revokeHouseholdInvite: (id: string) => send<void>("DELETE", `/api/household/invites/${encodeURIComponent(id)}`),
+  joinHousehold: async (code: string, mode: JoinMode) => readHouseholdOrFail(await post<unknown>("/api/household/join", { code, mode })),
+  removeHouseholdMember: (id: string) => send<void>("DELETE", `/api/household/members/${encodeURIComponent(id)}`),
+  handOverHousehold: (id: string) => send<void>("PATCH", `/api/household/members/${encodeURIComponent(id)}`, { role: "owner" }),
+  leaveHousehold: () => post<void>("/api/household/leave", {}),
 
   // Admin
   adminUsers: (query: string) => request<AdminUser[]>(`/api/admin/users?q=${encodeURIComponent(query)}`),

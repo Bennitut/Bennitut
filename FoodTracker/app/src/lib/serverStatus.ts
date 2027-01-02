@@ -30,6 +30,8 @@ export interface ServerHealth {
    * Nutzerverzeichnis nur Konten, die zugestimmt haben (lib/directoryConsent.ts).
    */
   consents?: string[];
+  /** Haushalt teilen (/api/household, lib/household.ts) mit seinen Grenzen; ältere Server ohne. */
+  household?: { maxMembers: number; inviteDays: number };
 }
 
 export type ServerLineKey =

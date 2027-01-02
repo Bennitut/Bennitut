@@ -12,6 +12,7 @@ import { communityCache } from "../../lib/communityCache";
 import { confirmAction } from "../../lib/confirmDialog";
 import { cookHref } from "../../lib/cooking";
 import { formatDay } from "../../lib/dates";
+import { recipeSourceKey } from "../../lib/household";
 import { CATALOG_VIDEO_LANGUAGES } from "../../lib/catalog";
 import { ingredientEmoji } from "../../lib/emoji";
 import { useI18n } from "../../lib/i18n";
@@ -168,7 +169,7 @@ export default function RecipeDetailScreen() {
         <Text style={styles.heading}>{text.name}</Text>
         <Muted>
           {[
-            t(`recipes.sources.${recipe.source.kind}`),
+            t(`recipes.sources.${recipeSourceKey(recipe, myRecipes.some((r) => r.id === recipe.id))}`),
             author ? t("recipes.by", { name: author }) : null,
             t("common.minutes", { n: recipe.cookMinutes }),
             recipe.mealTypes.map(i18n.mealType).join(", "),

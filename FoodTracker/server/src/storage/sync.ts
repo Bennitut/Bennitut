@@ -231,34 +231,12 @@ export class SyncStore {
   }
 
   /**
-   * Übernimmt die Datensätze von `from` (z. B. „device:<id>“) in `to` („user:<id>“), danach hat `from` keine mehr. Wie
-   * beim Abgleich gewinnt die neuere Fassung, bei Gleichstand das Löschen; Übernommenes bekommt eine neue Revision,
-   * damit es auch die anderen Geräte des Kontos erreicht. Liefert die Zahl übernommener Einträge (ohne Löschmarken).
-   * Ist `to` dafür zu voll, ändert sich nichts (SyncFullError). Die Revision von `from` bleibt stehen, damit sie nie
-   * rückwärts zählt.
+   * Übernimmt die Datensätze von `from` (z. B. „device:<id>“) in `to` („user:<id>“), danach hat `from` keine mehr – wie
+   * `transferRecords`, in einer eigenen Transaktion.
    */
-  async transfer(kind: SyncKind, from: string, to: string): Promise<number> {
-    if (from === to) return 0;
-    return this.db.transaction(async (tx) => {
-      // Immer zuerst das Gerät, dann das Konto sperren (gibt es für das Gerät nichts, gibt es auch keine Zeile).
-      await tx.run("UPDATE sync_revisions SET rev = rev WHERE owner = ? AND kind = ?", [from, kind.name]);
-      const source = (await tx.all<Row>(`SELECT ${COLUMNS} FROM sync_records WHERE owner = ? AND kind = ? ORDER BY rev`, [from, kind.name])).map(toStored);
-      if (source.length === 0) return 0;
-      let rev = await lockRevision(tx, to, kind.name);
-      const target = await readRecords(tx, to, kind.name, source.map((r) => r.id));
-      const incoming = source.filter((r) => {
-        const current = target.get(r.id);
-        return !current || wins(r, current);
-      });
-      const added = incoming.filter((r) => !target.has(r.id)).length;
-      if (added > 0 && (await countRecords(tx, to, kind.name)) + added > kind.maxRecords) throw new SyncFullError();
-      if (incoming.length > 0) {
-        await writeRecords(tx, to, kind.name, incoming.map((r) => ({ ...r, rev: ++rev })));
-        await setRevision(tx, to, kind.name, rev);
-      }
-      await tx.run("DELETE FROM sync_records WHERE owner = ? AND kind = ?", [from, kind.name]);
-      return incoming.filter((r) => r.data !== null).length;
-    });
+  transfer(kind: SyncKind, from: string, to: string): Promise<number> {
+    if (from === to) return Promise.resolve(0);
+    return this.db.transaction((tx) => transferRecords(tx, kind, from, to));
   }
 
   /**
@@ -321,15 +299,7 @@ export class SyncStore {
    * hoch. Ohne Zeile (nie abgeglichen) bleibt es dabei.
    */
   async clear(owner: string, kind: SyncKind): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      // Sperren wie beim Abgleich (lockRevision, ohne eine Zeile anzulegen).
-      await tx.run("UPDATE sync_revisions SET rev = rev WHERE owner = ? AND kind = ?", [owner, kind.name]);
-      const row = await tx.get<{ rev: number | string }>("SELECT rev FROM sync_revisions WHERE owner = ? AND kind = ?", [owner, kind.name]);
-      await tx.run("DELETE FROM sync_records WHERE owner = ? AND kind = ?", [owner, kind.name]);
-      if (!row) return;
-      const boundary = Number(row.rev) + 1;
-      await tx.run("UPDATE sync_revisions SET rev = ?, cleared_rev = ? WHERE owner = ? AND kind = ?", [boundary, boundary, owner, kind.name]);
-    });
+    await this.db.transaction((tx) => clearRecords(tx, owner, kind.name));
   }
 
   /** Anzahl gespeicherter Einträge (ohne Löschmarken). */
@@ -345,11 +315,112 @@ export class SyncStore {
 
   /** Beim Löschen eines Kontos: alle Datensätze und Revisionen des Besitzers entfernen (ohne `kind`: aller Arten). */
   async remove(owner: string, kind?: SyncKind): Promise<void> {
-    const where = kind ? "owner = ? AND kind = ?" : "owner = ?";
-    const params = kind ? [owner, kind.name] : [owner];
-    await this.db.transaction(async (tx) => {
-      await tx.run(`DELETE FROM sync_records WHERE ${where}`, params);
-      await tx.run(`DELETE FROM sync_revisions WHERE ${where}`, params);
-    });
+    await this.db.transaction((tx) => removeRecords(tx, owner, kind?.name));
   }
+}
+
+// --------------------------------------------------------------------------------------------------------------
+// In einer laufenden Transaktion – z. B. der eines Haushalts (household/store.ts, sync/household.ts), damit
+// Mitgliedschaft und Daten nur zusammen wechseln.
+// --------------------------------------------------------------------------------------------------------------
+
+/**
+ * Übernimmt die Datensätze von `from` in `to`, danach hat `from` keine mehr. Wie beim Abgleich gewinnt die neuere
+ * Fassung, bei Gleichstand das Löschen (und sonst die von `to`); Übernommenes bekommt eine neue Revision, damit es auch
+ * die Geräte von `to` erreicht. Liefert die Zahl übernommener Einträge (ohne Löschmarken). Ist `to` dafür zu voll,
+ * wirft es SyncFullError – die Transaktion ändert dann nichts. Die Revision von `from` bleibt stehen, damit sie nie
+ * rückwärts zählt.
+ */
+async function transferRecords(tx: Queryable, kind: SyncKind, from: string, to: string): Promise<number> {
+  if (from === to) return 0;
+  // Immer zuerst die Quelle, dann das Ziel sperren (gibt es für die Quelle nichts, gibt es auch keine Zeile).
+  await tx.run("UPDATE sync_revisions SET rev = rev WHERE owner = ? AND kind = ?", [from, kind.name]);
+  const source = (await tx.all<Row>(`SELECT ${COLUMNS} FROM sync_records WHERE owner = ? AND kind = ? ORDER BY rev`, [from, kind.name])).map(toStored);
+  if (source.length === 0) return 0;
+  let rev = await lockRevision(tx, to, kind.name);
+  const target = await readRecords(tx, to, kind.name, source.map((r) => r.id));
+  const incoming = source.filter((r) => {
+    const current = target.get(r.id);
+    return !current || wins(r, current);
+  });
+  const added = incoming.filter((r) => !target.has(r.id)).length;
+  if (added > 0 && (await countRecords(tx, to, kind.name)) + added > kind.maxRecords) throw new SyncFullError();
+  if (incoming.length > 0) {
+    await writeRecords(tx, to, kind.name, incoming.map((r) => ({ ...r, rev: ++rev })));
+    await setRevision(tx, to, kind.name, rev);
+  }
+  await tx.run("DELETE FROM sync_records WHERE owner = ? AND kind = ?", [from, kind.name]);
+  return incoming.filter((r) => r.data !== null).length;
+}
+
+/**
+ * Legt die Zeile mit der Revision des Besitzers an, falls nötig, und sperrt sie bis zum Ende der Transaktion – bevor man
+ * seine Einträge liest, um daraus etwas zu schreiben (sync/household.ts): Ein gleichzeitiger Abgleich wartet, statt
+ * dazwischen zu schreiben und danach überschrieben zu werden (bei Postgres; SQLite schreibt ohnehin nur nacheinander).
+ */
+export async function lockRecords(tx: Queryable, owner: string, kindName: string): Promise<void> {
+  await lockRevision(tx, owner, kindName);
+}
+
+/** Alle Einträge des Besitzers dieser Art, auch Löschmarken, nach Revision – z. B. zum Zusammenführen (sync/household.ts). */
+export async function allRecords(tx: Queryable, owner: string, kindName: string): Promise<SyncRecord[]> {
+  return (await tx.all<Row>(`SELECT ${COLUMNS} FROM sync_records WHERE owner = ? AND kind = ? ORDER BY rev`, [owner, kindName])).map((r) => strip(toStored(r)));
+}
+
+/**
+ * Schreibt Einträge (jede ID höchstens einmal) mit neuen Revisionen, damit sie alle Geräte des Besitzers erreichen –
+ * neue kommen dazu, vorhandene werden ersetzt. Würden es mehr als `kind.maxRecords` (mit Löschmarken): SyncFullError,
+ * die Transaktion ändert dann nichts.
+ */
+export async function putRecords(tx: Queryable, kind: SyncKind, owner: string, records: readonly SyncRecord[]): Promise<void> {
+  if (records.length === 0) return;
+  let rev = await lockRevision(tx, owner, kind.name);
+  const existing = await readRecords(tx, owner, kind.name, records.map((r) => r.id));
+  const added = records.filter((r) => !existing.has(r.id)).length;
+  if (added > 0 && (await countRecords(tx, owner, kind.name)) + added > kind.maxRecords) throw new SyncFullError();
+  await writeRecords(tx, owner, kind.name, records.map((r) => ({ id: r.id, updatedAt: r.updatedAt, data: r.data, rev: ++rev })));
+  await setRevision(tx, owner, kind.name, rev);
+}
+
+/**
+ * Ersetzt alles von `to` durch eine Kopie der Einträge von `from` (ohne Löschmarken, mit neuen Revisionen); `from`
+ * bleibt, wie es ist. Hatte `to` schon Revisionen, gelten sie danach als überholt (Grenze wie bei `clearRecords`):
+ * Geräte, die nur die kennen, gleichen von vorn ab (`SyncStore.stale`) – sonst behielten sie, was die Kopie nicht mehr
+ * hat. Beide haben dieselbe Grenze für die Zahl (`kind.maxRecords`), die Kopie passt also immer. Liefert die Zahl
+ * kopierter Einträge.
+ */
+export async function copyRecords(tx: Queryable, kind: SyncKind, from: string, to: string): Promise<number> {
+  if (from === to) return 0;
+  let rev = await lockRevision(tx, to, kind.name);
+  const source = (await tx.all<Row>(`SELECT ${COLUMNS} FROM sync_records WHERE owner = ? AND kind = ? AND data IS NOT NULL ORDER BY rev`, [from, kind.name])).map(toStored);
+  await tx.run("DELETE FROM sync_records WHERE owner = ? AND kind = ?", [to, kind.name]);
+  if (rev > 0) {
+    rev += 1;
+    await tx.run("UPDATE sync_revisions SET cleared_rev = ? WHERE owner = ? AND kind = ?", [rev, to, kind.name]);
+  }
+  if (source.length > 0) await writeRecords(tx, to, kind.name, source.map((r) => ({ ...r, rev: ++rev })));
+  await setRevision(tx, to, kind.name, rev);
+  return source.length;
+}
+
+/**
+ * Alle Datensätze dieser Art löschen, den Zähler aber behalten (SyncStore.clear): Die Revision springt um eins weiter
+ * und gilt als Grenze (`cleared_rev`). Ohne Zeile (nie abgeglichen) bleibt es dabei.
+ */
+export async function clearRecords(tx: Queryable, owner: string, kindName: string): Promise<void> {
+  // Sperren wie beim Abgleich (lockRevision, ohne eine Zeile anzulegen).
+  await tx.run("UPDATE sync_revisions SET rev = rev WHERE owner = ? AND kind = ?", [owner, kindName]);
+  const row = await tx.get<{ rev: number | string }>("SELECT rev FROM sync_revisions WHERE owner = ? AND kind = ?", [owner, kindName]);
+  await tx.run("DELETE FROM sync_records WHERE owner = ? AND kind = ?", [owner, kindName]);
+  if (!row) return;
+  const boundary = Number(row.rev) + 1;
+  await tx.run("UPDATE sync_revisions SET rev = ?, cleared_rev = ? WHERE owner = ? AND kind = ?", [boundary, boundary, owner, kindName]);
+}
+
+/** Alle Datensätze und Revisionen des Besitzers entfernen (ohne `kindName`: aller Arten). */
+export async function removeRecords(tx: Queryable, owner: string, kindName?: string): Promise<void> {
+  const where = kindName ? "owner = ? AND kind = ?" : "owner = ?";
+  const params = kindName ? [owner, kindName] : [owner];
+  await tx.run(`DELETE FROM sync_records WHERE ${where}`, params);
+  await tx.run(`DELETE FROM sync_revisions WHERE ${where}`, params);
 }

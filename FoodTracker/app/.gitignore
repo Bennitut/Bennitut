@@ -10,6 +10,7 @@ dist-pages/
 dist-account/
 dist-e2e/
 dist-google/
+dist-household/
 web-build/
 expo-env.d.ts
 

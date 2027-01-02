@@ -6,6 +6,7 @@ import { PhotoQuotaHint } from "../../components/PhotoSpace";
 import { RecipeThumb } from "../../components/RecipeThumb";
 import { StorageWarning } from "../../components/StorageWarning";
 import { SyncConsentCard } from "../../components/SyncConsent";
+import { WaterCard } from "../../components/WaterCard";
 import { Card, Chip, HeroCard, Muted, ProgressBar, Screen, useAppTheme } from "../../components/ui";
 import { addDays, daysBetween, formatDay } from "../../lib/dates";
 import { leftoverLink } from "../../lib/dayEdit";
@@ -87,6 +88,9 @@ export default function TodayScreen() {
           })}
         </Card>
       ) : null}
+
+      {/* Wasser trinken (V5.5 Teil 2): ein Tipp gibt ein Glas dazu, Fortschritt zum Tagesziel aus dem Profil. */}
+      <WaterCard />
 
       <Card title={t("today.meals")} icon="📝" tint={colors.violetTint}>
         {entries.length === 0 ? (

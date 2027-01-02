@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
+import { recipeSourceKey } from "../lib/household";
 import { useI18n } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import type { Recipe } from "../lib/types";
@@ -12,7 +13,7 @@ export function RecipeRow({ recipe, favorite, subtitle, details }: { recipe: Rec
   const { styles } = useAppTheme();
   const i18n = useI18n();
   const { t } = i18n;
-  const { imageFor, ratings } = useStore();
+  const { imageFor, ratings, myRecipes } = useStore();
   const image = imageFor(recipe);
   const rating = ratings[recipe.id];
   return (
@@ -27,7 +28,7 @@ export function RecipeRow({ recipe, favorite, subtitle, details }: { recipe: Rec
         <Muted>
           {[
             rating?.count ? `★ ${i18n.number(rating.avg)}` : null,
-            t(`recipes.sources.${recipe.source.kind}`),
+            t(`recipes.sources.${recipeSourceKey(recipe, myRecipes.some((r) => r.id === recipe.id))}`),
             t("common.minutes", { n: recipe.cookMinutes }),
             subtitle,
           ].filter(Boolean).join(" · ")}

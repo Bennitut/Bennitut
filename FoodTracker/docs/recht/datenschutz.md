@@ -27,6 +27,8 @@ Stand: [[ANGABE: Datum]]
 - Mit einem Konto gleicht FoodTracker deine Daten über den Server zwischen deinen Geräten ab, auch Gesundheitsangaben
   wie Unverträglichkeiten – nur mit deiner Einwilligung (B2, B6). Im Profil kannst du den Abgleich ausschalten, deine
   Daten exportieren und mit dem Konto löschen.
+- In einem Haushalt teilst du Plan, Einkaufsliste und Vorrat mit anderen Konten; die anderen sehen deinen Namen, aber
+  nicht deine E-Mail-Adresse (B8).
 - Für „Mit Google anmelden“ in der Web-Version lädt FoodTracker das Anmeldefenster von Google erst, wenn du darauf
   tippst (B2).
 - KI-Funktionen schicken Daten nur mit deiner Einwilligung an [[ENTSCHEIDUNG: je nach KI des Servers „Claude von
@@ -75,8 +77,16 @@ des Browsers („Local Storage“) für die Adresse der Web-Version:
 - deine Antworten aus dem Fragebogen: Ernährungsweise, Speiseregeln (z. B. halal oder koscher), Unverträglichkeiten
   und Abneigungen, Ziel, Angaben zur Berechnung des Kalorienbedarfs (Geschlecht, Alter, Größe, Gewicht,
   Aktivität), Personen, Mahlzeiten, Kochzeit, Lieblingsküchen, Budget und Abwechslung,
-- Monatsplan, Einkaufsliste mit Abgehaktem, Vorrat und Tagebuch (gegessene Mahlzeiten mit Nährwerten),
+- Monatsplan, Einkaufsliste mit Abgehaktem, Vorrat und Tagebuch (gegessene Mahlzeiten mit Nährwerten, getrunkenes
+  Wasser und dein Gewicht),
 - eigene Rezepte und Fotos, Favoriten, Sprache, Region und einen selbst gewählten Anzeigenamen,
+- ob du den Vorschlag, dein Kalorienziel neu zu berechnen, mit „Nein, danke“ abgelehnt hast – mit dem Gewicht aus
+  dem Fragebogen und deinem Gewicht zu diesem Zeitpunkt, damit FoodTracker erst bei einer weiteren deutlichen Änderung
+  wieder fragt (das bleibt auf dem Gerät, auch mit Konto),
+- in der App deine Einstellungen für Erinnerungen (welche an sind und zu welchen Uhrzeiten) – auch mit Konto nur auf
+  diesem Gerät. Daraus plant FoodTracker die Benachrichtigungen der nächsten Tage beim Betriebssystem deines Handys. Sie
+  nennen etwa das geplante Gericht oder Zutaten aus dem Vorrat und gehen an keinen Server und über keinen Push-Dienst;
+  je nach Einstellung deines Handys sind sie aber auf dem Sperrbildschirm zu sehen,
 - eine zufällig erzeugte Geräte-Kennung (ohne Server wird sie nirgendwohin geschickt), eine unter Profil → Server
   eingetragene Server-Adresse mit einer eigenen Geräte-Kennung je Adresse und
 - in der Web-Version, ob du den Hinweis „Als App nutzen“ mit „Später“ ausgeblendet hast.
@@ -462,8 +472,9 @@ Meldungen höchstens 12 Monate – dann löscht der Server sie von selbst, ein A
 ### B5. Sicherung der Ernährungshistorie
 
 Wenn du zustimmst, sichert FoodTracker dein Tagebuch automatisch auf dem Server: Tag und Uhrzeit, Name des Gerichts,
-Kalorien, Eiweiß, Kohlenhydrate und Fett, woher der Eintrag stammt (Foto, Plan, von Hand) und wann er zuletzt geändert
-wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“; im Profil unter 💾 Sicherung kannst du sie
+Kalorien, Eiweiß, Kohlenhydrate und Fett, bei Gläsern Wasser, die du auf „Heute“ einträgst, die Menge, beim Gewicht,
+das du im Profil einträgst, den Wert in kg (nur mit Konto, siehe unten), woher der Eintrag stammt (Foto, Plan, von Hand,
+Wasser, Gewicht) und wann er zuletzt geändert wurde. FoodTracker fragt dich danach nach deinem ersten Eintrag auf „Heute“; im Profil unter 💾 Sicherung kannst du sie
 auch selbst einschalten. Erst nach „Ja, sichern“ geht dein Tagebuch auf den Server. Ohne deine Zustimmung bleibt dein
 Tagebuch auf deinem Gerät. Bist du angemeldet, gehört die Sicherung zu deinem Konto – so kommt deine Historie auf einem
 neuen Gerät oder nach dem Löschen der Browserdaten zurück –, sonst zur zufälligen Geräte-Kennung aus Abschnitt 2.
@@ -471,6 +482,12 @@ Meldest du dich an, wandert die Sicherung der Geräte-Kennung in dein Konto, wen
 zählt deine letzte Antwort, auf dem Gerät oder im Konto); sonst löscht der Server sie; auf deinem Gerät bleibt dein
 Tagebuch (B2). Löschst du einen Eintrag, löscht FoodTracker ihn auch auf dem Server; dort bleibt nur eine Löschmarke (Kennung des Eintrags und Zeitpunkt, ohne Inhalt),
 damit er von deinen anderen Geräten nicht zurückkommt.
+
+Dein Gewicht ist ein Gesundheitsdatum: Der Server nimmt es nur an, wenn du angemeldet bist und der Fassung dieses Texts
+zugestimmt hast, die es nennt (seit 1. Jänner 2027). Ohne Konto bleibt es auf deinem Gerät, auch wenn dein übriges
+Tagebuch gesichert wird. Ändert sich wesentlich, was gesichert wird, fragt FoodTracker dich neu; bis zu deiner Antwort
+pausiert die Sicherung, und „Nein, nur auf diesem Gerät“ schaltet sie dann aus – der Server löscht sie wie beim
+Ausschalten.
 
 Im Profil unter 💾 Sicherung schaltest du die Sicherung mit „Sicherung ausschalten“ jederzeit aus und widerrufst damit
 deine Einwilligung; der Server löscht sie dann – mit Konto für alle deine Geräte, auch was ein anderes Gerät gerade
@@ -488,9 +505,12 @@ dabei erhalten. Nach „Konto löschen“ bleibt die Sicherung aus, bis du sie w
 > eine ältere Sicherung des Geräts, wenn im Konto danach keine Einwilligung gilt. Seit V0.2 Teil 3a (12.12.2026) behält
 > er beim Ausschalten mit Konto den Zählerstand (eine Zahl je Art, ohne Inhalt) als Grenze: Ein anderes Gerät des
 > Kontos, das vorher abgeglichen hat, gleicht nach erneutem Einschalten von vorn ab, statt nur einen Teil zu bekommen.
+> Seit 01.01.2027 (Backlog V5.6) gehört auch das Gewicht zum Tagebuch: als Gesundheitsdatum auf dem Server nur mit Konto
+> und der Einwilligung in Fassung 2 (sie nennt Wasser und Gewicht; der Server prüft beides selbst). Wer Fassung 1
+> zugestimmt hatte, fragt die App einmal neu; bis zur Antwort pausiert die Sicherung.
 
 Rechtsgrundlage: deine ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), denn was du
-isst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin geschah, bleibt
+isst und wiegst, kann etwas über deine Gesundheit verraten. Der Widerruf gilt für die Zukunft; was bis dahin geschah, bleibt
 rechtmäßig (Art. 7 Abs. 3 DSGVO). Damit ich deine Einwilligung nachweisen kann (Art. 7 Abs. 1 DSGVO), speichert der
 Server zu jeder Zustimmung und jedem Widerruf die Art (hier: Sicherung des Tagebuchs), die Fassung des Texts, dem du
 zugestimmt hast, und den Zeitpunkt – zu deinem Konto bzw. zur Geräte-Kennung, ohne Inhalte und ohne IP-Adresse, je Art
@@ -577,6 +597,53 @@ stützen.
 > deiner Antwort stand noch der frühere Name Sendinblue SAS. Der Auftragsverarbeitungsvertrag ist Anhang 3 und Teil der
 > Bedingungen (Brevo als Auftragsverarbeiter), Anhang 2 nennt die Serverstandorte (z. B. OVH in Frankreich, Google Cloud
 > in Belgien). Ohne Mail-Dienst (`BETRIEB.mail` leer) steht hier wieder der Platzhalter.
+
+### B8. Haushalt (mit Konto)
+
+Mit einem Konto kannst du unter 👤 Profil → 🏠 Haushalt einen Haushalt anlegen oder einem beitreten. Im Haushalt teilt
+ihr den Monatsplan samt Einkaufsliste und allem, was darin abgehakt ist, den Vorrat und die Zeilen „Zusätzlich“: Der
+Server speichert sie dann beim Haushalt statt bei deinem Konto, und alle Mitglieder können sie sehen und ändern. Nutzt
+der gemeinsame Plan eigene oder importierte Rezepte, fahren sie ohne Foto im Plan mit, damit alle Mitglieder sie öffnen,
+kochen und dafür einkaufen können. Tagebuch, Gewicht und Essgewohnheiten bleiben bei deinem Konto, ebenso deine übrigen
+Daten aus B6. Die Mitglieder sehen voneinander den Namen des Kontos, die Rolle (Verwaltung oder Mitglied) und seit wann
+jemand dabei ist – keine E-Mail-Adressen.
+
+Einladen kann, wer den Haushalt verwaltet: Der Server erzeugt dafür einen zufälligen Code, der 7 Tage und für eine
+Person gilt, und speichert davon nur eine Prüfsumme, dazu wann die Einladung erstellt wurde und bis wann sie gilt. Den
+Code und einen Link zum Beitreten teilt die Verwaltung selbst, etwa über das Teilen-Menü des Handys – über welchen Dienst
+die Einladung geht, entscheidet sie. Der Link enthält nur den Code. Eine Einladung endet, sobald jemand damit beitritt,
+die Verwaltung sie zurückzieht oder ein Mitglied entfernt, spätestens nach 7 Tagen; abgelaufene Einladungen löscht der
+Server, wenn im Haushalt neu eingeladen wird oder der Haushalt endet.
+
+Beim Anlegen kommen dein Plan mit Einkaufsliste, dein Vorrat und deine Zeilen „Zusätzlich“ in den Haushalt. Beim
+Beitreten wählst du: Mit „Mitnehmen“ kommen sie dazu – der neuere Plan gilt, Vorrat und „Zusätzlich“ werden
+zusammengeführt. Mit „Ersetzen“ übernimmst du die des Haushalts, und dann löscht der Server deine bisherigen. Bei deinem
+Konto bleibt davon in beiden Fällen nichts zurück, solange du im Haushalt bist.
+
+Verlässt du den Haushalt oder entfernt dich die Verwaltung, bekommst du eine Kopie des gemeinsamen Stands in dein Konto;
+was du beigetragen hast, bleibt für die anderen im Haushalt. Wer verwaltet, kann Mitglieder entfernen und die
+Verwaltung übergeben; geht diese Person selbst, übernimmt, wer am längsten dabei ist. Schaltest du mit „Abgleich ausschalten“ den Abgleich
+aus (B6) oder löschst du mit „Konto löschen“ dein Konto (B2), verlässt du den Haushalt ebenfalls – dann ohne Kopie; was
+du beigetragen hast, bleibt auch dann beim Haushalt. Geht das letzte Mitglied, löscht der Server den Haushalt samt seinen
+Daten und offenen Einladungen.
+
+Rechtsgrundlage: Bereitstellung des Haushalts, den du anlegst oder dem du beitrittst (Art. 6 Abs. 1 lit. b DSGVO). Weil
+Plan, Einkaufsliste und Vorrat über den Abgleich laufen, geht das nur mit deiner Einwilligung darin (B6): Ohne sie legt
+der Server keinen Haushalt an und nimmt kein Beitreten an, und ein Widerruf nimmt dich aus dem Haushalt. Mit wem du
+teilst, entscheidest du selbst; ein Plan, der auf Unverträglichkeiten oder deine Ernährungsweise Rücksicht nimmt, kann den
+anderen Mitgliedern etwas darüber verraten.
+
+Speicherdauer: deine Mitgliedschaft (Haushalt, Rolle, seit wann), bis du gehst, entfernt wirst oder dein Konto löschst;
+der gemeinsame Stand, bis das letzte Mitglied geht. „Meine Daten exportieren“ enthält deine Mitgliedschaft, die Zahl der
+Mitglieder und den gemeinsamen Stand – nicht die Konten der anderen.
+
+> **Für Benjamin:** Seit 02.01.2027 (Backlog V5.8 Teil 3b). Rechtsgrundlage wie beim Konto (B2) die Bereitstellung des
+> gewünschten Haushalts; die ausdrückliche Einwilligung in den Abgleich (B6) bleibt Voraussetzung, eine neue Fassung
+> davon braucht es nicht (vorläufige Entscheidung aus Teil 3a: geteilt wird erst, wenn man selbst anlegt oder beitritt,
+> und die Karte sagt vorher, was die anderen sehen). Gesundheitsangaben aus dem Fragebogen teilt der Haushalt nicht.
+> „Der Name des Kontos“ ist der Name aus der Registrierung, nicht der Anzeigename unter 🙋 Du (Idee „Haushalt zeigt den
+> Namen des Kontos“ in `BACKLOG.md`). Bis V5.8 Teil 4 gleicht die App Plan, Einkaufsliste und Vorrat von Mitgliedern
+> noch nicht mit dem Haushalt ab; der Server legt sie beim Anlegen und Beitreten aber schon dort ab.
 
 ---
 

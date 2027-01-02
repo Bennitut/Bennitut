@@ -23,22 +23,41 @@ und kurzer Antwort (höchstens 15 Zeilen). Kleinigkeiten selbst erledigen – ei
 committen und pushen nicht.
 (4) **ECC** liegt in `.claude/` (`.claude/ECC.md`): Nach dem Auschecken von `claude/nightly` mit register_repo_root laden. Sind
 Skills oder Agents danach nicht gelistet, die passende Datei lesen (`.claude/skills/<Name>/SKILL.md`,
-`.claude/agents/<Name>.md`) und einem `general-purpose`-Agenten als Rolle mitgeben. Je Lauf nur ein bis drei passende
-Skills, nie alle. Passend sind oft `ecc-react-native-rules`, `i18n-sync`, `database-migrations`, `accessibility`,
+`.claude/agents/<Name>.md`) und einem `general-purpose`-Agenten als Rolle mitgeben. **Ändert ein Lauf Code, gehören
+dazu** (Benjamins Wunsch vom 01.01.2027: ECC soll wirklich genutzt werden): vor der Arbeit ein bis drei passende Skills
+lesen, nie alle, und vor dem Commit ein Review durch den passenden ECC-Agenten. Reine Logik: `typescript-reviewer`,
+Bildschirme: `react-reviewer`, Anmeldung, Rechte und persönliche Daten: `security-reviewer`, Migrationen:
+`database-reviewer`. Passend sind oft `ecc-react-native-rules`, `i18n-sync`, `database-migrations`, `accessibility`,
 `security-review` sowie die Agents `code-explorer`, `react-reviewer`, `typescript-reviewer` und `security-reviewer`.
 (5) **Vorrang:** Die Anweisungen der Nachtschicht und dieses Repo gehen ECC vor: nichts global installieren, keine
 MCP-Server einrichten, keine Rückfragen im Lauf, deutsche Commit-Messages, nicht mergen, kein `package-lock.json` löschen.
-(6) In der Abschlusszusammenfassung eine Zeile „Modelle/ECC: …“ (welche Unter-Agenten mit welchem Modell, welche Skills).
+(6) **Nachweis:** Der letzte Backlog-Commit jedes Laufs endet im Text mit genau einer Zeile, vor den Co-Authored-By-Zeilen:
+`Modelle-ECC: Agents: react-reviewer (sonnet), Suche (haiku) | Skills: i18n-sync` – Unter-Agenten mit Modell, Skills mit
+Namen, nur was in diesem Lauf wirklich lief bzw. gelesen wurde, auch Skills anderer Plugins; sonst `Modelle-ECC: keine`.
+Daraus baut `reports/checkliste.cjs` die erste Seite des 4-Stunden-Berichts (Test: `node --test reports/checkliste.test.cjs`).
+Dieselbe Zeile steht in der Abschlusszusammenfassung.
+**Nur noch ein Bericht am Tag (Benjamins Wunsch vom 01.01.2027, gegen 22:40 Uhr, im Chat):** Der „FoodTracker
+4-Stunden-Bericht“ heißt jetzt „FoodTracker Tagesbericht“ und kommt einmal täglich gegen 22 Uhr. Wo hier oder in den
+Anweisungen der Nachtschicht „4-Stunden-Bericht“ steht, ist er gemeint. Die Nachtschicht schickt Benjamin selbst nichts mehr:
+keine PDF, kein SendUserFile, keine Push-Benachrichtigung; sie arbeitet und hält BACKLOG.md und den PR aktuell. Das Widget
+„Pantry Mate Status“ liest diese Datei alle 30 Minuten: Checkboxen `- [ ] **V5.6 …**` und „erledigt TT.MM.JJJJ“ deshalb im
+bisherigen Format lassen und nach jedem fertigen Teilschritt pushen.
+**Benjamins Antworten vom 01.01.2027 (gegen 22:40 Uhr, im Chat per Auswahlmenü):** (1) Erste Einnahme: **Premium-Abo**.
+(2) Zielgruppen: Fitness, Familien, Studierende, vegetarisch/vegan; Werbung startet mit **Studierenden mit kleinem Budget**.
+(3) Testteam: Er sucht noch Leute. (4) Store-Gebühren erst ab etwa **20 aktiven Nutzern**. (5) Bekannt machen über TikTok und
+Instagram Reels, YouTube Shorts, Reddit und Foren, Google-Suche mit Rezeptseiten; veröffentlichen nur er selbst. (6) Nur im
+Premium: **KI-Funktionen** sowie **detaillierte Nährwerte und Verlauf**; die genaue Grenze und der Preis sind noch offen,
+deshalb vorerst nichts sperren und keine Zahlung einbauen. (7) Wird das Nutzungslimit knapp, gehen **neue Funktionen** vor:
+Die Reihenfolge Vorrang 5, Vorrang 6, Aufgaben, Vorrang 7 bleibt.
 Die Nachtschicht läuft seit 27.12.2026 alle 4 Stunden (Benjamins Entscheidung); PR #3 ist am 27.12.2026 gemergt, die
 Adresse des Render-Servers steht seitdem als Vorgabe im Pages-Workflow (Variable `FOODTRACKER_API_URL` nicht mehr nötig).
 
 Der Nachtschicht-PR hat keine Größengrenze mehr (Benjamins Entscheidung vom 24.11.2026): Neue Funktionen kommen in den
 offenen PR, Benjamin mergt, wann er Zeit hat. Die PR-Beschreibung trotzdem kurz halten.
-PR #2 (Nachtschicht KW 48) ist am 08.12.2026 gemergt; seitdem ist #3 der offene Nachtschicht-PR
-(`claude/nightly` → `feature/food-tracker-app`). Die Web-Version läuft unter https://bennitut.github.io/Bennitut/.
+PR #2 (Nachtschicht KW 48) ist am 08.12.2026 gemergt, PR #3 (KW 50) am 27.12.2026 um 0:22 Uhr; seitdem ist #4 (KW 52,
+als Entwurf angelegt) der offene Nachtschicht-PR (`claude/nightly` → `feature/food-tracker-app`). Die Web-Version läuft unter https://bennitut.github.io/Bennitut/.
 Antwort zur Telefonnummer im Impressum (08.12.2026): Variante 1 – sie bleibt bis Weg (b), dann aufs Kontaktformular umstellen
 (umgestellt am 18.12.2026 mit dem Schluss von V0.2; seitdem braucht der Pages-Workflow die Variable `FOODTRACKER_API_URL`).
-Die Nachtschicht läuft alle 2 Stunden (Benjamins Entscheidung vom 03.12.2026).
 
 **Stand 05.12.2026, 5 Uhr:** Seit Benjamins Wunsch vom 24.11.2026, 23:22 Uhr, ist der **Server im Internet mit
 Konten, dauerhafter Speicherung und Reel-Import Vorrang 1** (Abschnitt gleich unten): pro Lauf ein abgeschlossener, grüner
@@ -235,14 +254,62 @@ Portionen, die es für sie gekocht hat, auch ohne Haken „Gegessen“; Tagesdia
 verschieben, gespeichert und mit Konto abgeglichen, „Standardreihenfolge“ mit Rückfrage; Abgehaktes rutscht in seinem
 Bereich nach unten, ein ganz abgehakter Bereich ans Ende). Seit 26.12.2026, 23 Uhr ist **V5.4 fertig** (Teil 2: mehrere
 Läden – je Laden ein Chip über der Liste, „＋ Laden“ mit Namen, Umbenennen und Löschen mit Rückfrage, der letzte bleibt;
-der gewählte Laden gilt mit Konto auf allen Geräten).
-**Jetzt** weiter mit **Vorrang 5** (V5.5: Wasser trinken), dann Vorrang 6, danach Aufgabe 15
-(„Daten auf diesem Gerät löschen“, unter „Aufgaben“);
+der gewählte Laden gilt mit Konto auf allen Geräten). Seit 27.12.2026, 1 Uhr ist **V5.5 Teil 1 fertig** (Wasser im
+Tagebuch: jedes Glas ein Eintrag mit Menge, Glasgröße und Tagesziel in den Einstellungen, Sicherung und Abgleich – ein
+älterer Server bekommt kein Wasser, es wartet auf dem Gerät; in der App noch nicht sichtbar). Seit 27.12.2026, 5 Uhr ist
+**V5.5 Teil 2 fertig** (Karte „💧 Wasser“ auf „Heute“: ein Tipp gibt ein Glas dazu, „Rückgängig“ nimmt das letzte von heute
+zurück, Glasgröße zum Aufklappen, Fortschritt zum Tagesziel; im Profil das Tagesziel in Schritten zu 250 ml mit dem
+Richtwert der DGE). Seit 27.12.2026, 9 Uhr ist **V5.5 fertig** (Teil 3: Wasser in der Ernährungshistorie – je Tag, im Ø
+an Tagen mit Wasser und mit eigenen Balken samt Tagesziel, Tage nur mit Wasser in der Liste; Hinweis im Profil, solange
+ein älterer Server Wasser nicht annimmt; Wasser in der Datenschutzerklärung, Abschnitt 2 und B5). Seit 31.12.2026, 21 Uhr
+ist **Aufgabe 22 fertig** (Abhängigkeiten: in der App der Expo-Patchstand vom 16.12. – expo 58.1.4, expo-router 58.1.1,
+react-native 0.88.2 –, im Server vite 8.4.4 und hono 4.13.27; nur Fassungen, die mindestens zwei Wochen alt sind, der
+Rest folgt mit Aufgabe 23 ab 10.01.2027). **Sobald Expo SDK 59 stabil ist, geht Aufgabe 24 allem vor** (zu Beginn
+jedes Laufs `npm view expo dist-tags.latest` prüfen; am 01.01.2027 noch 58.1.5, SDK 59 ist als `next` 59.0.7 Beta).
+Seit 01.01.2027, 1 Uhr ist **V5.6 Teil 1 fertig** (Gewicht im Tagebuch: jedes Wiegen ein Eintrag in kg, je Tag ein Wert,
+kg oder lb in den Einstellungen, CSV und JSON; der Server nimmt es nur mit Konto und der Einwilligung in Fassung 2 an,
+sonst wartet es auf dem Gerät; in der App noch nicht sichtbar). Seit 01.01.2027, 5 Uhr ist **V5.6 Teil 2 fertig** (Karte
+„⚖️ Gewicht“ im Profil: heute oder einen Tag davor eintragen, ändern und mit Rückfrage löschen, kg oder lb; in der
+Ernährungshistorie zuletzt, die Änderung im Zeitraum, eine Kurve und je Tag das Gewicht; vorerst nur auf dem Gerät).
+Seit 01.01.2027, 9 Uhr ist **V5.6 Teil 3a fertig** (Einwilligung in die Sicherung in Fassung 2 mit Wasser und Gewicht –
+wer Fassung 1 zugestimmt hatte, wird einmal neu gefragt, bis dahin pausiert die Sicherung; mit Konto und Ja geht das
+Gewicht ins Konto, die Karte „⚖️ Gewicht“ sagt, wo es liegt; Datenschutzerklärung B5). Seit 01.01.2027, 13 Uhr ist
+**V5.6 fertig** (Teil 3b: weicht das Gewicht deutlich vom Fragebogen ab, schlägt die Karte „⚖️ Gewicht“ das neu berechnete
+Kalorienziel vor – nur mit Knopf, danach „Rückgängig“; „Nein, danke“ merkt sich nur das Gerät). Seit 01.01.2027, 17 Uhr
+ist **V5.7 Teil 1 fertig** (Logik für Erinnerungen: was die App für heute und die sechs Tage danach plant – Mahlzeiten mit
+dem Gericht aus dem Plan, Einkaufen, Vorrat, der nur noch bis morgen hält, und Wasser –, alles standardmäßig aus, nur auf
+diesem Gerät; in der App noch nicht sichtbar). Seit 01.01.2027, 21 Uhr ist **V5.7 Teil 2 fertig** (Karte „🔔 Erinnerungen“
+im Profil: je Erinnerung ein Schalter mit Uhrzeit, die Erlaubnis erst beim ersten Einschalten, abgelehnt „Einstellungen
+öffnen“; die App plant über `expo-notifications` nur Geändertes – beim Start, bei der Rückkehr in die App und nach jeder
+Änderung; im Browser „nur in der App auf dem Handy“). Seit 02.01.2027, 1 Uhr ist **V5.7 fertig** (Teil 3: ein Tipp auf
+die Erinnerung öffnet „Heute“, die Einkaufsliste bzw. den Vorrat, auch wenn die App dafür erst startet; Rezept-Editor,
+Import und Fragebogen bleiben dabei offen; Abschnitt 2 der Datenschutzerklärung nennt die Erinnerungen). Seit
+02.01.2027, 5 Uhr ist **V5.8 Teil 1 fertig** (Server: Haushalt anlegen, per Code einladen – 7 Tage gültig, einmal
+verwendbar –, beitreten, Mitglieder entfernen, Verwaltung übergeben, verlassen; nur mit Einwilligung in den Abgleich; in
+der App noch nicht sichtbar). Seit 02.01.2027, 9 Uhr ist **V5.8 Teil 2 fertig** (Server: Plan mit Einkaufsliste, Vorrat
+und „Zusätzlich“ liegen für Mitglieder beim Haushalt; „mitnehmen“ führt zusammen, „ersetzen“ nicht; wer geht oder entfernt
+wird, bekommt eine Kopie, beim Widerruf und beim Löschen des Kontos nicht; in der App noch nicht sichtbar). Seit
+02.01.2027, 13 Uhr ist **V5.8 Teil 3a fertig** (Karte „🏠 Haushalt“ im Profil: anlegen, einladen mit Code zum Teilen,
+mit Code beitreten samt „Mitnehmen“ oder „Ersetzen“, Mitglieder entfernen und Verwaltung übergeben mit Rückfrage,
+verlassen; vorher die Einwilligung in den Abgleich; Plan, Einkaufsliste und Vorrat teilt die App erst mit Teil 4). Seit
+02.01.2027, 17 Uhr ist **V5.8 Teil 3 fertig** (Teil 3b: die geteilte Einladung nennt einen Link zum Beitreten – in der
+Web-Version die eigene Adresse, in der App `foodtracker://…`, in Expo Go `exp://…` nur im selben WLAN –, der die Karte mit
+eingetragenem Code öffnet, ohne Konto erst „Anmelden oder registrieren“; beitreten tippt man selbst; Abschnitt B8
+„Haushalt“ in der Datenschutzerklärung). Seit 02.01.2027, 21 Uhr ist **V5.8 Teil 4a fertig** (die App gleicht als
+Mitglied Plan mit Einkaufsliste, Vorrat und „Zusätzlich“ über den Haushalt ab: wechselt der Besitzer – anlegen, beitreten,
+gehen, entfernt –, gilt der Stand des Servers; vor dem Anlegen, Beitreten und Gehen gleicht die Karte einmal ab). Seit
+03.01.2027, 1 Uhr ist **V5.8 Teil 4b fertig** (eigene und importierte Rezepte, die der gemeinsame Plan nutzt, fahren ohne
+Foto im Plan mit – die anderen sehen sie im Plan, im Rezept, beim Kochen und für die Einkaufsliste, mit der Quelle „Aus
+dem gemeinsamen Plan“; Änderungen und Löschen gelten bei allen; die Karte „🏠 Haushalt“ und B8 sagen es).
+**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 4c: gleichzeitig abhaken und „Zusätzlich“ auf zwei Geräten, dann Teil 5), dann
+Vorrang 6, danach Aufgabe 15
+(„Daten auf diesem Gerät löschen“, unter „Aufgaben“) und die übrigen nummerierten Aufgaben, **ganz zum Schluss
+Vorrang 7** (Sicherheit, Benjamins Wunsch vom 01.01.2027, direkt unter „Aufgaben“);
 die Videos je Sprache sind seit 18.12.2026, 5 Uhr im ersten Durchgang fertig (Englisch seit 05.12., 3 Uhr: 231 von 236,
 die übrigen fünf ohne passendes Video; Spanisch seit 09.12., 11 Uhr: 201 von 236; Französisch seit 11.12., 11 Uhr: 200
 von 236; Italienisch seit 12.12., 5 Uhr: 161 von 236; Deutsch seit 18.12., 5 Uhr: 232 von 236) – die Daueraufgabe ruht,
 bis neue Katalogrezepte dazukommen (Idee „Videos: zweiter Durchgang für die Lücken“).
-Der Tagesbericht kommt jeden Tag nach der obersten Aufgabe des Laufs. Schon erledigt (Abschnitte weiter unten): Punkte
+Den Tagesbericht macht seit 01.01.2027 nicht mehr die Nachtschicht (siehe oben). Schon erledigt (Abschnitte weiter unten): Punkte
 1–10, Benjamins Entscheidungen vom 24.11. (PR-Grenze aufgehoben, Rezeptfotos geprüft, Vorrat Variante (b)), Expo SDK 58,
 die Wünsche 8.1–8.3 (Server zum Testen mit Ollama und `start-test.cmd`, Ernährungshistorie, Videos in der gewählten
 Sprache), „Impressum & Datenschutz in App und Web-Version“, Impressum Variante B, die Rezeptfotos (Antwort 2) und das
@@ -1727,19 +1794,320 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   erst ab zwei Läden oder sobald der einzige einen Namen hat – den Laden ohne Namen aus Teil 1 gibt es dann nur in der
   Karte. (3) „Laden löschen“ grau statt rot: Es geht nur die Reihenfolge verloren, die Liste bleibt. (4) „＋ Laden“ ist
   nie hervorgehoben – neben den Läden hieße das „gewählt“.
-- [ ] **V5.5 Wasser trinken.** Auf „Heute“ eine kleine Karte: Glas per Tipp dazu (Größe einstellbar, Standard 250 ml),
+- [x] **V5.5 Wasser trinken.** Auf „Heute“ eine kleine Karte: Glas per Tipp dazu (Größe einstellbar, Standard 250 ml),
   Rückgängig, Tagesziel (Standard 2 l, im Profil änderbar), im Tagebuch und in der Historie mit gespeichert
   (für immer, V4.1) und mit Konto gesichert.
-- [ ] **V5.6 Gewicht und Fortschritt.** Gewicht eintragen (Datum, kg; lb je nach Region), Verlauf als Kurve in der
+  In drei Teilen (aufgeteilt am 27.12.2026, unten): erst Daten, Speicher und Sicherung, dann die Karte auf „Heute“ samt
+  Tagesziel im Profil, zuletzt Historie, Hinweis im Profil und Datenschutzerklärung. – erledigt 27.12.2026: Alle drei
+  Teile fertig – jedes Glas ein Eintrag im Tagebuch (gesichert, abgeglichen, auch mit älteren Servern), die Karte
+  „💧 Wasser“ auf „Heute“ mit Glasgröße und „Rückgängig“, das Tagesziel im Profil und Wasser in der Ernährungshistorie.
+- [x] **V5.5 Teil 1: Wasser im Tagebuch – Daten, Speicher und Sicherung.** Jedes Glas ein Eintrag im Tagebuch
+  (`lib/water.ts`), Glasgröße und Tagesziel in den Einstellungen, Sicherung und Abgleich mit dem Server (auch mit älteren
+  Servern), Historie und „Heute“ zählen Wasser nicht als Mahlzeit, Spalte in der CSV. In der App noch nicht sichtbar. –
+  erledigt 27.12.2026: Jedes Glas ist ein Eintrag im Tagebuch (`source: "wasser"`, Menge in `water`, ohne Nährwerte,
+  Titel „💧 250 ml“; `waterEntry`, `isWater` bzw. `isMeal` in `lib/water.ts`). `waterOfDay` liefert Menge und Zahl der
+  Gläser eines Tages und das zuletzt eingetragene (neuester Zeitpunkt) für „Rückgängig“. Glasgröße `waterGlassMl`
+  (Standard 250, ganze ml von 50 bis 2000, Auswahl `GLASS_CHOICES` von 200 bis 1000 ml) und Tagesziel `waterGoalMl`
+  (Standard 2000, 500 bis 6000) stehen in den Einstellungen, `readSettings` prüft sie. Im Speicher steht die Menge als
+  elftes Feld der Zeile (Mahlzeiten wie bisher), Sicherungsdatei und Import nehmen sie mit; `normalizeEntry` verlangt bei
+  Wasser eine gültige Menge und setzt die Nährwerte auf 0. Server: `/api/diary/sync` nimmt die Quelle „wasser“ nur mit
+  ganzer Menge von 50 bis 2000 ml an (eine Menge bei Mahlzeiten lehnt er ab) und nennt in jeder Antwort außer `reset` die
+  Quellen, die er annimmt (`sources`); „Meine Daten exportieren“ gibt Gläser mit Menge aus. App: `syncDiary` schickt nur,
+  was der Server laut seiner letzten Antwort annimmt (`DiarySyncMark.sources`). Ohne dieses Wissen (erster Abgleich, von
+  vorn) geht Wasser nach der ersten Antwort hinterher; ein älterer Server bekommt keins, es bleibt offen – auch nach einem
+  Abgleich von vorn – und stößt keinen neuen Abgleich an (`pendingUploads`, im Store `diarySync.waitingForServer`).
+  Lehnt ein Server Wasser trotz Marke ab (400 `invalid_request`), gleicht die App einmal ohne ab und vergisst die
+  Quellen. Der Store gibt den Bildschirmen nur Mahlzeiten (`diary` als `MealEntry`), die Historie zählt Wasser nicht als
+  Mahlzeit, die CSV hat eigene Zeilen für Gläser und die Spalte „Wasser (ml)“ (fünf Sprachen). 19 App- und 3
+  Server-Tests; Web-Rauchtest, `web:account` und Bundles für iOS und Android grün. Vorläufige Entscheidungen (im PR):
+  (1) Jedes Glas ein Eintrag statt einer Summe je Tag – zwei Geräte ohne Verbindung verlieren keine Gläser, und
+  „Rückgängig“ geht über Geräte hinweg; dafür etwa 90 Byte je Glas im Speicher. (2) Wasser geht mit der Sicherung des
+  Tagebuchs („Ja, sichern“), nicht mit dem Abgleich des Kontos; Glasgröße und Ziel gleichen sich mit den Einstellungen
+  ab. (3) Ein Tag nur mit Wasser ist kein erfasster Tag der Historie. (4) Titel „💧 250 ml“, damit ältere Fassungen keinen
+  leeren Eintrag zeigen (Idee „Wasser in älteren App-Fassungen“ unten).
+- [x] **V5.5 Teil 2: Karte auf „Heute“ und Tagesziel im Profil.** Karte „💧 Wasser“ auf „Heute“: ein Tipp gibt ein Glas
+  dazu (Größe per Auswahl aus `GLASS_CHOICES`, gemerkt in `waterGlassMl`), „Rückgängig“ nimmt das zuletzt eingetragene
+  Glas des Tages zurück (`waterOfDay`), Fortschritt zum Tagesziel („1,25 von 2 l“). Tagesziel im Profil (Schritte zu
+  250 ml, 0,5 bis 6 l) mit einem sachlichen Satz zum Richtwert (Quelle prüfen und nennen; wer wegen einer Erkrankung
+  weniger trinken soll, folgt der ärztlichen Vorgabe). Fünf Sprachen, hell und dunkel, Web-Rauchtest, Screenshots. –
+  erledigt 27.12.2026: Karte „💧 Wasser“ (`components/WaterCard.tsx`) auf „Heute“ unter den Gerichten des Tages:
+  „1,25 von 2 l“ (`formatLiters`, Liter im Format der Sprache) mit blauem Balken, darunter „Noch 0,75 l bis zum
+  Tagesziel.“ bzw. „✓ Tagesziel erreicht“ (`waterGoalStatus`). „＋ 250 ml“ trägt ein Glas in der eingestellten Größe ein
+  (`addGlass` in `lib/diary.ts`, im Store `drinkWater`; eine Menge außerhalb von 50 bis 2000 ml zählt nicht),
+  „↩️ Rückgängig“ löscht das zuletzt eingetragene Glas von heute mit Löschmarke (`undoGlass`, im Store `undoWater`, am
+  aktuellen Stand gerechnet; ohne Glas gesperrt). „🥛 Glasgröße: 250 ml“ klappt die sieben Größen auf, die Wahl schließt
+  sie und gilt mit Konto auf allen Geräten. Im Profil die Karte „💧 Wasser“: „Tagesziel: 2 l“ mit „－“ und „＋“ in
+  Schritten zu 250 ml (`stepWaterGoal`: ein Ziel zwischen den Schritten rastet ein, bei 0,5 bzw. 6 l gesperrt), darunter
+  der Richtwert der DGE – „Trinken Sie täglich rund 1,5 Liter kalorienfreie/-arme Getränke“, mehr an heißen Tagen und
+  nach dem Sport (geprüft am 27.12.2026 auf dge.de, Seite „Getränke“; Referenzwerte für Erwachsene 1230–1470 ml aus
+  Getränken je nach Alter) – und der Satz zur ärztlichen Vorgabe. Neue Farben `water` und `waterTint` (hell und dunkel, mindestens 3 : 1
+  auf Karte und leerem Balken), `ProgressBar` nimmt eine eigene Farbe. Fünf Sprachen, 9 neue Tests (924); der
+  Web-Rauchtest prüft „Rückgängig“ gesperrt, zwei Gläser und „Rückgängig“ samt Löschmarke im Speicher, Glasgröße 500 ml,
+  Neuladen, „✓ Tagesziel erreicht“, das Ziel im Profil (bei 0,5 l gesperrt) und „Heute“ mit dem neuen Ziel, hell und
+  dunkel; Screenshots für den Tagesbericht. Nach dem Review (Unter-Agent mit der Rolle `react-reviewer`): Menge und Ziel
+  mit `aria-live`, `Chip` meldet „aufgeklappt“ (`expanded`); zwei Befunde stehen unten als Ideen. Vorläufige
+  Entscheidungen (im PR): (1) Die Karte steht unter den Gerichten
+  des Tages und über den Mahlzeiten – der Plan bleibt oben, ohne Plan steht sie gleich unter den Kalorien. (2) Die
+  Glasgröße klappt in der Karte auf, statt dauerhaft sieben Chips zu zeigen; der Knopf nennt die Größe. (3) „Rückgängig“
+  bleibt den ganzen Tag da und nimmt auch ein Glas von einem anderen Gerät zurück (wie in Teil 1 entschieden).
+  (4) Als Richtwert die DGE (rund 1,5 l Getränke) in allen Sprachen statt der EFSA (2 bzw. 2,5 l samt dem Wasser im
+  Essen) – die DGE zählt wie die Karte nur Getränke, und die D-A-CH-Werte gelten auch in Österreich; das Standardziel
+  bleibt 2 l. (5) Wasser in Blau; der Balken bleibt über dem Ziel blau – mehr Wasser ist kein Zuviel wie bei den Kalorien.
+- [x] **V5.5 Teil 3: Historie, Hinweis und Datenschutz.** Wasser in der Ernährungshistorie (je Tag in der Liste der
+  Tage, Durchschnitt je Tag mit Wasser, je Balken), Hinweis im Profil, solange der Server Wasser noch nicht annimmt
+  (`diarySync.waitingForServer`), Datenschutzerklärung B5 (Wasser gehört zum Tagebuch), README, `web:account` (ein Glas
+  kommt auf dem zweiten Gerät an). Danach ist V5.5 fertig. – erledigt 27.12.2026: `historySummary` (`lib/history.ts`)
+  liefert je Tag das Wasser (`water`), den Durchschnitt an Tagen mit Wasser (`water: { days, avg }`) und je Balken die
+  Tage mit Wasser und deren Ø ml (`waterDays`, `water`); `days` bleiben die Tage mit Mahlzeiten, die neue Liste `list`
+  hat auch Tage nur mit Wasser, „Alles“ beginnt mit dem ersten Eintrag, auch einem Glas. Im Profil unter der Auswertung
+  der Kalorien „💧 Wasser“: „Ø 1,42 l an Tagen mit Wasser (Ziel 2 l)“, „An 3 von 4 Tagen eingetragen“, blaue Balken mit
+  dem Tagesziel als Linie (eine Komponente `GoalBars` für beide Diagramme) und Legende je Tag, Woche oder Monat; in der
+  Liste je Tag „💧 0,75 l Wasser“, ein Tag nur mit Wasser ohne Kalorien. Unter 💾 Sicherung „💧 Getrunkenes Wasser bleibt
+  vorerst auf diesem Gerät …“, solange der Server laut seiner letzten Antwort für diesen Besitzer Wasser nicht annimmt
+  (`heldBackByServer` in `lib/diary.ts`, im Store `diarySync.waitingForServer`). Datenschutzerklärung: Abschnitt 2
+  („getrunkenes Wasser“) und B5 (bei Gläsern die Menge, Herkunft „Wasser“), Stand 27. Dezember 2026; README. Fünf
+  Sprachen, 6 neue Tests (930); der Web-Rauchtest prüft die Historie mit Gläsern an drei Tagen und Mahlzeiten an zweien
+  (hell und dunkel, Screenshots), `web:account` ein Glas im Konto und im frischen Browser (Historie und „Heute“), einen
+  nachgestellten älteren Server ohne Wasser (das Glas wartet ohne Anfragen in Schleife, Hinweis im Profil, nach dem
+  Update geht es hoch) und beide Gläser im Export. Nach dem Review (Unter-Agent `sonnet` mit der Rolle `react-reviewer`):
+  „Jours avec de l'eau : {n} sur {total}“ bzw. „Giorni con acqua: …“ statt „1 jours“/„1 giorni“; ein Befund steht unten
+  als Idee. Vorläufige Entscheidungen (im PR): (1) Tage nur mit Wasser stehen in der Liste, zählen aber nicht als
+  erfasste Tage – der Durchschnitt der Kalorien bleibt, wie in Teil 1 entschieden. (2) „Alles“ beginnt mit dem ersten
+  Eintrag, auch einem Glas (vorher nur Mahlzeiten) – sonst fehlten frühe Gläser in der Ansicht. (3) Wasser bekommt eigene,
+  flachere Balken unter den Kalorien statt einer zweiten Farbe im selben Diagramm – andere Einheit, anderes Ziel.
+  (4) Der Einwilligungstext zur Sicherung bleibt in Fassung 1: Wasser gehört zum Tagebuch, B5 nennt es jetzt
+  ausdrücklich; Fassung 2 kommt mit dem Gewicht (V5.6) und nennt beides, damit niemand zweimal neu gefragt wird.
+- [x] **V5.6 Gewicht und Fortschritt.** Gewicht eintragen (Datum, kg; lb je nach Region), Verlauf als Kurve in der
   Ernährungshistorie neben den Kalorien, mit Export in CSV/JSON. Sind Körperdaten eingetragen (`settings.body`),
   schlägt die App bei deutlicher Änderung vor, das Kalorienziel neu zu berechnen – nur als Vorschlag, nie automatisch.
   Gesundheitsdaten: Datenschutzerklärung (Teil B5 bzw. Abschnitt zur Historie) ergänzen, nur mit Konto auf dem Server.
+  Geht das Gewicht mit der Sicherung des Tagebuchs, die Einwilligung dazu in Fassung 2 (`DIARY_CONSENT_VERSION`, Text
+  `diaryConsent.what`): Gewicht und Wasser nennen – die App fragt dann einmal neu (vorgemerkt bei V5.5 Teil 3).
   Keine Diät-Versprechen, keine extremen Ziele (Mindestkalorien wie bisher).
-- [ ] **V5.7 Erinnerungen.** Lokale Benachrichtigungen (`expo-notifications`; vorher in der Expo-Doku prüfen, was in
+  In drei Teilen (aufgeteilt am 01.01.2027, unten): erst Daten, Speicher und Sicherung, dann Eintragen und Kurve,
+  zuletzt der Vorschlag fürs Kalorienziel, die Einwilligung in Fassung 2 und die Datenschutzerklärung. – erledigt
+  01.01.2027: Alle drei Teile fertig – jedes Wiegen ein Eintrag im Tagebuch (kg oder lb, je Tag ein Wert, CSV und JSON),
+  die Karte „⚖️ Gewicht“ im Profil mit Kurve in der Ernährungshistorie, die Einwilligung in Fassung 2 (Gewicht auf dem
+  Server nur mit Konto) und der Vorschlag fürs Kalorienziel.
+- [x] **V5.6 Teil 1: Gewicht im Tagebuch – Daten, Speicher und Sicherung.** Jedes Wiegen ein Eintrag im Tagebuch
+  (`lib/weight.ts`), je Tag ein Wert, kg oder lb in den Einstellungen, Export in CSV und JSON, auf dem Server nur mit Konto
+  und der Einwilligung in Fassung 2. In der App noch nicht sichtbar. – erledigt 01.01.2027: Jedes Wiegen ist ein Eintrag
+  im Tagebuch (`source: "gewicht"`, Gewicht in kg in `weight`, ohne Nährwerte, Titel „⚖️ 72.5 kg“ für Sicherungsdateien
+  und ältere Fassungen; `weightEntry`, `isWeight`; `isMeal` zählt es nicht als Mahlzeit). Gespeichert wird in kg mit
+  höchstens zwei Nachkommastellen, 20 bis 400 kg (`readWeightKg`); `parseWeight` liest „72,5“ wie „72.5“ in kg oder lb,
+  `formatWeight` zeigt eine Nachkommastelle im Format der Sprache – ein Wert in lb kommt ohne Rundungsfehler zurück
+  (geprüft für 45 bis 880 lb). Je Tag ein Wert: `setWeight` (`lib/diary.ts`) ersetzt den Wert eines Tages mit derselben
+  Kennung und neuem Zeitpunkt und räumt weitere Werte des Tages mit Löschmarke weg, `removeWeight` löscht ihn;
+  `weightOfDay` und `weightSeries` liefern Tag und Verlauf. Im Speicher steht das Gewicht wie die Menge eines Glases als
+  elftes Feld der Zeile. Einstellung `weightUnit` (kg oder lb, mit Konto abgeglichen; Vorgabe lb nur auf Geräten aus den
+  USA, Liberia und Myanmar, `defaultWeightUnit`). Server: `/api/diary/sync` nimmt „gewicht“ nur mit Konto und der
+  Einwilligung „diary“ in Fassung 2 an (`diarySourcesFor`, `WEIGHT_CONSENT_VERSION`; `whileConsented` reicht die geltende
+  Einwilligung an den Abgleich), mit 20 bis 400 kg und höchstens zwei Nachkommastellen, sonst 400; `sources` nennt es nur
+  dann – sonst wartet es auf dem Gerät (`pendingUploads`), ohne dass der Abgleich ständig neu anfängt. „Meine Daten
+  exportieren“, CSV (Spalte „Gewicht (kg)“ bzw. „(lb)“, fünf Sprachen) und JSON-Sicherung nehmen es mit;
+  `heldBackByServer` zählt auf Wunsch nur eine Quelle (der Hinweis zum Wasser zählt kein Gewicht). 26 neue App-Tests
+  (956) und 4 Server-Tests (784); Web-Rauchtest, `web:account` und Bundles für iOS und Android grün; README. Vorläufige
+  Entscheidungen (im PR): (1) Das Gewicht ist ein Eintrag im Tagebuch wie ein Glas Wasser statt einer eigenen Liste –
+  Speicher, Sicherung, Abgleich, Löschmarken, Export und Import gibt es damit schon. (2) Je Tag ein Wert: Neu eintragen
+  ersetzt den Wert des Tages; zwei Werte am selben Tag entstehen nur auf zwei Geräten ohne Verbindung, dann gilt der
+  zuletzt eingetragene. (3) „Nur mit Konto“ und „Fassung 2“ prüft der Server selbst, nicht nur die App – auch eine ältere
+  oder fremde App legt kein Gewicht unter einer Geräte-Kennung ab. (4) Statt „lb je nach Region“ eine eigene Einstellung
+  mit Vorgabe aus der Region des Geräts: Die Regionen der App (DE, AT, CH, International) kennen die USA nicht.
+  (5) 20 bis 400 kg fängt Tippfehler wie 7,25 oder 725 statt 72,5 ab.
+- [x] **V5.6 Teil 2: Eintragen und Kurve.** Gewicht für heute oder einen anderen Tag eintragen, ändern und löschen
+  (`setWeight`, `removeWeight`) in der gewählten Einheit (`parseWeight`, `formatWeight`; Platz der Karte im Lauf
+  entscheiden, z. B. im Profil bei der Ernährungshistorie); Einheit kg oder lb im Profil wählbar (`weightUnit`). Verlauf
+  als Kurve in der Ernährungshistorie neben den Kalorien (`weightSeries` für den gewählten Zeitraum), das Gewicht je Tag
+  in der Liste zum Blättern. Fünf Sprachen, hell und dunkel, Kontrast, Web-Rauchtest, Screenshots. – erledigt
+  01.01.2027: Karte „⚖️ Gewicht“ im Profil über der Ernährungshistorie (`components/WeightCard.tsx`): oben der Tag – heute
+  oder mit „‹“ davor, „›“ bis heute, „↩️ Zurück zu heute“ (`stepWeightDay`: nie nach heute, nicht vor 2000; nach
+  Mitternacht springt die Karte von selbst auf den neuen Tag) –, „Eingetragen: 72,4 kg“ und das Feld mit dem Wert des
+  Tages; „Speichern“ bzw. die Eingabetaste ersetzt ihn (`saveWeight` im Store, `setWeight`), ein Tippfehler meldet den
+  Bereich (20 bis 400 kg bzw. 44,1 bis 881,8 lb), unverändert speichert nichts (`weightToSave` – sonst rundete die Anzeige
+  72,45 kg auf 72,5), „🗑️ Löschen“ mit Rückfrage (`deleteWeight`), die Einheit als Chips kg und lb (`weightUnit`, mit
+  Konto abgeglichen) und der Hinweis, dass das Gewicht vorerst auf dem Gerät bleibt und in den Dateien der Sicherung
+  dabei ist. In der Ernährungshistorie gleich unter den Kalorien „⚖️ Gewicht“: zuletzt, die Änderung im Zeitraum
+  (`formatWeightChange`, mit echtem Minus), an wie vielen Tagen gewogen und die Kurve – je Balken ein Punkt mit dem Ø der
+  Tage mit Gewicht (`weightDays`, `weight` in `HistoryBar`), Achse in ganzen kg bzw. lb mit mindestens 2 kg bzw. 4 lb um
+  die Mitte der Werte (`weightAxis`), gezeichnet ohne SVG aus Punkten und gedrehten Strichen (`lib/lineChart.ts`),
+  Screenreader hören den Verlauf als Satz; in der Liste je Tag „⚖️ 72,1 kg“, auch an Tagen nur mit Gewicht (`weight` in
+  `HistoryDay`). Datenschutzerklärung Abschnitt 2: das Gewicht gehört zum Tagebuch auf dem Gerät (Stand 1. Jänner 2027;
+  B5 folgt mit Teil 3). Fünf Sprachen, 19 neue Tests (975); der Web-Rauchtest spielt Eintragen, Tippfehler, Ändern,
+  gestern, lb, unverändertes Speichern, Löschen mit Rückfrage, die Historie samt Kurve und Neuladen durch, prüft den
+  Kontrast hell und dunkel und dass die Karte bei 390 px nicht zu breit ist; Screenshots; Bundles für iOS und Android
+  grün. Nach dem Review (Unter-Agent `sonnet` mit der Rolle `react-reviewer`): unverändertes Speichern, der Tag nach
+  Mitternacht, Live-Bereiche als View (auf Android wirkt `aria-live` nur an einer View), Getipptes beim Wechsel von Tag
+  oder Einheit verwerfen, Achse um die Mitte, italienische Datumsangaben mit „in data“ statt „il/del“; dazu
+  `keyboardShouldPersistTaps="handled"` für alle Bildschirme (`Screen` in `ui.tsx`): Ein Tipp auf „Speichern“ wirkt bei
+  offener Tastatur – der Ziffernblock des iPhones hat keine Eingabetaste. Vorläufige Entscheidungen (im PR): (1) Die
+  Karte steht im Profil über der Ernährungshistorie, nicht auf „Heute“ – man wiegt sich seltener, als man trinkt, und
+  die Kurve steht dort. (2) Der Tag wird mit „‹“ und „›“ gewählt statt mit einem Kalender – geht ohne weiteres Paket in
+  Expo Go und im Browser, meist trägt man heute oder gestern ein. (3) Das Gewicht steht in der Historie gleich unter den
+  Kalorien, das Wasser darunter. (4) Keine Ziellinie und keine Farben für Zu- oder Abnahme – keine Wertung, keine
+  Diät-Versprechen. (5) Die Achse reicht mindestens 2 kg bzw. 4 lb, damit Schwankungen von Tag zu Tag nicht dramatisch
+  wirken. (6) Bis Teil 3 sagt die Karte offen, dass das Gewicht auf dem Gerät bleibt.
+- [x] **V5.6 Teil 3: Vorschlag, Einwilligung und Datenschutz.** Aufgeteilt am 01.01.2027 in 3a (Einwilligung in
+  Fassung 2, Hinweise, Datenschutz) und 3b (Vorschlag fürs Kalorienziel), unten. Danach ist V5.6 fertig. – erledigt
+  01.01.2027: 3a und 3b fertig.
+- [x] **V5.6 Teil 3a: Einwilligung in Fassung 2, Hinweise und Datenschutz.** Einwilligung in die Sicherung in Fassung 2
+  (`DIARY_CONSENT_VERSION`, Text `diaryConsent.what` nennt Wasser und Gewicht; die App fragt einmal neu) und gleich danach
+  abgleichen, damit wartendes Gewicht hochgeht; Hinweis im Profil, solange das Gewicht ohne Konto bzw. bis zum Ja auf dem
+  Gerät bleibt (`heldBackByServer(…, "gewicht")`); Datenschutzerklärung (Abschnitt 2 und B5: Gewicht als Gesundheitsdatum,
+  auf dem Server nur mit Konto), README, `web:account`. – erledigt 01.01.2027: `DIARY_CONSENT_VERSION` 2 – der Text nennt
+  getrunkenes Wasser und, nur mit Konto, das Gewicht („Was du isst und wiegst …“), fünf Sprachen. Wer Fassung 1 zugestimmt
+  hatte, gilt als „noch nicht gefragt“ und wird einmal neu gefragt (`diaryBackupRenewal`): Die Frage auf „Heute“ und im
+  Profil sagt zuerst „🆕 Der Text hat sich geändert …“ und dass „Nein, nur auf diesem Gerät“ die Sicherung ausschaltet und
+  der Server sie löscht – im Profil steht „Nein“ dann neben „Abbrechen“, weil es „Sicherung ausschalten“ bis zur Antwort
+  nicht gibt; unter 💾 Sicherung „⏸️ Die Sicherung pausiert …“, bis dahin kein Abgleich. Fassung 2 aus dem Konto (anderes
+  Gerät) gilt auch hier; Fassung 1 nur im Konto (neues Gerät, nach dem Anmelden) macht die Frage ebenfalls zur
+  Erneuerung (`fromServerConsent`), weil es dort schon eine Sicherung gibt. Das Ja gleicht gleich ab (wie bisher), und der
+  Server nennt „gewicht“ in `sources` – das wartende Gewicht geht im selben Abgleich hoch. Die Karte „⚖️ Gewicht“ sagt, wo
+  es liegt (`weightBackup` in `lib/weight.ts`: ohne Server, ohne Konto, bis zum Ja, wartend bei einem älteren Server,
+  gesichert mit dem Konto), dazu „In den Dateien … unter 💾 Sicherung ist es dabei“; unter 💾 Sicherung bei
+  eingeschalteter Sicherung eine Zeile, solange Gewicht wartet (`diarySync.weightWaiting`). Datenschutzerklärung B5:
+  der Wert in kg (nur mit Konto), Herkunft „Gewicht“, ein eigener Absatz (Gesundheitsdatum, nur mit Konto und der Fassung,
+  die es nennt, ohne Konto auf dem Gerät; bei einem geänderten Text fragt FoodTracker neu, „Nein“ schaltet aus und
+  löscht), Rechtsgrundlage „was du isst und wiegst“; im Entwurf `docs/recht/datenschutz.md` auch Abschnitt 2 mit dem
+  Gewicht (fehlte seit Teil 2, jetzt mit Test). 14 neue App-Tests (989), Server unverändert (784); Web-Rauchtest (ohne
+  Server „📱 Dein Gewicht bleibt auf diesem Gerät.“), `web:account` (Gewicht ohne Konto bleibt auf dem Gerät ohne
+  Anfragen in Schleife, Konto mit Fassung 1: neue Frage samt „Nein“ im Profil, kein Abgleich bis dahin, danach Mahlzeit
+  und Gewicht im Konto; Gewicht mit Konto im Konto und im frischen Browser) und Bundles für iOS und Android grün; README.
+  Nach dem Review (Unter-Agent `sonnet`): „Nein“ im Profil bei der Erneuerung, Fassung 1 nur im Konto als Erneuerung,
+  der Hinweis zu wartendem Gewicht behauptet nicht mehr fest einen älteren Server (gleich nach dem Ja wartet es kurz),
+  „pueden“/„possono“ und „également“ in den Texten. Vorläufige Entscheidungen (im PR): (1) Alle mit Fassung 1 werden
+  einmal neu gefragt, auch ohne Konto, wo das Gewicht gar nicht auf den Server geht – ein Text und eine Fassung für alle;
+  bis zur Antwort pausiert die Sicherung, statt Mahlzeiten unter der alten Fassung weiterzuschicken. (2) „Nein“ bei der
+  neuen Frage schaltet wie bisher die ganze Sicherung aus und löscht sie – die Frage sagt das vorher; eine Sicherung ohne
+  Gewicht gibt es nicht (Idee unten). (3) Der Hinweis steht immer in der Karte „⚖️ Gewicht“ und zusätzlich unter
+  💾 Sicherung, solange Gewicht wartet. (4) Kein eigener „Anmelden“-Knopf in der Karte – der Hinweis nennt den Knopf oben im
+  Profil.
+- [x] **V5.6 Teil 3b: Vorschlag fürs Kalorienziel.** Sind Körperdaten eingetragen (`settings.body`), bei deutlicher
+  Änderung gegenüber dem Gewicht im Fragebogen vorschlagen, das Kalorienziel neu zu berechnen (`dailyKcal`) – nur als
+  Vorschlag mit Knopf, nie automatisch, keine Diät-Versprechen, Mindestkalorien wie bisher (der Plan rechnet damit erst
+  beim nächsten „Neu planen“ – das sagen). Logik in `lib/` mit Tests, fünf Sprachen, hell und dunkel, Web-Rauchtest,
+  README. Danach ist V5.6 fertig. – erledigt 01.01.2027: In der Karte „⚖️ Gewicht“ unter dem Feld „💡 Kalorienziel neu
+  berechnen?“ (`KcalSuggestionBox` in `components/WeightCard.tsx`, Logik in `lib/profile.ts`). Gewicht zurzeit ist der Ø
+  der Tage mit Gewicht in der Woche bis zum letzten Wiegen (`recentWeight`; letztes Wiegen höchstens 14 Tage alt, Werte nach
+  heute zählen nicht). „Deutlich“: mindestens 2 kg und 3 % des Gewichts im Fragebogen, und das mit dem Gewicht in ganzen kg
+  neu berechnete Ziel (`dailyKcal`, nie unter 1200 kcal) ist ein anderes als das geltende (`kcalSuggestion`). Der Text nennt
+  das Gewicht zurzeit, das im Fragebogen und das neue in kg oder lb wie die Karte (`kcalSuggestionTexts`) und beide Ziele,
+  mit Plan dazu „Für deinen Plan gilt das erst ab dem nächsten „Neu planen““. „Auf … kcal anpassen“ schreibt das Gewicht in
+  ganzen kg in den Fragebogen und das Ziel in die Einstellungen (`acceptKcalSuggestion`, mit Konto abgeglichen); „Heute“
+  rechnet sofort damit, der Plan bleibt. Danach eine Zeile mit „↩️ Rückgängig“, nur solange Fragebogen und Ziel so sind
+  (`kcalBox`, `sameBody`). „Nein, danke“ merkt sich beide Gewichte nur auf dem Gerät (`kcalDismissal` im Store,
+  `readKcalDismissal`) – nicht in den Einstellungen, weil die mit dem Konto abgeglichen werden und das Gewicht aus dem
+  Tagebuch nur mit Konto und Einwilligung in Fassung 2 auf den Server geht; ein neuer Vorschlag kommt, sobald sich das
+  Gewicht im Fragebogen ändert oder das Gewicht zurzeit noch einmal deutlich vom Wert beim Ablehnen abweicht, auch ohne
+  das Profil zu verlassen. Datenschutzerklärung Abschnitt 2 (und der Entwurf in `docs/recht`) nennt das „Nein, danke“ als
+  Angabe auf dem Gerät. Fünf Sprachen, 27 neue App-Tests (1016), Server unverändert (784); der Web-Rauchtest spielt kleine
+  Änderung, Vorschlag, „Nein, danke“ mit „Rückgängig“, weitere kleine und deutliche Änderung, Neuladen, Plan, lb, Annehmen,
+  „Rückgängig“ und „Heute“ durch, mit Kontrast hell und dunkel; Bundles für iOS und Android grün; README. Nach dem Review
+  (Unter-Agent `sonnet` mit der Rolle `react-reviewer`): Ein neuer Vorschlag verdrängt die Zeile zu „Nein, danke“ (vorher
+  blieb sie bis zum Verlassen des Profils stehen), die Zeile verschwindet auch bei geändertem Fragebogen, und der Text sagt
+  „Auf diesem Gerät fragt FoodTracker erst wieder …“. Vorläufige Entscheidungen (im PR): (1) Der Vorschlag steht in der
+  Karte „⚖️ Gewicht“ unter dem Feld, wo man gerade gewogen hat, nicht auf „Heute“. (2) Ø der Woche statt des letzten
+  Werts, damit eine einzelne Schwankung nichts auslöst; 2 kg und 3 % als Schwelle. (3) Der Knopf schreibt ganze kg in den
+  Fragebogen wie dessen Eingabe. (4) „Nein, danke“ nur auf dem Gerät (Datenschutz, siehe oben); auf einem zweiten Gerät
+  kann der Vorschlag deshalb noch einmal kommen. (5) Der Hinweis auf „Neu planen“ nur, wenn es einen Plan gibt.
+- [x] **V5.7 Erinnerungen.** Lokale Benachrichtigungen (`expo-notifications`; vorher in der Expo-Doku prüfen, was in
   Expo Go auf iPhone und Android geht – lokale Benachrichtigungen ja, Push von außen nicht –, und im Browser ehrlich
   „nur in der App“): Mahlzeiten abhaken (Uhrzeiten je Mahlzeit), Einkaufen (Wochentag und Uhrzeit), Vorrat läuft
   morgen ab, Wasser (optional). Alles standardmäßig aus, im Profil einzeln einschaltbar, Erlaubnis erst beim Einschalten
   erfragen.
+  In drei Teilen (aufgeteilt am 01.01.2027, unten): erst die Logik, dann Einschalten im Profil und Planen beim
+  Betriebssystem, zuletzt das Tippen auf die Benachrichtigung, Datenschutz und Feinschliff. Geprüft in der Expo-Doku zu
+  SDK 58 (01.01.2027): `expo-notifications` (empfohlen ~58.1.12) plant lokale Benachrichtigungen auch in Expo Go auf
+  iPhone und Android; Push von außen geht in Expo Go auf Android seit SDK 53 nicht (brauchen wir nicht). Nur Android und
+  iOS, nicht im Browser. Android 13 fragt erst nach der Erlaubnis, wenn es einen Kanal gibt (`setNotificationChannelAsync`
+  vorher); auf die Minute genau bräuchte Android `SCHEDULE_EXACT_ALARM` – ohne kommt eine Erinnerung vielleicht ein paar
+  Minuten später, das reicht. iOS behält nur die nächsten 64 geplanten Benachrichtigungen einer App. – erledigt
+  02.01.2027: Alle drei Teile fertig – Erinnerungen an Mahlzeiten (mit dem Gericht aus dem Plan), Einkaufen, Vorrat und
+  Wasser, einzeln im Profil einschaltbar und nur lokal auf dem Handy geplant; ein Tipp darauf öffnet „Heute“, die
+  Einkaufsliste bzw. den Vorrat; Abschnitt 2 der Datenschutzerklärung nennt sie.
+- [x] **V5.7 Teil 1: Logik in `lib/reminders.ts`.** Einstellungen (alles aus), was die App für die nächsten Tage plant,
+  Texte der Benachrichtigungen in fünf Sprachen; in der App noch nicht sichtbar. – erledigt 01.01.2027: `ReminderSettings`
+  mit dem Standard „alles aus“ und Uhrzeiten, die beim Einschalten schon passen (Frühstück 8:00, Mittagessen 12:30,
+  Abendessen 18:30, Einkaufen Samstag 10:00, Vorrat 18:00 am Vortag, Wasser 9–19 Uhr alle 2 Stunden; Abstände 2, 3 oder 4
+  Stunden); `readReminders` nimmt für Unlesbares je Angabe den Standard. Im Store als `reminders` mit `setReminders`, nur
+  auf diesem Gerät (kein Abgleich). `plannedReminders` plant heute und die sechs Tage danach, nur was nach der laufenden
+  Minute kommt, nach Zeitpunkt geordnet und höchstens 60 (iOS behält 64, der Rest bleibt z. B. für Timer): Mahlzeiten mit
+  dem Gericht aus dem Plan („Linsen-Bolognese – schon gegessen? Auf „Heute“ hakst du es ab.“, Reste als „Reste von …“),
+  nichts für Gegessenes und Entferntes; ohne Gericht an dem Platz bzw. ohne Plan die Bitte ums Eintragen, außer in den
+  zwei Stunden davor steht schon eine Mahlzeit im Tagebuch. Wasser zu den Uhrzeiten von–bis, nicht mehr nach dem
+  Tagesziel und nicht, wenn in der Stunde davor ein Glas dazukam. Vorrat am Vortag seines letzten Tages (Einkauf plus
+  Haltbarkeit – der Tag, an dem der Vorrat „heute verbrauchen“ zeigt) mit bis zu drei Namen („Joghurt, Milch und 2
+  weitere halten nur noch bis morgen.“). Einkaufen am gewählten Wochentag. Feste Kennungen
+  (`ft-reminder-meal-2027-01-02-lunch`) zum Abgleich mit dem Geplanten, je Erinnerung der Bildschirm für den Tipp (`/`,
+  `/shopping`, `/pantry`). Texte in fünf Sprachen, 20 neue Tests (1036), Server unverändert (784). Vorläufige
+  Entscheidungen (im PR): (1) Einzelne Termine für die nächsten sieben Tage statt täglich wiederkehrender – so nennt die
+  Erinnerung das Gericht, fällt für Gegessenes weg und hört nach dem Tagesziel auf; dafür pausieren die Erinnerungen, wenn
+  man die App eine Woche nicht öffnet (das sagt die Karte in Teil 2). (2) Die Einstellungen gelten nur für dieses Gerät.
+  (3) Wasser höchstens alle 2 Stunden. (4) Einkaufen ohne Zahl der offenen Einträge – welche Woche der Liste gemeint ist,
+  hängt vom Einkaufstag ab; der Text stimmt immer. (5) Ohne geplantes Gericht bittet die Erinnerung ums Eintragen.
+- [x] **V5.7 Teil 2: Einschalten im Profil und Planen beim Betriebssystem.** `npx expo install expo-notifications` (in
+  `app.config.js` das Plugin mit `enableRemoteNotifications: false`, nur lokale), Karte „🔔 Erinnerungen“ im Profil: je
+  Erinnerung ein Schalter und ihre Uhrzeiten (je Mahlzeit, Einkaufen mit Wochentag, Vorrat am Vortag, Wasser von–bis mit
+  Abstand), Erlaubnis erst beim ersten Einschalten (Android: vorher den Kanal anlegen); abgelehnt → Hinweis mit
+  „Einstellungen öffnen“, der Schalter bleibt aus; im Browser ehrlich „Erinnerungen gibt es nur in der App auf dem Handy“.
+  Planen: `plannedReminders` mit dem Geplanten vergleichen (Kennung, Zeitpunkt, Text) und nur Geändertes absagen bzw.
+  neu planen (`DATE`-Auslöser), beim Start, wenn die App wieder nach vorn kommt und wenn sich Plan, Gegessenes, Vorrat,
+  Tagebuch, Sprache oder Einstellungen ändern (entprellt). Ein Satz in der Karte: Die App plant jeweils für die nächsten
+  Tage, eine Woche nicht geöffnet, pausieren die Erinnerungen. Fünf Sprachen, hell und dunkel, Web-Rauchtest. – erledigt
+  01.01.2027: `expo-notifications` ~58.1.12 mit `npx expo install` (Fassung vom 16.12.2026, also über zwei Wochen alt), das
+  Plugin mit `enableRemoteNotifications: false` in `app.json` bei den anderen Plugins (ohne Push-Berechtigung für iOS).
+  Karte „🔔 Erinnerungen“ unter der Karte „⚖️ Gewicht“ (`components/ReminderCard.tsx`): je Mahlzeit ein Schalter mit
+  Uhrzeit in Viertelstunden, Einkaufen mit Wochentag (Mo–So in der Sprache der App) und Uhrzeit, Vorrat mit Uhrzeit,
+  Wasser mit von–bis in ganzen Stunden (mindestens eine Stunde dazwischen) und „alle 2/3/4 Std.“; Uhrzeiten im Format der
+  Sprache (Englisch mit AM/PM), „－“/„＋“ am Rand des Tages gesperrt, auf dem iPhone sagt VoiceOver die neue Uhrzeit an.
+  Die Erlaubnis erst beim ersten Einschalten (Android legt vorher den Kanal „Erinnerungen“ an); abgelehnt bleibt der
+  Schalter aus, der Hinweis mit „Einstellungen öffnen“ steht beim getippten Schalter und wird angesagt; sind Erinnerungen
+  an, die Erlaubnis aber weg, steht oben „Einstellungen öffnen“ bzw. „Benachrichtigungen erlauben“; nach der Rückkehr aus
+  den Einstellungen prüft die Karte neu. Darunter „Als Nächstes: morgen um 08:00 – 🍽️ Frühstück“ und der Satz zur Woche;
+  im Browser nur „Erinnerungen gibt es nur in der App auf dem Handy.“. Planen (`lib/useReminders.ts`, im Wurzel-Layout):
+  beim Start, bei der Rückkehr in die App und 1,5 s nach jeder Änderung, auf dem Weg in den Hintergrund sofort;
+  `reminderChanges` (`lib/reminderSchedule.ts`) vergleicht Kennung und Fingerabdruck (Tag, Uhrzeit, Zeitpunkt, Bildschirm,
+  Titel und Text stehen in den Daten der Benachrichtigung) und sagt nur Geändertes ab bzw. plant es mit `DATE` neu;
+  Fälliges, das Android noch nicht gezeigt hat, bleibt bis zu einer Stunde stehen, nach einem Wechsel der Zeitzone wird
+  neu geplant, andere Benachrichtigungen bleiben unberührt. expo-notifications lädt erst, wenn etwas eingeschaltet ist
+  oder noch etwas geplant sein könnte (`foodtracker/reminders/v1`, damit Ausschalten auch nach einem Neustart absagt).
+  Fünf Sprachen, 20 neue App-Tests (1056), Server unverändert (784); Web-Rauchtest „Erinnerungen im Browser“ mit Kontrast
+  hell und dunkel; Bundles für iOS und Android grün; README. Nach dem Review (Unter-Agent `sonnet` mit der Rolle
+  `react-reviewer`): Hinweis beim getippten Schalter statt oben in der Karte, neue Prüfung auch nach dem Ablehnen, Ansage
+  für VoiceOver, Android meldet eine nie gestellte Frage nicht mehr als „abgelehnt“, Ausschalten sagt auch nach schnellem
+  Beenden der App ab, gerade Fälliges bleibt stehen; der Tipp auf die Benachrichtigung bleibt Teil 3. Danach die Texte
+  auf Deutsch und Englisch geprüft (Skill `unslop`): „die Erinnerung“ statt eines unklaren „sie“. Vorläufige
+  Entscheidungen (im PR): (1) Schalter als Chips wie im übrigen Profil, kein neuer Baustein. (2) Uhrzeiten mit „－“/„＋“ in
+  Viertelstunden (Wasser in Stunden) statt eines Uhrzeit-Wählers – ohne neues Paket und gut mit dem Screenreader. (3)
+  Android-Kanal mit Wichtigkeit „Standard“ (mit Ton in der Leiste, ohne Einblenden über anderen Apps); ohne genaue Wecker
+  (`SCHEDULE_EXACT_ALARM`) kann eine Erinnerung ein paar Minuten später kommen. (4) Bei offener App erscheinen die
+  Benachrichtigungen wie sonst auch (Standard von expo-notifications). (5) Das Plugin steht in `app.json` statt in
+  `app.config.js`, wie alle anderen.
+- [x] **V5.7 Teil 3: Tippen, Datenschutz und Feinschliff.** Ein Tipp auf die Benachrichtigung öffnet „Heute“, die
+  Einkaufsliste bzw. den Vorrat (auch wenn die App geschlossen war); Datenschutzerklärung Abschnitt 2 (Erinnerungen plant
+  das Gerät, nichts geht an einen Server oder Push-Dienst); README; Screenshots; dann prüfen, ob der Kochmodus zum
+  Timer-Ende eine Benachrichtigung planen kann (Idee „Kochmodus: Timer bei gesperrtem Handy“). – erledigt 02.01.2027:
+  `useReminderTaps` (im Wurzel-Layout neben dem Planen) nimmt den Tipp, mit dem die App gestartet wurde
+  (`getLastNotificationResponse`, laut Expo-Doku zu SDK 58 synchron), und danach jeden weiteren
+  (`addNotificationResponseReceivedListener`); ein erledigter Tipp wird vergessen (`clearLastNotificationResponse`).
+  `reminderTapTarget` (`lib/reminderSchedule.ts`) nimmt nur den Tipp selbst (`DEFAULT_ACTION_IDENTIFIER`), nur Kennungen
+  `ft-reminder-…` und nur „/“, „/shopping“ oder „/pantry“ aus den Daten der Benachrichtigung; `reminderTapHandler` öffnet
+  denselben Tipp (Kennung und Zeitpunkt) nur einmal. Hin geht es mit `router.dismissTo`: Rezept, Kochmodus und Profil
+  schließen sich, der Tab wechselt – im Browser-Build aus Tab, Bildschirm darüber und Fenster geprüft (eine Tab-Leiste,
+  keine Fehler). Den letzten Tipp öffnet die App nur beim Start und nur, wenn Erinnerungen geplant sein konnten
+  (`foodtracker/reminders/v1`), sonst beobachtet sie ab dem ersten Einschalten; danach bis zum Beenden der App.
+  Datenschutzerklärung Abschnitt 2 mit den Erinnerungen (Stand 2. Jänner 2027, Entwurf gleich, Test), README, Screenshots
+  in `reports/screens/2027-01-02/` (die Karte im Browser und die neue Zeile hell und dunkel; die Karte am Handy und der
+  Tipp selbst lassen sich aus der Cloud nicht aufnehmen). 8 neue App-Tests (1064), Server unverändert (784), Bundles für
+  iOS und Android grün, Web-Export und Web-Rauchtest grün. Nach dem Review (Unter-Agent `sonnet` mit der Rolle
+  `react-reviewer`): ein alter Tipp öffnet nach späterem Einschalten nichts mehr, und Bildschirme mit Eingaben bleiben
+  offen. Der Timer im Kochmodus kann zum Ende eine Benachrichtigung planen – das Ergebnis steht bei der Idee
+  „Kochmodus: Timer bei gesperrtem Handy“; umgesetzt wird es nicht jetzt, weil Ideen nach Benjamins Reihenfolge erst
+  nach Vorrang 7 kommen. Vorläufige Entscheidungen (im PR): (1) `dismissTo` statt `push` – der Tipp führt zum Tab wie
+  „Auf die Liste“ bei den Resten, statt eine zweite Tab-Leiste über den offenen Bildschirm zu legen. (2) Rezept-Editor,
+  Import, Fragebogen, Anmeldung und Kontakt bleiben offen (`keepOpenOnTap`), weil dort ungespeicherte Eingaben ohne
+  Rückfrage verloren gingen; die App kommt dann nur nach vorn. (3) Der Kochmodus schließt sich wie ein Rezept – die Timer
+  laufen weiter. (4) Nach dem Ausschalten aller Erinnerungen öffnet ein Tipp auf eine alte, schon gezeigte Benachrichtigung
+  nur die App.
 - [ ] **V5.8 Haushalt teilen.** Mehrere Konten teilen Plan, Einkaufsliste und Vorrat (Tagebuch, Gewicht und
   Essgewohnheiten bleiben persönlich). Einladen per Link oder Code (Ablauf nach z. B. 7 Tagen, einmal verwendbar),
   Mitglieder sehen und entfernen, Haushalt verlassen; beim Beitreten fragen, ob die eigenen Planungsdaten übernommen oder
@@ -1747,6 +2115,198 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   verloren gehen). Server: Tabellen und Migration, Rechte je Mitglied, Grenzen aus Aufgabe 19 je Haushalt, Datenexport und
   Kontolöschung berücksichtigen, Datenschutzerklärung ergänzen. Mit Tests und `web:e2e` mit zwei Konten. Passt zu V4.3:
   Gäste zählen nur für einen Tag, ein Haushalt dauerhaft (`settings.people` kann dann aus der Mitgliederzahl kommen).
+  In fünf Teilen (aufgeteilt am 02.01.2027, unten): erst die Mitgliedschaft im Server, dann das Teilen im Abgleich des
+  Servers, dann der Haushalt im Profil der App, dann der Abgleich der App über den Haushalt, zuletzt der Ende-zu-Ende-Test
+  mit zwei Konten und Feinschliff.
+- [x] **V5.8 Teil 1: Server – Haushalt, Einladungen und Mitglieder.** Tabellen und Migration; anlegen, per Code einladen
+  (7 Tage, einmal verwendbar), beitreten, Mitglieder sehen und entfernen, Verwaltung übergeben, verlassen; Rechte je
+  Mitglied, Grenzen, Kontolöschung, Widerruf und Datenexport – noch ohne geteilte Daten. – erledigt 02.01.2027:
+  `src/household/store.ts` mit Migration 11 (`households`; `household_members` mit dem Konto als Schlüssel, also höchstens
+  ein Haushalt je Konto; `household_invites` nur mit der SHA-256-Prüfsumme des Codes). Verwaltung („owner“) und Mitglieder
+  („member“): Alle sehen Anzeigename, Rolle und seit wann die anderen dabei sind (keine E-Mail-Adressen) und können gehen;
+  nur die Verwaltung lädt ein, sieht und zieht offene Einladungen zurück, entfernt Mitglieder und übergibt die
+  Verwaltung. Codes mit 10 Zeichen ohne I, O, 0 und 1 („ABCDE-FGHJK“, rund 50 Bit Zufall), 7 Tage gültig, einmal
+  verwendbar, höchstens 5 offen und 10 Mitglieder je Haushalt; scheitert das Beitreten (schon in einem Haushalt, voll),
+  gilt der Code weiter. Geht die Verwaltung, übernimmt, wer am längsten dabei ist; geht das letzte Mitglied, ist der
+  Haushalt samt Einladungen weg. Schnittstelle `GET` und `POST /api/household`, `POST /api/household/invites`, `DELETE
+  /api/household/invites/:id`, `POST /api/household/join` (`{ code, mode }` mit `bring` oder `replace`, wirkt ab Teil 2),
+  `DELETE` und `PATCH /api/household/members/:id`, `POST /api/household/leave`; `/api/health` nennt die Grenzen.
+  Anlegen und Beitreten nur mit Einwilligung in den Abgleich, auch wenn ein Widerruf mitten hineinfällt; Widerruf und
+  „Konto löschen“ nehmen das Konto aus dem Haushalt, der Datenexport nennt die eigene Mitgliedschaft; falsche Codes bremst
+  der Server je Konto (10 in 15 Minuten) und je Adresse. 45 neue Server-Tests (829, SQLite und pg-mem), App unverändert
+  (1064); README. Nach dem Review (Unter-Agent `sonnet` mit der Rolle `security-reviewer`): Entfernen zieht alle offenen
+  Einladungen zurück, ein Widerruf mitten im Beitreten bzw. Anlegen lässt niemanden ohne Einwilligung im Haushalt,
+  „Konto löschen“ verlässt den Haushalt erst nach dem Löschen der Einwilligungen. Vorläufige Entscheidungen (im PR): (1)
+  Nur die Verwaltung lädt ein und entfernt – eine Person behält den Überblick und kann die Verwaltung übergeben. (2)
+  Höchstens 10 Mitglieder und 5 offene Einladungen je Haushalt. (3) Den Code gibt es nur einmal (der Server kennt nur die
+  Prüfsumme); ist er verloren, einfach neu einladen. (4) Entfernen zieht alle offenen Einladungen zurück, auch die für
+  andere – die bekommen eine neue. (5) Ein Haushalt nur mit Einwilligung in den Abgleich; ein Widerruf heißt, den Haushalt
+  zu verlassen. (6) Der Datenexport nennt die eigene Mitgliedschaft und die Zahl der Mitglieder, nicht die anderen Konten.
+- [x] **V5.8 Teil 2: Server – Plan, Einkaufsliste und Vorrat über den Haushalt.** `POST /api/sync` legt für Mitglieder die
+  Arten `plan` (mit den Häkchen der Einkaufsliste), `pantry` und `extras` unter `household:<ID>` ab, die übrigen bleiben
+  beim Konto (auch der Verlauf vergangener Plan-Tage: jedes Gerät trägt die Tage des gemeinsamen Plans wie bisher selbst
+  ein); die Antwort nennt je Art den Besitzer, damit die App merkt, wenn er wechselt. Beim Anlegen kommen die Daten des
+  Kontos in den Haushalt, beim Beitreten je nach `mode` dazu (die neuere Fassung gewinnt) oder gar nicht; wer geht bzw.
+  entfernt wird, bekommt eine Kopie des Stands ins Konto; das letzte Mitglied löscht die Daten des Haushalts. Austritt und
+  Entfernen wirken sofort (die nächste Anfrage landet wieder beim Konto). Grenzen je Haushalt statt je Konto, Datenexport
+  (der gemeinsame Stand als eigener Abschnitt), Tests. – erledigt 02.01.2027: `src/sync/household.ts` und `POST
+  /api/sync`: Für Mitglieder liegen `plan`, `pantry` und `extras` unter `household:<ID>`; den Haushalt liest der Server bei
+  jeder Anfrage aus der Mitgliedschaft (`HouseholdStore.idOf`), nie aus der Anfrage. Die Antwort nennt ihn in `owners`;
+  die App schickt ab Teil 4 `households: true` und je Art `owner` mit – weicht `owner` ab (eine Revision ohne gehört zum
+  Konto), übernimmt der Server nichts und schickt den Stand von vorn; ohne `households` bleiben diese Arten bei
+  Mitgliedern auf dem Gerät. Anlegen bringt die Daten des Kontos mit; „mitnehmen“ führt zusammen (der neuere Plan gilt
+  samt Häkchen, die des anderen bekommen Löschmarken; derselbe Vorratsposten zählt zusammen; „Zusätzlich“ je Rezept die
+  größere Menge, abgehakt nur, wenn beide es waren; keine Löschmarken aus dem Konto); „ersetzen“ lässt den Haushalt, wie
+  er ist; beim Konto bleibt nichts liegen (mit Revisionsgrenze). Gehen und Entfernen: Kopie ins Konto; Widerruf und
+  „Konto löschen“: keine, das letzte Mitglied löscht die Daten des Haushalts. Grenzen je Haushalt (`413 sync_full` beim
+  Beitreten), Export unter `household.shared`. 42 neue Server-Tests (871, SQLite und pg-mem), App unverändert (1064);
+  README. Nach dem Review (Unter-Agent `sonnet` mit der Rolle `security-reviewer`): erst sperren, dann lesen; eine
+  Revision ohne Besitzer gehört zum Konto; Widerruf und „Konto löschen“ nehmen das Konto zuerst aus dem Haushalt und
+  löschen danach (sonst konnte ein gleichzeitiges Entfernen eine Kopie hinterlassen); die unveränderte Kopie vom Gehen
+  zählt beim erneuten Mitnehmen nicht doppelt. Vorläufige Entscheidungen (im PR): (1) Derselbe Vorratsposten (gleiche
+  Zutat, gleicher Tag) zählt beim Mitnehmen zusammen, statt dass der neuere gewinnt – es sind zwei Packungen. (2) Was
+  man selbst gelöscht hat, löscht beim Mitnehmen nichts im Haushalt. (3) Nach dem Beitreten liegen Plan, Vorrat und
+  „Zusätzlich“ nicht noch einmal beim Konto. (4) Was jemand beigetragen hat, bleibt beim Gehen, beim Widerruf und beim
+  Löschen des Kontos beim Haushalt – die anderen nutzen es weiter. (5) Ältere Apps gleichen bei Mitgliedern Plan, Vorrat
+  und „Zusätzlich“ gar nicht ab, statt die Revisionen von Konto und Haushalt zu vermischen.
+- [x] **V5.8 Teil 3: App – Haushalt im Profil.** Karte „🏠 Haushalt“ (nur mit Konto und einem Server, der Haushalte
+  kennt): anlegen, Einladung mit Code und Link zum Teilen, beitreten mit Code oder Link samt Frage „mitnehmen oder
+  ersetzen“, Mitglieder sehen, entfernen und Verwaltung übergeben mit Rückfrage, verlassen; vorher die Einwilligung in den
+  Abgleich. Fünf Sprachen, hell und dunkel, Datenschutzerklärung (wer was sieht, was beim Gehen bleibt), Web-Rauchtest.
+  Aus Teil 2 für die Datenschutzerklärung: Beiträge bleiben beim Haushalt, wer geht oder entfernt wird, bekommt eine Kopie
+  (beim Widerruf und beim Löschen des Kontos nicht), mit „ersetzen“ sind die eigenen Planungsdaten auf dem Server weg, der
+  Export nennt den gemeinsamen Stand; beim Beitreten mit „mitnehmen“ bei `413 sync_full` auf „ersetzen“ hinweisen.
+  In zwei Teilen (aufgeteilt am 02.01.2027, unten): erst die Karte mit allem außer dem Link, dann Link zum Beitreten und
+  Datenschutzerklärung. – erledigt 02.01.2027: Beide Teile fertig – Karte „🏠 Haushalt“ im Profil samt Link zum Beitreten
+  und Abschnitt B8 der Datenschutzerklärung. Für V5.8 fehlen noch Teil 4 und 5 (unten).
+- [x] **V5.8 Teil 3a: App – Karte „🏠 Haushalt“ im Profil.** Anlegen, einladen (Code zum Teilen und Kopieren, offene
+  Einladungen zurückziehen), mit Code beitreten samt „mitnehmen oder ersetzen“ (413-Hinweis), Mitglieder sehen, entfernen
+  und Verwaltung übergeben mit Rückfrage, verlassen; vorher die Einwilligung in den Abgleich. Fünf Sprachen, hell und
+  dunkel, Web-Rauchtest. – erledigt 02.01.2027: `lib/household.ts` (Grenzen aus `/api/health`, wann die Karte was zeigt,
+  Antworten des Servers – unlesbare nie als „kein Haushalt“ –, Einladungscode auch klein, mit Leerzeichen, im Link oder in
+  der ganzen geteilten Einladung, wer was bei wem darf, wer beim Gehen die Verwaltung übernimmt, eigene Meldungen) und
+  `components/HouseholdCard.tsx` im Profil unter „Konto verwalten“: ohne Einwilligung der Hinweis und „Abgleich
+  einschalten“ (steht die Frage schon oben, kein zweiter Knopf); ohne Haushalt „🏠 Haushalt anlegen“ und „🔑 Mit Code
+  beitreten“ (Chips „Mitnehmen“/„Ersetzen“ mit je einem Satz, was geschieht, vorgewählt „Mitnehmen“); im Haushalt die
+  Mitglieder mit „(du)“, „Verwaltung“ und „Dabei seit“, für die Verwaltung je Mitglied „Verwaltung übergeben“ und
+  „Entfernen“ (Rückfrage nennt die Kopie bzw. die neue Rolle), „＋ Jemanden einladen“ (Code groß, nur jetzt zu sehen,
+  „📤 Einladung teilen“ über das Teilen-Menü, im Browser ohne Menü in die Zwischenablage, „📋 Code kopieren“), offene
+  Einladungen mit „Zurückziehen“; „Haushalt verlassen“ mit Rückfrage je nach Fall (Kopie ins Konto, wer übernimmt bzw.
+  dass der Haushalt gelöscht wird). Fehler des Servers in fünf Sprachen (`errors.household_*`, `sync_full`). 24 neue
+  Tests (1088 in der App), Server unverändert (871); neuer Rauchtest `npm run web:household` (echter Server, zwei Konten,
+  hell und dunkel mit Kontrast; `contrastScan` dafür aus `web-smoke.cjs` in `scripts/contrast-scan.cjs`); README. Nach dem
+  Review (Unter-Agent `sonnet` mit der Rolle `react-reviewer`): eine Aktion nach der anderen auch über Rückfragen hinweg,
+  ältere Antworten beim Laden überschreiben nichts Neueres, der Code einer Einladung verschwindet, sobald sie nicht mehr
+  offen ist, nach „voll“ neu laden, Meldungen auf dem iPhone für VoiceOver ansagen. Prüfung der Texte (unslop): Deutsch
+  unverändert, auf Englisch „Choose “Replace” instead“. Bundles für iOS und Android gebaut. Vorläufige Entscheidungen (im
+  PR): (1) „Mitnehmen“ ist vorgewählt – dabei geht nichts verloren. (2) Keine neue Fassung der Einwilligung in den Abgleich: Geteilt
+  wird erst, wenn man selbst einen Haushalt anlegt oder beitritt, und die Karte sagt vorher, was die anderen sehen. (3)
+  Bis Teil 4 gleicht die App bei Mitgliedern Plan, Einkaufsliste und Vorrat nicht ab (der Server stellt sie für ältere
+  Apps zurück) – auf dem Gerät bleibt alles.
+- [x] **V5.8 Teil 3b: Link zum Beitreten und Datenschutzerklärung.** Die geteilte Einladung bekommt einen Link
+  (`…/household?code=…`; in der Web-Version die eigene Adresse, in der App `Linking.createURL`, in Expo Go nur im selben
+  WLAN), der Link öffnet die Karte mit eingetragenem Code (ohne Konto erst „Anmelden oder registrieren“). Datenschutzerklärung:
+  wer was sieht (Name, keine E-Mail-Adresse), was beim Gehen bleibt, „ersetzen“, Export – die Hinweise aus Teil 2 oben.
+  Web-Rauchtest, Screenshots. – erledigt 02.01.2027: `lib/household.ts` (`webInviteLink`: eigene Adresse samt Unterpfad aus
+  `process.env.EXPO_BASE_URL`; `inviteFromLink`: aus dem geöffneten Link nur ein echter Code – klein und mit Leerzeichen
+  ja, Text oder ein Link im Link nein –, sonst meldet die Seite es; `joinLinkView`: erst geladen, dann Server, ob er
+  Haushalte kennt, dann Konto) und die neue Seite `app/household.tsx` unter `/household?code=…`: „🔑 Einladung in einen
+  Haushalt“; ohne Server „Bald verfügbar“; den Server prüft sie mit bis zu einer Minute Geduld (`probeServer`,
+  Gratis-Server schlafen) und bietet sonst „Noch einmal versuchen“; ohne Konto „Anmelden oder registrieren“ (die
+  Anmeldung kehrt auf die Seite zurück); sonst die Frage nach dem Abgleich und die Karte mit offenem, ausgefülltem Feld –
+  beitreten tippt man selbst. Wer schon in einem Haushalt ist, liest „vielleicht genau in dem aus dem Link“; „Weiter zu
+  FoodTracker“ führt ohne Verlauf zur Startseite. Die geteilte Einladung nennt den Link (Web-Version: eigene Adresse; App:
+  `Linking.createURL` – `foodtracker://household?code=…`, in Expo Go `exp://<Laptop>:8081/--/household?code=…`, nur im
+  selben WLAN) und weiter den Code. Datenschutzerklärung B8 „Haushalt (mit Konto)“ und eine Zeile in „Kurz gesagt“ (App
+  und `docs/recht/datenschutz.md`): was geteilt wird und was beim Konto bleibt, wer was sieht (Name, Rolle, seit wann –
+  keine E-Mail-Adressen), Einladung (Prüfsumme, 7 Tage, eine Person, der Link nur mit dem Code), „Mitnehmen“ und
+  „Ersetzen“, Gehen, Entfernen, Widerruf und „Konto löschen“, Rechtsgrundlage, Speicherdauer, Export. Fünf Sprachen, 20
+  neue Tests (1108 in der App), Server unverändert (871); `web:household` spielt einen Link ohne gültigen Code, das
+  Registrieren von der Seite aus, den eingetragenen Code, „schon in einem Haushalt“ (auch Anna beim eigenen Link), „Weiter
+  zu FoodTracker“ und B8 durch, `web:smoke` öffnet `/household` (ohne Server „Bald verfügbar“). Nach dem Review
+  (Unter-Agent `sonnet` mit der Rolle `react-reviewer`): Der Hinweis rät nicht mehr zum Verlassen (eigener Link), Geduld
+  und „Noch einmal versuchen“ beim schlafenden Server, „Weiter zu FoodTracker“ auch ohne Server, Ansage für VoiceOver und
+  `aria-live`; zwei Punkte unter „Ideen und Erkenntnisse“. Prüfung der Texte (unslop): Deutsch und Englisch unverändert
+  bis auf einen Satz in B8. Bundles für iOS und Android gebaut; Screenshots 64–68. Vorläufige Entscheidungen (im PR): (1)
+  Der Link trägt den Code nur ein – beitreten, „Mitnehmen“ oder „Ersetzen“ tippt man selbst. (2) Eine eigene Seite statt
+  des Profils: Sie geht auch ohne Konto und ohne Verlauf. (3) B8 nennt als Rechtsgrundlage die Bereitstellung des
+  gewünschten Haushalts (Art. 6 Abs. 1 lit. b DSGVO) wie B2; die Einwilligung in den Abgleich (B6) bleibt Voraussetzung.
+  (4) In der App bleibt der Link wie geplant `foodtracker://…`; https-Links für die App sind eine Idee.
+- [ ] **V5.8 Teil 4: App – Abgleich über den Haushalt.** Die App gleicht Plan, Einkaufsliste und Vorrat mit dem Besitzer ab,
+  den der Server nennt; wechselt er (beitreten, gehen, entfernt), gleicht sie diese Arten von vorn ab – bei „ersetzen“
+  ohne die eigenen Daten. Eigene und importierte Rezepte, die der gemeinsame Plan nutzt, reisen im Plan mit (wie die
+  KI-Rezepte), damit alle sie sehen. Gleichzeitiges Abhaken auf zwei Handys geht nicht verloren; dazu die Idee
+  „„Zusätzlich“: auf zwei Geräten gleichzeitig ergänzt“ lösen. Aus Teil 2: `households: true` und je Art `owner` (aus der
+  Marke) schicken; nennt die Antwort (`owners`, sonst `owner`) einen anderen Besitzer als gesendet, hat der Server nichts
+  übernommen und den Stand von vorn geschickt – dann den Stand dieser Art samt offener Änderungen ersetzen. Vor dem
+  Beitreten und Gehen einmal abgleichen, damit nichts auf dem Gerät hängen bleibt. Arten, die eine ältere App als
+  „unbekannt“ zurückgestellt hat (ein Mitglied mit älterer App), wieder versuchen. Bis dahin nennt das Profil bei
+  Mitgliedern Plan, Vorrat und „Zusätzlich“ als „wartet“ wie bei einem älteren Server – mit Teil 4 stimmt das wieder.
+  In drei Teilen (aufgeteilt am 02.01.2027, unten): erst der Abgleich über den Besitzer, den der Server nennt, dann die
+  eigenen Rezepte im gemeinsamen Plan, dann gleichzeitiges Abhaken und „Zusätzlich“ auf zwei Geräten.
+- [x] **V5.8 Teil 4a: App – Abgleich über den Besitzer.** `households: true` und je Art `owner` aus der Marke schicken;
+  wechselt der Besitzer, den Stand von Plan, Vorrat und „Zusätzlich“ samt offener Änderungen durch den des Servers
+  ersetzen; vor dem Anlegen, Beitreten und Gehen einmal abgleichen, danach neu holen; zurückgestellte Arten wieder
+  versuchen. Tests gegen den echten Server mit Haushalten. – erledigt 02.01.2027: `lib/dataSync.ts`: `SHARED_KINDS` wie im
+  Server (ein Test vergleicht beide); die Marke merkt sich `holder` („household:<ID>“, wenn die Art nicht beim Konto
+  liegt); `syncData` schickt `households: true` und je Art `owner` – `holder` bzw. das Konto, von vorn keinen. Nennt die
+  Antwort (`owners`, sonst `owner`) einen anderen Besitzer, ersetzt `withoutKind` den Stand von Plan, Vorrat bzw.
+  „Zusätzlich“ samt offener Änderungen durch den, den der Server von vorn schickt (auch über mehrere Anfragen); die
+  vergangenen Tage eines ersetzten Plans bleiben im Verlauf. Eine andere Art zieht nie um – nennt der Server doch einen
+  anderen Besitzer, gleicht sie von vorn ab, ohne etwas zu verlieren. Store: der Abgleich als `runDataSync`, dazu
+  `syncNow` (wartet auf einen laufenden, gleicht ab, meldet den Fehler). Die Karte „🏠 Haushalt“ gleicht vor dem Anlegen,
+  Beitreten und Gehen ab und holt danach den neuen Stand (`refreshSync`, das auch zurückgestellte Arten wieder anbietet);
+  `stopsHouseholdAction` in `lib/household.ts`: ohne Verbindung, bei zu vielen Anfragen, ohne Einwilligung oder Sitzung
+  unterbleibt die Aktion samt Meldung – lehnt der Server den Abgleich selbst ab, geht sie trotzdem. 10 neue Tests (1118 in
+  der App; gegen den echten Server samt Haushalten: anlegen und „Mitnehmen“ auf drei Geräten zweier Konten, Abhaken kommt
+  beim anderen Konto an; „Ersetzen“ mit offenen Änderungen und dem Verlauf des eigenen Plans; Gehen und Entfernen mit der
+  Kopie und danach getrennt; der Besitzer einer anderen Art), Server unverändert (871); `web:household` prüft, dass Ben als
+  Mitglied im Profil ganz abgeglichen ist; `web:e2e` grün, `web:account` scheitert schon vor diesem Teil gegen Ende an der
+  Grenze für Anfragen des Test-Servers (Idee unten); Bundles für iOS und Android gebaut; README. Nach dem Review (Unter-Agent `sonnet` mit der Rolle
+  `typescript-reviewer`): Ein Abgleich, der vor dem Beitreten begann, gilt danach nicht als „geholt“ (`asks` im Store);
+  ein gleich folgender Abgleich beginnt mit dem Stand nach dem vorigen; ein Abgleich, den der Server selbst ablehnt
+  (etwa ein voller Haushalt), sperrt das Gehen nicht; zwei Punkte unter „Ideen und Erkenntnisse“. Vorläufige
+  Entscheidungen (im PR): (1) Wechselt der Besitzer, weichen auch offene Änderungen an Plan, Vorrat und „Zusätzlich“ dem
+  Stand des Servers, wie in Teil 2 geplant – vorher gleicht die Karte ab, und mit „Ersetzen“ will man die eigenen nicht
+  mehr. (2) Ein neues Gerät eines Mitglieds bringt beim ersten Abgleich seine Daten wie bisher beim Konto mit: Vorrat nur
+  dieses Geräts kommt in den Haushalt, beim Plan gilt der neuere (Idee unten). Bekannte Grenze: Wer mit dem Stand von
+  Teil 3 schon einem Haushalt beigetreten ist, verliert Änderungen an Plan und Vorrat seitdem an den Stand des Haushalts –
+  die App von Teil 3 gleicht sie als Mitglied nicht ab (nur Testgeräte vom 02.01.2027).
+- [x] **V5.8 Teil 4b: App – eigene Rezepte im gemeinsamen Plan.** Eigene und importierte Rezepte, die der gemeinsame Plan
+  nutzt, reisen im Plan mit (wie die KI-Rezepte, ohne Fotos vom Gerät), damit alle Mitglieder sie im Plan, im Rezept, im
+  Kochmodus und auf der Einkaufsliste sehen. Mit Tests gegen den echten Server. – erledigt 03.01.2027: `lib/dataSync.ts`:
+  Der Eintrag „plan“ nennt in `recipes` neben den Rezepten des Plans die eigenen und importierten, die er nutzt – in der
+  Reihenfolge im Plan, ganz ohne Foto (auch ohne Pfad im Bildspeicher, den bekommt nur das eigene Konto), nur was der
+  Server auch als eigenes Rezept annähme, und nur, solange der Eintrag unter 1 MB und 300 Rezepten bleibt
+  (`MAX_PLAN_RECIPES`, aus dem Server exportiert; ein Test vergleicht beide); Größen merkt sich die App je Plan bzw. Rezept.
+  Ändert sich ein eigenes Rezept, das der Plan nutzt, geht der Plan neu hoch (ein neues Foto nicht). Beim Übernehmen
+  bleiben eigene Rezepte – auch gelöschte – aus den Rezepten des Plans heraus, ein ankommendes eigenes Rezept ersetzt
+  seine Kopie, Rezepte des Plans liest die App jetzt wie eigene (`readRecipe`: ohne Quelle oder Zutaten nicht, fehlende
+  Listen leer, fremder Pfad weg); eigene Rezepte übernimmt die App vor dem Plan. Fehlt einem Plan vom Server ein eigenes
+  Rezept, das er nutzt (etwa von einer App vor Teil 4b hochgeladen), geht er einmal neu hoch. Store: `userRecipeList` –
+  jedes Rezept einmal, das eigene vor der gespeicherten Kopie vor der im Plan. `recipeSourceKey` in `lib/household.ts`:
+  Rezepte anderer heißen „Aus dem gemeinsamen Plan“ statt „Eigenes Rezept“ (Rezeptzeilen und Rezept, fünf Sprachen). Die
+  Karte „🏠 Haushalt“ sagt: „Deine eigenen Rezepte sehen die anderen nur, wenn sie im gemeinsamen Plan stehen – ohne
+  Foto.“ (fünf Sprachen), B8 der Datenschutzerklärung ebenso (App und `docs/recht/datenschutz.md`). 16 neue Tests (1134 in
+  der App, davon 13 zum Abgleich, die meisten gegen den echten Server samt Haushalten: Ben sieht Annas Rezept samt
+  Änderungen und ohne Foto, Annas zweites Gerät führt es nur als eigenes, gelöscht ist es bei allen weg, ein Plan einer
+  älteren App bekommt das Rezept nachgereicht), Server 871 unverändert grün; `web:smoke` und `web:household` grün; README.
+  Nach dem Review (Unter-Agent `sonnet` mit der Rolle `typescript-reviewer`): Eigene Rezepte kommen vor dem Plan an (das
+  zweite Gerät lud sonst nach jeder Änderung am Rezept den Plan unnötig hoch), und nachgereicht wird nur ein fehlendes
+  Rezept, keine andere Fassung – dieselbe Rezept-ID in zwei Konten (ein Gerät nahm seine Daten beim Anmelden in ein
+  anderes Konto mit) ließ beide Konten sonst immer wieder hochladen; dafür je ein Test. Vorläufige Entscheidungen (im PR):
+  (1) Eigene Rezepte fahren immer im Plan mit, auch ohne Haushalt – so fehlt nach dem Anlegen oder Beitreten nichts, und
+  die Kopie beim Gehen ist vollständig. (2) Ohne Foto, auch ohne Pfad im Bildspeicher (Idee unten). (3) Gespeicherte
+  Community-Rezepte fahren noch nicht mit (Idee unten). (4) Eine ältere Kopie nach gleichzeitigem Ändern bleibt, bis sich
+  Rezept oder Plan wieder ändern (Idee unten). (5) Löscht jemand ein eigenes Rezept, das der gemeinsame Plan nutzt, fehlt es
+  danach bei allen – wie bisher auf dem eigenen Gerät. (6) Importierte Rezepte anderer heißen weiter „Importiert“, mit dem
+  Link zum Beitrag.
+- [ ] **V5.8 Teil 4c: App – gleichzeitig abhaken und „Zusätzlich“ auf zwei Geräten.** Gleichzeitiges Abhaken auf zwei
+  Handys geht nicht verloren (Test mit zwei Konten im selben Haushalt, auch dieselbe Zeile); dazu die Idee
+  „„Zusätzlich“: auf zwei Geräten gleichzeitig ergänzt“ lösen.
+- [ ] **V5.8 Teil 5: Zwei Konten Ende zu Ende und Feinschliff.** `web:e2e` mit zwei Konten (einladen, beitreten,
+  gleichzeitig abhaken, entfernen, gehen); Personen im Plan aus der Zahl der Mitglieder vorschlagen (`settings.people`,
+  V4.3); README, Screenshots.
 
 ## Vorrang 6: Genauere Nährwerte für Fitness und Ernährung (Benjamins Wunsch vom 11.12.2026, 11:36 Uhr, im Chat)
 
@@ -1915,6 +2475,13 @@ TT.MM.JJJJ HH:MM: …“ ergänzen (Freitext wörtlich) und die Reihenfolge anpa
   steht sie in einer `server/.env` noch unter `GOOGLE_CLIENT_IDS`, sagt das Serverfenster, dass der Name genügt
   (Anleitung und Tabelle in `docs/GOOGLE-ANMELDUNG.md` ergänzt). Rückmeldung im PR, ob die Anmeldung klappt.
   Reihenfolge unverändert: weiter mit Aufgabe 13.
+- **„Gegessen“ im gemeinsamen Plan (V5.8 Haushalt)** – gefragt 02.01.2027 20:47: Im Haushalt teilt ihr einen Plan. Tippt
+  Anna bei einem Abendessen auf „Gegessen“, kommt es in Annas Tagebuch, und der Vorrat wird abgebucht. Ben sieht das
+  Gericht danach aber auch als gegessen und kann es nicht mehr für sein eigenes Tagebuch abhaken. Das betrifft Familien
+  und WGs, weil jede Person ihr eigenes Tagebuch führt. (1) **Jede Person hakt selbst ab (Empfohlen):** Das Häkchen gilt
+  nur für dich und kommt in dein Tagebuch; den Vorrat bucht nur das erste Häkchen ab. Kommt mit V5.8 Teil 5.
+  (2) **Ein Häkchen für alle, wie jetzt:** Ins Tagebuch kommt es nur bei der Person, die tippt; die anderen tragen ihr
+  Essen selbst ein. **Bis zur Antwort:** bleibt es wie jetzt; die Nachtschicht macht mit V5.8 Teil 4b weiter.
 
 ## Vorrang 1: Server im Internet mit Konten, dauerhafter Speicherung und Reel-Import (9, Benjamins Wunsch vom 24.11.2026, 23:22 Uhr)
 
@@ -2366,13 +2933,12 @@ Vorrang 1.
   in Vorrang 1 („Danach“). – erledigt 04.12.2026: Formular in App und Web-Version, Nachrichten per E-Mail oder im
   Admin-Bereich (Einzelheiten bei Vorrang 1, „Danach“); die Frage nach der Telefonnummer unter „Offene Fragen“.
 
-## Daueraufgabe: Tagesbericht als PDF (Benjamins Wunsch vom 23.11.2026)
+## Daueraufgabe: Tagesbericht als PDF (Benjamins Wunsch vom 23.11.2026) – beendet 01.01.2027
 
-Jeden Tag einmal, nach der obersten Aufgabe des Laufs (vorher direkt nach dem Setup): Fehlt
-`reports/<Vortag>.pdf` (Datum des Vortags in Japan-Zeit, `JJJJ-MM-TT`) oder wurde sie noch am Vortag selbst
-committet (vorläufiger Stand), und gab es am Vortag Commits auf `claude/nightly`, dann
-`node FoodTracker/reports/make-report.cjs <Vortag>` ausführen, die PDF committen und pushen, im PR unter
-„Tagesberichte“ verlinken und Benjamin mit SendUserFile schicken (in der Benachrichtigung kurz erwähnen).
+Entfällt für die Nachtschicht (Benjamins Wunsch vom 01.01.2027: nur ein Bericht am Tag, gegen 22 Uhr): kein
+`make-report.cjs` mehr ausführen, keine PDF und keine Screenshots für den Tagesbericht committen, nichts verschicken. Den
+Bericht erstellt allein die geplante Aufgabe „FoodTracker Tagesbericht“, samt eigenen Screenshots. Steht in einer Aufgabe noch
+„Screenshots für den Tagesbericht“, ist das hinfällig; die übrigen Prüfungen bleiben. Die alten PDFs bleiben liegen.
 
 ## Daueraufgabe: Videos je Sprache (8.3, Teil 3, Benjamins Wunsch vom 24.11.2026)
 
@@ -3076,7 +3642,7 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
     unbeaufsichtigt hineinkommen, ebenfalls Aufgabe 22. Checks: App-Typecheck, Lint und 476 Tests, Web-Export,
     Web-Rauchtest, Bundles für iOS und Android grün; `npx expo-doctor` meldet nur die sieben Pakete hinter dem
     neuesten Patchstand von SDK 58 (gab es schon vorher).
-- [ ] **22. Abhängigkeiten nachziehen (frühestens 30.12.2026, dann vor der obersten offenen Aufgabe):** In `app/`
+- [x] **22. Abhängigkeiten nachziehen (frühestens 30.12.2026, dann vor der obersten offenen Aufgabe):** In `app/`
   `npx expo install --fix` auf den dann neuesten Patchstand von SDK 58 (am 17.12.2026: expo 58.1.4, expo-router
   58.1.1, react-native 0.88.2, react-native-screens 4.31.0, expo-file-system 58.0.18, expo-secure-store 58.0.4,
   expo-status-bar 58.0.6) und `npx expo-doctor` ohne Fehler; danach `npm audit` – verlangt ein neues
@@ -3084,9 +3650,248 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   aber nur der Entwicklungsserver von Vite, den hier niemand startet; `vite` kommt als Peer von `vitest`, die Lösung
   brächte am 17.12.2026 vite 8.4.4 vom 15.12. und rolldown 1.5.1 vom 16.12.). Alle Checks samt `web:account`,
   `web:e2e` und Bundles. Idee „Abhängigkeiten erst nach zwei Wochen“.
+  - 31.12.2026: In `app/` der Patchstand vom 16.12.2026 – expo 58.1.4, expo-router 58.1.1, react-native 0.88.2,
+    react-native-screens 4.31.0, expo-file-system 58.0.18, expo-secure-store 58.0.4, expo-status-bar 58.0.6 – mit
+    `npx expo install expo@~58.1.4` und danach `EXPO_OFFLINE=1 npx expo install --fix` (Paketliste von expo 58.1.4
+    statt der neuesten aus dem Netz), alles mit `npm_config_before=2026-12-17T00:00:00Z` aufgelöst: Jede neue Fassung im
+    Lockfile ist mindestens zwei Wochen alt (je Paket geprüft, die jüngste ist expo 58.1.4 vom 16.12., 19:39 UTC).
+    `npx expo-doctor` gegen expo 58.1.4 (offline) 20/20; online meldet es vier Pakete vom 22.12. (expo 58.1.5,
+    expo-linking 58.0.18, expo-router 58.1.2, expo-sharing 58.0.25) – die kommen mit Aufgabe 23. `npm audit` kennt seit
+    dem 17.12. neue Lücken: `js-yaml` 4.3.3 (hoch; ESLint und `@expo/xcpretty`) und `ua-parser-js` 1.0.42 (mittel; über
+    fbjs in react-native-web) mit `npm update js-yaml ua-parser-js` behoben (genau zwei Einträge im Lockfile). Offen
+    bleiben `ws` (hoch; Metro und Expo CLI, Lösung vom 18.12.), `minimatch` und `@isaacs/nonrecursive-glob-match`
+    (mittel; ESLint, Lösung vom 25.12.), `node-forge` (hoch; Expo CLI für `expo start --https`, 1.5.0 vom 27.12.) und
+    `minimatch` in `@expo/fingerprint` (wartet weiter auf Expo) – alles Werkzeuge auf dem Laptop, nicht die App; Aufgabe
+    23. Im Server vite 8.4.4 mit rolldown 1.5.1 und hono 4.13.27 (Lücke im Lambda-Adapter, hier nicht genutzt) – `npm
+    audit` ohne Befund. npm 10.9 stürzt beim Aktualisieren von vite in den Peer-Abhängigkeiten von vitest ab („Cannot
+    read properties of null (reading 'edgesOut')“, auch ohne `--before`), deshalb hat `npx npm@12.2.3 update vite` das
+    Lockfile geschrieben; `npm ci` mit npm 10 läuft damit. Checks: App 930 und Server 780 Tests, Typecheck und Lint,
+    Web-Export und Web-Rauchtest, `web:account`, `web:e2e`, `web:google`, `web:pages` unter `/Bennitut/` (ohne
+    Server-Adresse mit Rauchtest grün; mit der Render-Adresse baut es, der Rauchtest scheitert aber an den fünf Prüfungen,
+    die ohne Server rechnen – Idee „Rauchtest für `dist-pages` mit Server-Adresse“), Bundles für iOS und Android grün.
+    Vorläufige Entscheidung (im PR): Auch der Patchstand vom 22.12. wartet zwei Wochen, obwohl die Aufgabe „den dann
+    neuesten“ nennt – derselbe Grund wie in der Idee; für Expo Go macht ein Patchstand keinen Unterschied.
+- [ ] **23. Abhängigkeiten, zweite Runde (frühestens 10.01.2027, dann vor der obersten offenen Aufgabe):** Wie Aufgabe
+  22 mit `npm_config_before=<heute minus zwei Wochen>`: in `app/` der dann neueste Patchstand von SDK 58, der zwei Wochen
+  alt ist (am 31.12.2026 waren es expo 58.1.5, expo-linking 58.0.18, expo-router 58.1.2 und expo-sharing 58.0.25 vom
+  22.12.), danach `npm update ws minimatch @isaacs/nonrecursive-glob-match node-forge` (Lösungen vom 18., 25. und
+  27.12.2026; bei node-forge folgten 1.6.0 und 1.7.0 binnen drei Tagen) und `npm audit`; `minimatch` in
+  `@expo/fingerprint` nur, wenn Expo es anhebt. Stürzt npm 10 ab, `npx npm@12.2.3` nehmen (wie in Aufgabe 22). Ist SDK
+  59 bis dahin stabil, gilt zuerst Aufgabe 24. Alle Checks wie bei Aufgabe 22.
+- [ ] **24. Expo SDK 59, sobald es stabil ist (zu Beginn jedes Laufs prüfen; dann vor allem anderen):** SDK 59 ist seit
+  09.12.2026 Beta (`expo@next`, am 31.12. 59.0.7; React Native 0.89). Wird es stabil – `npm view expo dist-tags.latest`
+  beginnt mit 59, bzw. `beta` fehlt bei 59.0.0 in https://api.expo.dev/v2/versions/latest –, gibt es im App Store bald
+  nur noch Expo Go für SDK 59; das iPhone aktualisiert es von selbst, und die App öffnet dort nicht mehr („Project is
+  incompatible with this version of Expo Go“, wie am 24.11.2026 bei SDK 58). Dann wie im Vorrang „Expo SDK 58“
+  unten: Upgrade-Leitfaden, Changelog und Breaking Changes von SDK 59 lesen, `npx expo install expo@^59.0.0`, `npx expo
+  install --fix`, `npx expo-doctor`, alle Checks samt Bundles für iOS und Android, „In 5 Minuten testen“ im PR anpassen.
+  Ausnahme von der Zwei-Wochen-Regel: Ohne Update kann Benjamin auf dem iPhone nicht testen. Während der Beta nichts
+  tun.
+
+## Vorrang 7: Sicherheit von Web-Version, App und Server – zum Schluss (Benjamins Wunsch vom 01.01.2027, 22:31 Uhr, im Chat)
+
+Benjamins Wortlaut: „Cyber Security Aufgaben zur Liste hinzufügen damit die Webseite und die App sicherer ist soll aber als
+letztes erledigt werden“. **Reihenfolge:** trotz der Nummer erst, wenn Vorrang 5 und 6 und alle nummerierten Aufgaben
+darüber (15, 16, 17, 20, 23, 24) fertig sind; wartet eine davon nur auf einen Termin oder auf Expo, hält sie Vorrang 7
+nicht auf. Neue Punkte aus „Ideen und Erkenntnisse“ kommen danach, sonst käme die Sicherheit nie dran. Pro Lauf ein
+abgeschlossener, grüner Teilschritt in dieser Reihenfolge.
+
+Regeln für alle Punkte: Erst nachsehen, was es schon gibt (9.1, 9.3 Teil 4, V0.2, V0.3), und nichts doppelt bauen. Nur
+gegen einen lokalen Server mit erfundenen Daten testen, nie gegen Render, Neon, GitHub Pages oder fremde Dienste. **Das
+Repo ist öffentlich:** Eine noch offene Lücke nicht mit Einzelheiten in BACKLOG.md, PR, Commit oder Bericht beschreiben,
+sondern gleich beheben und bis zum Merge nur allgemein nennen („Zugriffsschutz verbessert, bitte bald mergen“). Jede
+behobene Lücke bekommt einen Test, der vorher rot war. Review mit dem ECC-Agenten `security-reviewer`, dazu der Skill
+`security-review`. Keine kostenpflichtigen Dienste.
+
+- [ ] **V7.1 Bestandsaufnahme.** Neu `docs/SICHERHEIT.md`: welche Daten wo liegen (Gerät, Browser, Render, Neon, Brevo),
+  wer sie angreifen könnte und was schon schützt. Web und Server gegen OWASP ASVS (Stufe 1) prüfen, die App gegen OWASP
+  MASVS; je Punkt „erfüllt“, „nicht zutreffend“ oder „in Arbeit“. Ergebnis nach Risiko ordnen und V7.2 bis V7.8 danach
+  ergänzen oder umstellen.
+- [ ] **V7.2 Zugriffsrechte für jede Schnittstelle.** Ein Test geht alle Endpunkte des Servers durch: ohne Anmeldung, mit
+  fremdem Konto, mit gesperrtem Konto und ohne Admin-Rechte. Niemand liest, ändert oder löscht fremde Tagebücher, Gewichte,
+  Pläne, Fotos oder Rezepte, auch nicht mit erratener ID. Ein neuer Endpunkt ohne Eintrag macht den Test rot. Das Teilen
+  im Haushalt (V5.8) besonders prüfen: Austritt und Entfernen wirken sofort.
+- [ ] **V7.3 Anmeldung und Sitzungen.** Häufige Passwörter ablehnen (Liste im Projekt, keine Anfrage nach draußen), im Profil
+  angemeldete Geräte zeigen und „Überall abmelden“, E-Mail bei geändertem Passwort, Anmeldung mit Google und Codes zum
+  Zurücksetzen nachprüfen (Ablauf, nur einmal gültig, begrenzte Versuche). Zwei-Faktor-Anmeldung nur als Vorschlag mit
+  Aufwand unter „Offene Fragen“.
+- [ ] **V7.4 Web-Version härten.** Content-Security-Policy als `<meta>` im Export, weil GitHub Pages keine eigenen Header
+  erlaubt (Google-Anmeldung, Videos und Server-Adresse müssen weiter gehen; Schutz gegen Einbetten geht so nicht, das
+  ehrlich dokumentieren). Importierte und geteilte Rezepte, Namen und Links dürfen kein Skript ausführen: nur `https:`-Links,
+  Test mit bösartigen Eingaben. Das Sitzungstoken liegt im Browser in localStorage: Alternativen abwägen und begründen.
+- [ ] **V7.5 App auf iPhone und Android härten.** Keine Geheimnisse im fertigen Bundle (Test), Token nur in
+  `expo-secure-store`, im Store-Build nur https, nichts Persönliches in Protokollen, Links in die App und Benachrichtigungen
+  (V5.7) lösen keine Aktion ohne Bestätigung aus. Nach „Abmelden“ und „Konto löschen“ bleiben keine fremden Daten sichtbar.
+- [ ] **V7.6 Uploads, Link-Import und KI.** Dateityp am Inhalt statt am Namen prüfen, Standort und andere EXIF-Daten aus Fotos
+  entfernen, feste Grenzen für Zeit und Speicher bei ffmpeg, Link-Import nur zu erlaubten Adressen (auch nach Umleitungen,
+  nie ins interne Netz). Texte aus Reels und Fotos sind für die KI nur Daten, keine Anweisungen; ihre Antwort geht immer
+  durch das Zod-Schema.
+- [ ] **V7.7 Abhängigkeiten und GitHub.** Aufbauend auf Aufgabe 17: `npm audit` und CodeQL in GitHub Actions, Dependabot mit
+  zwei Wochen Wartezeit (Ausnahme: kritische Lücken), fremde Actions auf feste Commit-Nummern statt Versionen, kleinste
+  Rechte je Workflow, Basis-Image des Servers aktuell. Was nur Benjamin in den GitHub-Einstellungen einschalten kann
+  (Secret Scanning, Push Protection, Branch-Schutz, Zwei-Faktor), als kurze Anleitung und Frage.
+- [ ] **V7.8 Datenbank, Sicherung und Notfallplan.** Eigener Datenbank-Nutzer nur mit den nötigen Rechten, verschlüsselte
+  Sicherung (Neon gratis reicht nur 6 Stunden zurück) und ein Test, der sie wirklich wiederherstellt. Auffälliges
+  protokollieren, ohne persönliche Daten: viele Fehlversuche, Admin-Aktionen. In `docs/SICHERHEIT.md`: Schlüssel
+  austauschen, alle Sitzungen beenden, Vorgehen bei einer Datenpanne samt Meldefrist (Art. 33 DSGVO, 72 Stunden), dazu eine
+  `SECURITY.md`, wie man Lücken vertraulich meldet. Zugangsdaten bei Render, Neon und Brevo ändert nur Benjamin.
+- [ ] **V7.9 Abschlussprüfung.** Automatischer Scan mit OWASP ZAP gegen den lokalen Server und die lokal gebaute Web-Version,
+  die Tests aus V7.2 bis V7.6 noch einmal, V7.1 mit dem Ergebnis abgleichen, Datenschutzerklärung nachziehen. Für Benjamin
+  eine Seite in einfacher Sprache: was geprüft ist, was besser wurde, was offen bleibt. Kein Versprechen, die App sei
+  „sicher“, und kein Ersatz für eine Prüfung durch Fachleute.
 
 ## Ideen und Erkenntnisse
 
+- **Haushalt: gespeicherte Community-Rezepte im gemeinsamen Plan:** Plant jemand ein favorisiertes Community-Rezept ein,
+  sehen die anderen im Haushalt es nicht (es liegt nur in `savedRecipes` dieses Kontos); seit V5.8 Teil 4b fahren nur
+  eigene und importierte Rezepte im Plan mit. Einfach mitschicken wie die eigenen – aber dann muss „Favorit entfernen“ eine
+  Kopie bei den Rezepten des Plans lassen, solange der Plan das Rezept nutzt, sonst verschwände es beim Entfernen für alle.
+  Gesehen bei V5.8 Teil 4b. (03.01.2027)
+- **Haushalt: ältere Kopie eines eigenen Rezepts nach gleichzeitigem Ändern:** Ändert Anna ihr Rezept, während Bens Gerät
+  den Plan mit der alten Kopie hochlädt, bleibt im Haushalt die alte Fassung, bis Anna das Rezept oder den Plan wieder
+  ändert. Nachgereicht wird bewusst nur ein fehlendes Rezept (sonst lüden zwei Konten mit derselben Rezept-ID immer wieder
+  hoch). Abhilfe: je Gerät merken, welche Fassung es schon einmal ersetzt hat, und jede nur einmal ersetzen. Selten,
+  solange Benjamin allein testet. Gesehen beim Review von V5.8 Teil 4b. (03.01.2027)
+- **Haushalt: Fotos eigener Rezepte im gemeinsamen Plan:** Die anderen sehen eigene Rezepte ohne Foto – den Pfad im
+  Bildspeicher bekommt bisher nur das eigene Konto. Den Pfad mitzuschicken wäre wenig Arbeit, braucht aber einen Satz in B8
+  und vielleicht eine Wahl „Foto mit dem Haushalt teilen“. Gesehen bei V5.8 Teil 4b. (03.01.2027)
+- **Haushalt: Rezeptnamen in „Zusätzlich“ bei Rezepten anderer:** Ergänzt Ben über „Was kann ich kochen?“ Fehlendes für
+  ein eigenes Rezept, das nicht im Plan steht, zeigt die Zeile bei Anna keinen Rezeptnamen (das Rezept kennt ihr Gerät
+  nicht). Abhilfe: den Namen in der Zeile mitschicken oder solche Rezepte wie im Plan mitnehmen; passt zu V5.8 Teil 4c.
+  Gesehen bei V5.8 Teil 4b. (03.01.2027)
+- **`web:account` läuft gegen Ende in die Grenze für Anfragen des Test-Servers:** Der Test ist so lang geworden, dass er
+  beim Schritt „Profil → Server“ (gegen Ende) die Grenze für alle Anfragen je Adresse aufbraucht (`requests` in
+  `server/src/http/rateLimit.ts`: 600 auf einmal, danach 2 pro Sekunde; Browser und Test kommen alle von 127.0.0.1). Dann
+  antwortet der Server mit `429 rate_limited`, und der Test meldet je nach Zeitpunkt „Tagebuch nicht beim
+  Standard-Server“ oder „Beim bisherigen Server nicht abgemeldet (HTTP 429)“. Geprüft am 02.01.2027: genauso mit dem Stand
+  b8f5406 (vor V5.8 Teil 4a); allein nachgespielt klappt der Schritt, mit protokollierten Antworten kamen vier 429. Alle
+  Schritte davor sind grün – die App selbst ist nicht betroffen. Abhilfe: die Test-Server mit höherer Grenze starten (etwa
+  eine Variable nur für Tests, die `defaultRequestLimits` übernimmt) oder im Test bei 429 nach `retryAfter` noch einmal
+  fragen. Gesehen bei V5.8 Teil 4a. (02.01.2027)
+- **Haushalt: „Gegessen“ im gemeinsamen Plan gilt für alle:** Das Häkchen „Gegessen“ gehört zum Plan und damit zum
+  Haushalt (`e:…` in der Art `plan`). Hakt Anna das Abendessen ab, zählt es nur in Annas Tagebuch, bucht den Vorrat einmal
+  ab – und Ben sieht es ebenfalls als gegessen und kann es nicht mehr für sein Tagebuch abhaken. Besser: „Gegessen“ je
+  Person (das Tagebuch ist ohnehin persönlich) und den Vorrat nur beim ersten Häkchen abbuchen; passt zu V5.8 Teil 5.
+  Frage an Benjamin unter „Offene Fragen“. Gesehen bei V5.8 Teil 4a. (02.01.2027)
+- **Haushalt: ein neues Gerät eines Mitglieds bringt seine Daten mit:** Gleicht ein Gerät zum ersten Mal mit dem Konto ab
+  (neues Handy, Browserdaten gelöscht, ein anderes Konto meldet sich auf dem Gerät an), schickt es wie bisher alles mit,
+  ohne Besitzer – der Server legt es beim jetzigen Besitzer ab, bei Mitgliedern also im Haushalt: Vorratsposten nur
+  dieses Geräts kommen dazu, beim Plan gilt der neuere. Beim Konto war das gewollt (wie „Mitnehmen“); im Haushalt sehen
+  es nun alle. Abhilfe, falls es stört: bei Plan, Vorrat und „Zusätzlich“ erst den Besitzer erfragen (ohne Änderungen)
+  und nur beim Konto selbst alles hochschicken, sonst fragen. Gesehen beim Review von V5.8 Teil 4a. (02.01.2027)
+- **Link zum Beitreten aus der App: https statt `foodtracker://`:** Die App teilt `foodtracker://household?code=…` (in Expo
+  Go `exp://…`). Viele Messenger machen daraus keinen antippbaren Link, und ohne installierte App führt er nirgends hin –
+  dann hilft der Code in derselben Einladung. Besser für Store-Builds: Universal Links (iOS) bzw. App Links (Android) auf
+  eine eigene https-Adresse, oder die Adresse der Web-Version, wenn App und Web-Version denselben Server nutzen (etwa über
+  eine Variable `EXPO_PUBLIC_WEB_URL`). Gesehen beim Review von V5.8 Teil 3b. (02.01.2027)
+- **Einladungscode bleibt nach dem Beitreten in der Adresse:** Nach dem Beitreten steht `?code=…` weiter in der Adresse und im
+  Verlauf des Browsers. Der Code gilt nur einmal und höchstens 7 Tage und nützt nur mit Konto und Einwilligung in den
+  Abgleich; trotzdem könnte die Seite ihn danach aus der Adresse nehmen (ohne die Karte neu aufzubauen), oder der Link
+  trägt ihn als Fragment (`#code=…`), das der Browser nicht an den Anbieter der Web-Version schickt. Gesehen beim Review
+  von V5.8 Teil 3b. (02.01.2027)
+- **Haushalt zeigt den Namen des Kontos, nicht den Anzeigenamen:** Die Karte „🏠 Haushalt“ nennt die Mitglieder mit dem
+  Namen des Kontos („Angemeldet als …“); der Anzeigename unter 👤 Profil → 🙋 Du gilt laut seinem Hinweis nur fürs Teilen
+  und für öffentliche Fotos. Wer beide verschieden gesetzt hat, sieht im Haushalt einen anderen Namen als erwartet.
+  Abhilfe: im Server den Anzeigenamen mitschicken, wenn es einen gibt, oder den Hinweis beim Anzeigenamen ergänzen.
+  Gesehen bei V5.8 Teil 3a. (02.01.2027)
+- **Haushalt: Italienisch „Famiglia“:** Die Übersetzung nennt den Haushalt „Famiglia“ (auch für WG-Mitbewohner:innen);
+  „Casa“ wäre neutraler, klingt in „Entra nella mia casa“ aber seltsam. Beim ersten Feedback aus Italien prüfen.
+  Entschieden bei V5.8 Teil 3a. (02.01.2027)
+
+- **Haushalt: geänderte Kopie zählt beim erneuten Mitnehmen doppelt:** Wer geht, bekommt eine Kopie des Vorrats. Tritt
+  er später mit „mitnehmen“ wieder bei, zählt ein seitdem geänderter Posten (gleiche Zutat, gleicher Tag) zu dem des
+  Haushalts dazu – nur die unveränderte Kopie erkennt der Server. Abhilfe: Herkunft je Posten merken (z. B. die ID des
+  Haushalts beim Kopieren) oder in Teil 3 beim Wiederbeitreten „ersetzen“ vorschlagen. Selten; gesehen beim Review von
+  V5.8 Teil 2. (02.01.2027)
+- **Rückfrage vor dem Verwerfen ungespeicherter Eingaben:** Rezept-Editor, Import und Fragebogen verlieren Eingaben ohne
+  Rückfrage, wenn man sie wegwischt oder mit „Zurück“ schließt (nirgends `usePreventRemove`); beim Import bricht damit
+  auch ein laufendes Hochladen ab. Ein Tipp auf eine Erinnerung lässt diese Bildschirme deshalb offen (`keepOpenOnTap`).
+  Besser: bei ungespeicherten Änderungen `usePreventRemove` mit „Verwerfen?“ – dann dürfte auch der Tipp sie schließen.
+  Gesehen beim Review von V5.7 Teil 3. (02.01.2027)
+- **Erinnerungen: schon gezeigte nach dem Ausschalten wegräumen:** Schaltet man alle Erinnerungen aus, sagt die App die
+  geplanten ab; schon gezeigte bleiben in der Mitteilungszentrale, und ein Tipp darauf öffnet nur die App. Beim Ausschalten
+  könnte die App auch die gezeigten ihrer Kennungen entfernen (`getPresentedNotificationsAsync`,
+  `dismissNotificationAsync`) – vorher in der Doku zu SDK 58 prüfen, ob das in Expo Go geht. Gesehen bei V5.7 Teil 3.
+  (02.01.2027)
+- **Ansage neuer Werte für VoiceOver auch bei den anderen Schrittknöpfen:** Das iPhone liest `aria-live` nicht vor. Die
+  Uhrzeiten der Erinnerungen sagt die App seit V5.7 Teil 2 deshalb selbst an (`AccessibilityInfo.announceForAccessibility`);
+  beim Tagesziel fürs Wasser, bei Personen und Gästen, beim Gewicht und bei den Portionen hört man nach „－“/„＋“ den neuen
+  Wert noch nicht. Gesehen beim Review von V5.7 Teil 2. (01.01.2027)
+- **Erinnerungen in Expo Go auf Android: Warnung in der Konsole:** Beim ersten Einschalten einer Erinnerung meldet
+  expo-notifications in Expo Go, dass Push dort nicht geht (lokale Benachrichtigungen gehen). Harmlos; die App lädt das
+  Modul deshalb erst beim ersten Einschalten. Falls Benjamin auf Android trotzdem einen roten Fehler sieht: genaue
+  Meldung in den PR. Gesehen bei V5.7 Teil 2. (01.01.2027)
+- **Vorrat: „noch ca. 1 Tage“:** Hält eine Zutat nur noch einen Tag, zeigt der Vorrat „noch ca. 1 Tage“ (ebenso „about 1
+  days left“, „encore env. 1 jours“ …): `pantry.daysLeft` hat keine Einzahl. Ein eigener Text für einen Tag in fünf
+  Sprachen wie bei `leftovers.soonDay`. Gesehen bei V5.7 Teil 1. (01.01.2027)
+- **Erinnerungen: „＋ 1 Glas“ direkt in der Benachrichtigung:** Die Erinnerung ans Wasser könnte einen Knopf haben, der ein
+  Glas einträgt, ohne die App zu öffnen (`setNotificationCategoryAsync`). Ob das in Expo Go ohne geöffnete App einträgt
+  (Hintergrund-Aufgabe), vorher in der Doku prüfen; sonst öffnet der Knopf die App und trägt dort ein. Gesehen bei V5.7
+  Teil 1. (01.01.2027)
+- **Sicherung ohne Gewicht:** Seit V5.6 Teil 3a gibt es eine Einwilligung für das ganze Tagebuch (Fassung 2 mit Wasser
+  und Gewicht). Wer das Gewicht nicht auf dem Server haben will, kann nur „Nein“ sagen – dann ist die ganze Sicherung aus.
+  Falls Tester:innen das wollen: ein Schalter „Gewicht mitsichern“ (eigene Art oder Fassung der Einwilligung), an den sich
+  auch der Server hält (`diarySourcesFor`). (01.01.2027)
+- **Promo-Clips auf den neuen Stand:** Die Clips sind vom 19.12.2026; seitdem kamen Kochmodus mit Timern (V5.1),
+  „Was kann ich damit kochen?“ (V5.2), Reste (V5.3), Läden (V5.4), Wasser (V5.5) und Gewicht samt Vorschlag fürs
+  Kalorienziel (V5.6) dazu. Vorschlag: Clip 3 mit dem Kochmodus neu schneiden und ein vierter Clip zu „Heute“ mit Wasser
+  und der Karte „⚖️ Gewicht“ (unter 30 s, unter 5 MB wie die übrigen). (01.01.2027)
+- **Gewicht im Fragebogen ohne Datum:** Der Vorschlag fürs Kalorienziel (V5.6 Teil 3b) weiß nicht, wann das Gewicht im
+  Fragebogen eingetragen wurde. Wer den Fragebogen nach dem letzten Wiegen mit einem neueren Gewicht ausfüllt, kann bis zu
+  zwei Wochen lang einen Vorschlag aus dem älteren Wiegen sehen (mit „Nein, danke“ weg). Abhilfe: beim Speichern des
+  Fragebogens den Tag zum Gewicht merken (etwa `body.weighedOn`) und nur Wiegen ab dann zählen. (01.01.2027)
+- **Gewicht im Fragebogen in lb:** Seit V5.6 Teil 1 gibt es die Einheit `weightUnit` (kg oder lb), der Fragebogen
+  fragt das Körpergewicht (`settings.body.weightKg`) aber weiter nur in kg ab und das Profil zeigt es in kg. Mit lb sollte
+  beides in lb erscheinen (gespeichert bleibt kg) – am besten zusammen mit V5.6 Teil 2, wo die Einheit wählbar wird.
+  (01.01.2027) Nicht in Teil 2 gemacht (dort ist die Einheit in der Karte „Gewicht“ wählbar, Fragebogen und „Über dich“
+  zeigen weiter kg); passt zu Teil 3, dessen Vorschlag mit diesem Gewicht vergleicht. (01.01.2027) Auch in Teil 3b nicht
+  gemacht: Der Vorschlag nennt die Gewichte in kg oder lb wie die Karte, Fragebogen und „Über dich“ zeigen weiter kg.
+- **„1 Einträge“ in der Ernährungshistorie:** Die Liste der Tage zeigt „700 kcal · 1 Einträge“ – `profile.entries` hat
+  in allen fünf Sprachen keine Einzahl. Besser „1 Eintrag“, etwa mit `Intl.PluralRules` oder zwei Schlüsseln. Gesehen auf
+  dem Screenshot der Historie mit Gewicht. (01.01.2027)
+- **Live-Bereiche an Text wirken auf Android nicht:** `aria-live` an einem `Text` setzt React Native nur im Browser um;
+  auf Android übersetzt nur `View` es in `accessibilityLiveRegion` (`View.js`, nicht `Text.js`). Die Karte „Gewicht“ nutzt
+  deshalb Views; die Karte „Wasser“ (Menge auf „Heute“, Tagesziel im Profil) noch `Text` – TalkBack sagt dort die neue
+  Menge nicht an. (01.01.2027)
+- **Gewicht in älteren App-Fassungen:** Wie beim Wasser (Idee „Wasser in älteren App-Fassungen“) zeigt eine ältere
+  Fassung der App auf einem zweiten, noch nicht aktualisierten Gerät ein Wiegen aus dem Konto als Mahlzeit „⚖️ 72.5 kg“
+  mit 0 kcal; löscht man es dort, ist auch das Gewicht weg. Erst wichtig, wenn Tester:innen mehrere Geräte nutzen – dann
+  in `docs/TESTER.md` „alle Geräte aktualisieren“ ergänzen. (01.01.2027)
+- **Rauchtest für `dist-pages` mit Server-Adresse:** Seit 18.12.2026 baut `npm run web:pages` nur mit Server-Adresse
+  (Kontaktformular im Impressum). `npm run web:smoke -- dist-pages` rechnet aber fest ohne Server und scheitert dann an
+  fünf Prüfungen (Impressum ohne „Entwurf“, „Bald verfügbar“, Profil → Server, Kontaktformular, Community unter
+  „Entdecken“); den Render-Server erreicht die Cloud ohnehin nicht. Kopf von `scripts/web-pages.cjs` und README nennen
+  den Befehl trotzdem als „Rauchtest wie auf GitHub Pages“. Besser: Der Rauchtest erkennt die Adresse im Build und
+  beantwortet Anfragen dorthin mit einem Nachbau (wie `web:account` beim älteren Server), sonst die fünf Prüfungen mit
+  Hinweis überspringen. Bis dahin prüft die Nachtschicht `npm run web:pages -- --entwurf` ohne Adresse samt Rauchtest
+  (so am 31.12.2026 bei Aufgabe 22). (31.12.2026)
+- **Diagramme der Historie für Screenreader:** Die Balken für Kalorien und Wasser (`GoalBars` im Profil) sind für
+  Screenreader leer; die Werte stehen nur in den Zeilen darüber und in der Liste der Tage. Ein Label mit einer kurzen
+  Zusammenfassung (z. B. höchster Balken und wie viele über dem Ziel liegen) wäre besser, als die Legende zu wiederholen.
+  Gefunden beim Review von V5.5 Teil 3. (27.12.2026)
+- **B6 nennt nicht alle Einstellungen:** Teil B6 der Datenschutzerklärung nennt Sprache, Region und Anzeigename, aber
+  nicht Darstellung, Läden der Einkaufsliste sowie Glasgröße und Tagesziel fürs Wasser, die sich mit den Einstellungen
+  abgleichen. Nichts Sensibles, aber vollständig wäre besser – beim nächsten Durchgang durch B6 ergänzen. Gesehen bei
+  V5.5 Teil 3. (27.12.2026)
+- **Eigene Glasgröße:** Die Karte „💧 Wasser“ bietet sieben feste Größen von 200 ml bis 1 l (`GLASS_CHOICES`); wer eine
+  Flasche mit 400 ml oder 1,5 l hat, braucht zwei Tipps. Ein Feld „Eigene Größe“ (50 bis 2000 ml, `readWaterAmount` prüft
+  das schon) beim Aufklappen der Glasgröße wäre klein. Gesehen bei V5.5 Teil 2. (27.12.2026)
+- **Wasser-Karte ausblenden:** Wer nicht mitzählen will, sieht die Karte trotzdem jeden Tag auf „Heute“. Ein Schalter in
+  der Karte „💧 Wasser“ im Profil („Auf „Heute“ zeigen“, Standard an, mit den Einstellungen abgeglichen) hielte „Heute“
+  kurz; Gläser im Tagebuch blieben. Gesehen bei V5.5 Teil 2. (27.12.2026)
+- **„Heute“ über Mitternacht:** Bleibt „Heute“ offen, zeigen Kalorien, Mahlzeiten und die Karte „💧 Wasser“ den alten Tag,
+  bis sich etwas ändert; „↩️ Rückgängig“ sucht dann schon im neuen Tag und tut nichts, „＋“ bucht richtig auf den neuen
+  Tag. Abhilfe: das Datum beim Zurückkehren in die App (AppState „active“) und um Mitternacht neu lesen, etwa mit einem
+  kleinen Hook für alle Bildschirme mit „heute“. Gefunden beim Review von V5.5 Teil 2. (27.12.2026)
+- **Fokus nach der Wahl der Glasgröße im Browser:** Nach dem Tipp auf eine Größe klappt die Auswahl zu; der Chip mit dem
+  Fokus verschwindet, und Tastatur bzw. Screenreader landen am Seitenanfang statt wieder auf „🥛 Glasgröße“. Abhilfe: den
+  Fokus auf den Chip zurücklegen (Ref durch `Chip` reichen). Gefunden beim Review von V5.5 Teil 2. (27.12.2026)
+- **Wasser in älteren App-Fassungen:** Eine App von vor V5.5 liest ein Glas als Mahlzeit „💧 250 ml“ mit 0 kcal (unbekannte
+  Quelle gilt dort als „von Hand“) und speichert es beim nächsten Mal so; zurück in der neuen Fassung bleibt es eine
+  Mahlzeit, weil sich sein Zeitpunkt nicht ändert. Das betrifft nur, wer auf demselben Gerät bzw. im selben Browser zu
+  einem älteren Stand zurückwechselt; ein zweites Gerät mit älterer App zeigt die Gläser eines neuen Servers nur als
+  Mahlzeiten. Abhilfe, falls es vorkommt: beim Laden Einträge „von Hand“ mit genau diesem Titel und 0 kcal wieder als Glas
+  lesen. Gesehen bei V5.5 Teil 1. (27.12.2026)
 - **Neuer Laden mit der Reihenfolge eines anderen:** „＋ Laden“ beginnt mit der Standardreihenfolge (V5.4 Teil 2,
   vorläufige Entscheidung 1). Sind sich zwei Läden ähnlich (etwa zwei Filialen derselben Kette), ginge „Reihenfolge von
   … übernehmen“ beim Anlegen schneller. Erst, wenn es Benjamin beim Testen fehlt. Gesehen bei V5.4 Teil 2. (26.12.2026)
@@ -3262,7 +4067,14 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
 - **Kochmodus: Timer bei gesperrtem Handy:** In Expo Go und im Browser klingelt ein Timer nur, solange die App offen
   ist; die Restzeit stimmt zwar nach dem Entsperren (die Timer laufen über ihre Endzeit), aber der Ton kommt dann zu
   spät. Mit V5.7 (lokale Benachrichtigungen über `expo-notifications`) könnte der Kochmodus zum Timer-Ende eine
-  Benachrichtigung planen und sie beim Beenden des Timers wieder löschen. Gesehen bei V5.1 Teil 1. (25.12.2026)
+  Benachrichtigung planen und sie beim Beenden des Timers wieder löschen. Geprüft bei V5.7 Teil 3 (02.01.2027, Expo-Doku zu
+  SDK 58): Es geht, auch in Expo Go – je laufendem Timer eine Benachrichtigung mit dem Auslöser `DATE` zur Endzeit, beim
+  Anhalten, „+1 Min.“ und Beenden absagen bzw. neu planen wie bei den Erinnerungen (`reminderChanges`); unter iOS sind
+  neben höchstens 60 Erinnerungen 4 der 64 Plätze frei. Dazu gehört: die Erlaubnis (bisher nur beim Einschalten einer
+  Erinnerung gefragt – im Kochmodus beim ersten Timer fragen oder ein Hinweis), bei offener App nicht doppelt klingeln
+  (`setNotificationHandler`: Timer im Vordergrund ohne Banner und Ton, das Klingeln der App reicht), ein eigener
+  Android-Kanal „Timer“ und ein Tipp, der den Kochmodus öffnet (`reminderTapTarget` dafür um geprüfte Rezept-Kennungen
+  erweitern). Etwa ein Lauf. Gesehen bei V5.1 Teil 1. (25.12.2026)
 - **Englische Rezepttexte: „pepper“ für Paprika und Pfeffer:** In den englischen Schritten heißt die Gemüsepaprika
   meist „pepper“ wie das Gewürz („sweat the diced pepper“ neben „salt and pepper“). Der Kochmodus unterscheidet das an
   Wendungen wie „salt and pepper“, „black pepper“ und „season with pepper“; eindeutiger wäre „bell pepper“ in den
@@ -3503,12 +4315,15 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   Ab etwa 13.12. (zwei Wochen alt) mit `npm audit fix` bzw. dem nächsten Expo-Update anheben und alle Checks laufen
   lassen; der Server meldet nichts. (05.12.2026) Erledigt 17.12.2026: `cross-spawn` 7.1.2 und `minimatch` 11.0.13 für
   ESLint (Aufgabe 21); `minimatch` in `@expo/fingerprint` wartet auf Expo (Aufgabe 22).
-- **Abhängigkeiten erst nach zwei Wochen:** Am 17.12.2026 meldet `npm audit` im Server `vite` 8.3.4 als kritisch (der
+- ✅ **Abhängigkeiten erst nach zwei Wochen:** Am 17.12.2026 meldet `npm audit` im Server `vite` 8.3.4 als kritisch (der
   Entwicklungsserver von Vite ist übers Netz angreifbar; hier läuft er nicht, `vite` kommt nur als Peer von `vitest`
   mit), und `npx expo-doctor` in `app/` findet sieben Pakete hinter dem neuesten Patchstand von SDK 58. Die Lösungen
   sind ein bis zwei Tage alt (vite 8.4.4, rolldown 1.5.1, expo 58.1.4, expo-router 58.1.1); wie bei `cross-spawn`
   erst nach etwa zwei Wochen übernehmen, damit eine fehlerhafte oder kompromittierte Fassung nicht unbeaufsichtigt
-  hineinkommt – Aufgabe 22, frühestens 30.12.2026. (17.12.2026)
+  hineinkommt – Aufgabe 22, frühestens 30.12.2026. (17.12.2026) Erledigt 31.12.2026: alle sieben Pakete und vite 8.4.4
+  mit rolldown 1.5.1 übernommen, aufgelöst mit `npm_config_before=2026-12-17T00:00:00Z` – so kommt keine Fassung
+  hinein, die jünger als zwei Wochen ist, auch keine indirekte (Aufgabe 22). Was seitdem erschienen ist, folgt mit
+  Aufgabe 23 ab 10.01.2027.
 - ✅ **Englische App-Texte mischen Schreibweisen:** `src/i18n/en.ts` hat „favourite“ und „favorite“, „catalogue“ und
   „catalog“ nebeneinander. Die Store-Texte nehmen amerikanisches Englisch (Eintrag „English (U.S.)“); die App bei
   Gelegenheit auf eine Schreibweise bringen. (05.12.2026) Erledigt 08.12.2026: alle App-Texte amerikanisch (favorite, catalog, analyze, recognize, canceled), ein Test findet britische Schreibweisen (Aufgabe 12). Rezepte und Zutaten auf Englisch sind noch britisch – eigener Punkt „Katalog auf Englisch britisch“.
@@ -3937,7 +4752,10 @@ geht, und neue Funktionen bleiben unter „Ideen und Erkenntnisse“.
   Tagebuch: zwei Geräte gleichzeitig abgleichen lassen – gleichzeitige Abgleiche desselben Kontos sollen nacheinander
   laufen (Zeilensperre in `sync_revisions`; pg-mem kennt keine Sperren). Seit 9.2 Teil 3 dazu: ein Rezept teilen,
   favorisieren, ein Foto hochladen und bewerten, Konto löschen (Fremdschlüssel von Favoriten und Sternen; `COUNT` und
-  `SUM` kommen bei Postgres als Text und werden mit `Number()` gelesen). (27.11.2026)
+  `SUM` kommen bei Postgres als Text und werden mit `Number()` gelesen). Seit V5.8 Teil 1 dazu: zwei Konten gleichzeitig
+  mit dem letzten Platz bzw. demselben Code beitreten lassen – nur eines darf hinein (Sperre der Zeile in `households`).
+  Seit V5.8 Teil 2 dazu: mit „mitnehmen“ beitreten, während ein anderes Mitglied den Vorrat abgleicht – beide Änderungen
+  bleiben (erst sperren, dann lesen: Konto, dann Haushalt). (27.11.2026)
 - **Fotogrenze bei Postgres nicht ganz streng:** Höchstens 40 Fotos pro Rezept und 5 pro Gerät bzw. Konto und Rezept –
   bei SQLite genau, bei Postgres können zwei gleichzeitige Uploads die Grenze um eins überschreiten (Zählen und Eintragen
   in einer Transaktion, aber ohne Sperre). Harmlos; bei Bedarf mit einer Sperre je Rezept lösen. (27.11.2026)

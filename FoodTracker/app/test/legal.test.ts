@@ -477,6 +477,66 @@ describe("Sicherung des Tagebuchs (B5, Backlog V0.1 Teil 2b und V0.2 Teil 2)", (
     assert.ok(text.includes("damit deine anderen Geräte nach erneutem Einschalten von vorn abgleichen; sie geht mit dem Konto (B2)"), text);
   });
 
+  it("nennt Wasser als Teil des Tagebuchs – in B5 mit der Menge, in Abschnitt 2 auf dem Gerät (V5.5 Teil 3)", () => {
+    const text = b5().join("\n");
+    assert.ok(text.includes("bei Gläsern Wasser, die du auf „Heute“ einträgst, die Menge"), text.slice(0, 400));
+    assert.ok(text.includes("(Foto, Plan, von Hand, Wasser, Gewicht)"), text.slice(0, 400));
+    const device = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "2. Daten auf deinem Gerät")?.blocks.join("\n") ?? "";
+    assert.ok(device.includes("Tagebuch (gegessene Mahlzeiten mit Nährwerten, getrunkenes Wasser"), device.slice(0, 600));
+  });
+
+  it("nennt das Gewicht als Teil des Tagebuchs auf dem Gerät (V5.6 Teil 2) – auch im Entwurf docs/recht/datenschutz.md", () => {
+    const device = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "2. Daten auf deinem Gerät")?.blocks.join("\n") ?? "";
+    const expected = "Tagebuch (gegessene Mahlzeiten mit Nährwerten, getrunkenes Wasser und dein Gewicht)";
+    assert.ok(device.includes(expected), device.slice(0, 600));
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    assert.ok(flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8")).includes(expected), "Abschnitt 2 im Entwurf ohne Gewicht");
+  });
+
+  it("nennt das „Nein, danke“ zum Vorschlag fürs Kalorienziel als Angabe auf dem Gerät (V5.6 Teil 3b) – auch im Entwurf", () => {
+    // Es enthält das Gewicht zurzeit aus dem Tagebuch und geht nicht in den Abgleich (lib/store.tsx, kcalDismissal).
+    const device = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "2. Daten auf deinem Gerät")?.blocks.join("\n") ?? "";
+    const expected = `ob du den Vorschlag, dein Kalorienziel neu zu berechnen, mit „${de.weight.kcalDismiss}“ abgelehnt hast`;
+    assert.ok(device.includes(expected), device.slice(0, 900));
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    assert.ok(flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8")).includes(expected), "Abschnitt 2 im Entwurf ohne „Nein, danke“");
+  });
+
+  it("nennt die Erinnerungen als Angabe auf dem Gerät – geplant beim Betriebssystem, ohne Server und Push-Dienst (V5.7 Teil 3) – auch im Entwurf", () => {
+    // lib/reminders.ts: Einstellungen nur auf diesem Gerät (kein Abgleich); lib/notifications.ts plant nur lokal.
+    const device = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "2. Daten auf deinem Gerät")?.blocks.join("\n") ?? "";
+    const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    for (const expected of [
+      "in der App deine Einstellungen für Erinnerungen (welche an sind und zu welchen Uhrzeiten) – auch mit Konto nur auf diesem Gerät",
+      "plant FoodTracker die Benachrichtigungen der nächsten Tage beim Betriebssystem deines Handys",
+      "an keinen Server und über keinen Push-Dienst",
+      "auf dem Sperrbildschirm zu sehen",
+    ]) {
+      assert.ok(device.includes(expected), `fehlt in der App: ${expected}`);
+      assert.ok(md.includes(expected), `fehlt im Entwurf: ${expected}`);
+    }
+  });
+
+  it("nennt das Gewicht in B5 als Gesundheitsdatum – auf dem Server nur mit Konto und der Fassung, die es nennt (V5.6 Teil 3)", () => {
+    const text = b5().join("\n");
+    for (const expected of [
+      "beim Gewicht, das du im Profil einträgst, den Wert in kg",
+      "Dein Gewicht ist ein Gesundheitsdatum",
+      "nur an, wenn du angemeldet bist und der Fassung dieses Texts zugestimmt hast, die es nennt",
+      "Ohne Konto bleibt es auf deinem Gerät, auch wenn dein übriges Tagebuch gesichert wird",
+      "was du isst und wiegst, kann etwas über deine Gesundheit verraten",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt, dass FoodTracker bei einem geänderten Text neu fragt und was „Nein“ dann bewirkt (V5.6 Teil 3)", () => {
+    const text = b5().join("\n");
+    assert.ok(text.includes("fragt FoodTracker dich neu; bis zu deiner Antwort pausiert die Sicherung"), text);
+    assert.ok(text.includes(`„${de.diaryConsent.decline}“ schaltet sie dann aus`), text);
+  });
+
   it("sagt in „Kurz gesagt“, dass das Tagebuch nur mit Einwilligung auf den Server geht", () => {
     const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks.join("\n") ?? "";
     assert.ok(summary.includes("Dein Ernährungstagebuch sichert FoodTracker nur mit deiner Einwilligung auf dem Server (B5)"), summary);
@@ -543,6 +603,89 @@ describe("Abgleich mit dem Konto (B6, Backlog V0.2 Teil 3b)", () => {
     for (const block of b6()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
     const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks ?? [];
     const line = summary.find((b) => b.includes("(B2, B6)"));
+    assert.ok(line && md.includes(flat(line)), `„Kurz gesagt“ nicht im Entwurf: ${line}`);
+  });
+});
+
+describe("Haushalt (B8, Backlog V5.8 Teil 3b)", () => {
+  const B8 = "B8. Haushalt (mit Konto)";
+  const b8 = () => datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === B8)?.blocks ?? [];
+  const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+
+  it("sagt, was geteilt wird und was persönlich bleibt – mit den Wörtern der App", () => {
+    const text = b8().join("\n");
+    assert.ok(text.length > 0, "B8 fehlt");
+    assert.ok(!text.includes("[["), text);
+    for (const expected of [
+      `👤 ${de.profile.title} → 🏠 ${de.household.title}`,
+      "Plan",
+      "Vorrat",
+      "„Zusätzlich“",
+      "Tagebuch, Gewicht und Essgewohnheiten bleiben bei deinem Konto",
+      "alle Mitglieder können sie sehen und ändern",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt, dass eigene und importierte Rezepte des gemeinsamen Plans ohne Foto mitfahren (V5.8 Teil 4b) – wie die Karte", () => {
+    const text = b8().join("\n");
+    assert.ok(text.includes("Nutzt der gemeinsame Plan eigene oder importierte Rezepte, fahren sie ohne Foto im Plan mit"), text);
+    assert.match(de.household.personal, /eigenen Rezepte .* im gemeinsamen Plan .* ohne Foto/);
+  });
+
+  it("sagt, wer was sieht: Name, Rolle und seit wann – keine E-Mail-Adressen", () => {
+    const text = b8().join("\n");
+    for (const expected of ["den Namen des Kontos", "die Rolle", "seit wann", "keine E-Mail-Adressen"]) assert.ok(text.includes(expected), `fehlt: ${expected}`);
+  });
+
+  it("erklärt die Einladung: Code und Link, nur die Prüfsumme auf dem Server, 7 Tage, einmal", () => {
+    const text = b8().join("\n");
+    for (const expected of ["Code", "Link zum Beitreten", "nur eine Prüfsumme", "7 Tage", "für eine Person", "Der Link enthält nur den Code"]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("erklärt „Mitnehmen“ und „Ersetzen“ so, wie die Knöpfe heißen", () => {
+    const text = b8().join("\n");
+    for (const expected of [`„${de.household.modeBring}“`, `„${de.household.modeReplace}“`, "löscht der Server deine bisherigen"]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt, was beim Gehen, Entfernen, Widerruf und Löschen des Kontos bleibt (server/src/sync/household.ts)", () => {
+    const text = b8().join("\n");
+    for (const expected of [
+      "bekommst du eine Kopie des gemeinsamen Stands in dein Konto",
+      "was du beigetragen hast, bleibt für die anderen im Haushalt",
+      `„${de.syncConsent.switchOff}“`,
+      `„${de.account.delete.replace(/^\S+ /, "")}“`,
+      "ohne Kopie",
+      "Geht das letzte Mitglied, löscht der Server den Haushalt samt seinen Daten",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("nennt Rechtsgrundlage, Speicherdauer und den Export", () => {
+    const text = b8().join("\n");
+    for (const expected of ["Rechtsgrundlage", "(B6)", "Speicherdauer", `„${de.account.exportData.replace(/^\S+ /, "")}“`, "die Zahl der Mitglieder", "den gemeinsamen Stand"]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("steht nur mit Server in der Erklärung und in „Kurz gesagt“", () => {
+    assert.equal(datenschutz({ withServer: false }, COMPLETE).some((s) => s.title.startsWith("B8.")), false);
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks ?? [];
+    assert.ok(summary.some((b) => b.includes("Haushalt") && b.includes("(B8)")), summary.join("\n"));
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    assert.ok(md.includes(`### ${B8}`), "Überschrift fehlt im Entwurf");
+    for (const block of b8()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks ?? [];
+    const line = summary.find((b) => b.includes("(B8)"));
     assert.ok(line && md.includes(flat(line)), `„Kurz gesagt“ nicht im Entwurf: ${line}`);
   });
 });

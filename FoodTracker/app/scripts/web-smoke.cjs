@@ -32,6 +32,10 @@
 //                                     # im Tagesdialog), zuletzt „Bald verfügbar“
 //                                     # im Rezept, im Profil, bei der Anmeldung und beim Übersetzen (Französisch),
 //                                     # Videos je Sprache (Deutsch, Englisch, sonst die YouTube-Suche),
+//                                     # Wasser in der Ernährungshistorie (Ø an Tagen mit Wasser, Balken, je Tag),
+//                                     # Gewicht im Profil (Eintragen, Ändern, gestern, lb, Löschen mit Rückfrage) und
+//                                     # in der Ernährungshistorie (zuletzt, Änderung, Kurve, je Tag), der Vorschlag
+//                                     # fürs Kalorienziel (Ø der Woche, „Nein, danke“, Annehmen, „Rückgängig“, Plan),
 //                                     # dann die Ernährungshistorie: öffnet mit „Alles“ und „Wird für immer
 //                                     # gespeichert“, merkt sich die Wahl, Umzug aus dem alten Speicherort,
 //                                     # Export (JSON, CSV), Import nach gelöschten Browserdaten ohne Duplikate und
@@ -61,7 +65,7 @@ const path = require("node:path");
 
 // npm-Skripte laufen im App-Ordner; dort legt `expo export` den Ordner dist/ an.
 const DIST = path.resolve(process.argv[2] ?? "dist");
-const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/recipe/cook", "/leftovers", "/admin", "/users", "/legal", "/contact"];
+const ROUTES = ["/", "/scan", "/plan", "/recipes", "/pantry", "/shopping", "/profile", "/onboarding", "/settings", "/server", "/login", "/recipe/edit", "/recipe/import", "/recipe/cook", "/leftovers", "/admin", "/users", "/legal", "/contact", "/household"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
 
 /** Hintergrund neben der schmalen Spalte (`frame`) je Schema aus src/components/colors.ts, als „rgb(r, g, b)“. */
@@ -75,63 +79,8 @@ function frameColors() {
   return { light, dark };
 }
 
-/**
- * Läuft im Browser: Schema am Dokument, Hintergrund der Seite und jeder sichtbare Text mit Buchstaben oder Ziffern
- * gegen seinen Hintergrund (durchsichtige Flächen darüber verrechnet). Unter 4,5 : 1 (große Schrift 3 : 1) kommt in
- * `low`. Gedimmtes (Deckkraft unter 1, z. B. abgehakte Zeilen oder gesperrte Knöpfe) und Verstecktes zählt nicht.
- */
-function contrastScan() {
-  const parse = (c) => {
-    const m = /rgba?\(([^)]+)\)/.exec(c);
-    if (!m) return null;
-    const v = m[1].split(",").map((x) => parseFloat(x));
-    return [v[0], v[1], v[2], v[3] ?? 1];
-  };
-  const channel = (x) => {
-    const c = x / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-  const blend = (fg, bg) => [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
-  const background = (el) => {
-    const layers = [];
-    for (let e = el; e; e = e.parentElement) {
-      const c = parse(getComputedStyle(e).backgroundColor);
-      if (c && c[3] > 0) {
-        layers.push(c);
-        if (c[3] >= 1) break;
-      }
-    }
-    return layers.reverse().reduce((acc, layer) => blend(layer, acc), [255, 255, 255]);
-  };
-  const dimmed = (el) => {
-    for (let e = el; e; e = e.parentElement) {
-      if (parseFloat(getComputedStyle(e).opacity) < 1 || e.getAttribute("aria-hidden") === "true") return true;
-    }
-    return false;
-  };
-  const low = [];
-  let texts = 0;
-  for (const el of document.querySelectorAll("body *")) {
-    const own = [...el.childNodes]
-      .filter((n) => n.nodeType === 3)
-      .map((n) => n.textContent)
-      .join("")
-      .trim();
-    if (!own || !/[\p{L}\p{N}]/u.test(own)) continue;
-    const box = el.getBoundingClientRect();
-    const style = getComputedStyle(el);
-    if (box.width === 0 || box.height === 0 || style.visibility === "hidden" || dimmed(el)) continue;
-    texts++;
-    const bg = background(el);
-    const [a, b] = [luminance(blend(parse(style.color), bg)), luminance(bg)].sort((x, y) => y - x);
-    const ratio = (a + 0.05) / (b + 0.05);
-    const size = parseFloat(style.fontSize);
-    const large = size >= 24 || (parseInt(style.fontWeight, 10) >= 700 && size >= 18.66);
-    if (ratio < (large ? 3 : 4.5)) low.push(`„${own.slice(0, 40)}“ ${ratio.toFixed(2)} : 1 (${style.color} auf rgb(${bg.map(Math.round).join(", ")}))`);
-  }
-  return { scheme: document.documentElement.style.colorScheme, body: getComputedStyle(document.body).backgroundColor, texts, low };
-}
+// Kontrast aller sichtbaren Texte (scripts/contrast-scan.cjs).
+const { contrastScan } = require("./contrast-scan.cjs");
 
 /** Unterpfad aus den Skript-Pfaden von index.html, z. B. "/Bennitut" – oder "" für die Wurzel. */
 function detectBase(root) {
@@ -2986,6 +2935,578 @@ async function main() {
     failures.push(`Einkaufsliste nach Laden sortieren: ${e.message.split("\n")[0]}`);
   }
 
+  // Wasser trinken (V5.5 Teil 2): die Karte „Wasser“ auf „Heute“. „＋ 250 ml“ trägt je ein Glas ins Tagebuch ein (eigener
+  // Speicher, mit Menge), „↩️ Rückgängig“ ist ohne Glas gesperrt und nimmt sonst das zuletzt eingetragene zurück
+  // (Löschmarke); die Glasgröße klappt auf, wird gewählt und gemerkt; ab dem Ziel „✓ Tagesziel erreicht“; alles bleibt nach
+  // dem Neuladen. Im Profil das Tagesziel in Schritten zu 250 ml (bei 0,5 l „－“ gesperrt) samt Richtwert der DGE, „Heute“
+  // rechnet mit dem neuen Ziel. Hell und dunkel ohne Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("smoke/waterSeeded")) return;
+      localStorage.setItem("smoke/waterSeeded", "1");
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({ deviceId: "smoke-device-water", settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1 } }),
+      );
+    });
+    const p = await ctx.newPage();
+    watch(p, "Wasser trinken");
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    const expectAmount = async (want, what) => {
+      await p.getByText(want, { exact: true }).waitFor({ timeout: 5_000 }).catch(() => {});
+      const got = await p.getByText(/^[\d,]+ von [\d,]+ l$/).textContent();
+      if (got !== want) throw new Error(`${what}: „${got}“ statt „${want}“`);
+    };
+    /** Gläser im Speicher des Tagebuchs (die Menge steht am Ende der Zeile), Zahl der Löschmarken und die Einstellungen. */
+    const stored = () =>
+      p.evaluate(() => {
+        const meta = JSON.parse(localStorage.getItem("foodtracker/diary/v1") ?? "{}");
+        const rows = (meta.years ?? []).flatMap((year) => JSON.parse(localStorage.getItem(`foodtracker/diary/v1/${year}`) ?? "[]"));
+        const { waterGlassMl, waterGoalMl } = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings ?? {};
+        return { glasses: rows.filter((row) => row[8] === "wasser").map((row) => row[10]).join(" "), deleted: (meta.deleted ?? []).length, waterGlassMl, waterGoalMl };
+      });
+    const scan = async (what) => {
+      for (const scheme of ["dark", "light"]) {
+        await p.emulateMedia({ colorScheme: scheme });
+        await p.waitForTimeout(400);
+        for (const low of (await p.evaluate(contrastScan)).low) failures.push(`${what} ${scheme}: Kontrast ${low}`);
+      }
+    };
+
+    await p.goto(site + "/", { waitUntil: "networkidle" });
+    await p.getByText("Wasser", { exact: true }).waitFor({ timeout: 10_000 });
+    await expectAmount("0 von 2 l", "Ohne Glas");
+    await p.getByText("Noch 2 l bis zum Tagesziel.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (!(await button("↩️ Rückgängig").isDisabled())) throw new Error("„Rückgängig“ ohne Glas nicht gesperrt");
+
+    // Zwei Gläser, dann „Rückgängig“: Es bleibt eines, das andere bekommt eine Löschmarke.
+    const add = button("Ein Glas Wasser mit 250 ml eintragen");
+    await add.click();
+    await add.click();
+    await expectAmount("0,5 von 2 l", "Nach zwei Gläsern");
+    await p.getByText("Noch 1,5 l bis zum Tagesziel.", { exact: true }).waitFor({ timeout: 5_000 });
+    await button("Letztes Glas zurücknehmen (250 ml)").click();
+    await expectAmount("0,25 von 2 l", "Nach „Rückgängig“");
+
+    // Glasgröße: klappt auf (250 ml gewählt), „500 ml“ wählt und klappt zu; der Knopf gibt danach 500 ml dazu.
+    await button("Glasgröße ändern, jetzt 250 ml").click();
+    await p.getByText("So viel kommt mit einem Tipp dazu.", { exact: true }).waitFor({ timeout: 5_000 });
+    if ((await button("Glasgröße ändern, jetzt 250 ml").getAttribute("aria-expanded")) !== "true") throw new Error("„Glasgröße“ meldet nicht „aufgeklappt“");
+    const sizes = (await p.getByRole("button", { name: /^\d+ ml$/ }).allTextContents()).join(" ");
+    if (sizes !== "200 ml 250 ml 300 ml 330 ml 500 ml 750 ml 1000 ml") throw new Error(`Glasgrößen „${sizes}“`);
+    if ((await button("250 ml").getAttribute("aria-pressed")) !== "true") throw new Error("„250 ml“ meldet sich nicht als gewählt");
+    await scan("Wasser mit offener Glasgröße");
+    if (screens) {
+      await p.getByText("Wasser", { exact: true }).scrollIntoViewIfNeeded();
+      await p.screenshot({ path: path.join(screens, "48-wasser-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    await button("500 ml").click();
+    await p.getByText("So viel kommt mit einem Tipp dazu.", { exact: true }).waitFor({ state: "hidden", timeout: 5_000 });
+    if ((await button("Glasgröße ändern, jetzt 500 ml").getAttribute("aria-expanded")) !== "false") throw new Error("„Glasgröße“ meldet nach der Wahl nicht „zugeklappt“");
+    await button("Ein Glas Wasser mit 500 ml eintragen").click();
+    await expectAmount("0,75 von 2 l", "Nach einem Glas mit 500 ml");
+
+    // Neuladen: Gläser und Glasgröße bleiben; im Speicher zwei Gläser und eine Löschmarke.
+    await p.reload({ waitUntil: "networkidle" });
+    await expectAmount("0,75 von 2 l", "Nach dem Neuladen");
+    await button("Ein Glas Wasser mit 500 ml eintragen").waitFor({ timeout: 5_000 });
+    const afterReload = await stored();
+    if (afterReload.glasses !== "250 500" || afterReload.deleted !== 1 || afterReload.waterGlassMl !== 500) throw new Error(`Im Speicher nach dem Neuladen: ${JSON.stringify(afterReload)}`);
+
+    // Über das Ziel: 0,75 + 3 × 0,5 = 2,25 l – „✓ Tagesziel erreicht“ statt „Noch … l“.
+    for (let i = 0; i < 3; i++) await button("Ein Glas Wasser mit 500 ml eintragen").click();
+    await expectAmount("2,25 von 2 l", "Über dem Ziel");
+    await p.getByText("✓ Tagesziel erreicht", { exact: true }).waitFor({ timeout: 5_000 });
+    if (await p.getByText(/^Noch .* bis zum Tagesziel\.$/).count()) throw new Error("„Noch … bis zum Tagesziel“ über dem Ziel");
+    await scan("Wasser mit erreichtem Ziel");
+
+    // Profil: Tagesziel 2 l mit Richtwert und Quelle; „＋“ zweimal → 2,5 l, „－“ bis 0,5 l, dort gesperrt; dann 1,5 l.
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText("Tagesziel: 2 l", { exact: true }).waitFor({ timeout: 10_000 });
+    await p.getByText(/^Richtwert: Die Deutsche Gesellschaft für Ernährung \(DGE\) empfiehlt rund 1,5 l Getränke am Tag, an heißen Tagen und nach dem Sport mehr\. Wer wegen einer Erkrankung weniger trinken soll, folgt der ärztlichen Vorgabe\.$/).waitFor({ timeout: 5_000 });
+    const less = button("Tagesziel um 250 ml senken");
+    const more = button("Tagesziel um 250 ml erhöhen");
+    await more.click();
+    await more.click();
+    await p.getByText("Tagesziel: 2,5 l", { exact: true }).waitFor({ timeout: 5_000 });
+    for (let i = 0; i < 8; i++) await less.click();
+    await p.getByText("Tagesziel: 0,5 l", { exact: true }).waitFor({ timeout: 5_000 });
+    if (!(await less.isDisabled()) || (await more.isDisabled())) throw new Error("Bei 0,5 l ist „－“ nicht gesperrt oder „＋“ gesperrt");
+    for (let i = 0; i < 4; i++) await more.click();
+    await p.getByText("Tagesziel: 1,5 l", { exact: true }).waitFor({ timeout: 5_000 });
+    // Die ganze Karte samt Richtwert in die Mitte holen.
+    await p.getByText("Tagesziel: 1,5 l", { exact: true }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await scan("Tagesziel im Profil");
+    if (screens) {
+      await p.emulateMedia({ colorScheme: "dark" });
+      await p.waitForTimeout(400);
+      await p.screenshot({ path: path.join(screens, "49-wasser-ziel-dunkel.jpg"), type: "jpeg", quality: 75 });
+      await p.emulateMedia({ colorScheme: "light" });
+    }
+
+    // „Heute“ rechnet mit dem neuen Ziel, auch nach dem Neuladen.
+    await p.goto(site + "/", { waitUntil: "networkidle" });
+    await expectAmount("2,25 von 1,5 l", "Mit dem Ziel aus dem Profil");
+    const saved = await stored();
+    if (saved.glasses !== "250 500 500 500 500" || saved.deleted !== 1 || saved.waterGoalMl !== 1500) throw new Error(`Im Speicher am Ende: ${JSON.stringify(saved)}`);
+    await ctx.close();
+    console.log(
+      "Wasser trinken: Karte auf „Heute“ – „Rückgängig“ ohne Glas gesperrt, zwei Gläser und „Rückgängig“ (Löschmarke), Glasgröße 500 ml gewählt und gemerkt, Neuladen behält alles, „✓ Tagesziel erreicht“ über dem Ziel; Tagesziel im Profil mit Richtwert der DGE in Schritten zu 250 ml, bei 0,5 l gesperrt, „Heute“ rechnet mit 1,5 l; Kontrast hell und dunkel.",
+    );
+  } catch (e) {
+    failures.push(`Wasser trinken: ${e.message.split("\n")[0]}`);
+  }
+
+  // Wasser in der Ernährungshistorie (V5.5 Teil 3): Gläser an drei Tagen, Mahlzeiten an zweien (eigener Speicher, je
+  // Jahr ein Schlüssel). „Alles“ zeigt den Durchschnitt an Tagen mit Wasser samt Tagesziel, wie viele Tage Wasser haben,
+  // eigene Balken und in der Liste je Tag das Wasser – auch den Tag nur mit Wasser, ohne Kalorien. Die Kalorien zählen
+  // nur die Tage mit Mahlzeiten. Hell und dunkel ohne Schrift unter 4,5 : 1; mit WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("smoke/waterHistorySeeded")) return;
+      localStorage.setItem("smoke/waterHistorySeeded", "1");
+      const day = (offset) => {
+        const d = new Date();
+        d.setDate(d.getDate() - offset);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      };
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({ deviceId: "smoke-device-water-history", settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1 } }),
+      );
+      // Zeilen wie in lib/diary.ts: ID, Tag, Uhrzeit, Titel, kcal, Eiweiß, KH, Fett, Quelle, geändert, bei Wasser die Menge.
+      const glass = (id, date, time, ml) => [id, date, time, `💧 ${ml} ml`, 0, 0, 0, 0, "wasser", `${date}T08:00:00.000Z`, ml];
+      const rows = [
+        ["m3", day(3), "12:30", "Linsen-Dal", 600, 25, 70, 15, "plan", `${day(3)}T11:00:00.000Z`],
+        glass("w3a", day(3), "09:00", 1000),
+        glass("w3b", day(3), "15:00", 500),
+        glass("w2", day(2), "10:00", 2000),
+        ["m1", day(1), "19:00", "Rösti", 700, 12, 80, 30, "manuell", `${day(1)}T18:00:00.000Z`],
+        glass("w1", day(1), "11:00", 750),
+      ];
+      const years = [...new Set(rows.map((row) => row[1].slice(0, 4)))].sort();
+      for (const year of years) localStorage.setItem(`foodtracker/diary/v1/${year}`, JSON.stringify(rows.filter((row) => row[1].startsWith(year))));
+      localStorage.setItem("foodtracker/diary/v1", JSON.stringify({ version: 1, years, deleted: [], pending: [], sync: null }));
+    });
+    const p = await ctx.newPage();
+    watch(p, "Wasser in der Historie");
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText("2 von 4 Tagen erfasst", { exact: true }).waitFor({ timeout: 10_000 });
+    // Ø (1,5 + 2 + 0,75 l) / 3 Tage = 1,42 l; das Ziel ist das aus dem Profil (Standard 2 l).
+    await p.getByText("Ø 1,42 l an Tagen mit Wasser (Ziel 2 l)", { exact: true }).waitFor({ timeout: 5_000 });
+    await p.getByText("An 3 von 4 Tagen eingetragen", { exact: true }).waitFor({ timeout: 5_000 });
+    await p.getByText("Ein Balken pro Tag, die Linie ist dein Tagesziel.", { exact: true }).waitFor({ timeout: 5_000 });
+    const perDay = (await p.getByText(/^💧 [\d,]+ l Wasser$/).allTextContents()).join(" · ");
+    if (perDay !== "💧 0,75 l Wasser · 💧 2 l Wasser · 💧 1,5 l Wasser") throw new Error(`Wasser je Tag in der Liste: „${perDay}“`);
+    const kcalLines = await p.getByText(/^\d+ kcal · \d+ Einträge$/).count();
+    if (kcalLines !== 2) throw new Error(`${kcalLines} Tage mit Kalorien in der Liste statt 2 – der Tag nur mit Wasser hat keine`);
+    for (const scheme of ["dark", "light"]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Wasser in der Historie ${scheme}: Kontrast ${low}`);
+    }
+    if (screens) {
+      for (const [file, scheme] of [["50-historie-wasser-hell.jpg", "light"], ["51-historie-wasser-dunkel.jpg", "dark"]]) {
+        await p.emulateMedia({ colorScheme: scheme });
+        await p.getByText("💧 Wasser", { exact: true }).evaluate((label) => label.scrollIntoView({ block: "start" }));
+        await p.waitForTimeout(600);
+        await p.screenshot({ path: path.join(screens, file), type: "jpeg", quality: 75 });
+      }
+      await p.emulateMedia({ colorScheme: "light" });
+    }
+    await ctx.close();
+    console.log(
+      "Wasser in der Ernährungshistorie: Ø 1,42 l an Tagen mit Wasser mit Tagesziel, 3 von 4 Tagen, eigene Balken, je Tag das Wasser – auch der Tag nur mit Wasser ohne Kalorien –, Kalorien weiter nur an Tagen mit Mahlzeiten; Kontrast hell und dunkel.",
+    );
+  } catch (e) {
+    failures.push(`Wasser in der Historie: ${e.message.split("\n")[0]}`);
+  }
+
+  // Gewicht eintragen und Kurve (V5.6 Teil 2): Karte „Gewicht“ im Profil – ohne Wert „noch nichts eingetragen“, „›“ an
+  // heute gesperrt, ein Tippfehler (7,25) meldet den Bereich, Speichern und Ändern ersetzen den Wert des Tages (ein
+  // Eintrag); „‹“ zeigt gestern mit seinem Wert im Feld, „Pfund (lb)“ rechnet um und speichert in kg, „Löschen“ fragt
+  // nach und setzt eine Löschmarke; „Zurück zu heute“. In der Ernährungshistorie zuletzt, Änderung im Zeitraum, an wie
+  // vielen Tagen gewogen, die Kurve (Bild mit Beschreibung, zwei Punkte und ein Strich) und je Tag das Gewicht – auch
+  // ein Tag nur mit Gewicht; alles bleibt nach dem Neuladen. Hell und dunkel ohne Schrift unter 4,5 : 1; mit
+  // WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("smoke/weightSeeded")) return;
+      localStorage.setItem("smoke/weightSeeded", "1");
+      const day = (offset) => {
+        const d = new Date();
+        d.setDate(d.getDate() - offset);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      };
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({ deviceId: "smoke-device-weight", settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1 } }),
+      );
+      // Zeilen wie in lib/diary.ts: ID, Tag, Uhrzeit, Titel, kcal, Eiweiß, KH, Fett, Quelle, geändert, beim Gewicht kg.
+      const weighed = (id, date, kg) => [id, date, "07:00", `⚖️ ${kg} kg`, 0, 0, 0, 0, "gewicht", `${date}T06:00:00.000Z`, kg];
+      const rows = [weighed("g3", day(3), 73.4), ["m1", day(1), "19:00", "Rösti", 700, 12, 80, 30, "manuell", `${day(1)}T18:00:00.000Z`], weighed("g1", day(1), 72.9)];
+      const years = [...new Set(rows.map((row) => row[1].slice(0, 4)))].sort();
+      for (const year of years) localStorage.setItem(`foodtracker/diary/v1/${year}`, JSON.stringify(rows.filter((row) => row[1].startsWith(year))));
+      localStorage.setItem("foodtracker/diary/v1", JSON.stringify({ version: 1, years, deleted: [], pending: [], sync: null }));
+    });
+    const p = await ctx.newPage();
+    watch(p, "Gewicht");
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    /** Gewichte im Speicher des Tagebuchs als „Tag=kg“ (älteste zuerst), Zahl der Löschmarken und die Einheit. */
+    const stored = () =>
+      p.evaluate(() => {
+        const meta = JSON.parse(localStorage.getItem("foodtracker/diary/v1") ?? "{}");
+        const rows = (meta.years ?? []).flatMap((year) => JSON.parse(localStorage.getItem(`foodtracker/diary/v1/${year}`) ?? "[]"));
+        const weights = rows.filter((row) => row[8] === "gewicht").map((row) => `${row[1]}=${row[10]}`).sort();
+        return { weights: weights.join(" "), count: weights.length, deleted: (meta.deleted ?? []).length, unit: JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").settings?.weightUnit };
+      });
+    const days = await p.evaluate(() =>
+      [0, 1, 3].map((offset) => {
+        const d = new Date();
+        d.setDate(d.getDate() - offset);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }),
+    );
+    const [today, yesterday, threeAgo] = days;
+    const scan = async (what) => {
+      for (const scheme of ["dark", "light"]) {
+        await p.emulateMedia({ colorScheme: scheme });
+        await p.waitForTimeout(400);
+        for (const low of (await p.evaluate(contrastScan)).low) failures.push(`${what} ${scheme}: Kontrast ${low}`);
+      }
+    };
+
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText(/^Heute, /).waitFor({ timeout: 10_000 });
+    await p.getByText("Für diesen Tag ist noch nichts eingetragen.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (!(await button("Einen Tag weiter").isDisabled())) throw new Error("„›“ ist an heute nicht gesperrt");
+    if ((await button("Speichern").count()) !== 1) throw new Error("„Speichern“ steht nicht genau einmal im Profil");
+    const input = p.getByRole("textbox", { name: "Gewicht in kg", exact: true });
+    // Die Karte passt in 390 px: Kein Vorfahr des Felds ist breiter als sein sichtbarer Teil (ohne `minWidth: 0` am Feld
+    // schob es „Speichern“ über den Rand, und die Seite ließ sich seitlich verschieben).
+    const tooWide = await input.evaluate((el) => {
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (node.scrollWidth > node.clientWidth + 1) return `${node.tagName} ${node.scrollWidth} > ${node.clientWidth}`;
+      }
+      return null;
+    });
+    if (tooWide) throw new Error(`Karte „Gewicht“ zu breit für 390 px: ${tooWide}`);
+    // Ohne Server bleibt das Gewicht auf dem Gerät; in den Dateien der Sicherung ist es dabei (V5.6 Teil 3 – mit Server
+    // sagt die Karte, ob es ein Konto bzw. ein Ja zur Sicherung braucht, siehe web:account).
+    await p.getByText("📱 Dein Gewicht bleibt auf diesem Gerät.", { exact: true }).waitFor({ timeout: 5_000 });
+    await p.getByText("In den Dateien „Als Tabelle (CSV)“ und „Als Sicherung (JSON)“ unter 💾 Sicherung ist es dabei.", { exact: true }).waitFor({ timeout: 5_000 });
+
+    // Tippfehler: 7,25 statt 72,5 – die Meldung nennt den Bereich, nichts wird gespeichert.
+    await input.fill("7,25");
+    await button("Speichern").click();
+    await p.getByText("Bitte ein Gewicht zwischen 20 und 400 kg eingeben, z. B. 72,5.", { exact: true }).waitFor({ timeout: 5_000 });
+    if ((await stored()).count !== 2) throw new Error("Ein Tippfehler wurde gespeichert");
+
+    // Speichern, dann ändern (Enter im Feld): ein Eintrag für heute mit dem neuen Wert.
+    await input.fill("72,4");
+    await button("Speichern").click();
+    await p.getByText("Eingetragen: 72,4 kg", { exact: true }).waitFor({ timeout: 5_000 });
+    if (await p.getByText(/^Bitte ein Gewicht/).count()) throw new Error("Die Meldung zum Tippfehler bleibt nach dem Speichern");
+    await input.fill("72,1");
+    await input.press("Enter");
+    await p.getByText("Eingetragen: 72,1 kg", { exact: true }).waitFor({ timeout: 5_000 });
+    const afterSave = await stored();
+    if (afterSave.weights !== `${threeAgo}=73.4 ${yesterday}=72.9 ${today}=72.1`) throw new Error(`Im Speicher nach dem Ändern: ${JSON.stringify(afterSave)}`);
+
+    // Gestern: Wert im Feld, „›“ wieder frei; in lb umgerechnet, 160 lb gespeichert (in kg), dann gelöscht.
+    await button("Einen Tag zurück").click();
+    await p.getByText(/^Gestern, /).waitFor({ timeout: 5_000 });
+    await p.getByText("Eingetragen: 72,9 kg", { exact: true }).waitFor({ timeout: 5_000 });
+    if ((await input.inputValue()) !== "72,9") throw new Error(`Feld für gestern zeigt „${await input.inputValue()}“`);
+    if (await button("Einen Tag weiter").isDisabled()) throw new Error("„›“ ist an gestern gesperrt");
+    await button("Pfund (lb)").click();
+    await p.getByText("Eingetragen: 160,7 lb", { exact: true }).waitFor({ timeout: 5_000 });
+    // Unverändert „Speichern“ ändert nichts – sonst würde aus 72,9 kg über die Anzeige „160,7“ lb 72,89 kg.
+    await button("Speichern").click();
+    await p.waitForTimeout(300);
+    const unchanged = await stored();
+    if (unchanged.weights !== `${threeAgo}=73.4 ${yesterday}=72.9 ${today}=72.1`) throw new Error(`Unverändert gespeichert: ${JSON.stringify(unchanged)}`);
+    const lbInput = p.getByRole("textbox", { name: "Gewicht in lb", exact: true });
+    await lbInput.fill("160");
+    await button("Speichern").click();
+    await p.getByText("Eingetragen: 160 lb", { exact: true }).waitFor({ timeout: 5_000 });
+    const inPounds = await stored();
+    if (inPounds.weights !== `${threeAgo}=73.4 ${yesterday}=72.57 ${today}=72.1` || inPounds.unit !== "lb") throw new Error(`Im Speicher mit lb: ${JSON.stringify(inPounds)}`);
+    await scan("Gewicht (gestern, lb)");
+    if (screens) {
+      await p.emulateMedia({ colorScheme: "light" });
+      await p.getByText("Gewicht", { exact: true }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await p.waitForTimeout(400);
+      await p.screenshot({ path: path.join(screens, "52-gewicht-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+    let question = "";
+    p.once("dialog", (d) => {
+      question = d.message();
+      d.accept();
+    });
+    await p.getByRole("button", { name: /^Gewicht vom .* löschen$/ }).click();
+    await p.getByText("Für diesen Tag ist noch nichts eingetragen.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (!/^Gewicht vom .* löschen\?/.test(question) || !question.includes("160 lb")) throw new Error(`Rückfrage „${question}“`);
+    const afterDelete = await stored();
+    if (afterDelete.weights !== `${threeAgo}=73.4 ${today}=72.1` || afterDelete.deleted !== 1) throw new Error(`Im Speicher nach dem Löschen: ${JSON.stringify(afterDelete)}`);
+
+    // Zurück zu heute, wieder kg.
+    await button("↩️ Zurück zu heute").click();
+    await p.getByText(/^Heute, /).waitFor({ timeout: 5_000 });
+    await button("Kilogramm (kg)").click();
+    await p.getByText("Eingetragen: 72,1 kg", { exact: true }).waitFor({ timeout: 5_000 });
+
+    // Ernährungshistorie („Alles“ ab dem ersten Wiegen vor drei Tagen): zuletzt, Änderung, Tage, Kurve und Liste.
+    const checkHistory = async (what) => {
+      await p.getByText(/^Zuletzt 72,1 kg am /).waitFor({ timeout: 10_000 });
+      await p.getByText(/^−1,3 kg seit /).waitFor({ timeout: 5_000 });
+      await p.getByText("An 2 von 4 Tagen gewogen", { exact: true }).waitFor({ timeout: 5_000 });
+      await p.getByText("Ein Punkt pro Tag mit Gewicht.", { exact: true }).waitFor({ timeout: 5_000 });
+      const curve = p.getByRole("img", { name: /^Gewichtsverlauf von 73,4 kg am .* bis 72,1 kg am / });
+      await curve.waitFor({ timeout: 5_000 });
+      const parts = await curve.evaluate((el) => el.children.length);
+      if (parts !== 5) throw new Error(`${what}: Kurve mit ${parts} Teilen statt 5 (zwei Linien der Achse, ein Strich, zwei Punkte)`);
+      const perDay = (await p.getByText(/^⚖️ [\d,]+ kg$/).allTextContents()).join(" · ");
+      if (perDay !== "⚖️ 72,1 kg · ⚖️ 73,4 kg") throw new Error(`${what}: Gewicht je Tag in der Liste „${perDay}“`);
+      await p.getByText("1 von 4 Tagen erfasst", { exact: true }).waitFor({ timeout: 5_000 });
+    };
+    await checkHistory("Historie");
+    await scan("Gewicht in der Historie");
+    if (screens) {
+      await p.emulateMedia({ colorScheme: "dark" });
+      await p.getByText(/^Zuletzt 72,1 kg am /).evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await p.waitForTimeout(600);
+      await p.screenshot({ path: path.join(screens, "53-historie-gewicht-dunkel.jpg"), type: "jpeg", quality: 75 });
+      await p.emulateMedia({ colorScheme: "light" });
+    }
+
+    // Neuladen: alles bleibt, Einheit kg.
+    await p.reload({ waitUntil: "networkidle" });
+    await checkHistory("Nach dem Neuladen");
+    const saved = await stored();
+    if (saved.unit !== "kg" || saved.count !== 2) throw new Error(`Im Speicher am Ende: ${JSON.stringify(saved)}`);
+    await ctx.close();
+    console.log(
+      "Gewicht: Karte im Profil – ohne Wert „noch nichts eingetragen“, „›“ an heute gesperrt, Tippfehler mit Bereich, Speichern und Ändern (ein Eintrag), gestern mit Wert im Feld, lb umgerechnet und in kg gespeichert, Löschen mit Rückfrage und Löschmarke, „Zurück zu heute“; Historie mit „Zuletzt“, Änderung im Zeitraum, Tagen mit Gewicht, Kurve (2 Punkte, 1 Strich, Beschreibung) und Gewicht je Tag, auch an einem Tag nur mit Gewicht; Neuladen behält alles; Kontrast hell und dunkel.",
+    );
+  } catch (e) {
+    failures.push(`Gewicht: ${e.message.split("\n")[0]}`);
+  }
+
+  // Vorschlag fürs Kalorienziel (V5.6 Teil 3b): Körperdaten im Fragebogen (70 kg, 2300 kcal), vor drei Tagen 69,4 kg –
+  // kein Vorschlag. Heute 63 kg: Ø 66,2 kg, der Vorschlag nennt 2250 statt 2300 kcal (mit 66 kg). „Nein, danke“ mit
+  // „Rückgängig“; danach 60 kg (Ø 64,7, nur 1,5 kg unter dem Wert beim Ablehnen) still, 58 kg (Ø 63,7) gleich ein neuer
+  // Vorschlag statt der Zeile zu „Nein, danke“; nach dem Neuladen still. Mit Plan und heute 53 kg (Ø 61,2) wieder, jetzt
+  // mit dem Hinweis auf „Neu planen“, in lb umgerechnet; „Auf 2200 kcal anpassen“ schreibt 61 kg und 2200 kcal in den
+  // Fragebogen, der Plan bleibt, „Rückgängig“ stellt alles wieder her; „Heute“ zeigt das neue Ziel. Kontrast hell und
+  // dunkel; mit WEB_SMOKE_SCREENS Screenshots.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("smoke/kcalSeeded")) return;
+      localStorage.setItem("smoke/kcalSeeded", "1");
+      const d = new Date();
+      d.setDate(d.getDate() - 3);
+      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const body = { sex: "w", age: 30, heightCm: 170, weightKg: 70, activity: "mittel" };
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({
+          deviceId: "smoke-device-kcal",
+          settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1, goal: "halten", body, kcalPerPersonPerDay: 2300 },
+        }),
+      );
+      const row = ["g3", date, "07:00", "⚖️ 69.4 kg", 0, 0, 0, 0, "gewicht", `${date}T06:00:00.000Z`, 69.4];
+      localStorage.setItem(`foodtracker/diary/v1/${date.slice(0, 4)}`, JSON.stringify([row]));
+      localStorage.setItem("foodtracker/diary/v1", JSON.stringify({ version: 1, years: [date.slice(0, 4)], deleted: [], pending: [], sync: null }));
+    });
+    const p = await ctx.newPage();
+    watch(p, "Kalorienziel");
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    const title = p.getByText("💡 Kalorienziel neu berechnen?", { exact: true });
+    const kept = p.getByText("Dein Kalorienziel bleibt. Auf diesem Gerät fragt FoodTracker erst wieder, wenn sich dein Gewicht noch einmal deutlich ändert.", { exact: true });
+    const replan = p.getByText("Für deinen Plan gilt das erst ab dem nächsten „Neu planen“.", { exact: true });
+    /** Fragebogen, Ziel, „Nein, danke“ und Plan im Speicher. */
+    const stored = () =>
+      p.evaluate(() => {
+        const state = JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}");
+        return { kg: state.settings?.body?.weightKg, kcal: state.settings?.kcalPerPersonPerDay, dismissal: state.kcalDismissal ?? null, plan: JSON.stringify(state.plan ?? null) };
+      });
+    const weigh = async (text) => {
+      await p.getByRole("textbox", { name: "Gewicht in kg", exact: true }).fill(text);
+      await button("Speichern").click();
+      await p.getByText(`Eingetragen: ${text} kg`, { exact: true }).waitFor({ timeout: 5_000 });
+    };
+    const scan = async (what) => {
+      for (const scheme of ["dark", "light"]) {
+        await p.emulateMedia({ colorScheme: scheme });
+        await p.waitForTimeout(400);
+        for (const low of (await p.evaluate(contrastScan)).low) failures.push(`${what} ${scheme}: Kontrast ${low}`);
+      }
+    };
+
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText(/^Heute, /).waitFor({ timeout: 10_000 });
+    await p.getByText("Für diesen Tag ist noch nichts eingetragen.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (await title.count()) throw new Error("Vorschlag schon bei 69,4 kg (nur 0,6 kg unter dem Fragebogen)");
+
+    // Heute 63 kg: Ø 66,2 kg – der Vorschlag erscheint, ohne Plan ohne Hinweis auf „Neu planen“.
+    await weigh("63");
+    await title.waitFor({ timeout: 5_000 });
+    await p.getByText("Du wiegst zurzeit etwa 66,2 kg, im Fragebogen stehen 70 kg. Mit 66 kg wären es 2250 statt 2300 kcal am Tag.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (await replan.count()) throw new Error("Hinweis auf „Neu planen“ ohne Plan");
+    if ((await stored()).kcal !== 2300) throw new Error("Das Ziel hat sich ohne Knopf geändert");
+    const tooWide = await button("Auf 2250 kcal anpassen").evaluate((el) => {
+      for (let node = el.parentElement; node; node = node.parentElement) {
+        if (node.scrollWidth > node.clientWidth + 1) return `${node.tagName} ${node.scrollWidth} > ${node.clientWidth}`;
+      }
+      return null;
+    });
+    if (tooWide) throw new Error(`Vorschlag zu breit für 390 px: ${tooWide}`);
+    await scan("Kalorienziel (Vorschlag)");
+    if (screens) {
+      await p.emulateMedia({ colorScheme: "light" });
+      await title.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await p.waitForTimeout(400);
+      await p.screenshot({ path: path.join(screens, "56-kalorienziel-vorschlag-hell.jpg"), type: "jpeg", quality: 75 });
+    }
+
+    // „Nein, danke“: merkt sich beide Gewichte, „Rückgängig“ holt den Vorschlag zurück.
+    await button("Nein, danke").click();
+    await kept.waitFor({ timeout: 5_000 });
+    if (await title.count()) throw new Error("Vorschlag bleibt nach „Nein, danke“");
+    const dismissed = await stored();
+    if (JSON.stringify(dismissed.dismissal) !== JSON.stringify({ bodyKg: 70, kg: 66.2 }) || dismissed.kcal !== 2300) throw new Error(`Nach „Nein, danke“: ${JSON.stringify(dismissed)}`);
+    await button("↩️ Rückgängig").click();
+    await title.waitFor({ timeout: 5_000 });
+    if ((await stored()).dismissal !== null) throw new Error("„Rückgängig“ lässt das „Nein, danke“ stehen");
+    await button("Nein, danke").click();
+    await kept.waitFor({ timeout: 5_000 });
+    // 60 kg: Ø 64,7 – 1,5 kg unter dem Wert beim Ablehnen, noch nicht deutlich; die Zeile bleibt.
+    await weigh("60");
+    await p.waitForTimeout(300);
+    if ((await title.count()) || !(await kept.count())) throw new Error("Nach 60 kg: Vorschlag trotz „Nein, danke“ bzw. die Zeile dazu ist weg");
+    // 58 kg: Ø 63,7 – 2,5 kg unter dem Wert beim Ablehnen: gleich ein neuer Vorschlag statt der Zeile zu „Nein, danke“.
+    await weigh("58");
+    await p.getByText("Du wiegst zurzeit etwa 63,7 kg, im Fragebogen stehen 70 kg. Mit 64 kg wären es 2250 statt 2300 kcal am Tag.", { exact: true }).waitFor({ timeout: 5_000 });
+    if (await kept.count()) throw new Error("Nach 58 kg steht neben dem neuen Vorschlag noch die Zeile zu „Nein, danke“");
+    await button("Nein, danke").click();
+    await kept.waitFor({ timeout: 5_000 });
+    if (JSON.stringify((await stored()).dismissal) !== JSON.stringify({ bodyKg: 70, kg: 63.7 })) throw new Error(`Zweites „Nein, danke“: ${JSON.stringify(await stored())}`);
+    await p.reload({ waitUntil: "networkidle" });
+    await p.getByText("Eingetragen: 58 kg", { exact: true }).waitFor({ timeout: 10_000 });
+    if ((await title.count()) || (await kept.count())) throw new Error("Nach dem Neuladen steht der Vorschlag bzw. die Zeile zu „Nein, danke“ noch da");
+
+    // Mit Plan: heute 53 kg (Ø 61,2 kg) – wieder ein Vorschlag, jetzt mit dem Hinweis auf „Neu planen“; in lb umgerechnet.
+    await p.goto(site + "/plan", { waitUntil: "networkidle" });
+    await p.getByText("Monatsplan erstellen", { exact: true }).last().click();
+    await p.getByText(/^Woche 1/).first().waitFor({ timeout: 60_000 });
+    const planned = await stored();
+    if (planned.plan === "null") throw new Error("Kein Plan gespeichert");
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText("Eingetragen: 58 kg", { exact: true }).waitFor({ timeout: 10_000 });
+    if (await title.count()) throw new Error("Vorschlag mit Plan schon vor dem neuen Wiegen");
+    await weigh("53");
+    await title.waitFor({ timeout: 5_000 });
+    await p.getByText("Du wiegst zurzeit etwa 61,2 kg, im Fragebogen stehen 70 kg. Mit 61 kg wären es 2200 statt 2300 kcal am Tag.", { exact: true }).waitFor({ timeout: 5_000 });
+    await replan.waitFor({ timeout: 5_000 });
+    await button("Pfund (lb)").click();
+    await p.getByText("Du wiegst zurzeit etwa 134,9 lb, im Fragebogen stehen 154,3 lb. Mit 134,5 lb wären es 2200 statt 2300 kcal am Tag.", { exact: true }).waitFor({ timeout: 5_000 });
+    await button("Kilogramm (kg)").click();
+
+    // Annehmen: 61 kg und 2200 kcal im Fragebogen, der Plan bleibt, wie er ist; „Rückgängig“ stellt alles wieder her.
+    await button("Auf 2200 kcal anpassen").click();
+    await p.getByText("✓ Dein Kalorienziel ist jetzt 2200 kcal am Tag, im Fragebogen stehen 61 kg.", { exact: true }).waitFor({ timeout: 5_000 });
+    await replan.waitFor({ timeout: 5_000 });
+    await p.getByText("Gewicht halten · 2200 kcal pro Tag", { exact: true }).waitFor({ timeout: 5_000 });
+    await p.getByText(/ · 61 kg · /).waitFor({ timeout: 5_000 });
+    const accepted = await stored();
+    if (accepted.kg !== 61 || accepted.kcal !== 2200 || accepted.dismissal !== null) throw new Error(`Nach dem Annehmen: ${JSON.stringify({ ...accepted, plan: undefined })}`);
+    if (accepted.plan !== planned.plan) throw new Error("Das Annehmen hat den Plan geändert");
+    await scan("Kalorienziel (angenommen)");
+    if (screens) {
+      await p.emulateMedia({ colorScheme: "dark" });
+      await p.getByText(/^✓ Dein Kalorienziel ist jetzt/).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await p.waitForTimeout(400);
+      await p.screenshot({ path: path.join(screens, "57-kalorienziel-angepasst-dunkel.jpg"), type: "jpeg", quality: 75 });
+      await p.emulateMedia({ colorScheme: "light" });
+    }
+    await button("↩️ Rückgängig").click();
+    await title.waitFor({ timeout: 5_000 });
+    const undone = await stored();
+    if (undone.kg !== 70 || undone.kcal !== 2300 || JSON.stringify(undone.dismissal) !== JSON.stringify({ bodyKg: 70, kg: 63.7 })) throw new Error(`Nach „Rückgängig“: ${JSON.stringify({ ...undone, plan: undefined })}`);
+    await button("Auf 2200 kcal anpassen").click();
+    await p.getByText(/^✓ Dein Kalorienziel ist jetzt 2200 kcal/).waitFor({ timeout: 5_000 });
+
+    // „Heute“ rechnet gleich mit dem neuen Ziel; nach dem Neuladen kein Vorschlag mehr.
+    await p.goto(site + "/", { waitUntil: "networkidle" });
+    await p.getByText("/ 2200 kcal", { exact: true }).first().waitFor({ timeout: 10_000 });
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    await p.getByText("Eingetragen: 53 kg", { exact: true }).waitFor({ timeout: 10_000 });
+    if ((await title.count()) || (await p.getByText(/^✓ Dein Kalorienziel ist jetzt/).count())) throw new Error("Nach dem Annehmen und Neuladen steht noch ein Vorschlag da");
+    await ctx.close();
+    console.log(
+      "Kalorienziel: kein Vorschlag bei kleiner Änderung, nach dem Speichern mit Ø der Woche und neuem Ziel (ganze kg), ohne Plan ohne Hinweis; „Nein, danke“ gemerkt samt „Rückgängig“, bei kleiner weiterer Änderung still, bei deutlicher gleich ein neuer Vorschlag, nach dem Neuladen still; mit Plan der Hinweis auf „Neu planen“, in lb umgerechnet; Annehmen schreibt Gewicht und Ziel, lässt den Plan, „Rückgängig“ stellt alles wieder her; „Heute“ mit dem neuen Ziel; Kontrast hell und dunkel.",
+    );
+  } catch (e) {
+    failures.push(`Kalorienziel: ${e.message.split("\n")[0]}`);
+  }
+
+  // Erinnerungen im Browser (V5.7 Teil 2): Die Karte „Erinnerungen“ im Profil sagt ehrlich „nur in der App auf dem Handy“
+  // – ohne Schalter und ohne Uhrzeiten, auch wenn im Speicher eine Erinnerung eingeschaltet ist (etwa aus einer Sicherung
+  // des Handys). Kein Fehler in der Konsole; Kontrast hell und dunkel; mit WEB_SMOKE_SCREENS ein Screenshot.
+  try {
+    const screens = process.env.WEB_SMOKE_SCREENS;
+    if (screens) fs.mkdirSync(screens, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("smoke/remindersSeeded")) return;
+      localStorage.setItem("smoke/remindersSeeded", "1");
+      localStorage.setItem(
+        "foodtracker/state/v2",
+        JSON.stringify({
+          deviceId: "smoke-device-reminders",
+          settings: { onboarded: true, language: "de", region: "AT", diet: "alles", people: 1 },
+          reminders: { meals: { lunch: { on: true, time: "12:30" } }, water: { on: true, from: "09:00", to: "19:00", everyHours: 2 } },
+        }),
+      );
+    });
+    const p = await ctx.newPage();
+    watch(p, "Erinnerungen");
+    await p.goto(site + "/profile", { waitUntil: "networkidle" });
+    const note = p.getByText("Erinnerungen gibt es nur in der App auf dem Handy.", { exact: true });
+    await note.waitFor({ timeout: 10_000 });
+    await p.getByText("Erinnerungen", { exact: true }).first().waitFor({ timeout: 5_000 });
+    for (const name of ["Erinnerung: Mittagessen", "Erinnerung: Wasser", "Mittagessen: 15 Minuten später"]) {
+      if (await p.getByRole("button", { name, exact: true }).count()) throw new Error(`Im Browser steht „${name}“`);
+    }
+    if (await p.getByText(/^Als Nächstes:/).count()) throw new Error("Im Browser steht „Als Nächstes: …“");
+    await note.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    for (const scheme of ["dark", "light"]) {
+      await p.emulateMedia({ colorScheme: scheme });
+      await p.waitForTimeout(400);
+      for (const low of (await p.evaluate(contrastScan)).low) failures.push(`Erinnerungen im Browser ${scheme}: Kontrast ${low}`);
+    }
+    if (screens) await p.screenshot({ path: path.join(screens, "58-erinnerungen-browser.jpg"), type: "jpeg", quality: 75 });
+    const stored = await p.evaluate(() => JSON.parse(localStorage.getItem("foodtracker/state/v2") ?? "{}").reminders);
+    if (stored?.meals?.lunch?.on !== true || stored?.water?.on !== true) throw new Error(`Einstellungen im Speicher verändert: ${JSON.stringify(stored)}`);
+    await ctx.close();
+    console.log("Erinnerungen im Browser: Karte im Profil mit „nur in der App auf dem Handy“, ohne Schalter, Uhrzeiten und „Als Nächstes“, Einstellungen im Speicher unverändert; Kontrast hell und dunkel.");
+  } catch (e) {
+    failures.push(`Erinnerungen im Browser: ${e.message.split("\n")[0]}`);
+  }
+
   // Ohne Server: Rezept (Bewerten, Melden, KI-Text), Plan (KI-Wünsche), Profil und Anmeldung zeigen „Bald verfügbar“
   // bzw. blenden das Eingabefeld aus, statt „Keine Verbindung zum Server.“ zu melden.
   try {
@@ -3005,7 +3526,8 @@ async function main() {
     await absent(page, "Anmelden", "Profil zeigt ohne Server den Knopf „Anmelden“");
     // Den Anzeigenamen sehen andere nur beim Teilen und bei öffentlichen Fotos – beides geht nur mit Server.
     await absent(page, "Anzeigename", "Profil zeigt ohne Server das Feld „Anzeigename“");
-    for (const route of ["/login", "/users"]) {
+    // Auch der Link zum Beitreten in einen Haushalt (V5.8 Teil 3b): ohne Server gibt es keine Haushalte.
+    for (const route of ["/login", "/users", "/household?code=ABCDE-FGHJK"]) {
       await page.goto(site + route, { waitUntil: "networkidle" });
       await page.getByText(/^Diese Funktion braucht den FoodTracker-Server und kommt bald\./).waitFor({ timeout: 10_000 });
       await absent(page, /keine Anmeldung möglich|Bitte melde dich an/, `${route} meldet ohne Server, dass man sich nicht anmelden kann`);

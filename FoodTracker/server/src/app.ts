@@ -25,8 +25,9 @@ import {
 } from "./contact/messages.js";
 import { CommunityStore } from "./community/store.js";
 import { ACCOUNT_ONLY_CONSENTS, CONSENT_KINDS, ConsentStore, type ConsentKind } from "./consent/store.js";
-import { DiaryFullError, DiaryStore } from "./diary/store.js";
+import { DIARY_SOURCES, DiaryFullError, DiaryStore, WATER_MAX_ML, WATER_MIN_ML, WEIGHT_MAX_KG, WEIGHT_MIN_KG, diarySourcesFor } from "./diary/store.js";
 import { INGREDIENTS, RECIPES, ingredientById } from "./data/catalog.js";
+import { HOUSEHOLD_MAX_MEMBERS, HouseholdError, HouseholdStore, INVITE_DAYS, JOIN_MODES, type Household, type HouseholdErrorCode } from "./household/store.js";
 import { linesFromShoppingList, pantryFromOrder, type DeliveryProvider } from "./delivery/providers.js";
 import { LEFTOVER_MAX_DAYS, leftoverFits, leftoverPairs, slotKey } from "./planner/leftovers.js";
 import { MAX_MEAL_PEOPLE, MONTH_DAYS, planMonth } from "./planner/monthPlanner.js";
@@ -45,7 +46,8 @@ import { migrate } from "./storage/migrations.js";
 import { DEFAULT_PHOTO_QUOTA_MB, PhotoQuota, PhotoQuotaError } from "./storage/photoQuota.js";
 import { DeviceActivity } from "./storage/retention.js";
 import { SyncFullError, SyncStore } from "./storage/sync.js";
-import { DatabaseIdField, IsoTime, UserDataSyncBody, exportUserData, removeSyncedData, removeUserData, syncUserData } from "./sync/userData.js";
+import { sharedPlanning } from "./sync/household.js";
+import { DatabaseIdField, IsoTime, UserDataSyncBody, exportSharedData, exportUserData, householdOwner, removeSyncedData, removeUserData, syncUserData } from "./sync/userData.js";
 import { ALLERGENS, CUISINES, FOOD_RULES, type Recipe } from "./types.js";
 import { VideoJobs } from "./video/jobs.js";
 import { recipeFromVideo, videoJobFailure, type VideoImportInput, type VideoImportResult, type VideoImportSettings } from "./video/pipeline.js";
@@ -227,13 +229,28 @@ const PhotoBody = z.object({
 });
 
 const Amount = z.number().min(0).max(100_000);
-const DiaryEntryBody = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  time: z.string().regex(/^\d{2}:\d{2}$/),
-  title: z.string().max(300),
-  nutrients: z.object({ kcal: Amount, protein: Amount, carbs: Amount, fat: Amount }),
-  source: z.enum(["foto", "plan", "manuell"]),
-});
+/**
+ * Ein Eintrag im Tagebuch. Ein Glas Wasser (`source: "wasser"`, Backlog V5.5) braucht seine Menge in ganzen ml, ein
+ * Wiegen (`source: "gewicht"`, V5.6) sein Gewicht in kg mit höchstens zwei Nachkommastellen; eine Mahlzeit hat beides
+ * nicht – so steht in der Sicherung nichts Halbes. Ob der Besitzer das Gewicht schicken darf, prüft /api/diary/sync.
+ */
+const DiaryEntryBody = z
+  .object({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    time: z.string().regex(/^\d{2}:\d{2}$/),
+    title: z.string().max(300),
+    nutrients: z.object({ kcal: Amount, protein: Amount, carbs: Amount, fat: Amount }),
+    source: z.enum(DIARY_SOURCES),
+    water: z.number().int().min(WATER_MIN_ML).max(WATER_MAX_ML).optional(),
+    weight: z
+      .number()
+      .min(WEIGHT_MIN_KG)
+      .max(WEIGHT_MAX_KG)
+      .refine((kg) => Math.round(kg * 100) / 100 === kg, { message: "höchstens zwei Nachkommastellen" })
+      .optional(),
+  })
+  .refine((e) => (e.source === "wasser") === (e.water !== undefined), { message: "Menge nur und immer bei Wasser", path: ["water"] })
+  .refine((e) => (e.source === "gewicht") === (e.weight !== undefined), { message: "Gewicht nur und immer beim Wiegen", path: ["weight"] });
 const DiarySyncBody = z.object({
   /** Kennung der Datenbank, mit der die App zuletzt abgeglichen hat (storage/identity.ts). */
   database: DatabaseIdField,
@@ -282,6 +299,20 @@ class InvalidJsonError extends Error {}
 
 /** Geht nur mit Konto (öffentliche Fotos, geteilte Rezepte – Backlog V0.3 Teil 2b): 401 account_required. */
 class AccountRequiredError extends Error {}
+
+/** Antworten zu Fehlern beim Haushalt (household/store.ts): `household_<code>` mit diesem Status. */
+const HOUSEHOLD_ERROR_STATUS = {
+  exists: 409,
+  not_found: 404,
+  invalid_code: 400,
+  full: 409,
+  invites_full: 409,
+  forbidden: 403,
+  member_not_found: 404,
+} as const satisfies Record<HouseholdErrorCode, number>;
+
+/** IDs von Mitgliedern (Konten) und Einladungen in Pfaden: UUIDs, großzügig begrenzt. */
+const HouseholdIdParam = z.string().min(1).max(100);
 
 /**
  * Inhalt der Anfrage als JSON. Kaputtes JSON wird zu InvalidJsonError: Die Meldung von JSON.parse enthält den Anfang
@@ -437,6 +468,8 @@ export function createApp({
   const activity = new DeviceActivity(db);
   /** Nachweis der Einwilligungen je Konto bzw. Gerät: Fassung, Zeitpunkt, Widerruf (consent/store.ts). */
   const consents = new ConsentStore(db);
+  /** Haushalte: Mitglieder, Einladungen und was sie teilen (household/store.ts, sync/household.ts, Backlog V5.8). */
+  const households = new HouseholdStore(db, Date.now, sharedPlanning);
   /** Katalog inklusive Änderungen der Admins. */
   const catalogRecipes = () => overrides.apply(RECIPES);
   const findProvider = (id: string) => delivery.find((p) => p.id === id);
@@ -558,6 +591,8 @@ export function createApp({
     }
     // Kein Platz mehr für Fotos im Konto (storage/photoQuota.ts): wie viel belegt ist und wie viel geht.
     if (err instanceof PhotoQuotaError) return c.json({ error: "storage_full", usedBytes: err.usedBytes, limitBytes: err.limitBytes }, 413);
+    // Zu viele Einträge einer Art beim Besitzer (storage/sync.ts) – z. B. beim Beitreten mit „mitnehmen“ (V5.8).
+    if (err instanceof SyncFullError) return c.json({ error: "sync_full" }, 413);
     if (err instanceof InvalidJsonError) return c.json({ error: "invalid_request" }, 400);
     if (err instanceof AccountRequiredError) return c.json({ error: "account_required" }, 401);
     if (err instanceof z.ZodError) return c.json({ error: "invalid_request", details: err.issues }, 400);
@@ -567,6 +602,7 @@ export function createApp({
     if (err instanceof SocialFetchError) return c.json({ ...err.details, error: `social_${err.code}` }, 422);
     // Die Adresse ist die aus dem eigenen Google-Token – die Antwort verrät nichts, was die Anfragende nicht schon weiß.
     if (err instanceof LinkRequiredError) return c.json({ error: "auth_link_required", email: err.email }, 409);
+    if (err instanceof HouseholdError) return c.json({ error: `household_${err.code}` }, HOUSEHOLD_ERROR_STATUS[err.code]);
     if (err instanceof AuthError) {
       const status = (
         {
@@ -613,6 +649,9 @@ export function createApp({
       // Arten von Einwilligungen, die der Server zum Nachweis speichert (/api/consents, consent/store.ts); ältere Server
       // ohne Angabe kennen sie nicht – dann bleibt die Einwilligung nur auf dem Gerät.
       consents: CONSENT_KINDS,
+      // Haushalt teilen (/api/household, Backlog V5.8) mit seinen Grenzen; ältere Server ohne Angabe kennen ihn nicht –
+      // dann zeigt die App ihn nicht an.
+      household: { maxMembers: HOUSEHOLD_MAX_MEMBERS, inviteDays: INVITE_DAYS },
       import: {
         platforms: IMPORT_PLATFORMS,
         ...(video ? { video: { maxBytes: video.maxBytes, maxSeconds: video.maxSeconds, transcription: video.whisper !== null } } : {}),
@@ -951,11 +990,18 @@ export function createApp({
       // Nur mit Einwilligung (Datenschutzerklärung B5, Backlog V0.2 Teil 2b) – mit Konto die des Kontos. Ohne bzw.
       // nach einem Widerruf, auch einem, der mitten in diesen Abgleich fällt: 403 mit dem letzten Ereignis; die App
       // fragt dann neu bzw. bleibt aus (app/src/lib/diaryBackup.ts).
+      /** Quellen, die der Server für diesen Besitzer annimmt (das Gewicht nur mit Konto und Fassung 2, V5.6). */
+      let sources: string[] = diarySourcesFor(owner, 0);
       const outcome = await consents.whileConsented(
         owner,
         "diary",
-        async () => {
-          const body = DiarySyncBody.parse(await readJson(c));
+        async (consent) => {
+          sources = diarySourcesFor(owner, consent.version);
+          const accepted = new Set(sources);
+          const body = DiarySyncBody.refine((b) => b.changes.every((r) => !r.entry || accepted.has(r.entry.source)), {
+            message: "Quelle für diesen Besitzer nicht angenommen",
+            path: ["changes"],
+          }).parse(await readJson(c));
           // Ohne Konto: Geräte-IDs kann sich jede:r ausdenken – deshalb höchstens so viele Einträge je Adresse und
           // Stunde, wie ein Gerät mit jahrelanger Historie beim ersten Abgleich schickt (Konten haben ihre Obergrenze
           // im Speicher).
@@ -969,7 +1015,10 @@ export function createApp({
         () => removeDiaryBackup(owner),
       );
       if (!outcome.allowed) return c.json({ error: "consent_required", kind: "diary", consent: outcome.consent }, 403);
-      return c.json({ owner, ...outcome.value });
+      // Welche Quellen der Server für diesen Besitzer annimmt (Wasser seit V5.5, das Gewicht seit V5.6 nur mit Konto und
+      // Fassung 2): Ältere Server nennen keine – die App schickt dann nur Mahlzeiten, der Rest wartet auf dem Gerät
+      // (app/src/lib/diary.ts). Bei `reset` gilt die nächste Antwort.
+      return c.json({ owner, ...outcome.value, ...(outcome.value.reset ? {} : { sources }) });
     } catch (e) {
       if (e instanceof DiaryFullError) return c.json({ error: "diary_full" }, 413);
       throw e;
@@ -1023,7 +1072,12 @@ export function createApp({
     const owner = await consentOwner(c, kind);
     const result = await consents.withdraw(owner, kind);
     if (kind === "diary") await removeDiaryBackup(owner);
-    if (kind === "sync") await removeSyncedData(synced, owner, images);
+    if (kind === "sync") {
+      // Ein Haushalt teilt über den Abgleich (Backlog V5.8): ohne Einwilligung kein Haushalt mehr – ohne Kopie des Stands
+      // und vor dem Löschen, damit auch eine Kopie vom gleichzeitigen Entfernen durch die Verwaltung mit weg ist.
+      if (owner.startsWith("user:")) await households.leave(owner.slice("user:".length));
+      await removeSyncedData(synced, owner, images);
+    }
     return c.json(result);
   });
 
@@ -1037,7 +1091,8 @@ export function createApp({
   // Abgleich von Einstellungen (Profil und Fragebogen), Plan mit Einkaufsliste, Vorrat, eigenen Rezepten (Fotos in den
   // Bildspeicher), Favoriten, Rezepttexten, eigenen Fotos der Galerie, dem Verlauf vergangener Plan-Tage und den Zeilen
   // „Zusätzlich“ der Einkaufsliste zwischen den Geräten eines Kontos (sync/userData.ts, in der App lib/dataSync.ts) – nur
-  // mit Konto, ohne bleiben diese Daten auf dem Gerät.
+  // mit Konto, ohne bleiben diese Daten auf dem Gerät. In einem Haushalt liegen Plan, Vorrat und „Zusätzlich“ bei ihm
+  // (V5.8 Teil 2); welcher das ist, liest der Server bei jeder Anfrage neu: Gehen und Entfernen wirken sofort.
   app.post("/api/sync", async (c) => {
     const user = await currentUser(c);
     if (!user) throw new AuthError(bearer(c) ? "invalid_token" : "unauthorized");
@@ -1049,7 +1104,11 @@ export function createApp({
       const outcome = await consents.whileConsented(
         owner,
         "sync",
-        async () => syncUserData(synced, owner, UserDataSyncBody.parse(await readJson(c)), images, (ids) => feedback.galleryPhotos(ids), photoQuota),
+        async () => {
+          const body = UserDataSyncBody.parse(await readJson(c));
+          const home = await households.idOf(user.id);
+          return syncUserData(synced, owner, body, images, (ids) => feedback.galleryPhotos(ids), photoQuota, home ? householdOwner(home) : null);
+        },
         () => removeSyncedData(synced, owner, images),
       );
       if (!outcome.allowed) return c.json({ error: "consent_required", kind: "sync", consent: outcome.consent }, 403);
@@ -1237,8 +1296,12 @@ export function createApp({
     const actor = `user:${user.id}`;
     await community.removeActor(actor);
     await feedback.removeActor(actor);
-    await removeUserData(synced, actor, images);
     await consents.remove(actor);
+    // Aus dem Haushalt erst nach den Einwilligungen: Ohne Einwilligung in den Abgleich kommt das Konto in keinen Haushalt
+    // mehr (auch kein gleichzeitiges Beitreten). Die Verwaltung geht an das Mitglied, das am längsten dabei ist. Ohne
+    // Kopie des Stands und vor dem Löschen der Daten, damit auch eine Kopie vom gleichzeitigen Entfernen mit weg ist.
+    await households.leave(user.id);
+    await removeUserData(synced, actor, images);
     await spending.removeAccount(user.id);
     if (user.role === "admin") await overrides.anonymize(user.name);
     await users.delete(user.id);
@@ -1272,6 +1335,12 @@ export function createApp({
       aiSpend: await spending.exportFor(user.id),
       // Einwilligungen mit Fassung, Zeitpunkt und Widerruf (consent/store.ts), älteste zuerst.
       consents: await consents.history(actor),
+      // Mitgliedschaft in einem Haushalt (household/store.ts) ohne die anderen Konten, dazu der gemeinsame Stand von Plan,
+      // Vorrat und „Zusätzlich“ (V5.8 Teil 2); null ohne Haushalt.
+      household: await (async () => {
+        const membership = await households.exportFor(user.id);
+        return membership && { ...membership, shared: await exportSharedData(synced, householdOwner(membership.id)) };
+      })(),
     });
   });
 
@@ -1298,6 +1367,96 @@ export function createApp({
   app.post("/api/auth/logout", async (c) => {
     const token = bearer(c);
     if (token) await users.logout(token);
+    return c.body(null, 204);
+  });
+
+  // Haushalt teilen (Backlog V5.8, household/store.ts): anlegen, einladen, beitreten, Mitglieder entfernen, Verwaltung
+  // übergeben, gehen – nur mit Konto. Plan, Einkaufsliste und Vorrat teilt der Haushalt über den Abgleich (/api/sync,
+  // Teil 2); was beim Anlegen, Beitreten und Gehen damit geschieht: sync/household.ts.
+
+  /** Der Haushalt, wie ihn das Konto sieht: das eigene Mitglied mit `you`. */
+  const householdView = (household: Household | null, userId: string) =>
+    household && { ...household, members: household.members.map((m) => (m.id === userId ? { ...m, you: true } : m)) };
+
+  /**
+   * Anlegen und Beitreten nur mit Einwilligung in den Abgleich (Datenschutzerklärung B6): Die geteilten Daten liegen auf
+   * dem Server. Ohne: 403 wie bei /api/sync, die App fragt dann zuerst. Fällt ein Widerruf (etwa auf einem anderen
+   * Gerät) mitten hinein, geht das Konto gleich wieder aus dem Haushalt – wie beim Widerruf selbst (whileConsented).
+   */
+  const withSyncConsent = async (c: Context, user: User, run: () => Promise<Household>, status: 200 | 201) => {
+    const outcome = await consents.whileConsented(`user:${user.id}`, "sync", run, async () => void (await households.leave(user.id)));
+    if (!outcome.allowed) return c.json({ error: "consent_required", kind: "sync", consent: outcome.consent }, 403);
+    return c.json({ household: householdView(outcome.value, user.id) }, status);
+  };
+
+  app.get("/api/household", async (c) => {
+    const user = await requireUser(c);
+    return c.json({ household: householdView(await households.of(user.id), user.id) });
+  });
+
+  app.post("/api/household", async (c) => {
+    const user = await requireUser(c);
+    return withSyncConsent(c, user, () => households.create(user.id), 201);
+  });
+
+  /** Neue Einladung (nur die Verwaltung): Den Code gibt es nur in dieser Antwort. */
+  app.post("/api/household/invites", async (c) => {
+    const user = await requireUser(c);
+    return c.json(await households.invite(user.id), 201);
+  });
+
+  app.delete("/api/household/invites/:id", async (c) => {
+    const user = await requireUser(c);
+    await households.revokeInvite(user.id, HouseholdIdParam.parse(c.req.param("id")));
+    return c.body(null, 204);
+  });
+
+  /**
+   * Beitreten mit Code. `mode`: eigene Planungsdaten mitnehmen („bring“: der neuere Plan gilt, Vorrat und „Zusätzlich“
+   * kommen dazu, sync/household.ts; passt es nicht mehr hinein: 413 sync_full) oder durch die des Haushalts ersetzen
+   * („replace“). Falsche Codes zählen je Konto wie
+   * falsche Passwörter (10 in 15 Minuten), dazu die Versuche je Adresse: Bei rund 50 Bit Zufall je Code und höchstens 5
+   * offenen je Haushalt ist Raten aussichtslos.
+   */
+  app.post("/api/household/join", async (c) => {
+    const user = await requireUser(c);
+    const body = z.object({ code: z.string().max(40), mode: z.enum(JOIN_MODES) }).parse(await readJson(c));
+    const key = `household:user:${user.id}`;
+    const wait = authLimits.login.hit(clients.key(c)) || authLimits.failures.wait(key);
+    if (wait) return tooMany(c, wait);
+    const join = async () => {
+      try {
+        const household = await households.join(user.id, body.code, body.mode);
+        authLimits.failures.reset(key);
+        return household;
+      } catch (e) {
+        if (e instanceof HouseholdError && e.code === "invalid_code") authLimits.failures.hit(key);
+        throw e;
+      }
+    };
+    return withSyncConsent(c, user, join, 200);
+  });
+
+  /** Ein anderes Mitglied entfernen (nur die Verwaltung); es bekommt eine Kopie des Stands ins Konto. */
+  app.delete("/api/household/members/:id", async (c) => {
+    const user = await requireUser(c);
+    await households.remove(user.id, HouseholdIdParam.parse(c.req.param("id")));
+    return c.body(null, 204);
+  });
+
+  /** Die Verwaltung an ein anderes Mitglied übergeben (nur die Verwaltung); andere Rollen gibt es nicht zu setzen. */
+  app.patch("/api/household/members/:id", async (c) => {
+    const user = await requireUser(c);
+    const memberId = HouseholdIdParam.parse(c.req.param("id"));
+    z.object({ role: z.literal("owner") }).parse(await readJson(c));
+    await households.handOver(user.id, memberId);
+    return c.body(null, 204);
+  });
+
+  /** Gehen: Das Konto bekommt eine Kopie von Plan, Vorrat und „Zusätzlich“ (beim Widerruf und beim Löschen nicht). */
+  app.post("/api/household/leave", async (c) => {
+    const user = await requireUser(c);
+    if (!(await households.leave(user.id, { copy: true }))) throw new HouseholdError("not_found");
     return c.body(null, 204);
   });
 

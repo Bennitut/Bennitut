@@ -12,7 +12,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Foto eines Kassenbons** | Claude liest jede Position (REWE, BILLA, Migros …), ordnet sie Zutaten zu und rechnet Mengen um → Vorrat. Der Bon geht mit höchstens 2576 Pixeln hinaus – mehr liest Claude nicht, die Schrift bleibt lesbar. |
 | **Fragebogen** | Beim ersten Planen fragt die App nach Ernährungsweise (alles, pescetarisch, vegetarisch, vegan), religiösen Speiseregeln (halal, koscher), Unverträglichkeiten, Abneigungen, Ziel und Körperdaten (daraus der Kalorienbedarf), Personen, Mahlzeiten, Kochzeit, Lieblingsküchen, Budget und Abwechslung. |
 | **Monatsplan** | Plant immer 30 Tage in vier Wochenblöcken mit je eigener Einkaufsliste; Reste und Vorräte einer Woche gehen in die nächste. Der Plan richtet sich nach den Antworten aus dem Fragebogen. Optional schlägt Claude neue Rezepte nach Wunsch vor. |
-| **Profil (👤)** | Ernährungshistorie (alles oder 7 Tage, 30 Tage, 1 Jahr – öffnet mit „Alles“, die Wahl merkt sich das Gerät; Kalorien pro Tag, Woche oder Monat, Durchschnitt pro erfasstem Tag, Makros, häufigste Gerichte, alle erfassten Tage zum Blättern), Essgewohnheiten jederzeit neu anpassen, Anzeigename, Sprache und Region. |
+| **Profil (👤)** | Ernährungshistorie (alles oder 7 Tage, 30 Tage, 1 Jahr – öffnet mit „Alles“, die Wahl merkt sich das Gerät; Kalorien pro Tag, Woche oder Monat, Durchschnitt pro erfasstem Tag, Makros, häufigste Gerichte, Gewicht mit Kurve, Wasser mit Ø an Tagen mit Wasser und eigenen Balken, alle Tage mit Mahlzeiten, Wasser oder Gewicht zum Blättern), Gewicht eintragen, Essgewohnheiten jederzeit neu anpassen, Anzeigename, Sprache und Region. |
 | **Historie sichern** | Das Tagebuch wird für immer gespeichert – nichts löscht Einträge automatisch – und liegt in einem eigenen Speicher (auch wenn Fotos den übrigen Speicher füllen; scheitert das Speichern, erscheint ein Hinweis). Mit Server sichert die App es automatisch, sobald man zustimmt („Ja, sichern“ – gefragt wird auf „Heute“ nach dem ersten Eintrag und im Profil unter 💾 Sicherung) – mit Konto kommt es auf einem neuen Gerät oder nach dem Löschen der Browserdaten zurück; „Sicherung ausschalten“ im Profil widerruft die Einwilligung, der Server löscht die Sicherung (mit Konto für alle Geräte), danach bleibt sie aus, bis man sie wieder einschaltet. Ohne Server und Konto: Export als Tabelle (CSV) oder Sicherung (JSON) und Import ohne Duplikate. |
 | **Bilder & Videos** | Katalogrezepte haben frei lizenzierte Fotos (mit Urheber und Lizenz) und Links zu passenden YouTube-Kochvideos – je Sprache eines; die App zeigt nur Videos in der gewählten Sprache und sucht sonst auf YouTube in dieser Sprache. Dazu Suchlinks zu YouTube, TikTok und Instagram. Eigene Rezepte bekommen ein Foto (Kamera/Galerie) und einen Video-Link; importierte Rezepte behalten Vorschaubild und Originalbeitrag. |
 | **Fotos & Bewertungen** | Zu jedem Rezept eigene Fotos hinzufügen – privat oder (nur mit Konto) öffentlich, mit Konto auf allen eigenen Geräten. Ohne Konto bleibt ein neues Foto „Nur ich“, der Dialog sagt warum (`lib/sharing.ts`). Öffentliche Fotos landen in der Galerie des Rezepts und können bewertet werden; das bestbewertete wird allen als Rezeptbild gezeigt. Rezepte lassen sich mit 1–5 Sternen bewerten: gut bewertete stehen in „Entdecken“ oben und werden im Plan öfter eingeplant. Eigene Sterne für Rezepte und Fotos nimmt „Bewertung zurücknehmen“ wieder zurück (`DELETE /api/recipes/<id>/rating` bzw. `/api/photos/<id>/rating`; die App zeigt den Knopf nur, wenn der Server es in `/api/health` unter `ratings` nennt). |
@@ -27,6 +27,10 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Einkaufsliste** | Je Woche des Plans, nach Bereichen (Gemüse, Obst, Milchprodukte & Eier …) in der Reihenfolge des eigenen Ladens: „🏪 Reihenfolge im Laden“ verschiebt die Bereiche mit Pfeilen nach oben und unten, die Liste folgt gleich – gespeichert und mit Konto auf allen Geräten gleich; „Standardreihenfolge“ (frisch zuerst, Vorratsschrank zuletzt) fragt vorher nach. Mehrere Läden mit eigener Reihenfolge: je Laden ein Chip über der Liste, „＋ Laden“ mit Namen, Umbenennen und Löschen mit Rückfrage (der letzte bleibt); der gewählte Laden gilt mit Konto auf allen Geräten. Abgehaktes rutscht in seinem Bereich nach unten, ein ganz abgehakter Bereich ans Ende – oben steht immer, was noch fehlt. |
 | **Lieferdienst** | Vorbereitet, aber noch ohne echten Anbieter (dafür braucht es einen Partnervertrag): „Liefern lassen“ unter der Einkaufsliste erscheint nur, wenn der Server einen Anbieter nennt. Zum Testen gibt es den Demo-Lieferdienst mit `DELIVERY_DEMO=1` in `server/.env` – er bestellt die Einkaufsliste mit einem Tipp nur zum Schein, die „gelieferte“ Ware landet im Vorrat. |
 | **Automatisches Tracking** | Hakt man eine geplante Mahlzeit als „Gegessen“ ab, wird sie ins Tagebuch übernommen und die Zutaten werden vom Vorrat abgezogen. |
+| **Gewicht** | Karte „⚖️ Gewicht“ unter 👤 Profil: für heute oder mit „‹“ einen Tag davor eintragen, ändern und mit Rückfrage löschen – ein Wert je Tag, kg oder lb (gilt mit Konto auf allen Geräten). In der Ernährungshistorie zuletzt, die Änderung im Zeitraum und eine Kurve (ein Punkt je Tag, Woche oder Monat), in der Liste das Gewicht je Tag. Auf den Server geht es nur mit Konto und dem Ja zur Sicherung (Einwilligung in Fassung 2); die Karte sagt, wo es liegt. In den Dateien der Sicherung ist es immer dabei. Weicht das Gewicht deutlich vom Fragebogen ab, schlägt die Karte vor, das Kalorienziel neu zu berechnen – nur mit Knopf, nie automatisch. |
+| **Wasser** | Karte „💧 Wasser“ auf „Heute“: Ein Tipp gibt ein Glas dazu, „↩️ Rückgängig“ nimmt das zuletzt eingetragene von heute zurück, der Balken zeigt den Weg zum Tagesziel („1,25 von 2 l“). Die Glasgröße (200 ml bis 1 l, Standard 250 ml) klappt in der Karte auf, das Tagesziel (0,5 bis 6 l in Schritten zu 250 ml, Standard 2 l) steht unter 👤 Profil → 💧 Wasser mit dem Richtwert der DGE; beides gilt mit Konto auf allen Geräten. Jedes Glas ist ein Eintrag im Tagebuch – für immer gespeichert und mit der Sicherung des Tagebuchs gesichert. In der Ernährungshistorie stehen das Wasser je Tag, der Durchschnitt an Tagen mit Wasser und eigene Balken mit dem Tagesziel; kennt ein älterer Server Wasser noch nicht, bleiben die Gläser auf dem Gerät, und das Profil sagt es. |
+| **Erinnerungen** | Karte „🔔 Erinnerungen“ unter 👤 Profil, nur in der App auf dem Handy (auch in Expo Go): ans Abhaken jeder Mahlzeit mit dem Gericht aus dem Plan, ans Einkaufen am Einkaufstag, an Vorrat, der nur noch bis morgen hält, und ans Wassertrinken bis zum Tagesziel – jede einzeln mit Uhrzeit, alles standardmäßig aus. Die Erlaubnis fragt das Betriebssystem erst beim ersten Einschalten. Ein Tipp auf die Erinnerung öffnet „Heute“, die Einkaufsliste bzw. den Vorrat. Gilt nur für dieses Gerät; nichts geht an einen Server oder Push-Dienst. |
+| **Haushalt** | Karte „🏠 Haushalt“ unter 👤 Profil (nur mit Konto und einem Server, der Haushalte kennt; vorher die Einwilligung in den Abgleich): Haushalt anlegen, mit Code beitreten – dabei „Mitnehmen“ (die eigenen Planungsdaten kommen dazu) oder „Ersetzen“ (die des Haushalts gelten) –, Mitglieder mit Rolle und „Dabei seit“ sehen. Die Verwaltung lädt ein (Code nur einmal zu sehen, 7 Tage gültig, für eine Person; „📤 Einladung teilen“ über das Teilen-Menü, im Browser ohne Menü in die Zwischenablage, „📋 Code kopieren“), zieht offene Einladungen zurück, entfernt Mitglieder und übergibt die Verwaltung – beides mit Rückfrage; alle können den Haushalt verlassen (die Rückfrage sagt, was bleibt). Den Code nimmt das Feld auch klein, mit Leerzeichen oder in der ganzen eingefügten Einladung. Die geteilte Einladung nennt auch einen **Link zum Beitreten** (V5.8 Teil 3b; Web-Version: eigene Adresse samt Unterpfad, z. B. `https://bennitut.github.io/Bennitut/household?code=…`; App: `foodtracker://household?code=…`, in Expo Go `exp://<Laptop>:8081/--/household?code=…`, das nur im selben WLAN und bei laufendem Expo öffnet). Der Link öffnet die Seite `/household` (`app/src/app/household.tsx`): ohne Server „Bald verfügbar“, ohne Konto „Anmelden oder registrieren“ (danach zurück auf die Seite), sonst die Karte mit eingetragenem Code – beitreten muss man selbst; ein Link ohne gültigen Code wird gemeldet, wer schon in einem Haushalt ist, bekommt einen Hinweis statt des Felds. Den Server prüft die Seite mit bis zu einer Minute Geduld (Gratis-Server schlafen) und bietet sonst „Noch einmal versuchen“; „Weiter zu FoodTracker“ führt ohne Verlauf zur Startseite. Seit V5.8 Teil 4a gleicht die App als Mitglied Plan mit Einkaufsliste, Vorrat und „Zusätzlich“ über den Haushalt ab: Vor dem Anlegen, Beitreten und Gehen gleicht sie einmal ab (ohne Verbindung, Einwilligung oder Sitzung unterbleibt die Aktion), danach holt sie den Stand des Haushalts bzw. die Kopie im Konto. Seit Teil 4b fahren **eigene und importierte Rezepte**, die der gemeinsame Plan nutzt, ohne Foto im Plan mit: Die anderen sehen sie im Plan, im Rezept, beim Kochen und für die Einkaufsliste (Quelle „Aus dem gemeinsamen Plan“, „Kopie zum Anpassen“ geht); ändert oder löscht man das Rezept, gilt das auch bei ihnen. Die Karte sagt dazu: „Deine eigenen Rezepte sehen die anderen nur, wenn sie im gemeinsamen Plan stehen – ohne Foto.“ |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
 | **Darstellung** | Hell, dunkel oder wie das Gerät (Standard), unter 👤 Profil → 🌓 Darstellung. „Automatisch“ folgt dem iPhone, Android-Handy oder Browser und wechselt mit, sobald es sich umstellt; „Hell“ und „Dunkel“ gelten unabhängig davon – am Handy auch für Tastatur und Systemdialoge, im Browser auch für die Farbe der Browserleiste. Mit Konto gilt die Wahl auf allen eigenen Geräten. Schrift erreicht in beiden Farbschemata mindestens 4,5 : 1 Kontrast (WCAG AA). |
 | **Kontakt** | Unter 👤 Profil → ✉️ Kontakt (auch unter „Impressum & Datenschutz“): Thema, Nachricht, freiwillig Name und Antwortadresse. Mit Server per E-Mail an den Betreiber bzw. in den Admin-Bereich („Nachrichten“), ohne Server über die eigene E-Mail-App. Einzelheiten unter „Kontaktformular“. |
@@ -467,6 +471,7 @@ cd app && npm run web:account   # Konten und Einwilligung vor der KI im Browser 
 cd app && npm run web:e2e       # Ende zu Ende wie beim Ausprobieren: Konto, Daten, abmelden, Browserdaten löschen,
                                 # anmelden – alles wieder da; Rezept aus einem Testvideo mit Ton (Port 3919, braucht ffmpeg)
 cd app && npm run web:google    # „Mit Google anmelden“ im Browser mit nachgebautem Google und Testschlüssel (Port 3921)
+cd app && npm run web:household # Karte „🏠 Haushalt“ mit echtem Server und zwei Konten, hell und dunkel (Port 3923)
 cd server && npm run docker:smoke   # Docker-Image bauen und als Container prüfen (braucht Docker und curl)
 node --test marketing/clips/make-clips.test.cjs   # Bildnachweise der Promo-Clips (ohne Browser und ffmpeg)
 ```
@@ -499,7 +504,31 @@ geteiltem Text finden, Plattform nach Host ohne Täuschung, Tracking entfernen, 
 Einzelbilder aus Videos (Zeitpunkte, Größe, Dauer im Browser in Sekunden) und „Abgehaktes in den Vorrat“ (ganze
 Packungen, nichts doppelt – auch nicht, wenn danach eine Bestellung geliefert wird) sowie Tagebuch und Historie (Umzug
 aus dem alten Speicherort, nichts wird automatisch gelöscht, Löschmarken, Abgleich mit dem echten Server-Speicher,
-Auswertung bis „Alles“, „Alles“ als Standard und die gemerkte Wahl, CSV und Import ohne Duplikate), Impressum/Datenschutz (Platzhalter erkennen, vollständige
+Auswertung bis „Alles“, „Alles“ als Standard und die gemerkte Wahl, CSV und Import ohne Duplikate; Gläser Wasser als
+Einträge mit ihrer Menge – `lib/water.ts`, Glasgröße und Tagesziel, keine Mahlzeit in der Historie, eigene Spalte in der
+CSV; ein älterer Server, der Wasser nicht kennt, bekommt keins, es wartet auf dem Gerät; ein Glas dazu und
+„Rückgängig“ für das zuletzt eingetragene mit Löschmarke, Tagesziel in Schritten zu 250 ml, Liter im Format der Sprache;
+Wasser in der Historie je Tag, im Ø an Tagen mit Wasser und je Balken, Tage nur mit Wasser in der Liste, „Alles“ ab dem
+ersten Glas; der Hinweis auf einen älteren Server erst nach dessen Antwort für diesen Besitzer; das Gewicht als Eintrag
+in kg – `lib/weight.ts`, 20 bis 400 kg, kg oder lb ohne Rundungsfehler hin und zurück, je Tag ein Wert, keine Mahlzeit,
+eigene Spalte in der CSV, auf dem Server nur mit Konto und Einwilligung in Fassung 2; Gewicht in der Historie je Tag, je
+Balken als Ø der Tage mit Gewicht, erster und letzter Wert im Zeitraum, Tage nur mit Gewicht in der Liste; Achse der Kurve
+in ganzen kg bzw. lb mit mindestens 2 kg bzw. 4 lb, Änderung mit Vorzeichen, Tag zum Eintragen nie nach heute; Punkte und
+Striche der Kurve – `lib/lineChart.ts`; der Vorschlag fürs Kalorienziel mit dem Ø der Woche, 2 kg bzw. 3 %, höchstens zwei
+Wochen altem Wiegen, gleichem Ziel und Mindestkalorien, Annehmen in ganzen kg und „Nein, danke“ – `lib/profile.ts`; Erinnerungen – `lib/reminders.ts`: alles standardmäßig aus,
+Unlesbares je Angabe auf den Standard, nur Kommendes in den nächsten sieben Tagen, das Gericht aus dem Plan und Reste,
+nichts für Gegessenes und Entferntes, Eintragen ohne Gericht außer nach einer Mahlzeit im Tagebuch, Wasser bis zum
+Tagesziel und nicht gleich nach einem Glas, Vorrat am Vortag mit bis zu drei Namen, Einkaufstag, Reihenfolge, Obergrenze
+und fünf Sprachen; das Planen beim Betriebssystem – `lib/reminderSchedule.ts`: nur Geändertes über Kennung und
+Fingerabdruck, neu nach einem Wechsel der Zeitzone, gerade Fälliges bleibt bis zu einer Stunde stehen, andere
+Benachrichtigungen unberührt, Schalter und Uhrzeiten in Viertelstunden, Wasser von–bis in Stunden, Wochentage und
+Uhrzeiten in der Sprache; der Tipp auf eine Erinnerung öffnet nur „Heute“, Einkaufsliste oder Vorrat, nur für den Tipp
+selbst und unsere Kennungen, denselben Tipp nur einmal; Haushalt – `lib/household.ts`: Karte nur mit Server, Konto und
+Haushalten im Server, vorher die Einwilligung in den Abgleich, unlesbare Antworten nie als „kein Haushalt“, Einladungscode
+klein, mit Leerzeichen, im Link oder in der ganzen Einladung, nur die Verwaltung entfernt und übergibt, wer beim Gehen
+die Verwaltung übernimmt, eigene Meldungen bei zu viel zum Mitnehmen und fehlender Einwilligung, ein gescheiterter
+Abgleich davor hält Anlegen, Beitreten und Gehen nur ohne Verbindung, Einwilligung oder Sitzung auf; der Link zum
+Beitreten mit Unterpfad, aus dem geöffneten Link nur ein echter Code, was die Seite zum Link wann zeigt), Impressum/Datenschutz (Platzhalter erkennen, vollständige
 Texte ohne Server, Teil B nur mit Server, lückenlose Nummerierung) und die Anmeldung (Sitzung im eigenen Speicher, Umzug
 vom alten Speicherort, gesperrter Schlüsselbund; Passwortlänge genau wie im Server, E-Mail-Adresse, Wartezeit nach zu
 vielen Versuchen) sowie die Einwilligung vor der KI (gilt nur für die aktuelle Fassung, Unlesbares heißt „nicht erlaubt“,
@@ -518,7 +547,18 @@ anderen an, Fotos ohne Bild vom Server werden nicht gezeigt) sowie die Kennung d
 leere Datenbank: von vorn, danach fehlt dort nichts – auch die Fotos eigener Rezepte nicht; Marken einer älteren Fassung
 einmal von vorn; ein älterer Server ohne Kennung bekommt weiter nur Neues), ein älterer Server, der eine Art nicht kennt
 (nachsichtig bzw. mit 400 wie bis 03.12.2026: die übrigen gleichen sich ab, die eine wartet und kommt nach dem Update
-des Servers nach, keine Anfragen in Schleife) und die Server-Adresse (Standard aus
+des Servers nach, keine Anfragen in Schleife), der Abgleich über den Haushalt (V5.8 Teil 4a, gegen den echten Server
+samt Haushalten: `households` und je Art der Besitzer in der Anfrage, nach dem Anlegen und dem Beitreten mit
+„Mitnehmen“ kommen Plan, Vorrat und „Zusätzlich“ vom Haushalt auf alle Geräte beider Konten, Einstellungen bleiben
+persönlich, Abhaken kommt beim anderen Konto an; mit „Ersetzen“ weicht der Stand des Geräts samt offener Änderungen, die
+vergangenen Tage des eigenen Plans bleiben im Verlauf; nach dem Gehen bzw. Entfernen die Kopie aus dem Konto und danach
+wieder getrennt; nennt der Server für eine andere Art einen anderen Besitzer, von vorn ohne Verlust), eigene Rezepte im
+gemeinsamen Plan (V5.8 Teil 4b: fahren ohne Foto und in der Reihenfolge im Plan mit, ungenutzte nicht, unter den Grenzen
+des Servers – 1 MB und 300 Rezepte –, was der Server nicht als Rezept annähme, gar nicht; nur eine Änderung am Rezept
+selbst, nicht ein neues Foto, schickt den Plan neu; beim Übernehmen bleiben eigene, auch gelöschte, aus der Kopie heraus,
+ein eigenes Rezept ersetzt seine Kopie; ein Plan ohne ein eigenes Rezept geht einmal neu hoch, eine andere Fassung
+desselben Rezepts in einem zweiten Konto nicht – kein Hin und Her; gegen den echten Server: Ben sieht Annas Rezept samt
+Änderungen und ohne Foto, Annas zweites Gerät hat es nur als eigenes, gelöscht ist es bei allen weg) und die Server-Adresse (Standard aus
 `EXPO_PUBLIC_API_URL` bzw. dem Rechner mit Expo, „off“, Eingaben prüfen und vereinheitlichen, kein http aus einer
 https-Seite und kein `http://` zu einem Rechner im Internet, eigene Geräte-ID je Server, Anmeldung nur beim Server, bei
 dem sie entstand) sowie die Store-Vorbereitung (Texte in `docs/store/` innerhalb der Grenzen von App Store und Google
@@ -545,7 +585,9 @@ wie bei Supabase; Wiederholen bei 503, verständliche Fehler mit Hinweis, Probe 
 Umgebung, Auslieferung über `/api/images/`, Umzug mit `photos:copy` in beide Richtungen),
 die Sicherung des Tagebuchs (ebenfalls auf beiden Datenbanken: Seiten, neuere Fassung gewinnt, Grenze ohne halbe
 Änderungen, viele Einträge in Paketen, gleichzeitige Abgleiche, Übernahme ins Konto, Umzug aus `data/diary/` mit
-denselben Revisionen), der Abgleich von Einstellungen, Plan und Vorrat (`POST /api/sync`: nur mit Konto, zwei Geräte,
+denselben Revisionen; Gläser Wasser nur mit ganzer Menge von 50 bis 2000 ml, das Gewicht nur mit Konto und der
+Einwilligung in Fassung 2 und mit 20 bis 400 kg, jede Antwort nennt die Quellen, die der Server für den Besitzer
+annimmt – `sources`, ältere nennen keine), der Abgleich von Einstellungen, Plan und Vorrat (`POST /api/sync`: nur mit Konto, zwei Geräte,
 Häkchen eines abgelösten Plans verschwinden, bei gleichem Zeitpunkt gilt der Server, Prüfung von IDs und Größe,
 unbekannte Arten einer neueren App werden übergangen, Export und Löschen, Grenze pro Konto) sowie von eigenen Rezepten, Favoriten und Texten (Foto als Datei statt data-URI, die App
 bekommt den Pfad zurück, unverändertes Foto ohne neue Datei, ersetzte und gelöschte Fotos verschwinden, Kopien
@@ -554,7 +596,16 @@ Fotos, keine Datei bleibt übrig, wenn das Speichern scheitert), von eigenen Fot
 öffentliche mit dem Pfad der Galerie und ohne eigene Datei, „Öffentlich machen“ löscht die private Datei, die der Galerie
 bleibt beim Löschen stehen, fremdes Rezept bzw. unbekannte ID ohne Pfad, Export und Konto löschen) und die Konten (Registrieren, Anmelden, Rate-Limit, gleiche Antwort für unbekannte
 Adressen, Passwort ändern und per Code zurücksetzen, Konto mit allen Daten löschen, Export ohne Passwort-Hash,
-Übernahme der Gerätedaten beim Anmelden ohne Doppeltes, keine Geräte-ID, die sich als Konto ausgibt) und dass ohne
+Übernahme der Gerätedaten beim Anmelden ohne Doppeltes, keine Geräte-ID, die sich als Konto ausgibt), die Haushalte
+auf beiden Datenbanken (`household.test.ts`: anlegen und beitreten nur mit Einwilligung in den Abgleich, auch wenn ein
+Widerruf mitten hineinfällt; Code nur als Prüfsumme, 7 Tage gültig und einmal verwendbar, bleibt gültig, wenn das
+Beitreten scheitert; höchstens 10 Mitglieder und 5 offene Einladungen; nur die Verwaltung lädt ein, entfernt und
+übergibt, Entfernen zieht alle offenen Codes zurück; beim Gehen übernimmt, wer am längsten dabei ist, das letzte
+Mitglied löscht den Haushalt; Konto löschen, Widerruf, Export und die Bremse für falsche Codes), was ein Haushalt teilt
+(`householdSync.test.ts`, beide Datenbanken: Anlegen, Mitnehmen mit Plan, Vorrat und „Zusätzlich“ samt Löschmarken und
+doppelter Kopie, Ersetzen, Kopie beim Gehen und Entfernen, keine Kopie bei Widerruf und Konto löschen – auch wenn das
+Entfernen dazwischenfällt –, das letzte Mitglied, Grenzen je Haushalt, Besitzer nur vom Server, ältere Apps, Wechsel
+des Besitzers, veraltete Revisionen je Besitzer, Export) und dass ohne
 Einwilligung keine Anfrage an die KI geht (`403 ai_consent_required` für jede KI-Funktion, Eingaben werden vorher
 geprüft, Planen ohne Wünsche braucht keine), den Monatsdeckel für die KI-Kosten (`aiBudget.test.ts`: Zählung je Konto,
 ohne Konto gemeinsam und für alle in SQLite und Postgres, `429 ai_budget_exceeded` mit Bereich und Tag, Abbruch vor dem
@@ -603,7 +654,9 @@ im App-Ordner: `npm install --no-save playwright && npx playwright install chrom
 `npm run web:account` baut die Web-Version für einen Server auf Port 3917, startet ihn mit leeren Daten und spielt im
 Browser durch: Umzug einer Tagebuch-Sicherung aus `data/diary/` beim Start, die Sicherung des Tagebuchs ohne Konto erst
 nach „Ja, sichern“ (Frage auf „Heute“, „Nein“ löscht eine ältere Sicherung, „Sicherung ausschalten“ widerruft und löscht,
-nach dem Neuladen kein Abgleich, älterer Server ohne Einwilligungen), Umzug von Community-Rezepten, Fotos mit
+nach dem Neuladen kein Abgleich, älterer Server ohne Einwilligungen; ein Gewicht ohne Konto bleibt auf dem Gerät), eine
+Einwilligung in Fassung 1 (die App fragt einmal neu, bis dahin pausiert die Sicherung; danach geht das wartende Gewicht ins
+Konto), Umzug von Community-Rezepten, Fotos mit
 Sternen und Admin-Änderungen aus den JSON-Dateien (die App zeigt die Fotos danach vom Server: Galerie, Foto eines
 geteilten Rezepts, geändertes Katalogrezept), Umzug der Anmeldung aus einer älteren Version, Fehler vor dem Absenden, Hinweis zur Zustimmung eines Elternteils, Registrieren (Sterne, die das
 Gerät vorher ohne Konto vergeben hat, und sein Tagebuch gehören danach dem Konto), der Abgleich mit dem Konto erst nach
@@ -620,7 +673,9 @@ die Woche neu berechnet: im Konto und in einem frischen Browser derselbe Plan sa
 der Einkaufsliste (Fehlendes aus „Was kann ich kochen?“ im Konto, im frischen Browser eine abgehakt und eine mit „✕“
 entfernt, im ersten gebucht – im frischen danach weg und genau einmal im Vorrat, der Rest im Export); ein älterer Server ohne `photos` (nachgestellt: lehnt ab wie bis
 03.12.2026) – ein Favorit kommt an, ein neues Foto wartet, keine Anfragen in Schleife, Hinweis im Profil, nach dem
-Update des Servers kommt das Foto beim nächsten Öffnen des Profils an; danach die Einwilligung vor der KI („Nicht jetzt“ schickt nichts, „Einverstanden“
+Update des Servers kommt das Foto beim nächsten Öffnen des Profils an; ein Glas Wasser geht samt Menge ins Konto und kommt
+im frischen Browser in der Historie und auf „Heute“ an, ein älterer Server ohne Wasser (nachgestellt: lehnt Gläser ab)
+bekommt das nächste nicht – es wartet ohne Anfragen in Schleife, das Profil sagt es, nach dem Update geht es hoch; danach die Einwilligung vor der KI („Nicht jetzt“ schickt nichts, „Einverstanden“
 schickt mit Einwilligung, danach keine Frage mehr, der Server lehnt Anfragen ohne ab, Widerruf im Profil, Abschnitt
 „Mindestalter“ in der Datenschutzerklärung) und zuletzt Profil → Server mit einem zweiten Test-Server (leere
 Datenbank): falsche Adresse, Adresse ohne Server („Trotzdem verwenden“), Wechsel – abgemeldet auch beim bisherigen
@@ -646,6 +701,19 @@ vor dem Tippen keine Anfrage nach draußen, ein gesperrtes Skript ergibt eine Me
 neuen Versuch, das Skript lädt je Seite einmal; eine neue Google-Adresse bekommt ein neues Konto; zu einer Adresse mit
 Konto mit Passwort fragt die App nach dem Passwort (falsch abgelehnt, richtig verknüpft, danach ohne Frage im selben
 Konto); „Eigenes Konto nur für Google anlegen“ ergibt ein zweites Konto.
+`npm run web:household` prüft die Karte „🏠 Haushalt“ (V5.8 Teil 3) mit echtem Server (Port 3923, leere Datenbank) und
+zwei Konten in eigenen Browsern – Anna hell, Ben dunkel: ohne Einwilligung in den Abgleich nur der Hinweis (steht die
+Frage oben im Profil, kein zweiter Knopf), anlegen, einladen („📋 Code kopieren“ und „📤 Einladung teilen“ landen ohne
+Teilen-Menü in der Zwischenablage; die Einladung nennt den Link zum Beitreten), Ben öffnet einen Link ohne gültigen Code
+(gemeldet) und dann Annas Link ohne Konto, registriert sich dort und landet wieder auf der Seite, schaltet den Abgleich
+über die Karte ein – der Code aus dem Link steht im Feld –, ein falscher Code wird gemeldet, der richtige klein und mit
+Leerzeichen genommen, „Ersetzen“ und „Mitnehmen“ erklären sich; den Link noch einmal geöffnet, sagt die Seite, dass er
+schon in einem Haushalt ist, auch Anna beim eigenen Link, „Weiter zu FoodTracker“ führt zur Startseite, und im Profil
+ist Ben als Mitglied ganz abgeglichen – Plan, Vorrat und „Zusätzlich“ warten nicht (V5.8 Teil 4a); danach
+Rückfrage beim Entfernen abbrechen, Verwaltung übergeben, die andere entfernen, der verbrauchte Code gilt nicht mehr, das
+letzte Mitglied geht (die Rückfrage sagt, dass der Haushalt gelöscht wird), und die Datenschutzerklärung nennt mit Server
+B8. Dazu Kontrast nach WCAG AA in beiden Schemata; mit `--screens <Ordner> --first <Nummer>` Bilder der Karte, der
+Seite zum Link und von B8 für den Tagesbericht.
 `npm run docker:smoke` baut das Image, startet es mit einem Volume, wartet, bis der Health-Check „healthy“ meldet, und
 prüft: im Image nur `dist/`, `node_modules/` (ohne Werkzeuge zum Bauen und Testen) und `package.json`, der Server läuft
 nicht als root, Lebenszeichen und `/api/health`, CORS für die Web-Version (und nicht für fremde Websites), Dev-Login aus
@@ -978,6 +1046,125 @@ abgeglichen. Läden und Wahl (`shopId`) gehören zu den Einstellungen und gelten
 Web-Rauchtest benennt den Laden ohne Namen in „Hofer“ um, legt „Billa“ an (ohne Namen und mit doppeltem Namen gesperrt),
 wechselt zwischen beiden (auch nach dem Neuladen) und löscht mit Rückfrage, bis nur einer bleibt; `web:account` prüft
 zwei Läden samt Wahl im Konto und im frischen Browser.
+**Wasser trinken** (V5.5 Teil 2, `app/src/components/WaterCard.tsx`, Logik in `lib/water.ts` und `lib/diary.ts`): Die
+Karte „💧 Wasser“ steht auf „Heute“ unter den Gerichten des Tages. „＋ 250 ml“ trägt ein Glas in der eingestellten Größe
+für heute ein (`addGlass`, im Store `drinkWater`; eine Menge außerhalb von 50 bis 2000 ml zählt nicht), „↩️ Rückgängig“
+löscht das zuletzt eingetragene Glas des Tages mit Löschmarke (`undoGlass`, im Store `undoWater` – auch eines von einem
+anderen Gerät; ohne Glas gesperrt). Darüber „1,25 von 2 l“ (`formatLiters`: Liter im Format der Sprache) mit blauem
+Balken und „Noch 0,75 l bis zum Tagesziel.“ bzw. „✓ Tagesziel erreicht“ (`waterGoalStatus`). „🥛 Glasgröße“ klappt die
+Größen aus `GLASS_CHOICES` auf, gemerkt in `waterGlassMl`. Das Tagesziel (`waterGoalMl`) ändert im Profil die Karte
+„💧 Wasser“ mit „－“ und „＋“ in Schritten zu 250 ml von 0,5 bis 6 l (`stepWaterGoal`: ein Ziel zwischen den Schritten
+rastet ein, am Rand gesperrt); darunter der Richtwert der Deutschen Gesellschaft für Ernährung (rund 1,5 l Getränke am
+Tag, mehr an heißen Tagen und nach dem Sport – [DGE: Getränke](https://www.dge.de/gesunde-ernaehrung/gut-essen-und-trinken/dge-ernaehrungskreis/getraenke/))
+und der Hinweis, bei einer Erkrankung der ärztlichen Vorgabe zu folgen. Glasgröße und Ziel gleichen sich mit den
+Einstellungen ab. Der Web-Rauchtest trägt Gläser ein, nimmt eines zurück, wählt 500 ml, lädt neu, geht über das Ziel und
+ändert das Ziel im Profil (bei 0,5 l gesperrt), hell und dunkel.
+**Wasser in der Ernährungshistorie** (V5.5 Teil 3, `historySummary` in `app/src/lib/history.ts`, Anzeige in
+`app/src/app/profile.tsx`): Gläser zählen weiter nicht als Mahlzeit (kein erfasster Tag, keine Kalorien), haben aber
+eigene Werte – je Tag (`water` in `HistoryDay`), im Durchschnitt an Tagen mit Wasser (`water: { days, avg }`) und je
+Balken (`waterDays`, `water` in `HistoryBar`: Ø ml pro Tag mit Wasser in der Woche bzw. im Monat). Im Profil zeigt
+„💧 Wasser“ in der Historie „Ø 1,42 l an Tagen mit Wasser (Ziel 2 l)“, an wie vielen Tagen Wasser eingetragen ist, und
+blaue Balken mit dem Tagesziel als Linie (über dem Ziel bleiben sie blau); die Liste zum Blättern (`list`) nennt je Tag
+„💧 0,75 l Wasser“ und zeigt auch Tage nur mit Wasser, ohne Kalorien. „Alles“ beginnt mit dem ersten Eintrag, auch einem
+Glas. Kennt der Server Wasser nicht (älter als die App), steht unter 💾 Sicherung „Getrunkenes Wasser bleibt vorerst auf
+diesem Gerät …“ – erst nach seiner Antwort für diesen Besitzer (`heldBackByServer` in `lib/diary.ts`). Wasser gehört zum
+Tagebuch: Datenschutzerklärung Abschnitt 2 und B5. Der Web-Rauchtest prüft die Historie mit Gläsern an drei Tagen und
+Mahlzeiten an zweien, `web:account` das Glas im zweiten Browser und den älteren Server ohne Wasser.
+
+**Gewicht im Tagebuch** (V5.6 Teil 1, `app/src/lib/weight.ts` und `lib/diary.ts`; in der App noch nicht sichtbar): Jedes
+Wiegen ist ein Eintrag im Tagebuch (`source: "gewicht"`, Gewicht in kg in `weight`, ohne Nährwerte, Titel „⚖️ 72.5 kg“
+für Sicherungsdateien und ältere Fassungen). Je Tag zählt ein Wert: `setWeight` ersetzt den Wert eines Tages (dieselbe
+Kennung, neuer Zeitpunkt) und räumt weitere Werte des Tages – zwei Geräte ohne Verbindung – mit Löschmarke weg,
+`removeWeight` löscht ihn; `weightOfDay` und `weightSeries` liefern den Wert eines Tages bzw. den Verlauf für die Kurve.
+Gespeichert wird in kg mit höchstens zwei Nachkommastellen (20 bis 400 kg), angezeigt in kg oder lb (`weightUnit` in den
+Einstellungen, mit Konto abgeglichen; Pfund als Vorgabe nur auf Geräten aus den USA, Liberia und Myanmar –
+`defaultWeightUnit`); `parseWeight` liest „72,5“ wie „72.5“, und ein Wert in lb mit einer Nachkommastelle kommt ohne
+Rundungsfehler zurück. Das Gewicht ist ein Gesundheitsdatum: Der Server nimmt es nur mit Konto und der Einwilligung in
+die Sicherung in Fassung 2 an (`diarySourcesFor` in `server/src/diary/store.ts`) und nennt es nur dann in `sources` –
+sonst bleibt es auf dem Gerät, ohne dass der Abgleich ständig neu anfängt. „Meine Daten exportieren“, die CSV (Spalte
+„Gewicht (kg)“ bzw. „(lb)“) und die JSON-Sicherung nehmen es mit; die Historie zählt es nicht als Mahlzeit.
+
+**Gewicht eintragen und Kurve** (V5.6 Teil 2, `app/src/components/WeightCard.tsx`, Logik in `lib/weight.ts`,
+`lib/history.ts` und `lib/lineChart.ts`): Die Karte „⚖️ Gewicht“ steht im Profil über der Ernährungshistorie. Oben der Tag
+– heute oder mit „‹“ ein Tag davor (`stepWeightDay`: nie nach heute, nicht vor 2000), „↩️ Zurück zu heute“ –, darunter
+sein Wert („Eingetragen: 72,4 kg“) und das Feld zum Eintragen bzw. Ändern mit dem Wert des Tages; „Speichern“ oder die
+Eingabetaste ersetzt den Wert des Tages (`saveWeight` im Store, `setWeight`), ein Tippfehler wie 7,25 meldet den Bereich
+(20 bis 400 kg bzw. 44,1 bis 881,8 lb). „🗑️ Löschen“ fragt nach und setzt eine Löschmarke (`deleteWeight`). Die Einheit kg
+oder lb wählt man in der Karte. In der Ernährungshistorie steht unter den Kalorien „⚖️ Gewicht“: „Zuletzt 72,1 kg am
+1.1.2027“, die Änderung im Zeitraum („−1,3 kg seit 29.12.2026“, `formatWeightChange`), an wie vielen Tagen gewogen, und
+die Kurve – je Balken der Historie ein Punkt mit dem Ø der Tage mit Gewicht (`weightDays`, `weight` in `HistoryBar`),
+links die Achse in ganzen kg bzw. lb mit mindestens 2 kg bzw. 4 lb (`weightAxis`), damit kleine Schwankungen nicht wie
+große aussehen; ohne Ziellinie und ohne Wertung. Gezeichnet wird ohne SVG aus Punkten und gedrehten Strichen
+(`lineChart`), Screenreader hören den Verlauf als Satz. In der Liste der Tage steht je Tag „⚖️ 72,1 kg“, auch an Tagen nur
+mit Gewicht (`weight` in `HistoryDay`). Der Web-Rauchtest spielt Eintragen, Ändern, gestern, lb, Löschen und die
+Historie samt Kurve durch.
+
+**Gewicht sichern** (V5.6 Teil 3a, `app/src/lib/diaryBackup.ts`, `lib/weight.ts`, `components/DiaryConsent.tsx` und
+`WeightCard.tsx`): Die Einwilligung in die Sicherung des Tagebuchs hat Fassung 2 (`DIARY_CONSENT_VERSION`): Ihr Text nennt
+getrunkenes Wasser und – nur mit Konto – das Gewicht; „Was du isst und wiegst …“. Wer Fassung 1 zugestimmt hatte, wird
+einmal neu gefragt (`diaryBackupRenewal`): Die Frage auf „Heute“ und im Profil sagt zuerst, was sich geändert hat und
+dass „Nein, nur auf diesem Gerät“ die Sicherung ausschaltet und auf dem Server löscht; bis zur Antwort pausiert sie
+(„⏸️ Die Sicherung pausiert …“ unter 💾 Sicherung); im Profil bietet die Frage dann neben „Abbrechen“ auch „Nein“ an,
+denn „Sicherung ausschalten“ gibt es bis zur Antwort nicht. Eine Zustimmung zu Fassung 2 auf einem anderen Gerät des
+Kontos gilt auch hier; eine zu Fassung 1 im Konto (neues Gerät, nach dem Anmelden) macht die Frage ebenfalls zur
+Erneuerung (`fromServerConsent`), weil es dort schon eine Sicherung gibt. Nach dem Ja gleicht die App gleich ab, und der Server nennt „gewicht“ in `sources` –
+so geht das Gewicht, das auf dem Gerät gewartet hat, im selben Abgleich hoch. Die Karte „⚖️ Gewicht“ sagt, wo es liegt
+(`weightBackup`): ohne Server auf dem Gerät, ohne Konto auf dem Gerät („nur mit Konto“), mit Konto bis zum Ja auf dem
+Gerät, mit Konto und Ja gesichert – oder wartend, wenn ein älterer Server es nicht annimmt (`heldBackByServer(…,
+"gewicht")`, im Store `diarySync.weightWaiting`); bei eingeschalteter Sicherung steht unter 💾 Sicherung dazu eine Zeile.
+Datenschutzerklärung B5: das Gewicht als Gesundheitsdatum, auf dem Server nur mit Konto und der Fassung, die es nennt,
+und dass FoodTracker bei einem geänderten Text neu fragt. `web:account` prüft das Gewicht ohne Konto (bleibt auf dem
+Gerät, keine Anfragen in Schleife), mit Konto (im Konto und im frischen Browser) und ein Konto mit Fassung 1 (neue Frage,
+bis dahin kein Abgleich, danach Mahlzeit und Gewicht im Konto).
+
+**Vorschlag fürs Kalorienziel** (V5.6 Teil 3b, `app/src/lib/profile.ts`, in `components/WeightCard.tsx`): Sind im
+Fragebogen Körperdaten eingetragen (`settings.body`) und weicht das Gewicht zurzeit deutlich davon ab, steht in der Karte
+„⚖️ Gewicht“ „💡 Kalorienziel neu berechnen?“ mit dem Ziel, das dieselbe Rechnung wie im Fragebogen ergibt (`dailyKcal`,
+nie unter 1200 kcal). Gewicht zurzeit ist der Ø der Tage mit Gewicht in der Woche bis zum letzten Wiegen (`recentWeight`),
+damit eine einzelne Schwankung nichts auslöst; war das letzte Wiegen vor mehr als zwei Wochen, gibt es keinen Vorschlag.
+„Deutlich“ heißt mindestens 2 kg und mindestens 3 % des Gewichts im Fragebogen, und das neue Ziel ist ein anderes als das,
+das gerade gilt (`kcalSuggestion`). Nur der Knopf „Auf … kcal anpassen“ ändert etwas: Er schreibt das Gewicht in ganzen kg
+in den Fragebogen und das neue Ziel in die Einstellungen (`acceptKcalSuggestion`; mit Konto auf allen Geräten), danach
+eine Zeile mit „↩️ Rückgängig“. „Heute“ rechnet gleich mit dem neuen Ziel; ein bestehender Plan erst ab dem nächsten
+„Neu planen“ – das sagt die Karte, sobald es einen Plan gibt. „Nein, danke“ merkt sich beide Gewichte
+(`dismissKcalSuggestion`, im Store `kcalDismissal`) nur auf diesem Gerät, weil es das Gewicht aus dem Tagebuch enthält,
+das nur mit Konto und der Einwilligung in die Sicherung auf den Server geht; ein neuer Vorschlag kommt erst, wenn sich
+das Gewicht im Fragebogen geändert hat oder das Gewicht zurzeit noch einmal deutlich vom Wert beim Ablehnen abweicht.
+Die Gewichte stehen in kg oder lb wie in der Karte. Datenschutzerklärung Abschnitt 2 nennt das „Nein, danke“ als Angabe
+auf dem Gerät. Der Web-Rauchtest spielt Vorschlag, „Nein, danke“, Neuladen, Plan, lb, Annehmen und „Rückgängig“ durch.
+
+**Erinnerungen** (V5.7 Teil 1 und 2, `app/src/lib/reminders.ts`, `reminderSchedule.ts`, `notifications.ts`,
+`useReminders.ts`, Karte `components/ReminderCard.tsx`): Lokale Benachrichtigungen ans
+Abhaken der Mahlzeiten, ans Einkaufen, an Vorrat, der nur noch bis morgen hält, und ans Wassertrinken – alles
+standardmäßig aus (`DEFAULT_REMINDERS`), die Einstellungen nur auf diesem Gerät (`reminders` im Store, `readReminders`,
+kein Abgleich). `plannedReminders` rechnet aus, was das Gerät für heute und die sechs Tage danach planen soll: nur
+Zeitpunkte nach der laufenden Minute, nach Zeit geordnet, höchstens 60 (iOS behält je App nur die nächsten 64).
+Mahlzeiten nennen das Gericht aus dem Plan (Reste als „Reste von …“) und fallen für Gegessenes und Entferntes weg; ohne
+Gericht an dem Platz bitten sie ums Eintragen, außer in den zwei Stunden davor steht schon eine Mahlzeit im Tagebuch.
+Wasser kommt zu den Uhrzeiten von–bis (alle 2, 3 oder 4 Stunden), nicht mehr nach dem Tagesziel und nicht, wenn in der
+Stunde davor ein Glas dazukam. Der Vorrat meldet sich am Vortag des Tages, an dem er „heute verbrauchen“ zeigt, mit bis
+zu drei Namen; Einkaufen am gewählten Wochentag. Jede Erinnerung hat eine feste Kennung (`ft-reminder-…`), damit die App
+nur Geändertes neu planen muss, und den Bildschirm, den ein Tipp öffnet. Eingeschaltet wird unter 👤 Profil → 🔔
+Erinnerungen: je Mahlzeit, Einkaufen (mit Wochentag), Vorrat und Wasser (von–bis, alle 2, 3 oder 4 Stunden) ein Schalter
+mit Uhrzeit in Viertelstunden; erst beim ersten Einschalten fragt das Betriebssystem nach der Erlaubnis (Android legt
+vorher den Kanal „Erinnerungen“ an). Abgelehnt bleibt der Schalter aus, und an der Stelle steht „Einstellungen öffnen“;
+im Browser sagt die Karte „nur in der App auf dem Handy“. `useReminderSync` (im Wurzel-Layout) plant über
+`expo-notifications` (~58.1.12, nur lokal, in `app.json` ohne Push-Berechtigung für iOS) beim Start, wenn die App wieder
+nach vorn kommt und 1,5 Sekunden nach jeder Änderung an Plan, Gegessenem, Vorrat, Tagebuch, Sprache oder Einstellungen –
+auf dem Weg in den Hintergrund sofort: `reminderChanges` vergleicht mit dem, was beim Betriebssystem liegt (Kennung und
+Fingerabdruck aus Zeitpunkt, Bildschirm, Titel und Text in den Daten der Benachrichtigung), und nur Geändertes wird
+abgesagt bzw. mit dem Auslöser `DATE` neu geplant. Wer nie etwas einschaltet, lädt das Modul nie (Expo Go warnt sonst bei
+jedem Start, dass Push dort nicht geht); ob noch etwas geplant sein könnte, merkt sich das Gerät unter
+`foodtracker/reminders/v1`, damit Ausschalten auch nach einem Neustart absagt. Die Karte zeigt, was als Nächstes kommt,
+und sagt: Die App plant jeweils für sieben Tage; eine Woche nicht geöffnet, pausieren die Erinnerungen. Ein Tipp auf die
+Benachrichtigung (Teil 3, `useReminderTaps`) öffnet „Heute“ (Mahlzeiten und Wasser), die Einkaufsliste bzw. den Vorrat –
+auch, wenn die App dafür erst startet (`getLastNotificationResponse`, danach vergessen). `router.dismissTo` schließt, was
+darüber offen ist (Rezept, Kochmodus, Profil, auch ein Fenster wie der Fragebogen), und wechselt den Tab; geändert wird
+nichts. `reminderTapTarget` nimmt nur den Tipp selbst (keine anderen Aktionen), nur Kennungen `ft-reminder-…` und nur
+eines der drei Ziele aus den Daten der Benachrichtigung; denselben Tipp öffnet `reminderTapHandler` nur einmal. Die
+Tipps beobachtet die App nur, solange Erinnerungen an sind oder beim Start noch welche geplant sein konnten. Die
+Datenschutzerklärung nennt die Erinnerungen in Abschnitt 2 (Einstellungen nur auf dem Gerät, geplant beim
+Betriebssystem, kein Server und kein Push-Dienst, je nach Handy auf dem Sperrbildschirm sichtbar).
 
 Über 60 Testpläne (1–4 Personen, verschiedene Ernährungsformen) bleiben im Schnitt 0,3 %
 der verderblichen Einkäufe übrig, im schlechtesten Fall 4 %.
@@ -1065,7 +1252,8 @@ Antwort (angemeldet mit der Adresse des Kontos vorausgefüllt). Die App prüft d
 Alles, was der Server speichert, liegt in einer Datenbank (`src/storage/`): Konten und Sitzungen, die Sicherung der
 Ernährungshistorie, geteilte Rezepte mit Favoriten, Fotos mit Sternen, Sterne für Rezepte, „Problem melden“ und die
 Admin-Änderungen an Katalogrezepten, mit Konto auch Einstellungen, Plan mit Häkchen, Vorrat, eigene Rezepte,
-Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nicht (siehe „Fotos“).
+Favoriten, Rezepttexte, eigene Fotos der Galerie und Haushalte mit Mitgliedern und Einladungen – nur die Fotos selbst
+nicht (siehe „Fotos“).
 
 - **Ohne Einstellung** eine Datei auf dem eigenen Rechner: `server/data/foodtracker.db` (SQLite, in Node.js ab 22.13
   eingebaut – nichts zu installieren, keine nativen Pakete; anderer Ort mit `DATABASE_FILE`). Übersteht auch ein hart
@@ -1212,6 +1400,57 @@ Favoriten, Rezepttexte und eigene Fotos der Galerie – nur die Fotos selbst nic
   der unbekannten warten auf dem Gerät. Die App merkt sich die unbekannten Arten für die Sitzung (sonst finge der
   Abgleich sofort wieder an), zeigt im Profil, was auf dem Gerät bleibt, und fragt beim nächsten Start, beim Öffnen des
   Profils und beim Zurückkehren in die App wieder – nach einem Update des Servers geht es so von selbst weiter.
+- **Haushalte (Backlog V5.8 Teil 1 und 2, bisher nur im Server):** `src/household/store.ts`, Tabellen `households`,
+  `household_members` und `household_invites` (Migration 11). Ein Konto ist höchstens in einem Haushalt, als Verwaltung
+  (`owner`) oder Mitglied (`member`). Alle Mitglieder sehen Anzeigename, Rolle und seit wann die anderen dabei sind (keine
+  E-Mail-Adressen) und können gehen; nur die Verwaltung lädt ein, zieht Einladungen zurück, entfernt Mitglieder und
+  übergibt die Verwaltung. Einladungscodes haben 10 Zeichen ohne I, O, 0 und 1 (gezeigt als `ABCDE-FGHJK`), der Server
+  speichert nur die SHA-256-Prüfsumme; 7 Tage gültig, einmal verwendbar, höchstens 5 offen und höchstens 10 Mitglieder
+  je Haushalt. Scheitert das Beitreten (schon in einem Haushalt, Haushalt voll), gilt der Code weiter; Entfernen zieht
+  alle offenen Codes zurück, damit niemand mit einem bekannten Code gleich wieder hereinkommt. Geht die Verwaltung,
+  übernimmt das Mitglied, das am längsten dabei ist; geht das letzte, ist der Haushalt weg. Schnittstelle (nur mit Konto):
+  `GET /api/household` (`{ household: null }` ohne Haushalt; `invites` nur für die Verwaltung, nie mit Code), `POST
+  /api/household` (anlegen), `POST /api/household/invites` (den Code gibt es nur in dieser Antwort), `DELETE
+  /api/household/invites/:id`, `POST /api/household/join` mit `{ code, mode }` (`mode`: eigene Planungsdaten mitnehmen
+  `bring` oder ersetzen `replace`, siehe unten), `DELETE /api/household/members/:id` (entfernen), `PATCH
+  /api/household/members/:id` mit `{ "role": "owner" }` (Verwaltung übergeben) und `POST /api/household/leave`.
+  Fehler als `household_<code>` (z. B. `household_invalid_code`, `household_full`, `household_forbidden`). Anlegen und
+  Beitreten nur mit Einwilligung in den Abgleich (`whileConsented`, sonst `403 consent_required` wie bei `/api/sync`); ein
+  Widerruf, auch mitten im Beitreten, und „Konto löschen“ nehmen das Konto aus dem Haushalt. Falsche Codes zählen je
+  Konto wie falsche Passwörter (10 in 15 Minuten), dazu die Versuche je Adresse. Der Datenexport nennt die eigene
+  Mitgliedschaft (ohne die anderen Konten), `/api/health` die Grenzen (`household`). In der App: Karte „🏠 Haushalt“
+  im Profil seit Teil 3 (`app/src/components/HouseholdCard.tsx`, Logik in `app/src/lib/household.ts`), seit Teil 3b der
+  Link zum Beitreten (`/household?code=…`, `app/src/app/household.tsx`) und Abschnitt B8 der Datenschutzerklärung; seit
+  Teil 4a gleicht die App Plan, Vorrat und „Zusätzlich“ über den Haushalt ab (nächster Punkt).
+- **Was ein Haushalt teilt (V5.8 Teil 2):** Für Mitglieder liegen beim Abgleich (`POST /api/sync`) `plan` (mit den
+  Häkchen der Einkaufsliste), `pantry` und `extras` beim Haushalt (Besitzer `household:<ID>` in `sync_records`,
+  `SHARED_KINDS` in `src/sync/userData.ts`), alle übrigen Arten beim Konto – auch der Verlauf vergangener Plan-Tage. Den
+  Haushalt liest der Server bei jeder Anfrage aus der Mitgliedschaft (`HouseholdStore.idOf`), nie aus der Anfrage: Gehen
+  und Entfernen wirken ab der nächsten Anfrage. Die Antwort nennt bei Mitgliedern die Arten des Haushalts in `owners`
+  (`{ "pantry": "household:…" }`); die App schickt je Art `owner` mit, den Besitzer ihrer Revision. Weicht er ab (eine
+  Revision ohne `owner` gehört zum Konto), übernimmt der Server nichts davon und schickt den Stand des jetzigen
+  Besitzers von vorn. Ohne `households: true` in der Anfrage (Apps vor V5.8 Teil 4) gleicht er bei Mitgliedern diese
+  drei Arten nicht ab – sie fehlen in der Antwort und warten auf dem Gerät. Veraltete Revisionen (`reset`) prüft er je
+  Besitzer. Die App (`app/src/lib/dataSync.ts`, seit Teil 4a) schickt `households: true` und je Art den Besitzer aus
+  ihrer Marke (`holder`, wenn nicht das Konto; von vorn ohne). Nennt die Antwort einen anderen, ersetzt sie bei Plan,
+  Vorrat und „Zusätzlich“ ihren Stand samt offener Änderungen durch den, den der Server von vorn schickt; die vergangenen
+  Tage eines ersetzten Plans bleiben im Verlauf. Eine andere Art zieht nie um – nennt der Server dafür doch einen anderen
+  Besitzer, gleicht die App sie von vorn ab, ohne etwas zu verlieren. Seit Teil 4b nennt `plan` in `recipes` auch die
+  eigenen und importierten Rezepte, die der Plan nutzt (ohne Foto, `MAX_PLAN_RECIPES` = 300); der Server prüft davon wie
+  bisher nur die IDs. Vor dem Anlegen, Beitreten und Gehen gleicht die
+  Karte „🏠 Haushalt“ einmal ab (`syncNow` im Store; ohne Verbindung, Einwilligung oder Sitzung unterbleibt die Aktion,
+  lehnt der Server den Abgleich selbst ab, geht sie trotzdem), danach holt sie den neuen Stand (`refreshSync`). Was mit den Daten geschieht, steht in `src/sync/household.ts` und läuft in der Transaktion des Haushalts:
+  Anlegen bringt Plan, Vorrat und „Zusätzlich“ des Kontos in den Haushalt; Beitreten mit `bring` führt zusammen (der
+  neuere Plan gilt samt Häkchen, die des abgelösten bekommen Löschmarken; derselbe Vorratsposten – Zutat und Tag – zählt
+  zusammen; dieselbe Zeile „Zusätzlich“ bekommt je Rezept die größere Menge und ist nur abgehakt, wenn beide es waren;
+  Löschmarken des Kontos bleiben zurück; genau derselbe Eintrag zählt nur einmal; was auf einen Eintrag des Haushalts
+  trifft, bekommt den Zeitpunkt des Beitretens), mit `replace` bleibt der Haushalt, wie er ist. Beim Konto bleibt davon
+  nichts liegen (gelöscht mit Revisionsgrenze, ältere Stände der Geräte gleichen von vorn ab). Gehen und Entfernen geben
+  dem Konto eine Kopie des Stands ohne Löschmarken (`copyRecords`, ebenfalls mit Grenze); Widerruf der Einwilligung und
+  „Konto löschen“ nicht – sie nehmen das Konto zuerst aus dem Haushalt und löschen danach seine Daten. Das letzte
+  Mitglied löscht die Daten des Haushalts. Die Grenzen je Art gelten je Haushalt; passt beim Mitnehmen nicht alles
+  hinein, scheitert das Beitreten mit `413 sync_full`. Der Datenexport eines Mitglieds nennt unter `household.shared`
+  den gemeinsamen Plan, Vorrat und „Zusätzlich“.
 - **Grenze:** Eine SQLite-Datei gehört genau einem laufenden Server.
 
 ## Instagram, TikTok und YouTube

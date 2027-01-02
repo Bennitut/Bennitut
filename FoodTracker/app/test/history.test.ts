@@ -14,6 +14,8 @@ import {
   type CsvLabels,
 } from "../src/lib/history";
 import type { DiaryEntry } from "../src/lib/types";
+import { waterEntry } from "../src/lib/water";
+import { weightEntry } from "../src/lib/weight";
 
 const entry = (id: string, date: string, kcal: number, title = "Linsen-Bolognese", time = "12:30"): DiaryEntry => ({
   id,
@@ -97,7 +99,9 @@ const LABELS: CsvLabels = {
   carbs: "Kohlenhydrate (g)",
   fat: "Fett (g)",
   source: "Quelle",
-  sources: { foto: "Foto", plan: "Plan", manuell: "von Hand" },
+  sources: { foto: "Foto", plan: "Plan", manuell: "von Hand", wasser: "Wasser", gewicht: "Gewicht" },
+  water: "Wasser (ml)",
+  weight: "Gewicht (kg)",
 };
 
 describe("Ernährungshistorie: Export und Import", () => {
@@ -107,11 +111,11 @@ describe("Ernährungshistorie: Export und Import", () => {
       { ...entry("a", "2026-11-24", 450.06, "=HYPERLINK(1)"), time: "08:00", source: "foto" as const },
     ];
     const csv = diaryCsv(entries, LABELS, true);
-    assert.ok(csv.startsWith("﻿Datum;Uhrzeit;Gericht;kcal;Eiweiß (g);Kohlenhydrate (g);Fett (g);Quelle\r\n"));
+    assert.ok(csv.startsWith("﻿Datum;Uhrzeit;Gericht;kcal;Eiweiß (g);Kohlenhydrate (g);Fett (g);Quelle;Wasser (ml);Gewicht (kg)\r\n"));
     const lines = csv.slice(1).trimEnd().split("\r\n");
-    assert.equal(lines[1], "2026-11-24;08:00;'=HYPERLINK(1);450,1;20;50;10;Foto", "nach Uhrzeit sortiert, Formel entschärft");
-    assert.equal(lines[2], '2026-11-24;19:00;"Pasta ""al forno""; extra";612,4;20;50;10;Plan');
-    assert.equal(diaryCsv(entries, LABELS, false).split("\r\n")[1], "2026-11-24,08:00,'=HYPERLINK(1),450.1,20,50,10,Foto");
+    assert.equal(lines[1], "2026-11-24;08:00;'=HYPERLINK(1);450,1;20;50;10;Foto;;", "nach Uhrzeit sortiert, Formel entschärft");
+    assert.equal(lines[2], '2026-11-24;19:00;"Pasta ""al forno""; extra";612,4;20;50;10;Plan;;');
+    assert.equal(diaryCsv(entries, LABELS, false).split("\r\n")[1], "2026-11-24,08:00,'=HYPERLINK(1),450.1,20,50,10,Foto,,");
     assert.equal(backupFileName(TODAY, "csv"), "FoodTracker-Historie-2026-11-24.csv");
   });
 
@@ -151,5 +155,156 @@ describe("Ernährungshistorie: Export und Import", () => {
     assert.deepEqual(results.map((r) => (r.ok ? "ok" : r.error)), ["not_json", "not_backup", "not_backup"]);
     const bom = importDiaryJson(emptyDiary() as DiaryState, `﻿${diaryJson(emptyDiary())}`);
     assert.ok(bom.ok && bom.added === 0);
+  });
+});
+
+describe("Ernährungshistorie: Wasser ist keine Mahlzeit (V5.5)", () => {
+  const water = (id: string, date: string, ml = 500): DiaryEntry => ({ ...waterEntry(id, date, "09:00", ml), updatedAt: `${date}T08:00:00.000Z` });
+
+  it("zählt Gläser nicht bei Kalorien, erfassten Tagen und häufigsten Gerichten", () => {
+    const entries = [entry("a", "2026-11-24", 1800), water("w1", "2026-11-24"), water("w2", "2026-11-23"), water("w3", "2026-11-23")];
+    const h = historySummary(entries, 7, TODAY);
+    assert.deepEqual(h.days.map((d) => d.date), ["2026-11-24"]);
+    assert.deepEqual(h.days[0]?.entries.map((e) => e.id), ["a"]);
+    assert.equal(h.avg.kcal, 1800, "ein Tag nur mit Wasser zieht den Durchschnitt nicht nach unten");
+    assert.deepEqual(h.top, [["Linsen-Bolognese", 1]]);
+    assert.deepEqual(h.bars.map((b) => b.logged), [0, 0, 0, 0, 0, 0, 1]);
+    // Wo „Alles“ beginnt, steht seit V5.5 Teil 3 unten: mit dem ersten Eintrag, auch einem Glas.
+  });
+
+  it("CSV: Gläser als eigene Zeilen mit der Menge in der Spalte „Wasser (ml)“", () => {
+    const csv = diaryCsv([entry("a", "2026-11-24", 500), water("w", "2026-11-24", 330)], LABELS, true);
+    const lines = csv.slice(1).trimEnd().split("\r\n");
+    assert.equal(lines[1], "2026-11-24;09:00;💧 330 ml;0;0;0;0;Wasser;330;");
+    assert.equal(lines[2], "2026-11-24;12:30;Linsen-Bolognese;500;20;50;10;Plan;;");
+  });
+
+  it("JSON-Sicherung: Gläser kommen mit ihrer Menge zurück", () => {
+    const phone = addEntry(addEntry(emptyDiary(), entry("a", "2026-11-24", 500)), water("w", "2026-11-24", 330));
+    const restored = importDiaryJson(emptyDiary(), diaryJson(phone));
+    assert.ok(restored.ok);
+    assert.deepEqual(restored.state.entries, phone.entries);
+    assert.equal(restored.state.entries.find((e) => e.id === "w")?.water, 330);
+  });
+});
+
+describe("Ernährungshistorie: Wasser je Tag, im Durchschnitt und je Balken (V5.5 Teil 3)", () => {
+  const water = (id: string, date: string, ml = 500): DiaryEntry => ({ ...waterEntry(id, date, "09:00", ml), updatedAt: `${date}T08:00:00.000Z` });
+
+  it("nennt je Tag das Wasser und listet auch Tage nur mit Wasser – erfasste Tage bleiben die mit Mahlzeiten", () => {
+    const entries = [entry("a", "2026-11-24", 1800), water("w1", "2026-11-24", 750), water("w2", "2026-11-23", 250), water("w3", "2026-11-23", 330), water("vorher", "2026-11-10")];
+    const h = historySummary(entries, 7, TODAY);
+    assert.deepEqual(h.list.map((d) => [d.date, d.water, d.entries.length]), [["2026-11-24", 750, 1], ["2026-11-23", 580, 0]], "neueste zuerst, nur im Zeitraum");
+    assert.deepEqual(h.days.map((d) => [d.date, d.water]), [["2026-11-24", 750]]);
+    assert.deepEqual(h.list[1]?.total, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+    assert.equal(h.avg.kcal, 1800, "ein Tag nur mit Wasser zieht den Durchschnitt der Kalorien nicht nach unten");
+  });
+
+  it("Durchschnitt je Tag mit Wasser: Tage ohne Glas zählen nicht mit", () => {
+    const h = historySummary([entry("a", "2026-11-22", 1800), water("w1", "2026-11-24", 2000), water("w2", "2026-11-23", 1000)], 30, TODAY);
+    assert.deepEqual(h.water, { days: 2, avg: 1500 });
+    assert.deepEqual(historySummary([entry("a", "2026-11-24", 1800)], 7, TODAY).water, { days: 0, avg: 0 });
+  });
+
+  it("je Balken: Tage mit Wasser und Ø ml pro Tag mit Wasser – pro Tag wie pro Woche, die Kalorien bleiben", () => {
+    const daily = historySummary([water("w1", "2026-11-24", 500), water("w2", "2026-11-24", 500), water("w3", "2026-11-22", 1500)], 7, TODAY);
+    assert.deepEqual(
+      daily.bars.map((b) => [b.waterDays, b.water]),
+      [[0, 0], [0, 0], [0, 0], [0, 0], [1, 1500], [0, 0], [1, 1000]],
+    );
+    // 1 Jahr: Die Woche ab Montag, 23.11., hat 2 l und 1 l an zwei Tagen – Ø 1,5 l; die Mahlzeit zählt wie bisher.
+    const weekly = historySummary([water("w1", "2026-11-24", 1000), water("w2", "2026-11-23", 2000), entry("a", "2026-11-23", 1800)], 365, TODAY);
+    const week = weekly.bars.at(-1);
+    assert.deepEqual([week?.start, week?.waterDays, week?.water, week?.logged, week?.kcal], ["2026-11-23", 2, 1500, 1, 1800]);
+  });
+
+  it("„Alles“ beginnt mit dem ersten Eintrag, auch einem Glas; nur mit Wasser gibt es keinen erfassten Tag", () => {
+    assert.equal(historySummary([water("w0", "2026-11-01"), entry("a", "2026-11-24", 1800)], "all", TODAY).from, "2026-11-01");
+    const onlyWater = historySummary([water("w0", "2026-11-20")], "all", TODAY);
+    assert.deepEqual([onlyWater.from, onlyWater.days.length, onlyWater.list.length, onlyWater.water.days], ["2026-11-20", 0, 1, 1]);
+  });
+});
+
+describe("Ernährungshistorie: Gewicht ist keine Mahlzeit (V5.6)", () => {
+  const weighed = (id: string, date: string, kg = 72.5): DiaryEntry => ({ ...weightEntry(id, date, "07:10", kg), updatedAt: `${date}T06:10:00.000Z` });
+
+  it("zählt das Gewicht nicht bei Kalorien, erfassten Tagen und häufigsten Gerichten", () => {
+    const entries = [entry("a", "2026-11-24", 1800), weighed("g1", "2026-11-24"), weighed("g2", "2026-11-23")];
+    const h = historySummary(entries, 7, TODAY);
+    assert.deepEqual(h.days.map((d) => d.date), ["2026-11-24"]);
+    assert.deepEqual(h.days[0]?.entries.map((e) => e.id), ["a"]);
+    assert.equal(h.avg.kcal, 1800);
+    assert.deepEqual(h.top, [["Linsen-Bolognese", 1]]);
+    assert.deepEqual(h.bars.map((b) => b.logged), [0, 0, 0, 0, 0, 0, 1]);
+    assert.deepEqual(h.list.map((d) => d.date), ["2026-11-24", "2026-11-23"], "seit V5.6 Teil 2 steht auch ein Tag nur mit Gewicht in der Liste");
+  });
+
+  it("CSV: das Gewicht als eigene Zeile in der Spalte „Gewicht“ – in der gewählten Einheit, eine Nachkommastelle", () => {
+    const entries = [entry("a", "2026-11-24", 500), weighed("g", "2026-11-24", 72.76)];
+    const kg = diaryCsv(entries, LABELS, true).slice(1).trimEnd().split("\r\n");
+    assert.equal(kg[1], "2026-11-24;07:10;⚖️ 72.76 kg;0;0;0;0;Gewicht;;72,8");
+    assert.equal(kg[2], "2026-11-24;12:30;Linsen-Bolognese;500;20;50;10;Plan;;");
+    const lb = diaryCsv(entries, { ...LABELS, weight: "Weight (lb)" }, false, "lb").slice(1).trimEnd().split("\r\n");
+    assert.ok(lb[0]!.endsWith(",Weight (lb)"));
+    assert.equal(lb[1], "2026-11-24,07:10,⚖️ 72.76 kg,0,0,0,0,Gewicht,,160.4");
+  });
+
+  it("JSON-Sicherung: das Gewicht kommt zurück", () => {
+    const phone = addEntry(addEntry(emptyDiary(), entry("a", "2026-11-24", 500)), weighed("g", "2026-11-24", 72.76));
+    const restored = importDiaryJson(emptyDiary(), diaryJson(phone));
+    assert.ok(restored.ok);
+    assert.deepEqual(restored.state.entries, phone.entries);
+    assert.equal(restored.state.entries.find((e) => e.id === "g")?.weight, 72.76);
+  });
+});
+
+describe("Ernährungshistorie: Gewicht je Tag, je Balken und im Zeitraum (V5.6 Teil 2)", () => {
+  const weighed = (id: string, date: string, kg: number, updatedAt = `${date}T06:10:00.000Z`): DiaryEntry => ({
+    ...weightEntry(id, date, "07:10", kg),
+    updatedAt,
+  });
+
+  it("nennt je Tag das Gewicht und listet auch Tage nur mit Gewicht – erfasste Tage bleiben die mit Mahlzeiten", () => {
+    const entries = [entry("a", "2026-11-24", 1800), weighed("g1", "2026-11-24", 72.5), weighed("g2", "2026-11-22", 73.1), weighed("vorher", "2026-11-10", 75)];
+    const h = historySummary(entries, 7, TODAY);
+    assert.deepEqual(h.list.map((d) => [d.date, d.weight, d.entries.length, d.water]), [["2026-11-24", 72.5, 1, 0], ["2026-11-22", 73.1, 0, 0]], "neueste zuerst, nur im Zeitraum");
+    assert.deepEqual(h.days.map((d) => d.date), ["2026-11-24"]);
+    assert.equal(historySummary([entry("a", "2026-11-24", 1800)], 7, TODAY).list[0]?.weight, null, "ohne Wiegen kein Gewicht");
+  });
+
+  it("zwei Werte am selben Tag (zwei Geräte ohne Verbindung): es gilt der zuletzt eingetragene", () => {
+    const entries = [weighed("früh", "2026-11-24", 73, "2026-11-24T06:00:00.000Z"), weighed("später", "2026-11-24", 72.4, "2026-11-24T19:00:00.000Z")];
+    const h = historySummary(entries, 7, TODAY);
+    assert.deepEqual(h.list.map((d) => [d.date, d.weight]), [["2026-11-24", 72.4]]);
+    assert.deepEqual([h.bars.at(-1)?.weightDays, h.bars.at(-1)?.weight], [1, 72.4]);
+  });
+
+  it("je Balken: Tage mit Gewicht und Ø kg der Tage mit Gewicht – pro Tag wie pro Woche, Kalorien und Wasser bleiben", () => {
+    const daily = historySummary([weighed("g1", "2026-11-24", 72), weighed("g2", "2026-11-22", 73)], 7, TODAY);
+    assert.deepEqual(
+      daily.bars.map((b) => [b.weightDays, b.weight]),
+      [[0, 0], [0, 0], [0, 0], [0, 0], [1, 73], [0, 0], [1, 72]],
+    );
+    // 1 Jahr: Die Woche ab Montag, 23.11., hat 72 und 73 kg – Ø 72,5 kg; Mahlzeit und Glas zählen wie bisher.
+    const water = { ...waterEntry("w", "2026-11-23", "09:00", 500), updatedAt: "2026-11-23T08:00:00.000Z" };
+    const weekly = historySummary([weighed("g1", "2026-11-24", 72), weighed("g2", "2026-11-23", 73), entry("a", "2026-11-23", 1800), water], 365, TODAY);
+    const week = weekly.bars.at(-1);
+    assert.deepEqual([week?.start, week?.weightDays, week?.weight, week?.logged, week?.kcal, week?.waterDays, week?.water], ["2026-11-23", 2, 72.5, 1, 1800, 1, 500]);
+  });
+
+  it("im Zeitraum: an wie vielen Tagen gewogen, erster und letzter Wert", () => {
+    const entries = [weighed("g1", "2026-11-24", 72.5), weighed("g2", "2026-11-20", 73.1), weighed("g3", "2026-11-22", 72.9), weighed("vorher", "2026-11-10", 75)];
+    assert.deepEqual(historySummary(entries, 7, TODAY).weight, {
+      days: 3,
+      first: { date: "2026-11-20", kg: 73.1 },
+      last: { date: "2026-11-24", kg: 72.5 },
+    });
+    assert.deepEqual(historySummary([entry("a", "2026-11-24", 1800)], 7, TODAY).weight, { days: 0, first: null, last: null });
+  });
+
+  it("„Alles“ beginnt mit dem ersten Eintrag, auch einem Wiegen; nur mit Gewicht gibt es keinen erfassten Tag", () => {
+    assert.equal(historySummary([weighed("g0", "2026-11-01", 74), entry("a", "2026-11-24", 1800)], "all", TODAY).from, "2026-11-01");
+    const onlyWeight = historySummary([weighed("g0", "2026-11-20", 74)], "all", TODAY);
+    assert.deepEqual([onlyWeight.from, onlyWeight.days.length, onlyWeight.list.length, onlyWeight.weight.days], ["2026-11-20", 0, 1, 1]);
   });
 });
