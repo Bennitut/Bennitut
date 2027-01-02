@@ -291,8 +291,12 @@ und „Zusätzlich“ liegen für Mitglieder beim Haushalt; „mitnehmen“ füh
 wird, bekommt eine Kopie, beim Widerruf und beim Löschen des Kontos nicht; in der App noch nicht sichtbar). Seit
 02.01.2027, 13 Uhr ist **V5.8 Teil 3a fertig** (Karte „🏠 Haushalt“ im Profil: anlegen, einladen mit Code zum Teilen,
 mit Code beitreten samt „Mitnehmen“ oder „Ersetzen“, Mitglieder entfernen und Verwaltung übergeben mit Rückfrage,
-verlassen; vorher die Einwilligung in den Abgleich; Plan, Einkaufsliste und Vorrat teilt die App erst mit Teil 4).
-**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 3b: Link zum Beitreten und Datenschutzerklärung), dann
+verlassen; vorher die Einwilligung in den Abgleich; Plan, Einkaufsliste und Vorrat teilt die App erst mit Teil 4). Seit
+02.01.2027, 17 Uhr ist **V5.8 Teil 3 fertig** (Teil 3b: die geteilte Einladung nennt einen Link zum Beitreten – in der
+Web-Version die eigene Adresse, in der App `foodtracker://…`, in Expo Go `exp://…` nur im selben WLAN –, der die Karte mit
+eingetragenem Code öffnet, ohne Konto erst „Anmelden oder registrieren“; beitreten tippt man selbst; Abschnitt B8
+„Haushalt“ in der Datenschutzerklärung).
+**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 4: Abgleich der App über den Haushalt), dann
 Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“) und die übrigen nummerierten Aufgaben, **ganz zum Schluss
 Vorrang 7** (Sicherheit, Benjamins Wunsch vom 01.01.2027, direkt unter „Aufgaben“);
@@ -2160,7 +2164,7 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   „Zusätzlich“ nicht noch einmal beim Konto. (4) Was jemand beigetragen hat, bleibt beim Gehen, beim Widerruf und beim
   Löschen des Kontos beim Haushalt – die anderen nutzen es weiter. (5) Ältere Apps gleichen bei Mitgliedern Plan, Vorrat
   und „Zusätzlich“ gar nicht ab, statt die Revisionen von Konto und Haushalt zu vermischen.
-- [ ] **V5.8 Teil 3: App – Haushalt im Profil.** Karte „🏠 Haushalt“ (nur mit Konto und einem Server, der Haushalte
+- [x] **V5.8 Teil 3: App – Haushalt im Profil.** Karte „🏠 Haushalt“ (nur mit Konto und einem Server, der Haushalte
   kennt): anlegen, Einladung mit Code und Link zum Teilen, beitreten mit Code oder Link samt Frage „mitnehmen oder
   ersetzen“, Mitglieder sehen, entfernen und Verwaltung übergeben mit Rückfrage, verlassen; vorher die Einwilligung in den
   Abgleich. Fünf Sprachen, hell und dunkel, Datenschutzerklärung (wer was sieht, was beim Gehen bleibt), Web-Rauchtest.
@@ -2168,7 +2172,8 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   (beim Widerruf und beim Löschen des Kontos nicht), mit „ersetzen“ sind die eigenen Planungsdaten auf dem Server weg, der
   Export nennt den gemeinsamen Stand; beim Beitreten mit „mitnehmen“ bei `413 sync_full` auf „ersetzen“ hinweisen.
   In zwei Teilen (aufgeteilt am 02.01.2027, unten): erst die Karte mit allem außer dem Link, dann Link zum Beitreten und
-  Datenschutzerklärung.
+  Datenschutzerklärung. – erledigt 02.01.2027: Beide Teile fertig – Karte „🏠 Haushalt“ im Profil samt Link zum Beitreten
+  und Abschnitt B8 der Datenschutzerklärung. Für V5.8 fehlen noch Teil 4 und 5 (unten).
 - [x] **V5.8 Teil 3a: App – Karte „🏠 Haushalt“ im Profil.** Anlegen, einladen (Code zum Teilen und Kopieren, offene
   Einladungen zurückziehen), mit Code beitreten samt „mitnehmen oder ersetzen“ (413-Hinweis), Mitglieder sehen, entfernen
   und Verwaltung übergeben mit Rückfrage, verlassen; vorher die Einwilligung in den Abgleich. Fünf Sprachen, hell und
@@ -2193,11 +2198,35 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   wird erst, wenn man selbst einen Haushalt anlegt oder beitritt, und die Karte sagt vorher, was die anderen sehen. (3)
   Bis Teil 4 gleicht die App bei Mitgliedern Plan, Einkaufsliste und Vorrat nicht ab (der Server stellt sie für ältere
   Apps zurück) – auf dem Gerät bleibt alles.
-- [ ] **V5.8 Teil 3b: Link zum Beitreten und Datenschutzerklärung.** Die geteilte Einladung bekommt einen Link
+- [x] **V5.8 Teil 3b: Link zum Beitreten und Datenschutzerklärung.** Die geteilte Einladung bekommt einen Link
   (`…/household?code=…`; in der Web-Version die eigene Adresse, in der App `Linking.createURL`, in Expo Go nur im selben
   WLAN), der Link öffnet die Karte mit eingetragenem Code (ohne Konto erst „Anmelden oder registrieren“). Datenschutzerklärung:
   wer was sieht (Name, keine E-Mail-Adresse), was beim Gehen bleibt, „ersetzen“, Export – die Hinweise aus Teil 2 oben.
-  Web-Rauchtest, Screenshots.
+  Web-Rauchtest, Screenshots. – erledigt 02.01.2027: `lib/household.ts` (`webInviteLink`: eigene Adresse samt Unterpfad aus
+  `process.env.EXPO_BASE_URL`; `inviteFromLink`: aus dem geöffneten Link nur ein echter Code – klein und mit Leerzeichen
+  ja, Text oder ein Link im Link nein –, sonst meldet die Seite es; `joinLinkView`: erst geladen, dann Server, ob er
+  Haushalte kennt, dann Konto) und die neue Seite `app/household.tsx` unter `/household?code=…`: „🔑 Einladung in einen
+  Haushalt“; ohne Server „Bald verfügbar“; den Server prüft sie mit bis zu einer Minute Geduld (`probeServer`,
+  Gratis-Server schlafen) und bietet sonst „Noch einmal versuchen“; ohne Konto „Anmelden oder registrieren“ (die
+  Anmeldung kehrt auf die Seite zurück); sonst die Frage nach dem Abgleich und die Karte mit offenem, ausgefülltem Feld –
+  beitreten tippt man selbst. Wer schon in einem Haushalt ist, liest „vielleicht genau in dem aus dem Link“; „Weiter zu
+  FoodTracker“ führt ohne Verlauf zur Startseite. Die geteilte Einladung nennt den Link (Web-Version: eigene Adresse; App:
+  `Linking.createURL` – `foodtracker://household?code=…`, in Expo Go `exp://<Laptop>:8081/--/household?code=…`, nur im
+  selben WLAN) und weiter den Code. Datenschutzerklärung B8 „Haushalt (mit Konto)“ und eine Zeile in „Kurz gesagt“ (App
+  und `docs/recht/datenschutz.md`): was geteilt wird und was beim Konto bleibt, wer was sieht (Name, Rolle, seit wann –
+  keine E-Mail-Adressen), Einladung (Prüfsumme, 7 Tage, eine Person, der Link nur mit dem Code), „Mitnehmen“ und
+  „Ersetzen“, Gehen, Entfernen, Widerruf und „Konto löschen“, Rechtsgrundlage, Speicherdauer, Export. Fünf Sprachen, 20
+  neue Tests (1108 in der App), Server unverändert (871); `web:household` spielt einen Link ohne gültigen Code, das
+  Registrieren von der Seite aus, den eingetragenen Code, „schon in einem Haushalt“ (auch Anna beim eigenen Link), „Weiter
+  zu FoodTracker“ und B8 durch, `web:smoke` öffnet `/household` (ohne Server „Bald verfügbar“). Nach dem Review
+  (Unter-Agent `sonnet` mit der Rolle `react-reviewer`): Der Hinweis rät nicht mehr zum Verlassen (eigener Link), Geduld
+  und „Noch einmal versuchen“ beim schlafenden Server, „Weiter zu FoodTracker“ auch ohne Server, Ansage für VoiceOver und
+  `aria-live`; zwei Punkte unter „Ideen und Erkenntnisse“. Prüfung der Texte (unslop): Deutsch und Englisch unverändert
+  bis auf einen Satz in B8. Bundles für iOS und Android gebaut; Screenshots 64–68. Vorläufige Entscheidungen (im PR): (1)
+  Der Link trägt den Code nur ein – beitreten, „Mitnehmen“ oder „Ersetzen“ tippt man selbst. (2) Eine eigene Seite statt
+  des Profils: Sie geht auch ohne Konto und ohne Verlauf. (3) B8 nennt als Rechtsgrundlage die Bereitstellung des
+  gewünschten Haushalts (Art. 6 Abs. 1 lit. b DSGVO) wie B2; die Einwilligung in den Abgleich (B6) bleibt Voraussetzung.
+  (4) In der App bleibt der Link wie geplant `foodtracker://…`; https-Links für die App sind eine Idee.
 - [ ] **V5.8 Teil 4: App – Abgleich über den Haushalt.** Die App gleicht Plan, Einkaufsliste und Vorrat mit dem Besitzer ab,
   den der Server nennt; wechselt er (beitreten, gehen, entfernt), gleicht sie diese Arten von vorn ab – bei „ersetzen“
   ohne die eigenen Daten. Eigene und importierte Rezepte, die der gemeinsame Plan nutzt, reisen im Plan mit (wie die
@@ -3639,6 +3668,16 @@ behobene Lücke bekommt einen Test, der vorher rot war. Review mit dem ECC-Agent
 
 ## Ideen und Erkenntnisse
 
+- **Link zum Beitreten aus der App: https statt `foodtracker://`:** Die App teilt `foodtracker://household?code=…` (in Expo
+  Go `exp://…`). Viele Messenger machen daraus keinen antippbaren Link, und ohne installierte App führt er nirgends hin –
+  dann hilft der Code in derselben Einladung. Besser für Store-Builds: Universal Links (iOS) bzw. App Links (Android) auf
+  eine eigene https-Adresse, oder die Adresse der Web-Version, wenn App und Web-Version denselben Server nutzen (etwa über
+  eine Variable `EXPO_PUBLIC_WEB_URL`). Gesehen beim Review von V5.8 Teil 3b. (02.01.2027)
+- **Einladungscode bleibt nach dem Beitreten in der Adresse:** Nach dem Beitreten steht `?code=…` weiter in der Adresse und im
+  Verlauf des Browsers. Der Code gilt nur einmal und höchstens 7 Tage und nützt nur mit Konto und Einwilligung in den
+  Abgleich; trotzdem könnte die Seite ihn danach aus der Adresse nehmen (ohne die Karte neu aufzubauen), oder der Link
+  trägt ihn als Fragment (`#code=…`), das der Browser nicht an den Anbieter der Web-Version schickt. Gesehen beim Review
+  von V5.8 Teil 3b. (02.01.2027)
 - **Haushalt zeigt den Namen des Kontos, nicht den Anzeigenamen:** Die Karte „🏠 Haushalt“ nennt die Mitglieder mit dem
   Namen des Kontos („Angemeldet als …“); der Anzeigename unter 👤 Profil → 🙋 Du gilt laut seinem Hinweis nur fürs Teilen
   und für öffentliche Fotos. Wer beide verschieden gesetzt hat, sieht im Haushalt einen anderen Namen als erwartet.
