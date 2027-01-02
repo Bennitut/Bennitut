@@ -288,8 +288,11 @@ Import und Fragebogen bleiben dabei offen; Abschnitt 2 der Datenschutzerklärung
 verwendbar –, beitreten, Mitglieder entfernen, Verwaltung übergeben, verlassen; nur mit Einwilligung in den Abgleich; in
 der App noch nicht sichtbar). Seit 02.01.2027, 9 Uhr ist **V5.8 Teil 2 fertig** (Server: Plan mit Einkaufsliste, Vorrat
 und „Zusätzlich“ liegen für Mitglieder beim Haushalt; „mitnehmen“ führt zusammen, „ersetzen“ nicht; wer geht oder entfernt
-wird, bekommt eine Kopie, beim Widerruf und beim Löschen des Kontos nicht; in der App noch nicht sichtbar).
-**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 3: App – Haushalt im Profil), dann
+wird, bekommt eine Kopie, beim Widerruf und beim Löschen des Kontos nicht; in der App noch nicht sichtbar). Seit
+02.01.2027, 13 Uhr ist **V5.8 Teil 3a fertig** (Karte „🏠 Haushalt“ im Profil: anlegen, einladen mit Code zum Teilen,
+mit Code beitreten samt „Mitnehmen“ oder „Ersetzen“, Mitglieder entfernen und Verwaltung übergeben mit Rückfrage,
+verlassen; vorher die Einwilligung in den Abgleich; Plan, Einkaufsliste und Vorrat teilt die App erst mit Teil 4).
+**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 3b: Link zum Beitreten und Datenschutzerklärung), dann
 Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“) und die übrigen nummerierten Aufgaben, **ganz zum Schluss
 Vorrang 7** (Sicherheit, Benjamins Wunsch vom 01.01.2027, direkt unter „Aufgaben“);
@@ -2164,6 +2167,36 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Aus Teil 2 für die Datenschutzerklärung: Beiträge bleiben beim Haushalt, wer geht oder entfernt wird, bekommt eine Kopie
   (beim Widerruf und beim Löschen des Kontos nicht), mit „ersetzen“ sind die eigenen Planungsdaten auf dem Server weg, der
   Export nennt den gemeinsamen Stand; beim Beitreten mit „mitnehmen“ bei `413 sync_full` auf „ersetzen“ hinweisen.
+  In zwei Teilen (aufgeteilt am 02.01.2027, unten): erst die Karte mit allem außer dem Link, dann Link zum Beitreten und
+  Datenschutzerklärung.
+- [x] **V5.8 Teil 3a: App – Karte „🏠 Haushalt“ im Profil.** Anlegen, einladen (Code zum Teilen und Kopieren, offene
+  Einladungen zurückziehen), mit Code beitreten samt „mitnehmen oder ersetzen“ (413-Hinweis), Mitglieder sehen, entfernen
+  und Verwaltung übergeben mit Rückfrage, verlassen; vorher die Einwilligung in den Abgleich. Fünf Sprachen, hell und
+  dunkel, Web-Rauchtest. – erledigt 02.01.2027: `lib/household.ts` (Grenzen aus `/api/health`, wann die Karte was zeigt,
+  Antworten des Servers – unlesbare nie als „kein Haushalt“ –, Einladungscode auch klein, mit Leerzeichen, im Link oder in
+  der ganzen geteilten Einladung, wer was bei wem darf, wer beim Gehen die Verwaltung übernimmt, eigene Meldungen) und
+  `components/HouseholdCard.tsx` im Profil unter „Konto verwalten“: ohne Einwilligung der Hinweis und „Abgleich
+  einschalten“ (steht die Frage schon oben, kein zweiter Knopf); ohne Haushalt „🏠 Haushalt anlegen“ und „🔑 Mit Code
+  beitreten“ (Chips „Mitnehmen“/„Ersetzen“ mit je einem Satz, was geschieht, vorgewählt „Mitnehmen“); im Haushalt die
+  Mitglieder mit „(du)“, „Verwaltung“ und „Dabei seit“, für die Verwaltung je Mitglied „Verwaltung übergeben“ und
+  „Entfernen“ (Rückfrage nennt die Kopie bzw. die neue Rolle), „＋ Jemanden einladen“ (Code groß, nur jetzt zu sehen,
+  „📤 Einladung teilen“ über das Teilen-Menü, im Browser ohne Menü in die Zwischenablage, „📋 Code kopieren“), offene
+  Einladungen mit „Zurückziehen“; „Haushalt verlassen“ mit Rückfrage je nach Fall (Kopie ins Konto, wer übernimmt bzw.
+  dass der Haushalt gelöscht wird). Fehler des Servers in fünf Sprachen (`errors.household_*`, `sync_full`). 24 neue
+  Tests (1088 in der App), Server unverändert (871); neuer Rauchtest `npm run web:household` (echter Server, zwei Konten,
+  hell und dunkel mit Kontrast; `contrastScan` dafür aus `web-smoke.cjs` in `scripts/contrast-scan.cjs`); README. Nach dem
+  Review (Unter-Agent `sonnet` mit der Rolle `react-reviewer`): eine Aktion nach der anderen auch über Rückfragen hinweg,
+  ältere Antworten beim Laden überschreiben nichts Neueres, der Code einer Einladung verschwindet, sobald sie nicht mehr
+  offen ist, nach „voll“ neu laden, Meldungen auf dem iPhone für VoiceOver ansagen. Vorläufige Entscheidungen (im PR): (1)
+  „Mitnehmen“ ist vorgewählt – dabei geht nichts verloren. (2) Keine neue Fassung der Einwilligung in den Abgleich: Geteilt
+  wird erst, wenn man selbst einen Haushalt anlegt oder beitritt, und die Karte sagt vorher, was die anderen sehen. (3)
+  Bis Teil 4 gleicht die App bei Mitgliedern Plan, Einkaufsliste und Vorrat nicht ab (der Server stellt sie für ältere
+  Apps zurück) – auf dem Gerät bleibt alles.
+- [ ] **V5.8 Teil 3b: Link zum Beitreten und Datenschutzerklärung.** Die geteilte Einladung bekommt einen Link
+  (`…/household?code=…`; in der Web-Version die eigene Adresse, in der App `Linking.createURL`, in Expo Go nur im selben
+  WLAN), der Link öffnet die Karte mit eingetragenem Code (ohne Konto erst „Anmelden oder registrieren“). Datenschutzerklärung:
+  wer was sieht (Name, keine E-Mail-Adresse), was beim Gehen bleibt, „ersetzen“, Export – die Hinweise aus Teil 2 oben.
+  Web-Rauchtest, Screenshots.
 - [ ] **V5.8 Teil 4: App – Abgleich über den Haushalt.** Die App gleicht Plan, Einkaufsliste und Vorrat mit dem Besitzer ab,
   den der Server nennt; wechselt er (beitreten, gehen, entfernt), gleicht sie diese Arten von vorn ab – bei „ersetzen“
   ohne die eigenen Daten. Eigene und importierte Rezepte, die der gemeinsame Plan nutzt, reisen im Plan mit (wie die
@@ -2172,7 +2205,8 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Marke) schicken; nennt die Antwort (`owners`, sonst `owner`) einen anderen Besitzer als gesendet, hat der Server nichts
   übernommen und den Stand von vorn geschickt – dann den Stand dieser Art samt offener Änderungen ersetzen. Vor dem
   Beitreten und Gehen einmal abgleichen, damit nichts auf dem Gerät hängen bleibt. Arten, die eine ältere App als
-  „unbekannt“ zurückgestellt hat (ein Mitglied mit älterer App), wieder versuchen.
+  „unbekannt“ zurückgestellt hat (ein Mitglied mit älterer App), wieder versuchen. Bis dahin nennt das Profil bei
+  Mitgliedern Plan, Vorrat und „Zusätzlich“ als „wartet“ wie bei einem älteren Server – mit Teil 4 stimmt das wieder.
 - [ ] **V5.8 Teil 5: Zwei Konten Ende zu Ende und Feinschliff.** `web:e2e` mit zwei Konten (einladen, beitreten,
   gleichzeitig abhaken, entfernen, gehen); Personen im Plan aus der Zahl der Mitglieder vorschlagen (`settings.people`,
   V4.3); README, Screenshots.
@@ -3603,6 +3637,15 @@ behobene Lücke bekommt einen Test, der vorher rot war. Review mit dem ECC-Agent
   „sicher“, und kein Ersatz für eine Prüfung durch Fachleute.
 
 ## Ideen und Erkenntnisse
+
+- **Haushalt zeigt den Namen des Kontos, nicht den Anzeigenamen:** Die Karte „🏠 Haushalt“ nennt die Mitglieder mit dem
+  Namen des Kontos („Angemeldet als …“); der Anzeigename unter 👤 Profil → 🙋 Du gilt laut seinem Hinweis nur fürs Teilen
+  und für öffentliche Fotos. Wer beide verschieden gesetzt hat, sieht im Haushalt einen anderen Namen als erwartet.
+  Abhilfe: im Server den Anzeigenamen mitschicken, wenn es einen gibt, oder den Hinweis beim Anzeigenamen ergänzen.
+  Gesehen bei V5.8 Teil 3a. (02.01.2027)
+- **Haushalt: Italienisch „Famiglia“:** Die Übersetzung nennt den Haushalt „Famiglia“ (auch für WG-Mitbewohner:innen);
+  „Casa“ wäre neutraler, klingt in „Entra nella mia casa“ aber seltsam. Beim ersten Feedback aus Italien prüfen.
+  Entschieden bei V5.8 Teil 3a. (02.01.2027)
 
 - **Haushalt: geänderte Kopie zählt beim erneuten Mitnehmen doppelt:** Wer geht, bekommt eine Kopie des Vorrats. Tritt
   er später mit „mitnehmen“ wieder bei, zählt ein seitdem geänderter Posten (gleiche Zutat, gleicher Tag) zu dem des
