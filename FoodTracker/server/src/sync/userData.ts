@@ -12,10 +12,12 @@ import { SyncStore, type SyncKind, type SyncRecord, type SyncResult } from "../s
 //
 // Arten und ihre Einträge – je Eintrag gewinnt die neuere Fassung, bei gleichem Zeitpunkt die des Servers:
 //  - „settings“: ein Eintrag „settings“ mit Profil, Fragebogen, Sprache und Region (Einstellungen der App).
-//  - „plan“: „plan“ mit dem Monatsplan und seinen KI-Rezepten; dazu je Häkchen ein kleiner Eintrag, dessen ID den Plan
-//    (Startdatum) nennt: „e:<Start>:<Tag>:<Mahlzeit>“ gegessen, „c:<Start>:<Woche>:<Zutat>“ abgehakt und
-//    „b:<Start>:<Woche>:<Zutat>“ in den Vorrat gebucht. So geht kein Häkchen verloren, wenn zwei Geräte gleichzeitig
-//    abhaken. Häkchen eines anderen Plans als des aktuellen löscht der Server (sie gehören zu einem abgelösten Plan).
+//  - „plan“: „plan“ mit dem Monatsplan und den Rezepten darin, die nicht im Katalog stehen – KI-Rezepte und (seit V5.8
+//    Teil 4b) eigene bzw. importierte ohne Foto, damit jedes Gerät des Haushalts jedes Gericht öffnen kann; dazu je
+//    Häkchen ein kleiner Eintrag, dessen ID den Plan (Startdatum) nennt: „e:<Start>:<Tag>:<Mahlzeit>“ gegessen,
+//    „c:<Start>:<Woche>:<Zutat>“ abgehakt und „b:<Start>:<Woche>:<Zutat>“ in den Vorrat gebucht. So geht kein Häkchen
+//    verloren, wenn zwei Geräte gleichzeitig abhaken. Häkchen eines anderen Plans als des aktuellen löscht der Server
+//    (sie gehören zu einem abgelösten Plan).
 //  - „pantry“: je Vorratsposten (Zutat und Einkaufstag, „<Zutat>@<JJJJ-MM-TT>“) die Menge.
 //  - „recipes“: je eigenem bzw. importiertem Rezept (ID des Rezepts) `{ recipe, sharedAs? }` – `sharedAs` ist die
 //    Community-ID, wenn es geteilt ist. Das Foto gehört nicht in die Datenbank: Eine data-URI legt der Server beim
@@ -107,12 +109,15 @@ export const MAX_RECIPE_JSON = 100_000;
  */
 export const MAX_IMAGE_URI = 2_000_000;
 
+/** Höchstens so viele Rezepte im Eintrag „plan“ (in der App lib/dataSync.ts, ein Test vergleicht beide). */
+export const MAX_PLAN_RECIPES = 300;
+
 const Settings = z.record(z.string(), z.unknown());
 const Plan = z
   .object({
     plan: z.object({ startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), weeks: z.array(z.object({}).passthrough()).min(1).max(8) }).passthrough(),
-    /** Rezepte, die nur in diesem Plan vorkommen (KI-Vorschläge). */
-    recipes: z.array(z.object({ id: z.string().min(1).max(100) }).passthrough()).max(300),
+    /** Rezepte des Plans, die nicht im Katalog stehen: KI-Vorschläge, eigene und importierte (V5.8 Teil 4b, ohne Foto). */
+    recipes: z.array(z.object({ id: z.string().min(1).max(100) }).passthrough()).max(MAX_PLAN_RECIPES),
   })
   .passthrough();
 const Mark = z.object({}).passthrough();

@@ -376,6 +376,7 @@ export const es: Dictionary = {
       ki: "Sugerencia de IA",
       import: "Importada",
       community: "Comunidad",
+      shared: "Del plan compartido",
     },
   },
   cook: {
@@ -1219,7 +1220,7 @@ export const es: Dictionary = {
     // Tarjeta «🏠 Hogar» en el perfil (V5.8 parte 3)
     title: "Hogar",
     intro: "Comparte plan, lista de la compra y despensa con las personas con las que cocinas y compras, cada una con su propia cuenta.",
-    personal: "El diario de comidas, el peso y los hábitos alimentarios siguen siendo personales.",
+    personal: "El diario de comidas, el peso y los hábitos alimentarios siguen siendo personales. Los demás solo ven tus propias recetas si están en el plan compartido, sin foto.",
     visible: "Los demás miembros del hogar ven tu nombre, pero no tu dirección de correo electrónico.",
     consentNeeded: "Un hogar comparte plan, lista de la compra y despensa mediante la sincronización con la cuenta. Actívala primero.",
     consentMissing: "Para el hogar falta tu consentimiento a la sincronización con la cuenta; quizá se desactivó en otro dispositivo. Vuelve a activarla e inténtalo de nuevo.",

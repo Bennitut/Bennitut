@@ -376,6 +376,7 @@ export const fr: Dictionary = {
       ki: "Suggestion IA",
       import: "Importée",
       community: "Communauté",
+      shared: "Du menu commun",
     },
   },
   cook: {
@@ -1219,7 +1220,7 @@ export const fr: Dictionary = {
     // Carte « 🏠 Foyer » dans le profil (V5.8 partie 3)
     title: "Foyer",
     intro: "Partagez menu, liste de courses et provisions avec les personnes avec qui vous cuisinez et faites les courses – chacune avec son propre compte.",
-    personal: "Le journal alimentaire, le poids et les habitudes alimentaires restent personnels.",
+    personal: "Le journal alimentaire, le poids et les habitudes alimentaires restent personnels. Les autres ne voient vos propres recettes que si elles figurent dans le menu commun – sans photo.",
     visible: "Les autres membres du foyer voient votre nom, mais pas votre adresse e-mail.",
     consentNeeded: "Un foyer partage le menu, la liste de courses et les provisions grâce à la synchronisation avec le compte. Activez-la d'abord.",
     consentMissing: "Le foyer a besoin de votre consentement à la synchronisation avec le compte – elle a peut-être été désactivée sur un autre appareil. Réactivez-la et réessayez.",

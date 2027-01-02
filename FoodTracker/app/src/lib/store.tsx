@@ -31,7 +31,7 @@ import {
 import { INGREDIENTS, RECIPES, applyOverrides } from "./catalog";
 import { daysBetween } from "./dates";
 import { applyDayEdit, type DayEdit, type DayEditRefusal, type DayEditResult } from "./dayEdit";
-import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, withPastDaysKept, type DataKind, type DataSync } from "./dataSync";
+import { emptyDataSync, lastSynced, pendingChanges, readDataSync, sameKinds, syncData, syncedWith, trackChanges, userRecipeList, withPastDaysKept, type DataKind, type DataSync } from "./dataSync";
 import { claimedAnything, needsDeviceClaim, type DeviceClaim } from "./deviceClaim";
 import { randomDeviceId } from "./deviceId";
 import {
@@ -1144,7 +1144,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // Katalog mit den Änderungen der Admins; ausgeblendete Rezepte fallen weg.
     const catalog = { ingredients: baseCatalog.ingredients, recipes: applyOverrides(baseCatalog.recipes, state.catalogOverrides) };
     const ingredients = new Map(catalog.ingredients.map((i) => [i.id, i]));
-    const userRecipes = [...state.myRecipes, ...state.savedRecipes, ...state.planRecipes];
+    // Jedes Rezept einmal – das eigene vor einer Kopie im Plan (V5.8 Teil 4b).
+    const userRecipes = userRecipeList(state);
     const recipes = new Map<string, Recipe>();
     for (const recipe of [...catalog.recipes, ...userRecipes]) {
       recipes.set(recipe.id, withStoredTexts(recipe, state.translations[recipe.id], state.textOverrides[recipe.id]));

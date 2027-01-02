@@ -376,6 +376,7 @@ export const en: Dictionary = {
       ki: "AI suggestion",
       import: "Imported",
       community: "Community",
+      shared: "From the shared plan",
     },
   },
   cook: {
@@ -1219,7 +1220,7 @@ export const en: Dictionary = {
     // “🏠 Household” card in the profile (V5.8 part 3)
     title: "Household",
     intro: "Share your plan, shopping list and pantry with the people you cook and shop with – everyone with their own account.",
-    personal: "Your food diary, weight and eating habits stay private.",
+    personal: "Your food diary, weight and eating habits stay private. Others only see your own recipes if they're in the shared plan – without photos.",
     visible: "Others in the household see your name, but not your email address.",
     consentNeeded: "A household shares the plan, shopping list and pantry by syncing with your account. Turn syncing on first.",
     consentMissing: "The household needs your consent to syncing with your account – maybe it was turned off on another device. Turn it back on and try again.",

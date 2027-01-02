@@ -778,9 +778,10 @@ function partB(b: Betrieb): LegalSection[] {
         "Mit einem Konto kannst du unter 👤 Profil → 🏠 Haushalt einen Haushalt anlegen oder einem beitreten. Im Haushalt " +
           "teilt ihr den Monatsplan samt Einkaufsliste und allem, was darin abgehakt ist, den Vorrat und die Zeilen " +
           "„Zusätzlich“: Der Server speichert sie dann beim Haushalt statt bei deinem Konto, und alle Mitglieder können sie " +
-          "sehen und ändern. Tagebuch, Gewicht und Essgewohnheiten bleiben bei deinem Konto, ebenso deine übrigen Daten " +
-          "aus B6. Die Mitglieder sehen voneinander den Namen des Kontos, die Rolle (Verwaltung oder Mitglied) und seit " +
-          "wann jemand dabei ist – keine E-Mail-Adressen.",
+          "sehen und ändern. Nutzt der gemeinsame Plan eigene oder importierte Rezepte, fahren sie ohne Foto im Plan mit, " +
+          "damit alle Mitglieder sie öffnen, kochen und dafür einkaufen können. Tagebuch, Gewicht und Essgewohnheiten " +
+          "bleiben bei deinem Konto, ebenso deine übrigen Daten aus B6. Die Mitglieder sehen voneinander den Namen des " +
+          "Kontos, die Rolle (Verwaltung oder Mitglied) und seit wann jemand dabei ist – keine E-Mail-Adressen.",
         "Einladen kann, wer den Haushalt verwaltet: Der Server erzeugt dafür einen zufälligen Code, der 7 Tage und für eine " +
           "Person gilt, und speichert davon nur eine Prüfsumme, dazu wann die Einladung erstellt wurde und bis wann sie " +
           "gilt. Den Code und einen Link zum Beitreten teilt die Verwaltung selbst, etwa über das Teilen-Menü des Handys – " +

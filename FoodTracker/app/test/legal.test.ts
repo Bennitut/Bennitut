@@ -628,6 +628,12 @@ describe("Haushalt (B8, Backlog V5.8 Teil 3b)", () => {
     }
   });
 
+  it("sagt, dass eigene und importierte Rezepte des gemeinsamen Plans ohne Foto mitfahren (V5.8 Teil 4b) – wie die Karte", () => {
+    const text = b8().join("\n");
+    assert.ok(text.includes("Nutzt der gemeinsame Plan eigene oder importierte Rezepte, fahren sie ohne Foto im Plan mit"), text);
+    assert.match(de.household.personal, /eigenen Rezepte .* im gemeinsamen Plan .* ohne Foto/);
+  });
+
   it("sagt, wer was sieht: Name, Rolle und seit wann – keine E-Mail-Adressen", () => {
     const text = b8().join("\n");
     for (const expected of ["den Namen des Kontos", "die Rolle", "seit wann", "keine E-Mail-Adressen"]) assert.ok(text.includes(expected), `fehlt: ${expected}`);

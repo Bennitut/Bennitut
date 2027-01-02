@@ -7,6 +7,7 @@ import type { TKey } from "../i18n";
 import { isTime } from "./consent";
 import type { SyncConsentStatus } from "./syncConsent";
 import type { ServerHealth } from "./serverStatus";
+import type { Recipe } from "./types";
 
 export type HouseholdRole = "owner" | "member";
 
@@ -225,4 +226,13 @@ export function householdErrorKey(code: string, mode?: JoinMode): TKey | null {
  */
 export function stopsHouseholdAction(code: string | null): boolean {
   return code === null || code === "network" || code === "consent_required" || code.startsWith("auth_") || code.endsWith("rate_limited");
+}
+
+/**
+ * Welche Quelle ein Rezept nennt (`recipes.sources.*`): Ein eigenes Rezept, das nicht zu den eigenen gehört (`mine`),
+ * kam im gemeinsamen Plan von jemand anderem im Haushalt (V5.8 Teil 4b, lib/dataSync.ts) – „Aus dem gemeinsamen Plan“
+ * statt „Eigenes Rezept“. Importierte bleiben „Importiert“, mit dem Link zum Beitrag.
+ */
+export function recipeSourceKey(recipe: Pick<Recipe, "source">, mine: boolean): Recipe["source"]["kind"] | "shared" {
+  return recipe.source.kind === "eigen" && !mine ? "shared" : recipe.source.kind;
 }

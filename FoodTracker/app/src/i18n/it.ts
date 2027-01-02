@@ -376,6 +376,7 @@ export const it: Dictionary = {
       ki: "Suggerimento IA",
       import: "Importata",
       community: "Community",
+      shared: "Dal piano condiviso",
     },
   },
   cook: {
@@ -1219,7 +1220,7 @@ export const it: Dictionary = {
     // Scheda «🏠 Famiglia» nel profilo (V5.8 parte 3)
     title: "Famiglia",
     intro: "Condividi piano, lista della spesa e dispensa con le persone con cui cucini e fai la spesa – ognuna con il proprio account.",
-    personal: "Diario alimentare, peso e abitudini alimentari restano personali.",
+    personal: "Diario alimentare, peso e abitudini alimentari restano personali. Gli altri vedono le tue ricette solo se sono nel piano condiviso – senza foto.",
     visible: "Gli altri membri della famiglia vedono il tuo nome, ma non il tuo indirizzo e-mail.",
     consentNeeded: "Una famiglia condivide piano, lista della spesa e dispensa tramite la sincronizzazione con l'account. Prima attivala.",
     consentMissing: "Per la famiglia manca il consenso alla sincronizzazione con l'account – forse è stata disattivata su un altro dispositivo. Riattivala e riprova.",

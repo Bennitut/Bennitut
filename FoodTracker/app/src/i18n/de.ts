@@ -376,6 +376,7 @@ export const de = {
       ki: "KI-Vorschlag",
       import: "Importiert",
       community: "Community",
+      shared: "Aus dem gemeinsamen Plan",
     },
   },
   cook: {
@@ -1220,7 +1221,7 @@ export const de = {
     // Karte „🏠 Haushalt“ im Profil (V5.8 Teil 3)
     title: "Haushalt",
     intro: "Teile Plan, Einkaufsliste und Vorrat mit den Menschen, mit denen du kochst und einkaufst – jede Person mit eigenem Konto.",
-    personal: "Tagebuch, Gewicht und Essgewohnheiten bleiben persönlich.",
+    personal: "Tagebuch, Gewicht und Essgewohnheiten bleiben persönlich. Deine eigenen Rezepte sehen die anderen nur, wenn sie im gemeinsamen Plan stehen – ohne Foto.",
     visible: "Die anderen im Haushalt sehen deinen Namen, aber nicht deine E-Mail-Adresse.",
     consentNeeded: "Ein Haushalt teilt Plan, Einkaufsliste und Vorrat über den Abgleich mit dem Konto. Schalte ihn dafür zuerst ein.",
     consentMissing: "Für den Haushalt fehlt die Einwilligung in den Abgleich mit dem Konto – vielleicht wurde er auf einem anderen Gerät ausgeschaltet. Schalte ihn wieder ein und versuche es noch einmal.",

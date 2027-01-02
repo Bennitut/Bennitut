@@ -8,9 +8,18 @@ import { migrate } from "../../server/src/storage/migrations";
 import { PhotoQuota } from "../../server/src/storage/photoQuota";
 import { SyncStore } from "../../server/src/storage/sync";
 import { sharedPlanning } from "../../server/src/sync/household";
-import { SHARED_KINDS as SERVER_SHARED_KINDS, USER_DATA, UserDataSyncBody, householdOwner, syncUserData } from "../../server/src/sync/userData";
+import {
+  MAX_PLAN_RECIPES as SERVER_MAX_PLAN_RECIPES,
+  SHARED_KINDS as SERVER_SHARED_KINDS,
+  USER_DATA,
+  UserDataSyncBody,
+  householdOwner,
+  syncUserData,
+} from "../../server/src/sync/userData";
 import {
   DATA_KINDS,
+  MAX_JSON,
+  MAX_PLAN_RECIPES,
   SHARED_KINDS,
   SYNC_IDS,
   UPLOAD_CHARS,
@@ -29,6 +38,7 @@ import {
   trackChanges,
   unknownKindsIn,
   uploadRecords,
+  userRecipeList,
   withPastDaysKept,
   type DataSyncRequest,
   type DataSyncResponse,
@@ -1806,5 +1816,327 @@ describe("Abgleich über den Haushalt (V5.8 Teil 4a)", () => {
     assert.equal(sync.extras.mark?.holder, undefined);
     assert.equal(sync.settings.mark?.holder, undefined);
     assert.equal(sync.pantry.mark?.rev, 3, "die Marke selbst bleibt");
+  });
+});
+
+// Eigene und importierte Rezepte im gemeinsamen Plan (V5.8 Teil 4b): Sie reisen im Eintrag „plan“ mit wie die
+// KI-Rezepte – ohne Foto –, damit alle im Haushalt jedes Gericht des Plans öffnen, kochen und einkaufen können.
+
+/** Plan, der die Rezepte der Reihe nach je Tag zum Abendessen einplant. */
+const planUsing = (startDate: string, ...recipeIds: string[]): MonthPlan => {
+  const base = monthPlan(startDate);
+  return { ...base, weeks: [{ ...base.weeks[0]!, meals: recipeIds.map((recipeId, day) => meal({ recipeId, day, mealType: "dinner" })) }] };
+};
+/** Die Rezepte, die im Eintrag „plan“ mitfahren. */
+const sentRecipes = (d: SyncedData) => (recordsOf("plan", d).get("plan") as { recipes: Recipe[] }).recipes;
+const ki = (id: string) => recipe({ id, ingredients: [{ ingredientId: "reis", amount: 80 }], source: { kind: "ki" } });
+const planAt = (n: number) => new Date(n).toISOString();
+
+describe("Eigene Rezepte im gemeinsamen Plan (V5.8 Teil 4b)", () => {
+  it("schickt eigene und importierte Rezepte, die der Plan nutzt, im Eintrag „plan“ mit – ohne Foto, jedes einmal", () => {
+    assert.equal(MAX_PLAN_RECIPES, SERVER_MAX_PLAN_RECIPES, "dieselbe Grenze wie im Server");
+    const curry = withPhoto("eigen_curry", jpeg(1), { name: "Curry" });
+    const soup = own("eigen_suppe", { media: { image: { uri: jpeg(2), server: SERVER_PATH }, videos: [{ platform: "youtube", url: "https://www.youtube.com/watch?v=abc", title: "Suppe" }] } });
+    const reel = own("import_reel", {
+      source: { kind: "import", url: "https://www.instagram.com/reel/abc/", platform: "instagram" },
+      media: { image: { uri: "https://example.com/vorschau.jpg" } },
+    });
+    const d = new Device({
+      settings: settings(),
+      plan: planUsing("2027-01-04", "eigen_curry", "shakshuka", "import_reel", "ki_bowl", "eigen_suppe", "eigen_curry"),
+      planRecipes: [ki("ki_bowl")],
+      myRecipes: [own("eigen_ungenutzt"), soup, reel, curry],
+    }).state;
+    const sent = sentRecipes(d);
+    assert.deepEqual(
+      sent.map((r) => r.id),
+      ["ki_bowl", "eigen_curry", "import_reel", "eigen_suppe"],
+      "die Rezepte des Plans wie bisher, dann die eigenen in der Reihenfolge im Plan – ungenutzte nicht",
+    );
+    const { media: _curryPhoto, ...curryWithoutPhoto } = curry;
+    assert.deepEqual(sent[1], curryWithoutPhoto, "sonst das ganze Rezept");
+    assert.equal(sent[2]?.media, undefined, "auch ohne Vorschaubild aus dem Netz");
+    assert.deepEqual(sent[3]?.media, { videos: soup.media!.videos }, "ohne Foto, auch mit Pfad im Bildspeicher – Videos bleiben");
+    assert.deepEqual(uploadRecords("plan", d).skipped, [], "der Server nimmt den Plan an");
+  });
+
+  it("nimmt das eigene Rezept statt einer Kopie desselben Rezepts unter denen des Plans", () => {
+    const d = new Device({
+      settings: settings(),
+      plan: planUsing("2027-01-04", "eigen_curry"),
+      planRecipes: [own("eigen_curry", { name: "Alte Kopie" })],
+      myRecipes: [own("eigen_curry", { name: "Curry" })],
+    }).state;
+    assert.deepEqual(
+      sentRecipes(d).map((r) => r.name),
+      ["Curry"],
+    );
+  });
+
+  it("bleibt unter den Grenzen des Servers – ein eigenes Rezept, das nicht mehr passt, fährt nicht mit", () => {
+    // Zwölf Rezepte mit je rund 90 KB (eigene dürfen bis 100 KB haben) passen nicht alle in 1 MB.
+    const big = (i: number) => own(`eigen_gross_${i}`, { steps: ["x".repeat(90_000)] });
+    const bigOnes = Array.from({ length: 12 }, (_, i) => big(i));
+    const d = new Device({
+      settings: settings(),
+      plan: planUsing("2027-01-04", ...bigOnes.map((r) => r.id), "eigen_klein"),
+      myRecipes: [...bigOnes, own("eigen_klein")],
+    }).state;
+    const record = recordsOf("plan", d).get("plan");
+    assert.ok(JSON.stringify(record).length <= MAX_JSON.plan);
+    const ids = sentRecipes(d).map((r) => r.id);
+    assert.ok(ids.length < 13 && ids.includes("eigen_gross_0"), "so viele, wie passen");
+    assert.ok(ids.includes("eigen_klein"), "ein kleineres danach passt noch");
+    assert.deepEqual(uploadRecords("plan", d).skipped, []);
+    // Was der Server nicht als eigenes Rezept annähme (hier über 300 Zutaten), fährt auch im Plan nicht mit.
+    const huge = own("eigen_riesig", { ingredients: Array.from({ length: 301 }, () => ({ ingredientId: "reis", amount: 1 })) });
+    const withHuge = new Device({ settings: settings(), plan: planUsing("2027-01-04", "eigen_riesig", "eigen_klein"), myRecipes: [huge, own("eigen_klein")] }).state;
+    assert.deepEqual(sentRecipes(withHuge).map((r) => r.id), ["eigen_klein"]);
+    // Höchstens MAX_PLAN_RECIPES Rezepte: Die des Plans gehen vor.
+    const many = new Device({
+      settings: settings(),
+      plan: planUsing("2027-01-04", "eigen_a", "eigen_b", "eigen_c"),
+      planRecipes: Array.from({ length: MAX_PLAN_RECIPES - 2 }, (_, i) => ki(`ki_${i}`)),
+      myRecipes: [own("eigen_a"), own("eigen_b"), own("eigen_c")],
+    }).state;
+    assert.equal(sentRecipes(many).length, MAX_PLAN_RECIPES);
+    assert.deepEqual(sentRecipes(many).slice(-2).map((r) => r.id), ["eigen_a", "eigen_b"]);
+  });
+
+  it("merkt den Plan, wenn sich ein eigenes Rezept ändert, das er nutzt – ein anderes Rezept oder ein neues Foto nicht", () => {
+    const d = new Device({ settings: settings(), plan: planUsing("2027-01-04", "eigen_curry"), myRecipes: [own("eigen_curry"), own("eigen_ungenutzt")] }, true);
+    const edit = (id: string, patch: Partial<Recipe>) => (s: SyncedState) => ({ myRecipes: s.myRecipes.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+    d.change(edit("eigen_ungenutzt", { name: "Neu" }), 1000);
+    assert.deepEqual(d.pending(), ["eigen_ungenutzt"]);
+    d.change(edit("eigen_curry", { media: { image: { uri: jpeg(3) } } }), 2000);
+    assert.deepEqual(d.pending(), ["eigen_curry", "eigen_ungenutzt"], "das Foto fährt nicht mit");
+    d.change(edit("eigen_curry", { steps: ["Anders kochen"] }), 3000);
+    assert.deepEqual(d.pending(), ["eigen_curry", "eigen_ungenutzt", "plan"]);
+    assert.equal(d.state.dataSync.plan.at.plan, 3000);
+    assert.deepEqual(sentRecipes(d.state)[0]?.steps, ["Anders kochen"]);
+  });
+
+  it("nimmt fremde Rezepte des Plans zu den Rezepten des Plans – eigene nicht, auch keine gelöschten", () => {
+    const phone = new Device({ settings: settings(), plan: planUsing("2027-01-04", "eigen_curry"), myRecipes: [own("eigen_curry")] }, true);
+    phone.change((s) => ({ myRecipes: [...s.myRecipes, own("eigen_weg")] }), 1000);
+    phone.change((s) => ({ myRecipes: s.myRecipes.filter((r) => r.id !== "eigen_weg") }), 2000);
+    const received = {
+      plan: planUsing("2027-01-04", "eigen_curry", "eigen_von_ben", "ki_bowl", "eigen_weg"),
+      recipes: [own("eigen_curry", { name: "Kopie" }), own("eigen_von_ben", { name: "Bens Salat" }), ki("ki_bowl"), own("eigen_weg")],
+    };
+    const next = applyRemote(phone.state, "plan", [{ id: "plan", updatedAt: planAt(5000), data: received }]);
+    assert.deepEqual(
+      next.planRecipes.map((r) => r.id),
+      ["eigen_von_ben", "ki_bowl"],
+    );
+    assert.deepEqual(
+      userRecipeList(next).map((r) => `${r.id}: ${r.name}`),
+      ["eigen_curry: Rezept eigen_curry", "eigen_von_ben: Bens Salat", "ki_bowl: ki_bowl"],
+      "das eigene Rezept gilt, nicht die Kopie",
+    );
+  });
+
+  it("nimmt für jedes Rezept die eigene Fassung vor der gespeicherten vor der des Plans – jedes einmal", () => {
+    const list = userRecipeList({
+      myRecipes: [own("eigen_a", { name: "Meins" })],
+      savedRecipes: [own(COMMUNITY, { name: "Gespeichert" })],
+      planRecipes: [own("eigen_a", { name: "Kopie" }), own(COMMUNITY, { name: "Kopie" }), ki("ki_x")],
+    });
+    assert.deepEqual(
+      list.map((r) => `${r.id}: ${r.name}`),
+      ["eigen_a: Meins", `${COMMUNITY}: Gespeichert`, "ki_x: ki_x"],
+    );
+  });
+
+  it("übernimmt Rezepte des Plans nur mit allem, was die Ansichten brauchen", () => {
+    const base = new Device({ settings: settings(), plan: monthPlan("2027-01-04") }, true).state;
+    const { source: _source, ...withoutSource } = own("eigen_ohne_quelle");
+    const received = {
+      plan: planUsing("2027-01-04", "eigen_ohne_quelle", "eigen_mit_pfad", "kaputt", "eigen_ohne_listen"),
+      recipes: [
+        withoutSource,
+        own("eigen_mit_pfad", { media: { image: { uri: GALLERY_PATH, server: SERVER_PATH } } }),
+        { id: "kaputt", name: "Kaputt" },
+        { ...own("eigen_ohne_listen"), steps: undefined, tags: undefined },
+      ],
+    };
+    const next = applyRemote(base, "plan", [{ id: "plan", updatedAt: planAt(5000), data: received }]);
+    assert.deepEqual(
+      next.planRecipes.map((r) => r.id),
+      ["eigen_mit_pfad", "eigen_ohne_listen"],
+    );
+    assert.deepEqual(next.planRecipes[0]?.media?.image, { uri: GALLERY_PATH }, "den Pfad eines fremden Geräts gibt es hier nicht");
+    assert.deepEqual(next.planRecipes[1]?.steps, []);
+  });
+
+  it("schickt den Plan noch einmal, wenn ihm ein eigenes Rezept fehlt – eine andere Fassung oder ein gelöschtes nicht", () => {
+    const mine = own("eigen_curry", { name: "Curry" });
+    const phone = new Device({ settings: settings(), plan: planUsing("2027-01-04", "eigen_curry"), myRecipes: [mine] }, true);
+    const plan = planUsing("2027-01-04", "eigen_curry", "shakshuka");
+    const receive = (recipes: unknown[]) => applyRemote(phone.state, "plan", [{ id: "plan", updatedAt: planAt(5000), data: { plan, recipes } }]);
+    // Dieselbe Fassung mit anderer Reihenfolge der Felder: nichts zu tun.
+    const same = receive([Object.fromEntries(Object.entries(mine).reverse())]);
+    assert.deepEqual(same.dataSync.plan.pending, []);
+    assert.equal(same.dataSync.plan.at.plan, 5000);
+    // Ohne das Rezept (etwa von einer App vor Teil 4b hochgeladen): noch einmal hoch, eine Millisekunde neuer.
+    const missing = receive([]);
+    assert.deepEqual(missing.plan?.weeks[0]?.meals.map((m) => m.recipeId), ["eigen_curry", "shakshuka"], "der Plan vom Server gilt");
+    assert.deepEqual(missing.dataSync.plan.pending, ["plan"]);
+    assert.equal(missing.dataSync.plan.at.plan, 5001);
+    assert.deepEqual(sentRecipes(missing).map((r) => r.name), ["Curry"]);
+    // Eine andere Fassung oder ein gelöschtes eigenes Rezept nicht: Das könnte dasselbe Rezept in einem zweiten Konto
+    // sein (Daten eines Geräts in ein anderes Konto übernommen) – dann lüden beide immer wieder hoch.
+    assert.deepEqual(receive([{ ...mine, name: "Alt" }]).dataSync.plan.pending, []);
+    phone.change((s) => ({ myRecipes: [...s.myRecipes, own("eigen_weg")] }), 1000);
+    phone.change((s) => ({ myRecipes: s.myRecipes.filter((r) => r.id !== "eigen_weg") }), 2000);
+    assert.deepEqual(receive([mine, own("eigen_weg")]).dataSync.plan.pending, []);
+  });
+
+  it("ersetzt die Kopie eines eigenen Rezepts unter denen des Plans, sobald das Rezept selbst ankommt (neues Gerät)", () => {
+    const laptop = new Device({ settings: settings(), plan: planUsing("2027-01-04", "eigen_curry"), planRecipes: [own("eigen_curry", { name: "Kopie" }), ki("ki_bowl")] }, true);
+    const next = applyRemote(laptop.state, "recipes", [{ id: "eigen_curry", updatedAt: planAt(5000), data: { recipe: own("eigen_curry", { name: "Curry" }) } }]);
+    assert.deepEqual(
+      next.planRecipes.map((r) => r.id),
+      ["ki_bowl"],
+    );
+    assert.deepEqual(
+      next.myRecipes.map((r) => r.name),
+      ["Curry"],
+    );
+  });
+
+  it("zeigt Annas eigenes Rezept im gemeinsamen Plan auch bei Ben – mit jeder Änderung, ohne Foto, auf Annas Geräten ohne Kopie", async () => {
+    const { run, account, households, invite } = await householdServer();
+    const anna = await account("Anna");
+    const ben = await account("Ben");
+    const curry = withPhoto("eigen_curry", jpeg(1), { name: "Annas Curry" });
+    const annasPhone = new Device({ settings: settings(), plan: planUsing("2027-01-04", "eigen_curry", "shakshuka"), myRecipes: [curry] }, true);
+    await run(annasPhone, anna);
+    await households.create(anna);
+    const bensPhone = new Device({ settings: settings() }, true);
+    await run(bensPhone, ben);
+    await households.join(ben, await invite(anna), "replace");
+    await run(annasPhone, anna);
+    await run(bensPhone, ben);
+
+    // Bei Ben im Plan, im Rezept, beim Kochen und für die Einkaufsliste – über die Rezepte der App (store.tsx).
+    const bens = () => userRecipeList(bensPhone.state).find((r) => r.id === "eigen_curry");
+    assert.equal(bens()?.name, "Annas Curry");
+    assert.deepEqual(bens()?.ingredients, curry.ingredients);
+    assert.equal(bens()?.media, undefined, "ohne Annas Foto");
+    assert.deepEqual(bensPhone.state.myRecipes, [], "es bleibt Annas Rezept");
+
+    // Anna ändert das Rezept – Ben bekommt die neue Fassung.
+    annasPhone.change((s) => ({ myRecipes: s.myRecipes.map((r) => ({ ...r, steps: ["Zwiebeln anbraten", "Köcheln lassen"] })) }));
+    await run(annasPhone, anna);
+    await run(bensPhone, ben);
+    assert.deepEqual(bens()?.steps, ["Zwiebeln anbraten", "Köcheln lassen"]);
+
+    // Ben ändert den Plan – Annas Rezept fährt mit; bei Anna bleibt es ihr eigenes, und niemand lädt immer wieder hoch.
+    bensPhone.change({ plan: planUsing("2027-01-04", "eigen_curry", "linsen_dal") });
+    await run(bensPhone, ben);
+    await run(annasPhone, anna);
+    await run(bensPhone, ben);
+    assert.deepEqual(annasPhone.state.plan?.weeks[0]?.meals.map((m) => m.recipeId), ["eigen_curry", "linsen_dal"]);
+    assert.deepEqual(annasPhone.state.planRecipes, []);
+    assert.equal(photoUri(findOwn(annasPhone, "eigen_curry")), jpeg(1), "Annas Foto bleibt bei ihr");
+    assert.deepEqual(annasPhone.pending(), []);
+    assert.deepEqual(bensPhone.pending(), []);
+    assert.deepEqual(bens()?.steps, ["Zwiebeln anbraten", "Köcheln lassen"]);
+
+    // Annas Laptop kommt dazu: Das Rezept gehört zu ihren eigenen, nicht zu denen des Plans.
+    const annasLaptop = new Device();
+    await run(annasLaptop, anna);
+    assert.deepEqual(annasLaptop.state.planRecipes, []);
+    assert.equal(findOwn(annasLaptop, "eigen_curry")?.name, "Annas Curry");
+    assert.deepEqual(annasLaptop.pending(), []);
+
+    // Anna löscht das Rezept – dann fehlt es auch bei Ben.
+    annasPhone.change({ myRecipes: [] });
+    await run(annasPhone, anna);
+    await run(bensPhone, ben);
+    assert.equal(bens(), undefined);
+  });
+
+  it("bringt ein eigenes Rezept in einen gemeinsamen Plan, den eine ältere App ohne das Rezept hochgeladen hat", async () => {
+    const { run, call, account, households, invite } = await householdServer();
+    const anna = await account("Anna");
+    const ben = await account("Ben");
+    const annasPhone = new Device({ settings: settings(), plan: planUsing("2027-01-04", "eigen_curry"), myRecipes: [own("eigen_curry", { name: "Annas Curry" })] }, true);
+    await run(annasPhone, anna);
+    await households.create(anna);
+    await run(annasPhone, anna);
+    const bensPhone = new Device({ settings: settings() }, true);
+    await run(bensPhone, ben);
+    await households.join(ben, await invite(anna), "replace");
+    await run(bensPhone, ben);
+
+    // Eine App von vor Teil 4b (etwa Annas zweites Gerät) lädt den Plan ohne das Rezept hoch.
+    const mark = annasPhone.state.dataSync.plan.mark!;
+    await call(anna)({
+      database: mark.db ?? undefined,
+      households: true,
+      kinds: { plan: { since: mark.rev, owner: mark.holder ?? mark.owner, changes: [{ id: "plan", updatedAt: new Date(Date.now() + 60_000).toISOString(), data: { plan: annasPhone.state.plan, recipes: [] } }] } },
+    });
+    await run(bensPhone, ben);
+    assert.equal(userRecipeList(bensPhone.state).find((r) => r.id === "eigen_curry"), undefined, "so weit der alte Stand");
+
+    await run(annasPhone, anna);
+    assert.deepEqual(annasPhone.pending(), ["plan"], "Annas Handy merkt, dass ihr Rezept fehlt");
+    await run(annasPhone, anna);
+    await run(bensPhone, ben);
+    assert.equal(userRecipeList(bensPhone.state).find((r) => r.id === "eigen_curry")?.name, "Annas Curry");
+    assert.deepEqual(annasPhone.pending(), []);
+    await run(annasPhone, anna);
+    assert.deepEqual(annasPhone.pending(), [], "danach ist Ruhe");
+  });
+
+  it("lädt auf dem zweiten Gerät nichts unnötig hoch, wenn das erste ein Rezept des Plans geändert oder gelöscht hat", async () => {
+    const { run, account, households } = await householdServer();
+    const anna = await account("Anna");
+    const annasPhone = new Device(
+      { settings: settings(), plan: planUsing("2027-01-04", "eigen_curry", "eigen_suppe"), myRecipes: [own("eigen_curry"), own("eigen_suppe")] },
+      true,
+    );
+    await run(annasPhone, anna);
+    await households.create(anna);
+    await run(annasPhone, anna);
+    const annasLaptop = new Device();
+    await run(annasLaptop, anna);
+    assert.deepEqual(annasLaptop.pending(), []);
+
+    annasPhone.change((s) => ({ myRecipes: s.myRecipes.map((r) => (r.id === "eigen_curry" ? { ...r, steps: ["Neu"] } : r)).filter((r) => r.id !== "eigen_suppe") }));
+    await run(annasPhone, anna);
+    await run(annasLaptop, anna);
+    assert.deepEqual(findOwn(annasLaptop, "eigen_curry")?.steps, ["Neu"]);
+    assert.equal(findOwn(annasLaptop, "eigen_suppe"), undefined);
+    assert.deepEqual(annasLaptop.state.planRecipes, []);
+    assert.deepEqual(annasLaptop.pending(), [], "Plan und Rezepte kamen zusammen an – nichts hochzuladen");
+  });
+
+  it("lädt nicht immer wieder hoch, wenn zwei Konten im Haushalt dasselbe Rezept verschieden führen", async () => {
+    const { run, account, households, invite } = await householdServer();
+    const anna = await account("Anna");
+    const ben = await account("Ben");
+    // Dieselbe Rezept-ID in zwei Konten – etwa weil ein Gerät seine Daten beim Anmelden in ein anderes Konto mitnahm.
+    const annasPhone = new Device({ settings: settings(), plan: planUsing("2027-01-04", "eigen_gleich"), myRecipes: [own("eigen_gleich", { name: "Annas Fassung" })] }, true);
+    const bensPhone = new Device({ settings: settings(), myRecipes: [own("eigen_gleich", { name: "Bens Fassung" })] }, true);
+    await run(annasPhone, anna);
+    await run(bensPhone, ben);
+    await households.create(anna);
+    await households.join(ben, await invite(anna), "replace");
+    for (let i = 0; i < 4; i++) {
+      await run(annasPhone, anna);
+      await run(bensPhone, ben);
+    }
+    bensPhone.change({ plan: planUsing("2027-01-04", "eigen_gleich", "linsen_dal") });
+    for (let i = 0; i < 4; i++) {
+      await run(bensPhone, ben);
+      await run(annasPhone, anna);
+    }
+    assert.deepEqual(annasPhone.pending(), []);
+    assert.deepEqual(bensPhone.pending(), []);
+    assert.equal(userRecipeList(annasPhone.state).find((r) => r.id === "eigen_gleich")?.name, "Annas Fassung", "jede:r sieht die eigene");
+    assert.equal(userRecipeList(bensPhone.state).find((r) => r.id === "eigen_gleich")?.name, "Bens Fassung");
   });
 });

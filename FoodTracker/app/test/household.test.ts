@@ -12,6 +12,7 @@ import {
   normalizeInviteCode,
   readHousehold,
   readInvite,
+  recipeSourceKey,
   stopsHouseholdAction,
   webInviteLink,
   type Household,
@@ -300,5 +301,22 @@ describe("Haushalt: Abgleich vor dem Anlegen, Beitreten und Gehen (V5.8 Teil 4a)
     assert.equal(stopsHouseholdAction("sync_full"), false);
     assert.equal(stopsHouseholdAction("invalid_request"), false);
     assert.equal(stopsHouseholdAction("internal"), false);
+  });
+});
+
+describe("Haushalt: Rezepte anderer im gemeinsamen Plan (V5.8 Teil 4b)", () => {
+  const source = (kind: "eigen" | "import" | "ki" | "katalog") => ({ source: { kind } }) as Parameters<typeof recipeSourceKey>[0];
+
+  it("nennt ein eigenes Rezept eines anderen „Aus dem gemeinsamen Plan“ statt „Eigenes Rezept“", () => {
+    assert.equal(recipeSourceKey(source("eigen"), true), "eigen");
+    assert.equal(recipeSourceKey(source("eigen"), false), "shared");
+    assert.equal(recipeSourceKey(source("import"), false), "import", "importiert bleibt importiert – mit dem Link zum Beitrag");
+    assert.equal(recipeSourceKey(source("ki"), false), "ki");
+    assert.equal(recipeSourceKey(source("katalog"), false), "katalog");
+  });
+
+  it("hat den Text dafür in allen Sprachen", () => {
+    for (const language of UI_LANGUAGES) assert.ok(DICTIONARIES[language].recipes.sources.shared.length > 0, language);
+    assert.equal(DICTIONARIES.de.recipes.sources.shared, "Aus dem gemeinsamen Plan");
   });
 });
