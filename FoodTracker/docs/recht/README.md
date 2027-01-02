@@ -104,7 +104,11 @@ Alles in `app/src/legal/angaben.ts` (Variante B):
    18.12.2026 steht im Nutzerverzeichnis nur, wer zustimmt (Backlog V0.2 Teil 5): B2 nennt dafür die Einwilligung als
    Rechtsgrundlage (Art. 6 Abs. 1 lit. a DSGVO, voreingestellt aus, jederzeit wieder heraus, Nachweis wie in B5) und
    dass die Suche dort nur nach Namen geht; Admins sehen zum Verwalten weiter alle Konten. Seit 18.12.2026 ist auch der
-   Hinweis oben in Teil B entfallen (Schluss von V0.2) – Teil B hat für diesen Betrieb keinen Platzhalter mehr.
+   Hinweis oben in Teil B entfallen (Schluss von V0.2) – Teil B hat für diesen Betrieb keinen Platzhalter mehr. Seit
+   02.01.2027 beschreibt B8 das Teilen im Haushalt (Backlog V5.8 Teil 3b): was geteilt wird und was beim Konto bleibt,
+   wer was sieht (Name, Rolle, seit wann – keine E-Mail-Adressen), Einladung mit Code und Link (auf dem Server nur die
+   Prüfsumme), „Mitnehmen“ und „Ersetzen“, was beim Gehen, Entfernen, Widerruf und Löschen des Kontos bleibt, der
+   Export; Rechtsgrundlage wie beim Konto, die Einwilligung in den Abgleich (B6) bleibt Voraussetzung.
 5. ✅ **Betrieb des Servers: Weg (b) ohne KI** (entschieden am 10.12.2026, vorher seit 04.12.2026 Weg a): Für das
    Testteam läuft der Server bei Render, Datenbank und Fotos bei Neon, beides in Frankfurt
    ([`../SERVER-HOSTING.md`](../SERVER-HOSTING.md)), vorerst ohne KI; E-Mails gehen über Brevo. Eingetragen in

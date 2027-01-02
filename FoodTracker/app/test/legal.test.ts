@@ -607,6 +607,83 @@ describe("Abgleich mit dem Konto (B6, Backlog V0.2 Teil 3b)", () => {
   });
 });
 
+describe("Haushalt (B8, Backlog V5.8 Teil 3b)", () => {
+  const B8 = "B8. Haushalt (mit Konto)";
+  const b8 = () => datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === B8)?.blocks ?? [];
+  const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+
+  it("sagt, was geteilt wird und was persönlich bleibt – mit den Wörtern der App", () => {
+    const text = b8().join("\n");
+    assert.ok(text.length > 0, "B8 fehlt");
+    assert.ok(!text.includes("[["), text);
+    for (const expected of [
+      `👤 ${de.profile.title} → 🏠 ${de.household.title}`,
+      "Plan",
+      "Vorrat",
+      "„Zusätzlich“",
+      "Tagebuch, Gewicht und Essgewohnheiten bleiben bei deinem Konto",
+      "alle Mitglieder können sie sehen und ändern",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt, wer was sieht: Name, Rolle und seit wann – keine E-Mail-Adressen", () => {
+    const text = b8().join("\n");
+    for (const expected of ["den Namen des Kontos", "die Rolle", "seit wann", "keine E-Mail-Adressen"]) assert.ok(text.includes(expected), `fehlt: ${expected}`);
+  });
+
+  it("erklärt die Einladung: Code und Link, nur die Prüfsumme auf dem Server, 7 Tage, einmal", () => {
+    const text = b8().join("\n");
+    for (const expected of ["Code", "Link zum Beitreten", "nur eine Prüfsumme", "7 Tage", "für eine Person", "Der Link enthält nur den Code"]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("erklärt „Mitnehmen“ und „Ersetzen“ so, wie die Knöpfe heißen", () => {
+    const text = b8().join("\n");
+    for (const expected of [`„${de.household.modeBring}“`, `„${de.household.modeReplace}“`, "löscht der Server deine bisherigen"]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("sagt, was beim Gehen, Entfernen, Widerruf und Löschen des Kontos bleibt (server/src/sync/household.ts)", () => {
+    const text = b8().join("\n");
+    for (const expected of [
+      "bekommst du eine Kopie des gemeinsamen Stands in dein Konto",
+      "was du beigetragen hast, bleibt für die anderen im Haushalt",
+      `„${de.syncConsent.switchOff}“`,
+      `„${de.account.delete.replace(/^\S+ /, "")}“`,
+      "ohne Kopie",
+      "Geht das letzte Mitglied, löscht der Server den Haushalt samt seinen Daten",
+    ]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("nennt Rechtsgrundlage, Speicherdauer und den Export", () => {
+    const text = b8().join("\n");
+    for (const expected of ["Rechtsgrundlage", "(B6)", "Speicherdauer", `„${de.account.exportData.replace(/^\S+ /, "")}“`, "die Zahl der Mitglieder", "den gemeinsamen Stand"]) {
+      assert.ok(text.includes(expected), `fehlt: ${expected}`);
+    }
+  });
+
+  it("steht nur mit Server in der Erklärung und in „Kurz gesagt“", () => {
+    assert.equal(datenschutz({ withServer: false }, COMPLETE).some((s) => s.title.startsWith("B8.")), false);
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks ?? [];
+    assert.ok(summary.some((b) => b.includes("Haushalt") && b.includes("(B8)")), summary.join("\n"));
+  });
+
+  it("steht genauso im Entwurf docs/recht/datenschutz.md", () => {
+    const md = flat(readFileSync(join(__dirname, "../../docs/recht/datenschutz.md"), "utf8"));
+    assert.ok(md.includes(`### ${B8}`), "Überschrift fehlt im Entwurf");
+    for (const block of b8()) assert.ok(md.includes(flat(block)), `nicht im Entwurf: ${block.slice(0, 120)} …`);
+    const summary = datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "Kurz gesagt")?.blocks ?? [];
+    const line = summary.find((b) => b.includes("(B8)"));
+    assert.ok(line && md.includes(flat(line)), `„Kurz gesagt“ nicht im Entwurf: ${line}`);
+  });
+});
+
 describe("Speicherdauer in B4 (Community, Fotos, Bewertungen und Meldungen, Backlog V0.1 Teil 2b)", () => {
   const b4 = () =>
     datenschutz({ withServer: true }, COMPLETE).find((s) => s.title === "B4. Community, Fotos, Bewertungen und Meldungen")?.blocks ?? [];
