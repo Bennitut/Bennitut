@@ -295,8 +295,10 @@ verlassen; vorher die Einwilligung in den Abgleich; Plan, Einkaufsliste und Vorr
 02.01.2027, 17 Uhr ist **V5.8 Teil 3 fertig** (Teil 3b: die geteilte Einladung nennt einen Link zum Beitreten – in der
 Web-Version die eigene Adresse, in der App `foodtracker://…`, in Expo Go `exp://…` nur im selben WLAN –, der die Karte mit
 eingetragenem Code öffnet, ohne Konto erst „Anmelden oder registrieren“; beitreten tippt man selbst; Abschnitt B8
-„Haushalt“ in der Datenschutzerklärung).
-**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 4: Abgleich der App über den Haushalt), dann
+„Haushalt“ in der Datenschutzerklärung). Seit 02.01.2027, 21 Uhr ist **V5.8 Teil 4a fertig** (die App gleicht als
+Mitglied Plan mit Einkaufsliste, Vorrat und „Zusätzlich“ über den Haushalt ab: wechselt der Besitzer – anlegen, beitreten,
+gehen, entfernt –, gilt der Stand des Servers; vor dem Anlegen, Beitreten und Gehen gleicht die Karte einmal ab).
+**Jetzt** weiter mit **Vorrang 5** (V5.8 Teil 4b: eigene Rezepte im gemeinsamen Plan, dann Teil 4c und 5), dann
 Vorrang 6, danach Aufgabe 15
 („Daten auf diesem Gerät löschen“, unter „Aufgaben“) und die übrigen nummerierten Aufgaben, **ganz zum Schluss
 Vorrang 7** (Sicherheit, Benjamins Wunsch vom 01.01.2027, direkt unter „Aufgaben“);
@@ -2237,6 +2239,42 @@ nur Pakete, die Expo Go enthält (Expo-Doku zu SDK 58 prüfen). Große Punkte se
   Beitreten und Gehen einmal abgleichen, damit nichts auf dem Gerät hängen bleibt. Arten, die eine ältere App als
   „unbekannt“ zurückgestellt hat (ein Mitglied mit älterer App), wieder versuchen. Bis dahin nennt das Profil bei
   Mitgliedern Plan, Vorrat und „Zusätzlich“ als „wartet“ wie bei einem älteren Server – mit Teil 4 stimmt das wieder.
+  In drei Teilen (aufgeteilt am 02.01.2027, unten): erst der Abgleich über den Besitzer, den der Server nennt, dann die
+  eigenen Rezepte im gemeinsamen Plan, dann gleichzeitiges Abhaken und „Zusätzlich“ auf zwei Geräten.
+- [x] **V5.8 Teil 4a: App – Abgleich über den Besitzer.** `households: true` und je Art `owner` aus der Marke schicken;
+  wechselt der Besitzer, den Stand von Plan, Vorrat und „Zusätzlich“ samt offener Änderungen durch den des Servers
+  ersetzen; vor dem Anlegen, Beitreten und Gehen einmal abgleichen, danach neu holen; zurückgestellte Arten wieder
+  versuchen. Tests gegen den echten Server mit Haushalten. – erledigt 02.01.2027: `lib/dataSync.ts`: `SHARED_KINDS` wie im
+  Server (ein Test vergleicht beide); die Marke merkt sich `holder` („household:<ID>“, wenn die Art nicht beim Konto
+  liegt); `syncData` schickt `households: true` und je Art `owner` – `holder` bzw. das Konto, von vorn keinen. Nennt die
+  Antwort (`owners`, sonst `owner`) einen anderen Besitzer, ersetzt `withoutKind` den Stand von Plan, Vorrat bzw.
+  „Zusätzlich“ samt offener Änderungen durch den, den der Server von vorn schickt (auch über mehrere Anfragen); die
+  vergangenen Tage eines ersetzten Plans bleiben im Verlauf. Eine andere Art zieht nie um – nennt der Server doch einen
+  anderen Besitzer, gleicht sie von vorn ab, ohne etwas zu verlieren. Store: der Abgleich als `runDataSync`, dazu
+  `syncNow` (wartet auf einen laufenden, gleicht ab, meldet den Fehler). Die Karte „🏠 Haushalt“ gleicht vor dem Anlegen,
+  Beitreten und Gehen ab und holt danach den neuen Stand (`refreshSync`, das auch zurückgestellte Arten wieder anbietet);
+  `stopsHouseholdAction` in `lib/household.ts`: ohne Verbindung, bei zu vielen Anfragen, ohne Einwilligung oder Sitzung
+  unterbleibt die Aktion samt Meldung – lehnt der Server den Abgleich selbst ab, geht sie trotzdem. 10 neue Tests (1118 in
+  der App; gegen den echten Server samt Haushalten: anlegen und „Mitnehmen“ auf drei Geräten zweier Konten, Abhaken kommt
+  beim anderen Konto an; „Ersetzen“ mit offenen Änderungen und dem Verlauf des eigenen Plans; Gehen und Entfernen mit der
+  Kopie und danach getrennt; der Besitzer einer anderen Art), Server unverändert (871); `web:household` prüft, dass Ben als
+  Mitglied im Profil ganz abgeglichen ist; `web:e2e` grün, `web:account` scheitert schon vor diesem Teil gegen Ende an der
+  Grenze für Anfragen des Test-Servers (Idee unten); Bundles für iOS und Android gebaut; README. Nach dem Review (Unter-Agent `sonnet` mit der Rolle
+  `typescript-reviewer`): Ein Abgleich, der vor dem Beitreten begann, gilt danach nicht als „geholt“ (`asks` im Store);
+  ein gleich folgender Abgleich beginnt mit dem Stand nach dem vorigen; ein Abgleich, den der Server selbst ablehnt
+  (etwa ein voller Haushalt), sperrt das Gehen nicht; zwei Punkte unter „Ideen und Erkenntnisse“. Vorläufige
+  Entscheidungen (im PR): (1) Wechselt der Besitzer, weichen auch offene Änderungen an Plan, Vorrat und „Zusätzlich“ dem
+  Stand des Servers, wie in Teil 2 geplant – vorher gleicht die Karte ab, und mit „Ersetzen“ will man die eigenen nicht
+  mehr. (2) Ein neues Gerät eines Mitglieds bringt beim ersten Abgleich seine Daten wie bisher beim Konto mit: Vorrat nur
+  dieses Geräts kommt in den Haushalt, beim Plan gilt der neuere (Idee unten). Bekannte Grenze: Wer mit dem Stand von
+  Teil 3 schon einem Haushalt beigetreten ist, verliert Änderungen an Plan und Vorrat seitdem an den Stand des Haushalts –
+  die App von Teil 3 gleicht sie als Mitglied nicht ab (nur Testgeräte vom 02.01.2027).
+- [ ] **V5.8 Teil 4b: App – eigene Rezepte im gemeinsamen Plan.** Eigene und importierte Rezepte, die der gemeinsame Plan
+  nutzt, reisen im Plan mit (wie die KI-Rezepte, ohne Fotos vom Gerät), damit alle Mitglieder sie im Plan, im Rezept, im
+  Kochmodus und auf der Einkaufsliste sehen. Mit Tests gegen den echten Server.
+- [ ] **V5.8 Teil 4c: App – gleichzeitig abhaken und „Zusätzlich“ auf zwei Geräten.** Gleichzeitiges Abhaken auf zwei
+  Handys geht nicht verloren (Test mit zwei Konten im selben Haushalt, auch dieselbe Zeile); dazu die Idee
+  „„Zusätzlich“: auf zwei Geräten gleichzeitig ergänzt“ lösen.
 - [ ] **V5.8 Teil 5: Zwei Konten Ende zu Ende und Feinschliff.** `web:e2e` mit zwei Konten (einladen, beitreten,
   gleichzeitig abhaken, entfernen, gehen); Personen im Plan aus der Zahl der Mitglieder vorschlagen (`settings.people`,
   V4.3); README, Screenshots.
@@ -2408,6 +2446,13 @@ TT.MM.JJJJ HH:MM: …“ ergänzen (Freitext wörtlich) und die Reihenfolge anpa
   steht sie in einer `server/.env` noch unter `GOOGLE_CLIENT_IDS`, sagt das Serverfenster, dass der Name genügt
   (Anleitung und Tabelle in `docs/GOOGLE-ANMELDUNG.md` ergänzt). Rückmeldung im PR, ob die Anmeldung klappt.
   Reihenfolge unverändert: weiter mit Aufgabe 13.
+- **„Gegessen“ im gemeinsamen Plan (V5.8 Haushalt)** – gefragt 02.01.2027 20:47: Im Haushalt teilt ihr einen Plan. Tippt
+  Anna bei einem Abendessen auf „Gegessen“, kommt es in Annas Tagebuch, und der Vorrat wird abgebucht. Ben sieht das
+  Gericht danach aber auch als gegessen und kann es nicht mehr für sein eigenes Tagebuch abhaken. Das betrifft Familien
+  und WGs, weil jede Person ihr eigenes Tagebuch führt. (1) **Jede Person hakt selbst ab (Empfohlen):** Das Häkchen gilt
+  nur für dich und kommt in dein Tagebuch; den Vorrat bucht nur das erste Häkchen ab. Kommt mit V5.8 Teil 5.
+  (2) **Ein Häkchen für alle, wie jetzt:** Ins Tagebuch kommt es nur bei der Person, die tippt; die anderen tragen ihr
+  Essen selbst ein. **Bis zur Antwort:** bleibt es wie jetzt; die Nachtschicht macht mit V5.8 Teil 4b weiter.
 
 ## Vorrang 1: Server im Internet mit Konten, dauerhafter Speicherung und Reel-Import (9, Benjamins Wunsch vom 24.11.2026, 23:22 Uhr)
 
@@ -3668,6 +3713,26 @@ behobene Lücke bekommt einen Test, der vorher rot war. Review mit dem ECC-Agent
 
 ## Ideen und Erkenntnisse
 
+- **`web:account` läuft gegen Ende in die Grenze für Anfragen des Test-Servers:** Der Test ist so lang geworden, dass er
+  beim Schritt „Profil → Server“ (gegen Ende) die Grenze für alle Anfragen je Adresse aufbraucht (`requests` in
+  `server/src/http/rateLimit.ts`: 600 auf einmal, danach 2 pro Sekunde; Browser und Test kommen alle von 127.0.0.1). Dann
+  antwortet der Server mit `429 rate_limited`, und der Test meldet je nach Zeitpunkt „Tagebuch nicht beim
+  Standard-Server“ oder „Beim bisherigen Server nicht abgemeldet (HTTP 429)“. Geprüft am 02.01.2027: genauso mit dem Stand
+  b8f5406 (vor V5.8 Teil 4a); allein nachgespielt klappt der Schritt, mit protokollierten Antworten kamen vier 429. Alle
+  Schritte davor sind grün – die App selbst ist nicht betroffen. Abhilfe: die Test-Server mit höherer Grenze starten (etwa
+  eine Variable nur für Tests, die `defaultRequestLimits` übernimmt) oder im Test bei 429 nach `retryAfter` noch einmal
+  fragen. Gesehen bei V5.8 Teil 4a. (02.01.2027)
+- **Haushalt: „Gegessen“ im gemeinsamen Plan gilt für alle:** Das Häkchen „Gegessen“ gehört zum Plan und damit zum
+  Haushalt (`e:…` in der Art `plan`). Hakt Anna das Abendessen ab, zählt es nur in Annas Tagebuch, bucht den Vorrat einmal
+  ab – und Ben sieht es ebenfalls als gegessen und kann es nicht mehr für sein Tagebuch abhaken. Besser: „Gegessen“ je
+  Person (das Tagebuch ist ohnehin persönlich) und den Vorrat nur beim ersten Häkchen abbuchen; passt zu V5.8 Teil 5.
+  Frage an Benjamin unter „Offene Fragen“. Gesehen bei V5.8 Teil 4a. (02.01.2027)
+- **Haushalt: ein neues Gerät eines Mitglieds bringt seine Daten mit:** Gleicht ein Gerät zum ersten Mal mit dem Konto ab
+  (neues Handy, Browserdaten gelöscht, ein anderes Konto meldet sich auf dem Gerät an), schickt es wie bisher alles mit,
+  ohne Besitzer – der Server legt es beim jetzigen Besitzer ab, bei Mitgliedern also im Haushalt: Vorratsposten nur
+  dieses Geräts kommen dazu, beim Plan gilt der neuere. Beim Konto war das gewollt (wie „Mitnehmen“); im Haushalt sehen
+  es nun alle. Abhilfe, falls es stört: bei Plan, Vorrat und „Zusätzlich“ erst den Besitzer erfragen (ohne Änderungen)
+  und nur beim Konto selbst alles hochschicken, sonst fragen. Gesehen beim Review von V5.8 Teil 4a. (02.01.2027)
 - **Link zum Beitreten aus der App: https statt `foodtracker://`:** Die App teilt `foodtracker://household?code=…` (in Expo
   Go `exp://…`). Viele Messenger machen daraus keinen antippbaren Link, und ohne installierte App führt er nirgends hin –
   dann hilft der Code in derselben Einladung. Besser für Store-Builds: Universal Links (iOS) bzw. App Links (Android) auf
