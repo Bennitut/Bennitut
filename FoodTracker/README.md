@@ -30,6 +30,7 @@ die so geplant werden, dass **keine Reste übrig bleiben**. Gemacht für Deutsch
 | **Gewicht** | Karte „⚖️ Gewicht“ unter 👤 Profil: für heute oder mit „‹“ einen Tag davor eintragen, ändern und mit Rückfrage löschen – ein Wert je Tag, kg oder lb (gilt mit Konto auf allen Geräten). In der Ernährungshistorie zuletzt, die Änderung im Zeitraum und eine Kurve (ein Punkt je Tag, Woche oder Monat), in der Liste das Gewicht je Tag. Auf den Server geht es nur mit Konto und dem Ja zur Sicherung (Einwilligung in Fassung 2); die Karte sagt, wo es liegt. In den Dateien der Sicherung ist es immer dabei. Weicht das Gewicht deutlich vom Fragebogen ab, schlägt die Karte vor, das Kalorienziel neu zu berechnen – nur mit Knopf, nie automatisch. |
 | **Wasser** | Karte „💧 Wasser“ auf „Heute“: Ein Tipp gibt ein Glas dazu, „↩️ Rückgängig“ nimmt das zuletzt eingetragene von heute zurück, der Balken zeigt den Weg zum Tagesziel („1,25 von 2 l“). Die Glasgröße (200 ml bis 1 l, Standard 250 ml) klappt in der Karte auf, das Tagesziel (0,5 bis 6 l in Schritten zu 250 ml, Standard 2 l) steht unter 👤 Profil → 💧 Wasser mit dem Richtwert der DGE; beides gilt mit Konto auf allen Geräten. Jedes Glas ist ein Eintrag im Tagebuch – für immer gespeichert und mit der Sicherung des Tagebuchs gesichert. In der Ernährungshistorie stehen das Wasser je Tag, der Durchschnitt an Tagen mit Wasser und eigene Balken mit dem Tagesziel; kennt ein älterer Server Wasser noch nicht, bleiben die Gläser auf dem Gerät, und das Profil sagt es. |
 | **Erinnerungen** | Karte „🔔 Erinnerungen“ unter 👤 Profil, nur in der App auf dem Handy (auch in Expo Go): ans Abhaken jeder Mahlzeit mit dem Gericht aus dem Plan, ans Einkaufen am Einkaufstag, an Vorrat, der nur noch bis morgen hält, und ans Wassertrinken bis zum Tagesziel – jede einzeln mit Uhrzeit, alles standardmäßig aus. Die Erlaubnis fragt das Betriebssystem erst beim ersten Einschalten. Ein Tipp auf die Erinnerung öffnet „Heute“, die Einkaufsliste bzw. den Vorrat. Gilt nur für dieses Gerät; nichts geht an einen Server oder Push-Dienst. |
+| **Haushalt** | Karte „🏠 Haushalt“ unter 👤 Profil (nur mit Konto und einem Server, der Haushalte kennt; vorher die Einwilligung in den Abgleich): Haushalt anlegen, mit Code beitreten – dabei „Mitnehmen“ (die eigenen Planungsdaten kommen dazu) oder „Ersetzen“ (die des Haushalts gelten) –, Mitglieder mit Rolle und „Dabei seit“ sehen. Die Verwaltung lädt ein (Code nur einmal zu sehen, 7 Tage gültig, für eine Person; „📤 Einladung teilen“ über das Teilen-Menü, im Browser ohne Menü in die Zwischenablage, „📋 Code kopieren“), zieht offene Einladungen zurück, entfernt Mitglieder und übergibt die Verwaltung – beides mit Rückfrage; alle können den Haushalt verlassen (die Rückfrage sagt, was bleibt). Den Code nimmt das Feld auch klein, mit Leerzeichen oder in der ganzen eingefügten Einladung. Plan, Einkaufsliste und Vorrat gleicht die App über den Haushalt erst mit V5.8 Teil 4 ab. |
 | **Einwilligung vor der KI** | Bevor eine KI-Funktion zum ersten Mal Daten schickt (Foto einer Mahlzeit, Kassenbon, Import, Übersetzen, „Text mit KI verbessern“, Wünsche im Plan), fragt die App einmal: was an wen geht (Claude von Anthropic oder ein Modell auf dem Server selbst), ausdrückliche Einwilligung für Gesundheitsangaben und der Hinweis zur Zustimmung eines Elternteils (kein Mindestalter). „Nicht jetzt“ schickt nichts – Wünsche im Plan entfallen dann mit Hinweis. Widerrufen im Profil unter „KI-Funktionen“. Die App nennt dem Server bei jeder KI-Anfrage die Fassung der Einwilligung (`X-AI-Consent`), ohne lehnt er mit `403 ai_consent_required` ab. |
 | **Darstellung** | Hell, dunkel oder wie das Gerät (Standard), unter 👤 Profil → 🌓 Darstellung. „Automatisch“ folgt dem iPhone, Android-Handy oder Browser und wechselt mit, sobald es sich umstellt; „Hell“ und „Dunkel“ gelten unabhängig davon – am Handy auch für Tastatur und Systemdialoge, im Browser auch für die Farbe der Browserleiste. Mit Konto gilt die Wahl auf allen eigenen Geräten. Schrift erreicht in beiden Farbschemata mindestens 4,5 : 1 Kontrast (WCAG AA). |
 | **Kontakt** | Unter 👤 Profil → ✉️ Kontakt (auch unter „Impressum & Datenschutz“): Thema, Nachricht, freiwillig Name und Antwortadresse. Mit Server per E-Mail an den Betreiber bzw. in den Admin-Bereich („Nachrichten“), ohne Server über die eigene E-Mail-App. Einzelheiten unter „Kontaktformular“. |
@@ -470,6 +471,7 @@ cd app && npm run web:account   # Konten und Einwilligung vor der KI im Browser 
 cd app && npm run web:e2e       # Ende zu Ende wie beim Ausprobieren: Konto, Daten, abmelden, Browserdaten löschen,
                                 # anmelden – alles wieder da; Rezept aus einem Testvideo mit Ton (Port 3919, braucht ffmpeg)
 cd app && npm run web:google    # „Mit Google anmelden“ im Browser mit nachgebautem Google und Testschlüssel (Port 3921)
+cd app && npm run web:household # Karte „🏠 Haushalt“ mit echtem Server und zwei Konten, hell und dunkel (Port 3923)
 cd server && npm run docker:smoke   # Docker-Image bauen und als Container prüfen (braucht Docker und curl)
 node --test marketing/clips/make-clips.test.cjs   # Bildnachweise der Promo-Clips (ohne Browser und ffmpeg)
 ```
@@ -521,7 +523,10 @@ und fünf Sprachen; das Planen beim Betriebssystem – `lib/reminderSchedule.ts`
 Fingerabdruck, neu nach einem Wechsel der Zeitzone, gerade Fälliges bleibt bis zu einer Stunde stehen, andere
 Benachrichtigungen unberührt, Schalter und Uhrzeiten in Viertelstunden, Wasser von–bis in Stunden, Wochentage und
 Uhrzeiten in der Sprache; der Tipp auf eine Erinnerung öffnet nur „Heute“, Einkaufsliste oder Vorrat, nur für den Tipp
-selbst und unsere Kennungen, denselben Tipp nur einmal), Impressum/Datenschutz (Platzhalter erkennen, vollständige
+selbst und unsere Kennungen, denselben Tipp nur einmal; Haushalt – `lib/household.ts`: Karte nur mit Server, Konto und
+Haushalten im Server, vorher die Einwilligung in den Abgleich, unlesbare Antworten nie als „kein Haushalt“, Einladungscode
+klein, mit Leerzeichen, im Link oder in der ganzen Einladung, nur die Verwaltung entfernt und übergibt, wer beim Gehen
+die Verwaltung übernimmt, eigene Meldungen bei zu viel zum Mitnehmen und fehlender Einwilligung), Impressum/Datenschutz (Platzhalter erkennen, vollständige
 Texte ohne Server, Teil B nur mit Server, lückenlose Nummerierung) und die Anmeldung (Sitzung im eigenen Speicher, Umzug
 vom alten Speicherort, gesperrter Schlüsselbund; Passwortlänge genau wie im Server, E-Mail-Adresse, Wartezeit nach zu
 vielen Versuchen) sowie die Einwilligung vor der KI (gilt nur für die aktuelle Fassung, Unlesbares heißt „nicht erlaubt“,
@@ -683,6 +688,14 @@ vor dem Tippen keine Anfrage nach draußen, ein gesperrtes Skript ergibt eine Me
 neuen Versuch, das Skript lädt je Seite einmal; eine neue Google-Adresse bekommt ein neues Konto; zu einer Adresse mit
 Konto mit Passwort fragt die App nach dem Passwort (falsch abgelehnt, richtig verknüpft, danach ohne Frage im selben
 Konto); „Eigenes Konto nur für Google anlegen“ ergibt ein zweites Konto.
+`npm run web:household` prüft die Karte „🏠 Haushalt“ (V5.8 Teil 3) mit echtem Server (Port 3923, leere Datenbank) und
+zwei Konten in eigenen Browsern – Anna hell, Ben dunkel: ohne Einwilligung in den Abgleich nur der Hinweis (steht die
+Frage oben im Profil, kein zweiter Knopf), anlegen, einladen („📋 Code kopieren“ und „📤 Einladung teilen“ landen ohne
+Teilen-Menü in der Zwischenablage), Ben schaltet den Abgleich über die Karte ein, ein falscher Code wird gemeldet, der
+richtige klein und mit Leerzeichen genommen, „Ersetzen“ und „Mitnehmen“ erklären sich; danach Rückfrage beim Entfernen
+abbrechen, Verwaltung übergeben, die andere entfernen, der verbrauchte Code gilt nicht mehr, das letzte Mitglied geht
+(die Rückfrage sagt, dass der Haushalt gelöscht wird). Dazu Kontrast nach WCAG AA in beiden Schemata; mit `--screens
+<Ordner> --first <Nummer>` Bilder der Karte für den Tagesbericht.
 `npm run docker:smoke` baut das Image, startet es mit einem Volume, wartet, bis der Health-Check „healthy“ meldet, und
 prüft: im Image nur `dist/`, `node_modules/` (ohne Werkzeuge zum Bauen und Testen) und `package.json`, der Server läuft
 nicht als root, Lebenszeichen und `/api/health`, CORS für die Web-Version (und nicht für fremde Websites), Dev-Login aus
@@ -1387,8 +1400,9 @@ nicht (siehe „Fotos“).
   Beitreten nur mit Einwilligung in den Abgleich (`whileConsented`, sonst `403 consent_required` wie bei `/api/sync`); ein
   Widerruf, auch mitten im Beitreten, und „Konto löschen“ nehmen das Konto aus dem Haushalt. Falsche Codes zählen je
   Konto wie falsche Passwörter (10 in 15 Minuten), dazu die Versuche je Adresse. Der Datenexport nennt die eigene
-  Mitgliedschaft (ohne die anderen Konten), `/api/health` die Grenzen (`household`). In der App kommt der Haushalt mit
-  Teil 3 und 4.
+  Mitgliedschaft (ohne die anderen Konten), `/api/health` die Grenzen (`household`). In der App: Karte „🏠 Haushalt“
+  im Profil seit Teil 3 (`app/src/components/HouseholdCard.tsx`, Logik in `app/src/lib/household.ts`); den Abgleich über
+  den Haushalt bringt Teil 4.
 - **Was ein Haushalt teilt (V5.8 Teil 2):** Für Mitglieder liegen beim Abgleich (`POST /api/sync`) `plan` (mit den
   Häkchen der Einkaufsliste), `pantry` und `extras` beim Haushalt (Besitzer `household:<ID>` in `sync_records`,
   `SHARED_KINDS` in `src/sync/userData.ts`), alle übrigen Arten beim Konto – auch der Verlauf vergangener Plan-Tage. Den
